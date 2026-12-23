@@ -80,7 +80,6 @@ namespace Cslib.Crypto.Protocols.Handshake.NoiseCompiler
 
 open Cslib Cslib.Crypto Cslib.Crypto.Protocols.Handshake Cslib.Probability Turing.MultiTapeTM
 open NoiseCompilerScheme
-open scoped NNReal
 
 /-! ### 1. Encodings for Noise compiler wire types and adversary views -/
 
@@ -449,39 +448,12 @@ open ComputableInPolyTime (encProd_mk encProd_fst encProd_snd)
 
 variable {F : PrimeOrderGroupFamily} (ctx : NoiseCompilerFamilyCtx F)
 
-private theorem param_sec :
-    ComputableInPolyTime (HandshakeParam.secParam (F := F)) (encHandshakeParam F) encUnary :=
-  encHandshakeParam_secParam_polyTime F ComputableInPolyTime.id'
-
-private theorem param_desc :
-    ComputableInPolyTime (HandshakeParam.groupParameters (F := F))
-      (encHandshakeParam F) F.encDesc :=
-  encHandshakeParam_groupParameters_polyTime F ComputableInPolyTime.id'
-
-private theorem paramInput_param {V : HandshakeParam F → Type} {encV : ∀ p, V p ↪ List Bool} :
-    ComputableInPolyTime (ParamInput.param (F := F) (V := V))
-      (encParamInput F V encV) (encHandshakeParam F) :=
-  encParamInput_param_polyTime F V encV ComputableInPolyTime.id'
-
-private theorem paramInput_val {V : HandshakeParam F → Type} {encV : ∀ p, V p ↪ List Bool} :
-    ComputableInPolyTime (fun x : ParamInput F V => encV x.param x.val)
-      (encParamInput F V encV) encBits :=
-  encParamInput_val_polyTime F V encV ComputableInPolyTime.id'
-
-private theorem paramInput_mk {α : Type} {enc : α ↪ List Bool}
-    {V : HandshakeParam F → Type} {encV : ∀ p, V p ↪ List Bool}
-    {p : α → HandshakeParam F} {v : ∀ a, V (p a)}
-    (hp : ComputableInPolyTime p enc (encHandshakeParam F))
-    (hv : ComputableInPolyTime (fun a => encV (p a) (v a)) enc encBits) :
-    ComputableInPolyTime (fun a => (⟨p a, v a⟩ : ParamInput F V)) enc
-      (encParamInput F V encV) :=
-  encParamInput_mk_polyTime F V encV hp hv
-
 private theorem isPPTOn_paramSampleExp :
     IsPPTOn (encHandshakeParam F) encBits
       (fun p : HandshakeParam F =>
         F.encScalar p.groupParameters <$> F.familySampleExp p.secParam p.groupParameters) :=
-  F.isPPTOn_familySampleExp param_sec param_desc
+  F.isPPTOn_familySampleExp (encHandshakeParam_secParam_polyTime F .id')
+    (encHandshakeParam_groupParameters_polyTime F .id')
 
 private theorem encOption_eq_map_bits {α : Type} (e : α ↪ List Bool) (ox : Option α) :
     encOption e ox = encOption encBits (ox.map e) := by
@@ -670,7 +642,7 @@ private theorem isOraclePPTOn_bindQueryWord {Op α γ : Type} [DecidableEq Op] [
     IsOraclePPTOn encIn encOut (fun a =>
       (c (param a)).queryWord (fun _ => replyCap (param a)) (fun _ => decR (param a)) (q a) >>=
         cont a) := by
-  have hEncQa := hEncQ.comp (paramInput_mk hp hq)
+  have hEncQa := hEncQ.comp (encParamInput_mk_polyTime F _ _ hp hq)
   have hQuery : IsOraclePPTOn encIn encBits (fun a =>
       encR (param a) <$>
         (c (param a)).queryWord (fun _ => replyCap (param a)) (fun _ => decR (param a)) (q a)) := by
@@ -679,29 +651,6 @@ private theorem isOraclePPTOn_bindQueryWord {Op α γ : Type} [DecidableEq Op] [
         (f := fun a w => encR (param a) (decR (param a) w))
         (hDecR.comp ((hp.comp (ComputableInPolyTime.fst _ _)).prod (ComputableInPolyTime.snd _ _)))
   exact IsOraclePPTOn.dbind hQuery hcont
-
-private theorem ddhInput_param (F : PrimeOrderGroupFamily) :
-    ComputableInPolyTime
-      (fun x : F.DDHInput => (⟨x.secParam, x.groupParameters⟩ : HandshakeParam F))
-      F.encDDHInput (encHandshakeParam F) :=
-  encHandshakeParam_mk_polyTime F (F.encDDHInput_secParam_polyTime .id')
-    (F.encDDHInput_groupParameters_polyTime .id')
-
-private theorem ddhInput_left (F : PrimeOrderGroupFamily) :
-    ComputableInPolyTime (fun x : F.DDHInput => F.encodeEmbedding x.groupParameters x.leftPublic)
-      F.encDDHInput encBits :=
-  F.encDDHInput_leftPublic_polyTime .id'
-
-private theorem ddhInput_right (F : PrimeOrderGroupFamily) :
-    ComputableInPolyTime (fun x : F.DDHInput => F.encodeEmbedding x.groupParameters x.rightPublic)
-      F.encDDHInput encBits :=
-  F.encDDHInput_rightPublic_polyTime .id'
-
-private theorem ddhInput_cand (F : PrimeOrderGroupFamily) :
-    ComputableInPolyTime
-      (fun x : F.DDHInput => F.encodeEmbedding x.groupParameters x.candidateShared)
-      F.encDDHInput encBits :=
-  F.encDDHInput_candidateShared_polyTime .id'
 
 private abbrev TwoExpState (F : PrimeOrderGroupFamily) :=
   Σ x : Σ p : HandshakeParam F, ZMod (F.order p.groupParameters), ZMod (F.order x.1.groupParameters)
@@ -844,7 +793,7 @@ private theorem computable_familyMulExp {α : Type} {enc : α ↪ List Bool}
       (fun a => ((x a).val * (y a).val) % F.order (p a).groupParameters) enc encNat :=
     ComputableInPolyTime.binary_mod'
       (ComputableInPolyTime.binary_mul' (hx.of_enc_eq fun _ => rfl) (hy.of_enc_eq fun _ => rfl))
-      (F.computableInPolyTime_order.comp (param_desc.comp hp))
+      (F.computableInPolyTime_order.comp (encHandshakeParam_groupParameters_polyTime F hp))
   exact hmul.of_enc_eq fun a => congrArg encNat (ZMod.val_mul (x a) (y a))
 
 private theorem computable_schemeGenSmul {α : Type} {enc : α ↪ List Bool}
@@ -855,7 +804,8 @@ private theorem computable_schemeGenSmul {α : Type} {enc : α ↪ List Bool}
       (fun a => F.encodeEmbedding (p a).groupParameters (c a • (ctx.scheme (p a)).g))
       enc encBits :=
   (PrimeOrderGroupFamily.computableInPolyTime_encodeEmbedding_smul_generator
-    (param_desc.comp hp) hc).of_enc_eq fun a => by rw [ctx.generator_eq]; rfl
+    (encHandshakeParam_groupParameters_polyTime F hp) hc).of_enc_eq fun a => by
+      rw [ctx.generator_eq]
 
 private theorem computable_hkdf2 {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {k : ∀ a, ctx.K (p a)}
@@ -867,7 +817,7 @@ private theorem computable_hkdf2 {α : Type} {enc : α ↪ List Bool}
     ComputableInPolyTime
       (fun a => encProd (ctx.encK (p a)) (ctx.encK (p a)) ((ctx.scheme (p a)).hkdf2 (k a) (g a)))
       enc encBits :=
-  ctx.hHkdf2.comp (paramInput_mk hp (encProd_mk hk hg))
+  ctx.hHkdf2.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hk hg))
 
 private theorem computable_hkdf3 {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {k : ∀ a, ctx.K (p a)} {psk : ∀ a, ctx.PSK (p a)}
@@ -878,7 +828,7 @@ private theorem computable_hkdf3 {α : Type} {enc : α ↪ List Bool}
       (fun a => encProd (ctx.encK (p a)) (encProd (ctx.encD (p a)) (ctx.encK (p a)))
         ((ctx.scheme (p a)).hkdf3 (k a) (psk a)))
       enc encBits :=
-  ctx.hHkdf3.comp (paramInput_mk hp (encProd_mk hk hpsk))
+  ctx.hHkdf3.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hk hpsk))
 
 private theorem computable_splitOp {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {k : ∀ a, ctx.K (p a)}
@@ -887,7 +837,7 @@ private theorem computable_splitOp {α : Type} {enc : α ↪ List Bool}
     ComputableInPolyTime
       (fun a => ctx.encKeyPair (p a) ((ctx.scheme (p a)).splitOp (k a)))
       enc encBits :=
-  ctx.hSplitOp.comp (paramInput_mk hp hk)
+  ctx.hSplitOp.comp (encParamInput_mk_polyTime F _ _ hp hk)
 
 private theorem computable_mixHashG {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {d : ∀ a, ctx.D (p a)}
@@ -900,7 +850,7 @@ private theorem computable_mixHashG {α : Type} {enc : α ↪ List Bool}
       (fun a => ctx.encD (p a) ((ctx.scheme (p a)).mixHashOp (d a)
         ((ctx.scheme (p a)).encodeGroup (g a))))
       enc encBits :=
-  ctx.hMixHashG.comp (paramInput_mk hp (encProd_mk hd hg))
+  ctx.hMixHashG.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hd hg))
 
 private theorem computable_mixHashD {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {d₁ d₂ : ∀ a, ctx.D (p a)}
@@ -911,7 +861,7 @@ private theorem computable_mixHashD {α : Type} {enc : α ↪ List Bool}
       (fun a => ctx.encD (p a) ((ctx.scheme (p a)).mixHashOp (d₁ a)
         ((ctx.scheme (p a)).encodeDigest (d₂ a))))
       enc encBits :=
-  ctx.hMixHashD.comp (paramInput_mk hp (encProd_mk hd₁ hd₂))
+  ctx.hMixHashD.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hd₁ hd₂))
 
 private theorem computable_mixHashS {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {d : ∀ a, ctx.D (p a)} {s : ∀ a, ctx.CTStatic (p a)}
@@ -922,7 +872,7 @@ private theorem computable_mixHashS {α : Type} {enc : α ↪ List Bool}
       (fun a => ctx.encD (p a) ((ctx.scheme (p a)).mixHashOp (d a)
         ((ctx.scheme (p a)).encodeCTStatic (s a))))
       enc encBits :=
-  ctx.hMixHashS.comp (paramInput_mk hp (encProd_mk hd hs))
+  ctx.hMixHashS.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hd hs))
 
 private theorem computable_mixHashE {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {d : ∀ a, ctx.D (p a)} {e : ∀ a, ctx.CTEmpty (p a)}
@@ -933,7 +883,7 @@ private theorem computable_mixHashE {α : Type} {enc : α ↪ List Bool}
       (fun a => ctx.encD (p a) ((ctx.scheme (p a)).mixHashOp (d a)
         ((ctx.scheme (p a)).encodeCTEmpty (e a))))
       enc encBits :=
-  ctx.hMixHashE.comp (paramInput_mk hp (encProd_mk hd he))
+  ctx.hMixHashE.comp (encParamInput_mk_polyTime F _ _ hp (encProd_mk hd he))
 
 private theorem computable_mixHashEmpty {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {d : ∀ a, ctx.D (p a)}
@@ -941,7 +891,7 @@ private theorem computable_mixHashEmpty {α : Type} {enc : α ↪ List Bool}
     (hd : ComputableInPolyTime (fun a => ctx.encD (p a) (d a)) enc encBits) :
     ComputableInPolyTime
       (fun a => ctx.encD (p a) ((ctx.scheme (p a)).mixHashOp (d a) [])) enc encBits :=
-  ctx.hMixHashEmpty.comp (paramInput_mk hp hd)
+  ctx.hMixHashEmpty.comp (encParamInput_mk_polyTime F _ _ hp hd)
 
 private theorem computable_encStatic {α : Type} {enc : α ↪ List Bool}
     {p : α → HandshakeParam F} {k : ∀ a, ctx.K (p a)}
@@ -956,7 +906,7 @@ private theorem computable_encStatic {α : Type} {enc : α ↪ List Bool}
     ComputableInPolyTime
       (fun a => ctx.encS (p a) ((ctx.scheme (p a)).aeadStatic.encrypt (k a) (pt a) (ad a) (n a)))
       enc encBits :=
-  ctx.hEncStatic.comp (paramInput_mk hp
+  ctx.hEncStatic.comp (encParamInput_mk_polyTime F _ _ hp
     (encProd_mk hk (encProd_mk hpt (encProd_mk had (hn.of_enc_eq fun _ => rfl)))))
 
 private theorem computable_encEmpty {α : Type} {enc : α ↪ List Bool}
@@ -968,7 +918,7 @@ private theorem computable_encEmpty {α : Type} {enc : α ↪ List Bool}
     ComputableInPolyTime
       (fun a => ctx.encE (p a) ((ctx.scheme (p a)).aeadEmpty.encrypt (k a) () (ad a) (n a)))
       enc encBits :=
-  ctx.hEncEmpty.comp (paramInput_mk hp
+  ctx.hEncEmpty.comp (encParamInput_mk_polyTime F _ _ hp
     (encProd_mk hk (encProd_mk had (hn.of_enc_eq fun _ => rfl))))
 
 private theorem isPPTOn_unifKK :
@@ -1431,7 +1381,7 @@ theorem computable_evalPatternWith (p : HandshakePattern) :
           ((ctx.scheme x.param).evalPatternWith p x.val.2.2.1 x.val.1 x.val.2.1 x.val.2.2.2))
       (encParamInput F _ ctx.encEvalWithIn) encBits := by
   let encIn := encParamInput F _ ctx.encEvalWithIn
-  have hp : ComputableInPolyTime ParamInput.param encIn (encHandshakeParam F) := paramInput_param
+  have hp := encParamInput_param_polyTime F _ ctx.encEvalWithIn .id'
   have hval : ComputableInPolyTime
       (fun x : ParamInput F (fun param =>
           ℕ × ℕ × HandshakeDHInputs (F.Carrier param.groupParameters) (ctx.PSK param) ×
@@ -1439,7 +1389,7 @@ theorem computable_evalPatternWith (p : HandshakePattern) :
         (x.val.1, x.val.2.1, ctx.mapInp x.param x.val.2.2.1,
           x.val.2.2.2.map (ctx.mapOv x.param)))
       encIn (encProd encNat (encProd encNat (encProd encInpW (encList encOvW)))) :=
-    (paramInput_val (F := F)).of_enc_eq fun x => by
+    (encParamInput_val_polyTime F _ ctx.encEvalWithIn .id').of_enc_eq fun x => by
       simp only [encProd_apply, encBits_apply, ctx.encInp_eq_mapInp, ctx.encOvList_eq_mapOv]
   have hpre := ctx.computable_initPreMessagesState p hp hval.snd'.snd'.fst'
   have hmsgs := ctx.computable_evalMessagesBy p.isPSK p.messages hp hval.fst' hval.snd'.fst'
@@ -1457,15 +1407,14 @@ theorem computable_evalPattern (p : HandshakePattern) :
         ctx.encEvalOut x.param ((ctx.scheme x.param).evalPattern p x.val))
       (encParamInput F _ ctx.encInp) encBits := by
   let encIn := encParamInput F _ ctx.encInp
-  have hp : ComputableInPolyTime ParamInput.param encIn (encHandshakeParam F) := paramInput_param
-  have hinp : ComputableInPolyTime (fun x => ctx.encInp x.param x.val) encIn encBits :=
-    paramInput_val
+  have hp := encParamInput_param_polyTime F _ ctx.encInp .id'
+  have hinp := encParamInput_val_polyTime F _ ctx.encInp .id'
   have h0 : ComputableInPolyTime
       (fun x : ParamInput F
           (fun param => HandshakeDHInputs (F.Carrier param.groupParameters) (ctx.PSK param)) =>
         (⟨x.param, (0, 0, x.val, [])⟩ : ParamInput F _))
       encIn (encParamInput F _ ctx.encEvalWithIn) :=
-    paramInput_mk hp (encProd_mk
+    encParamInput_mk_polyTime F _ ctx.encEvalWithIn hp (encProd_mk
       ((ComputableInPolyTime.const (encOut := encNat) 0).of_enc_eq fun _ => rfl)
       (encProd_mk
         ((ComputableInPolyTime.const (encOut := encNat) 0).of_enc_eq fun _ => rfl)
@@ -1496,7 +1445,8 @@ private theorem computable_evalPatternWith_captureCK {α : Type} {enc : α ↪ L
   have harg : ComputableInPolyTime
       (fun a => (⟨param a, (k, k, inp a, [])⟩ : ParamInput F _))
       enc (encParamInput F _ ctx.encEvalWithIn) :=
-    paramInput_mk hp (encProd_mk hk (encProd_mk hk (encProd_mk hinp hnil)))
+    encParamInput_mk_polyTime F _ ctx.encEvalWithIn hp
+      (encProd_mk hk (encProd_mk hk (encProd_mk hinp hnil)))
   exact encProd_snd (encProd_snd ((ctx.computable_evalPatternWith p).comp harg))
 
 private theorem computable_evalWith_split_view {α : Type} {enc : α ↪ List Bool}
@@ -1523,7 +1473,7 @@ private theorem computable_evalWith_split_view {α : Type} {enc : α ↪ List Bo
   have harg : ComputableInPolyTime
       (fun a => (⟨param a, (cap a, cut a, inp a, ov a)⟩ : ParamInput F _))
       enc (encParamInput F _ ctx.encEvalWithIn) :=
-    paramInput_mk hp (encProd_mk (hcap.of_enc_eq fun _ => rfl)
+    encParamInput_mk_polyTime F _ ctx.encEvalWithIn hp (encProd_mk (hcap.of_enc_eq fun _ => rfl)
       (encProd_mk (hcut.of_enc_eq fun _ => rfl) (encProd_mk hinp hov)))
   have heval := (ctx.computable_evalPatternWith p).comp harg
   have htr := encProd_fst heval
@@ -1565,11 +1515,11 @@ private theorem isPPTOn_finishStage {α : Type} {enc : α ↪ List Bool}
   cases ideal with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
-    exact hA.preprocess (paramInput_mk hp hcomp.fst')
+    exact hA.preprocess (encParamInput_mk_polyTime F _ _ hp hcomp.fst')
   | true =>
     simp only [↓reduceIte]
     refine IsPPTOn.dbind (ctx.isPPTOn_unifKK.preprocess hp) fun hsfst hkeys => ?_
-    exact hA.preprocess (paramInput_mk (hp.comp hsfst)
+    exact hA.preprocess (encParamInput_mk_polyTime F _ _ (hp.comp hsfst)
       (encProd_mk (hc.comp hsfst)
         (encProd_mk (hcomp.snd'.fst'.comp hsfst)
           (encProd_mk (hcomp.snd'.snd'.comp hsfst) hkeys))))
@@ -1719,7 +1669,7 @@ private theorem computable_twoExpGenPair :
       (fun x : TwoExpState F =>
         (⟨x.1.1, (x.1.2 • (ctx.scheme x.1.1).g, x.2 • (ctx.scheme x.1.1).g)⟩ : ParamInput F _))
       (encTwoExpState F) (encParamInput F _ (encGroupPair F)) :=
-  paramInput_mk (twoExpState_param (F := F))
+  encParamInput_mk_polyTime F _ (encGroupPair F) (twoExpState_param (F := F))
     (encProd_mk
       (ctx.computable_schemeGenSmul (twoExpState_param (F := F)) (twoExpState_fst (F := F)))
       (ctx.computable_schemeGenSmul (twoExpState_param (F := F)) (twoExpState_snd (F := F))))
@@ -1740,10 +1690,12 @@ private theorem computable_twoExpDHInputsArgs {Ctx : HandshakeParam F → Type}
   have h0 : ComputableInPolyTime
       (fun x : Σ y : TwoExpState F, Ctx y.1.1 =>
         F.encodeEmbedding x.1.1.1.groupParameters 0) _ encBits :=
-    PrimeOrderGroupFamily.computableInPolyTime_encode_zero (param_desc.comp hp)
+    PrimeOrderGroupFamily.computableInPolyTime_encode_zero
+      (encHandshakeParam_groupParameters_polyTime F hp)
   have hc := ComputableInPolyTime.sigmaSnd (encI := encTwoExpState F)
     (enc := fun x : TwoExpState F => encCtx x.1.1)
-  exact paramInput_mk hp (encProd_mk hA (encProd_mk hB (encProd_mk h0 hc)))
+  exact encParamInput_mk_polyTime F _ (encDHInputsArgs F encCtx) hp
+    (encProd_mk hA (encProd_mk hB (encProd_mk h0 hc)))
 
 private theorem isOraclePPTOn_suffixStepCore {Ctx Q R : HandshakeParam F → Type}
     (encCtx : ∀ p, Ctx p ↪ List Bool) (encQ : ∀ p, Q p ↪ List Bool) (encR : ∀ p, R p ↪ List Bool)
@@ -1796,13 +1748,14 @@ private theorem isOraclePPTOn_suffixStepCore {Ctx Q R : HandshakeParam F → Typ
   have hp2 := hf01.comp hf12
   have hbase2 := hb1.comp hf12
   refine isOraclePPTOn_bindQueryWord opEncoding c hp2
-    (hqFn.comp (paramInput_mk hp2 (encProd_fst hbase2))) hEncQ hReplyCap hDecR fun hsfst hrep3 => ?_
+    (hqFn.comp (encParamInput_mk_polyTime F _ ctx.encInp hp2 (encProd_fst hbase2)))
+    hEncQ hReplyCap hDecR fun hsfst hrep3 => ?_
   have hp3 := hp2.comp hsfst
   have hbase3 := hbase2.comp hsfst
   have htri3 := htri2.comp hsfst
   have ht1 := encProd_mk (ctx.hInitCK.comp hp3)
     (encProd_mk (encProd_fst (encProd_snd htri3)) (encProd_snd (encProd_snd htri3)))
-  have ht2 := hMkOv.comp (paramInput_mk hp3 hrep3)
+  have ht2 := hMkOv.comp (encParamInput_mk_polyTime F _ encR hp3 hrep3)
   have hov3 := ctx.computable_appendOverrides_two (encProd_fst htri3) ht1 ht2
   exact (ctx.isPPTOn_finishStage encCtx p A hA ideal hp3 (.const k) (.const k)
     (encProd_fst hbase3) hov3 (encProd_snd hbase3)).isOraclePPTOn
@@ -1842,16 +1795,16 @@ theorem isOraclePPTOn_suffixStepPRF2 {Ctx : HandshakeParam F → Type}
   simp only [suffixStepPRF2, OracleCodec.toWord_bind, OracleCodec.toWord_sample,
     OracleCodec.toWord_query, ← ProbOracleComp.sample_bind]
   have hqFn := ctx.computable_mixGroupInputW
-    ((paramInput_val (F := F) (encV := ctx.encInp)).of_enc_eq (encD := encInpW)
+    ((encParamInput_val_polyTime F _ ctx.encInp .id').of_enc_eq (encD := encInpW)
       (g := fun x => ctx.mapInp x.param x.val) fun x => by
         simp only [encBits_apply, ctx.encInp_eq_mapInp]) evJ
   have hMkOv : ComputableInPolyTime
       (fun x : ParamInput F (fun param => ctx.K param × ctx.K param) =>
         ctx.encOverride x.param (x.val.1, (ctx.scheme x.param).initHash, x.val.2))
       (encParamInput F _ ctx.encKeyPair) encBits :=
-    encProd_mk (encProd_fst (paramInput_val (F := F) (encV := ctx.encKeyPair)))
-      (encProd_mk (ctx.hInitHash.comp paramInput_param)
-        (encProd_snd (paramInput_val (F := F) (encV := ctx.encKeyPair))))
+    encProd_mk (encProd_fst (encParamInput_val_polyTime F _ ctx.encKeyPair .id'))
+      (encProd_mk (ctx.hInitHash.comp (encParamInput_param_polyTime F _ ctx.encKeyPair .id'))
+        (encProd_snd (encParamInput_val_polyTime F _ ctx.encKeyPair .id')))
   exact ctx.isOraclePPTOn_suffixStepCore encCtx (fun p => F.encodeEmbedding p.groupParameters)
     ctx.encKeyPair p k r base hBase A hA ideal (fun _ inp => inp.mixGroupInput evJ) hqFn
     (fun param kk => (kk.1, (ctx.scheme param).initHash, kk.2)) hMkOv
@@ -1896,11 +1849,12 @@ theorem isOraclePPTOn_suffixStepPRF3 {Ctx : HandshakeParam F → Type}
         ctx.encPSK x.param x.val.psk) (encParamInput F _ ctx.encInp) encBits := by
     have hm : ComputableInPolyTime (fun x => ctx.mapInp x.param x.val)
         (encParamInput F _ ctx.encInp) encInpW :=
-      (paramInput_val (F := F)).of_enc_eq fun x => by
+      (encParamInput_val_polyTime F _ ctx.encInp .id').of_enc_eq fun x => by
         simp only [encBits_apply, ctx.encInp_eq_mapInp]
     exact encHandshakeDHInputs_psk_polyTime encBits encBits hm
   exact ctx.isOraclePPTOn_suffixStepCore encCtx ctx.encPSK ctx.encOverride p k r base hBase A hA
-    ideal (fun _ inp => inp.psk) hqFn (fun _ t => t) paramInput_val
+    ideal (fun _ inp => inp.psk) hqFn (fun _ t => t)
+    (encParamInput_val_polyTime F _ ctx.encOverride .id')
     opEncoding c hEncQ decKDK hDecKDK replyCap hReplyCap
 
 /-- **Uniform strict-PPT certificate for `suffixSplitKDF`** over `(1^n, d, keys)`. -/
@@ -1919,19 +1873,20 @@ theorem isPPTOn_suffixSplitKDF {Ctx : HandshakeParam F → Type}
     IsPPTOn (encParamInput F _ ctx.encKeyPair) encBool
       (fun x => (ctx.scheme x.param).suffixSplitKDF p k (base x.param) (A x.param) x.val) := by
   unfold suffixSplitKDF
-  refine IsPPTOn.dbind (hBase.preprocess paramInput_param) fun hf01 hb1 => ?_
+  refine IsPPTOn.dbind (hBase.preprocess (encParamInput_param_polyTime F _ ctx.encKeyPair .id'))
+    fun hf01 hb1 => ?_
   refine ctx.isPPTOn_bindPreThEk (p.mixSchedule.length - 1 - k)
-    ((paramInput_param (F := F)).comp hf01) fun hf12 htri2 => ?_
+    (encParamInput_param_polyTime F _ ctx.encKeyPair hf01) fun hf12 htri2 => ?_
   have hs0 := hf01.comp hf12
-  have hp2 := (paramInput_param (F := F)).comp hs0
-  have hkeys2 := (paramInput_val (F := F)).comp hs0
+  have hp2 := encParamInput_param_polyTime F _ ctx.encKeyPair hs0
+  have hkeys2 := encParamInput_val_polyTime F _ ctx.encKeyPair hs0
   have hbase2 := hb1.comp hf12
   have ht1 := encProd_mk (ctx.hInitCK.comp hp2)
     (encProd_mk (encProd_fst (encProd_snd htri2)) (encProd_snd (encProd_snd htri2)))
   have hov2 := ctx.computable_appendOverrides_one (encProd_fst htri2) ht1
   have hcomp := ctx.computable_evalWith_split_view encCtx p hp2 (.const k) (.const k)
     (encProd_fst hbase2) hov2 (encProd_snd hbase2)
-  exact hA.preprocess (paramInput_mk hp2
+  exact hA.preprocess (encParamInput_mk_polyTime F _ _ hp2
     (encProd_mk (encProd_snd hbase2)
       (encProd_mk hcomp.snd'.fst' (encProd_mk hcomp.snd'.snd' hkeys2))))
 
@@ -2010,14 +1965,17 @@ theorem isPPT_dhAnchorToDDH {Ctx : HandshakeParam F → Type}
       (sampleCtx ⟨x.secParam, x.groupParameters⟩) (mkInputs ⟨x.secParam, x.groupParameters⟩)
       (A ⟨x.secParam, x.groupParameters⟩) ideal x.leftPublic x.rightPublic x.candidateShared
   unfold dhAnchorToDDH
-  have hp := ddhInput_param F
-  have hX := ddhInput_left F
-  have hY := ddhInput_right F
-  have hZ := ddhInput_cand F
-  refine IsPPTOn.dbind (hSampleCtx.preprocess (paramInput_mk hp (encProd_mk hX hY)))
+  have hp := encHandshakeParam_mk_polyTime F (F.encDDHInput_secParam_polyTime .id')
+    (F.encDDHInput_groupParameters_polyTime .id')
+  refine IsPPTOn.dbind
+    (hSampleCtx.preprocess (encParamInput_mk_polyTime F _ (encGroupPair F) hp
+      (encProd_mk (F.encDDHInput_leftPublic_polyTime .id')
+        (F.encDDHInput_rightPublic_polyTime .id'))))
     fun hsfst hc => ?_
-  have hinp := hMk.comp (paramInput_mk (hp.comp hsfst)
-    (encProd_mk (hX.comp hsfst) (encProd_mk (hY.comp hsfst) (encProd_mk (hZ.comp hsfst) hc))))
+  have hinp := hMk.comp (encParamInput_mk_polyTime F _ (encDHInputsArgs F encCtx) (hp.comp hsfst)
+    (encProd_mk (F.encDDHInput_leftPublic_polyTime hsfst)
+      (encProd_mk (F.encDDHInput_rightPublic_polyTime hsfst)
+        (encProd_mk (F.encDDHInput_candidateShared_polyTime hsfst) hc))))
   have hov0 : ComputableInPolyTime
       (fun x : Σ y : F.DDHInput, Ctx ⟨y.secParam, y.groupParameters⟩ =>
         encList (ctx.encOverride ⟨x.1.secParam, x.1.groupParameters⟩) [])
@@ -2126,9 +2084,8 @@ theorem computable_fsMkInputs :
         ctx.encInp x.param
           ((ctx.scheme x.param).fsMkInputs x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2))
       (encParamInput F _ (encDHInputsArgs F ctx.encFSCtx)) encBits := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (encDHInputsArgs F ctx.encFSCtx)) (encHandshakeParam F) := paramInput_param
-  have hv := paramInput_val (F := F) (encV := encDHInputsArgs F ctx.encFSCtx)
+  have hp := encParamInput_param_polyTime F _ (encDHInputsArgs F ctx.encFSCtx) .id'
+  have hv := encParamInput_val_polyTime F _ (encDHInputsArgs F ctx.encFSCtx) .id'
   have hX := encProd_fst hv
   have hY := encProd_fst (encProd_snd hv)
   have hZ := encProd_fst (encProd_snd (encProd_snd hv))
@@ -2136,7 +2093,7 @@ theorem computable_fsMkInputs :
   have hsI_sc := encProd_fst hc
   have hsR_sc := encProd_fst (encProd_snd hc)
   have hpsk := encProd_snd (encProd_snd hc)
-  have hd := param_desc.comp hp
+  have hd := encHandshakeParam_groupParameters_polyTime F hp
   have hsI := ctx.computable_schemeGenSmul hp hsI_sc
   have hsR := ctx.computable_schemeGenSmul hp hsR_sc
   have hes := PrimeOrderGroupFamily.computableInPolyTime_encodeEmbedding_smul hd hsR_sc hX
@@ -2153,9 +2110,8 @@ theorem isPPTOn_fsViewAdapter
     (hA : IsPPTOn (encParamInput F _ ctx.encFSView) encBool (fun x => A x.param x.val)) :
     IsPPTOn (encParamInput F _ (ctx.encStageView ctx.encFSCtx)) encBool
       (fun x => fsViewAdapter (A x.param) x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2) := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (ctx.encStageView ctx.encFSCtx)) (encHandshakeParam F) := paramInput_param
-  have hv := paramInput_val (F := F) (encV := ctx.encStageView ctx.encFSCtx)
+  have hp := encParamInput_param_polyTime F _ (ctx.encStageView ctx.encFSCtx) .id'
+  have hv := encParamInput_val_polyTime F _ (ctx.encStageView ctx.encFSCtx) .id'
   have hctx := encProd_fst hv
   have hout := encProd_snd hv
   have harg : ComputableInPolyTime
@@ -2168,7 +2124,7 @@ theorem isPPTOn_fsViewAdapter
         (⟨x.param, ⟨x.val.1.1, x.val.1.2.1, x.val.1.2.2, x.val.2.1, x.val.2.2.1, x.val.2.2.2⟩⟩ :
           ParamInput F _))
       (encParamInput F _ (ctx.encStageView ctx.encFSCtx)) (encParamInput F _ ctx.encFSView) :=
-    paramInput_mk hp
+    encParamInput_mk_polyTime F _ ctx.encFSView hp
       ((encProd_mk (encProd_fst hctx)
         (encProd_mk (encProd_fst (encProd_snd hctx))
           (encProd_mk (encProd_snd (encProd_snd hctx)) hout))).of_enc_eq fun _ => rfl)
@@ -2238,10 +2194,8 @@ theorem isPPTOn_pskViewAdapter
     (hA : IsPPTOn (encParamInput F _ ctx.encPSKView) encBool (fun x => A x.param x.val)) :
     IsPPTOn (encParamInput F _ (ctx.encStageView (encFourExp F))) encBool
       (fun x => pskViewAdapter (A x.param) x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2) := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (ctx.encStageView (encFourExp F))) (encHandshakeParam F) :=
-    paramInput_param
-  have hv := paramInput_val (F := F) (encV := ctx.encStageView (encFourExp F))
+  have hp := encParamInput_param_polyTime F _ (ctx.encStageView (encFourExp F)) .id'
+  have hv := encParamInput_val_polyTime F _ (ctx.encStageView (encFourExp F)) .id'
   have hctx := encProd_fst hv
   have hout := encProd_snd hv
   have harg : ComputableInPolyTime
@@ -2254,7 +2208,7 @@ theorem isPPTOn_pskViewAdapter
         (⟨x.param, ⟨x.val.1.1, x.val.1.2.1, x.val.1.2.2.1, x.val.1.2.2.2,
           x.val.2.1, x.val.2.2.1, x.val.2.2.2⟩⟩ : ParamInput F _))
       (encParamInput F _ (ctx.encStageView (encFourExp F))) (encParamInput F _ ctx.encPSKView) :=
-    paramInput_mk hp
+    encParamInput_mk_polyTime F _ ctx.encPSKView hp
       ((encProd_mk (encProd_fst hctx)
         (encProd_mk (encProd_fst (encProd_snd hctx))
           (encProd_mk (encProd_fst (encProd_snd (encProd_snd hctx)))
@@ -2320,15 +2274,18 @@ theorem isPPTOn_kciCtxSampler {St₁ : HandshakeParam F → Type}
         kciCtxSampler (F.familySampleExp x.param.secParam x.param.groupParameters)
           (phase1 x.param) x.val.1 x.val.2) := by
   simp only [kciCtxSampler, map_bind, map_pure]
-  refine IsPPTOn.dbind ((isPPTOn_paramSampleExp (F := F)).preprocess paramInput_param)
+  refine IsPPTOn.dbind
+    ((isPPTOn_paramSampleExp (F := F)).preprocess
+      (encParamInput_param_polyTime F _ (encGroupPair F) .id'))
     fun hf01 hsComp1 => ?_
-  refine IsPPTOn.dbind (ctx.hUnifPSK.preprocess ((paramInput_param (F := F)).comp hf01))
+  refine IsPPTOn.dbind
+    (ctx.hUnifPSK.preprocess (encParamInput_param_polyTime F _ (encGroupPair F) hf01))
     fun hf12 hpsk2 => ?_
   have hs0 := hf01.comp hf12
-  have hp2 := (paramInput_param (F := F)).comp hs0
-  have hxy2 := (paramInput_val (F := F) (encV := encGroupPair F)).comp hs0
+  have hp2 := encParamInput_param_polyTime F _ (encGroupPair F) hs0
+  have hxy2 := encParamInput_val_polyTime F _ (encGroupPair F) hs0
   have hsComp2 := hsComp1.comp hf12
-  have hp1Arg := paramInput_mk (encV := ctx.encKCIPhase1In) hp2
+  have hp1Arg := encParamInput_mk_polyTime F _ ctx.encKCIPhase1In hp2
     ((encProd_mk (encProd_fst hxy2)
       (encProd_mk (encProd_snd hxy2) (encProd_mk hsComp2 hpsk2))).of_enc_eq fun _ => rfl)
   refine IsPPTOn.dbind (hP1.preprocess hp1Arg) fun hsfst hres3 => ?_
@@ -2349,10 +2306,8 @@ private theorem computable_kciMkInputs {St₁ : HandshakeParam F → Type}
             (ctx.scheme x.param).initKCIMkInputs (St₁ := St₁ x.param)
               x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2))
       (encParamInput F _ (encDHInputsArgs F (ctx.encKCICtx encSt₁))) encBits := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (encDHInputsArgs F (ctx.encKCICtx encSt₁))) (encHandshakeParam F) :=
-    paramInput_param
-  have hv := paramInput_val (F := F) (encV := encDHInputsArgs F (ctx.encKCICtx encSt₁))
+  have hp := encParamInput_param_polyTime F _ (encDHInputsArgs F (ctx.encKCICtx encSt₁)) .id'
+  have hv := encParamInput_val_polyTime F _ (encDHInputsArgs F (ctx.encKCICtx encSt₁)) .id'
   have hX := encProd_fst hv
   have hY := encProd_fst (encProd_snd hv)
   have hZ := encProd_fst (encProd_snd (encProd_snd hv))
@@ -2360,7 +2315,7 @@ private theorem computable_kciMkInputs {St₁ : HandshakeParam F → Type}
   have hsComp_sc := encProd_fst hc
   have hpsk := encProd_fst (encProd_snd hc)
   have heA_sc := encProd_fst (encProd_snd (encProd_snd hc))
-  have hd := param_desc.comp hp
+  have hd := encHandshakeParam_groupParameters_polyTime F hp
   have hsComp := ctx.computable_schemeGenSmul hp hsComp_sc
   have heA := ctx.computable_schemeGenSmul hp heA_sc
   have hee := PrimeOrderGroupFamily.computableInPolyTime_encodeEmbedding_smul hd heA_sc hY
@@ -2415,12 +2370,10 @@ theorem isPPTOn_kciPhase2Adapter {St₁ : HandshakeParam F → Type}
       (fun x => phase2 x.param x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2)) :
     IsPPTOn (encParamInput F _ (ctx.encStageView (ctx.encKCICtx encSt₁))) encBool
       (fun x => kciPhase2Adapter (phase2 x.param) x.val.1 x.val.2.1 x.val.2.2.1 x.val.2.2.2) := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (ctx.encStageView (ctx.encKCICtx encSt₁))) (encHandshakeParam F) :=
-    paramInput_param
-  have hv := paramInput_val (F := F) (encV := ctx.encStageView (ctx.encKCICtx encSt₁))
+  have hp := encParamInput_param_polyTime F _ (ctx.encStageView (ctx.encKCICtx encSt₁)) .id'
+  have hv := encParamInput_val_polyTime F _ (ctx.encStageView (ctx.encKCICtx encSt₁)) .id'
   have hst₁ := encProd_snd (encProd_snd (encProd_snd (encProd_fst hv)))
-  exact hP2.preprocess (paramInput_mk hp (encProd_mk hst₁ (encProd_snd hv)))
+  exact hP2.preprocess (encParamInput_mk_polyTime F _ _ hp (encProd_mk hst₁ (encProd_snd hv)))
 
 private theorem computable_ikPreESState (isPSK : Bool) :
     ComputableInPolyTime
@@ -2428,9 +2381,8 @@ private theorem computable_ikPreESState (isPSK : Bool) :
           F.Carrier param.groupParameters × F.Carrier param.groupParameters) =>
         ctx.mapSym x.param ((ctx.scheme x.param).ikPreESState isPSK x.val.1 x.val.2))
       (encParamInput F _ (encGroupPair F)) encSymW := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (encGroupPair F)) (encHandshakeParam F) := paramInput_param
-  have hv := paramInput_val (F := F) (encV := encGroupPair F)
+  have hp := encParamInput_param_polyTime F _ (encGroupPair F) .id'
+  have hv := encParamInput_val_polyTime F _ (encGroupPair F) .id'
   have hck0 := ctx.hInitCK.comp hp
   have hh1 := ctx.computable_mixHashG hp (ctx.hInitHash.comp hp) (encProd_fst hv)
   have hh2 := ctx.computable_mixHashG hp hh1 (encProd_snd hv)
@@ -2469,16 +2421,19 @@ theorem isPPT_ikInitStaticToDDH {St : HandshakeParam F → Type}
     (ctx.scheme ⟨x.secParam, x.groupParameters⟩).ikInitStaticToDDH isPSK
       (A ⟨x.secParam, x.groupParameters⟩) b x.leftPublic x.rightPublic x.candidateShared
   unfold ikInitStaticToDDH
-  have hp := ddhInput_param F
-  have hX := ddhInput_left F
-  have hY := ddhInput_right F
-  have hZ := ddhInput_cand F
-  refine IsPPTOn.dbind (hChoose.preprocess (paramInput_mk hp hY)) fun hsfst hch => ?_
+  have hp := encHandshakeParam_mk_polyTime F (F.encDDHInput_secParam_polyTime .id')
+    (F.encDDHInput_groupParameters_polyTime .id')
+  refine IsPPTOn.dbind
+    (hChoose.preprocess (encParamInput_mk_polyTime F _ _ hp
+      (F.encDDHInput_rightPublic_polyTime .id')))
+    fun hsfst hch => ?_
   have hp1 := hp.comp hsfst
-  have hX1 := hX.comp hsfst
+  have hX1 := F.encDDHInput_leftPublic_polyTime hsfst
   have hpre := (ctx.computable_ikPreESState isPSK).comp
-    (paramInput_mk hp1 (encProd_mk (hY.comp hsfst) hX1))
-  have hkES := encProd_snd (ctx.computable_hkdf2 hp1 (ctx.sym_ck hpre) (hZ.comp hsfst))
+    (encParamInput_mk_polyTime F _ (encGroupPair F) hp1
+      (encProd_mk (F.encDDHInput_rightPublic_polyTime hsfst) hX1))
+  have hkES := encProd_snd (ctx.computable_hkdf2 hp1 (ctx.sym_ck hpre)
+    (F.encDDHInput_candidateShared_polyTime hsfst))
   have hpt : ComputableInPolyTime
       (fun x : Σ y : F.DDHInput, F.Carrier y.groupParameters × F.Carrier y.groupParameters ×
           St ⟨y.secParam, y.groupParameters⟩ =>
@@ -2489,7 +2444,7 @@ theorem isPPT_ikInitStaticToDDH {St : HandshakeParam F → Type}
     | false => exact encProd_fst hch
     | true => exact encProd_fst (encProd_snd hch)
   have hct := ctx.computable_encStatic hp1 hkES hpt (ctx.sym_hh hpre) (.const 0)
-  exact hGuess.preprocess (paramInput_mk hp1
+  exact hGuess.preprocess (encParamInput_mk_polyTime F _ (ctx.encIKGuessIn encSt) hp1
     (encProd_mk (encProd_snd (encProd_snd hch)) (encProd_mk hX1 hct)))
 
 private theorem computable_ikTwoExpPreESState {St : HandshakeParam F → Type}
@@ -2506,7 +2461,8 @@ private theorem computable_ikTwoExpPreESState {St : HandshakeParam F → Type}
   have hp := (twoExpState_param (F := F)).comp hsfst
   have hEI := ctx.computable_schemeGenSmul hp ((twoExpState_fst (F := F)).comp hsfst)
   have hSR := ctx.computable_schemeGenSmul hp ((twoExpState_snd (F := F)).comp hsfst)
-  exact (ctx.computable_ikPreESState isPSK).comp (paramInput_mk hp (encProd_mk hSR hEI))
+  exact (ctx.computable_ikPreESState isPSK).comp
+    (encParamInput_mk_polyTime F _ (encGroupPair F) hp (encProd_mk hSR hEI))
 
 /-- **Classical uniform strict oracle-PPT certificate for `ikInitStaticToDualPRF`** via
 `Cslib.OracleCodec.toWord`, parameterized uniformly over `(1^n, d)` with a unary-polynomial reply
@@ -2541,7 +2497,8 @@ theorem isOraclePPTOn_ikInitStaticToDualPRF {St : HandshakeParam F → Type}
   refine isOraclePPTOn_bind2Exp ?_
   have hp2 := twoExpState_param (F := F)
   have hSR2 := ctx.computable_schemeGenSmul hp2 (twoExpState_snd (F := F))
-  refine IsOraclePPTOn.dsample (hChoose.preprocess (paramInput_mk hp2 hSR2)) fun hsfst3 hch3 => ?_
+  refine IsOraclePPTOn.dsample (hChoose.preprocess (encParamInput_mk_polyTime F _ _ hp2 hSR2))
+    fun hsfst3 hch3 => ?_
   have hp3 := hp2.comp hsfst3
   have hpre3 := ctx.computable_ikTwoExpPreESState encSt isPSK
   refine isOraclePPTOn_bindQueryWord opEncoding c hp3 (ctx.sym_ck hpre3) hEncQ hReplyCap hDecKK
@@ -2554,12 +2511,12 @@ theorem isOraclePPTOn_ikInitStaticToDualPRF {St : HandshakeParam F → Type}
   | false =>
     have hct := ctx.computable_encStatic hp4 (encProd_snd hk4) (encProd_fst hch4)
       ((ctx.sym_hh hpre3).comp hsfst4) (.const 0)
-    exact (hGuess.preprocess (paramInput_mk hp4
+    exact (hGuess.preprocess (encParamInput_mk_polyTime F _ (ctx.encIKGuessIn encSt) hp4
       (encProd_mk (encProd_snd (encProd_snd hch4)) (encProd_mk hEI4 hct)))).isOraclePPTOn
   | true =>
     have hct := ctx.computable_encStatic hp4 (encProd_snd hk4) (encProd_fst (encProd_snd hch4))
       ((ctx.sym_hh hpre3).comp hsfst4) (.const 0)
-    exact (hGuess.preprocess (paramInput_mk hp4
+    exact (hGuess.preprocess (encParamInput_mk_polyTime F _ (ctx.encIKGuessIn encSt) hp4
       (encProd_mk (encProd_snd (encProd_snd hch4)) (encProd_mk hEI4 hct)))).isOraclePPTOn
 
 /-- **Uniform strict-PPT certificate for `ikInitStaticToAEADChoose`** over `(1^n, d)`. -/
@@ -2577,7 +2534,8 @@ theorem isPPTOn_ikInitStaticToAEADChoose {St : HandshakeParam F → Type}
   refine isPPTOn_bind2Exp ?_
   have hp2 := twoExpState_param (F := F)
   have hSR2 := ctx.computable_schemeGenSmul hp2 (twoExpState_snd (F := F))
-  refine IsPPTOn.dbind (hChoose.preprocess (paramInput_mk hp2 hSR2)) fun hsfst hch3 => ?_
+  refine IsPPTOn.dbind (hChoose.preprocess (encParamInput_mk_polyTime F _ _ hp2 hSR2))
+    fun hsfst hch3 => ?_
   have hEI3 := ctx.computable_schemeGenSmul (hp2.comp hsfst) ((twoExpState_fst (F := F)).comp hsfst)
   have hhh3 := ctx.sym_hh (ctx.computable_ikTwoExpPreESState encSt isPSK)
   exact (encProd_mk (encProd_fst hch3) (encProd_mk (encProd_fst (encProd_snd hch3))
@@ -2592,10 +2550,9 @@ theorem isPPTOn_ikInitStaticToAEADGuess {St : HandshakeParam F → Type}
       (fun x => (A x.param).guess x.val.1 x.val.2.1 x.val.2.2)) :
     IsPPTOn (encParamInput F _ (ctx.encIKAEADGuessIn encSt)) encBool
       (fun x => ikInitStaticToAEADGuess (A x.param) x.val.1 x.val.2) := by
-  have hp : ComputableInPolyTime ParamInput.param
-      (encParamInput F _ (ctx.encIKAEADGuessIn encSt)) (encHandshakeParam F) := paramInput_param
-  have hv := paramInput_val (F := F) (encV := ctx.encIKAEADGuessIn encSt)
-  exact hGuess.preprocess (paramInput_mk hp
+  have hp := encParamInput_param_polyTime F _ (ctx.encIKAEADGuessIn encSt) .id'
+  have hv := encParamInput_val_polyTime F _ (ctx.encIKAEADGuessIn encSt) .id'
+  exact hGuess.preprocess (encParamInput_mk_polyTime F _ (ctx.encIKGuessIn encSt) hp
     (encProd_mk (encProd_fst (encProd_fst hv))
       (encProd_mk (encProd_snd (encProd_fst hv)) (encProd_snd hv))))
 
@@ -2618,98 +2575,32 @@ private theorem parseIKTwoMsgEphem?_mapMsg (p : HandshakeParam F)
     parseIKTwoMsgEphem? (tr.map (ctx.mapMsg p)) =
       (parseIKTwoMsgEphem? tr).map
         (Prod.map (F.encode p.groupParameters) (F.encode p.groupParameters)) := by
-  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩
-  · rfl
-  · rfl
-  · rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
-      (try cases w1) <;> (try cases u1) <;> rfl
-  · rfl
+  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩ <;> try rfl
+  rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
+    (try cases w1) <;> (try cases u1) <;> rfl
 
 private theorem computable_parseIKTwoMsgEphem? :
     ComputableInPolyTime
       (parseIKTwoMsgEphem? (G := List Bool) (CTStatic := List Bool) (CTEmpty := List Bool))
       encTrW (encOption (encProd encBits encBits)) := by
-  have hExt : ComputableInPolyTime
-      (extractEphemeral? (G := List Bool) (CTStatic := List Bool)) encWTW (encOption encBits) := by
+  have hfn : ComputableInPolyTime
+      (fun tr : List (CompiledMessage (List Bool) (List Bool) (List Bool)) =>
+        let m1 := tr.headD ⟨[], none⟩
+        let m2 := tr.tail.headD ⟨[], none⟩
+        if decide (tr.length = 2) && decide (m1.wireTokens.length = 2) &&
+            decide (m2.wireTokens.length = 1) then
+          match extractEphemeral? (m1.wireTokens.headD (.ephemeral [])),
+                extractEphemeral? (m2.wireTokens.headD (.ephemeral [])) with
+          | some e1, some e2 => some (e1, e2)
+          | _, _ => none
+        else none) encTrW (encOption (encProd encBits encBits)) := by
     have := computable_wireTokenToSum encBits encBits
     unfold extractEphemeral?
     realize_ppt
-  have hm1 := ComputableInPolyTime.listHeadDWithInput (encIn := encTrW) (encA := encMsgW)
-    ComputableInPolyTime.id' (ComputableInPolyTime.const ⟨[], none⟩)
-  have hm2 := ComputableInPolyTime.listHeadDWithInput (encIn := encTrW) (encA := encMsgW)
-    (ComputableInPolyTime.listTail encMsgW) (ComputableInPolyTime.const ⟨[], none⟩)
-  have hwt1 := encCompiledMessage_wireTokens_polyTime encBits encBits encBits hm1
-  have hwt2 := encCompiledMessage_wireTokens_polyTime encBits encBits encBits hm2
-  have he1 := hExt.comp (ComputableInPolyTime.listHeadDWithInput hwt1
-    (ComputableInPolyTime.const (.ephemeral [])))
-  have he2 := hExt.comp (ComputableInPolyTime.listHeadDWithInput hwt2
-    (ComputableInPolyTime.const (.ephemeral [])))
-  have hlen := ComputableInPolyTime.decide_eq'
-    (ComputableInPolyTime.length_list encMsgW) (ComputableInPolyTime.const 2)
-  have hl1 := ComputableInPolyTime.decide_eq'
-    ((ComputableInPolyTime.length_list encWTW).comp hwt1) (ComputableInPolyTime.const 2)
-  have hl2 := ComputableInPolyTime.decide_eq'
-    ((ComputableInPolyTime.length_list encWTW).comp hwt2) (ComputableInPolyTime.const 1)
-  have hcond := ComputableInPolyTime.bool_and' hlen
-    (ComputableInPolyTime.bool_and' (ComputableInPolyTime.bool_and' hl1 hl2)
-      (ComputableInPolyTime.bool_and' (ComputableInPolyTime.optionIsSome he1)
-        (ComputableInPolyTime.optionIsSome he2)))
-  have hval := (ComputableInPolyTime.optionSome (encProd encBits encBits)).comp
-    ((ComputableInPolyTime.optionGetDWithInput he1 (ComputableInPolyTime.const [])).prod
-      (ComputableInPolyTime.optionGetDWithInput he2 (ComputableInPolyTime.const [])))
-  refine (ComputableInPolyTime.ite' hcond hval (ComputableInPolyTime.const none)).of_enc_eq
-    fun tr => ?_
-  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩
-  · rfl
-  · rfl
-  · rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
-      (try cases w1) <;> (try cases u1) <;> rfl
-  · rfl
-
-private def ikNoEEInputs (p : HandshakeParam F)
-    (v : NoiseFSView (F.Carrier p.groupParameters) (F.order p.groupParameters) (ctx.K p) (ctx.D p)
-      (ctx.PSK p) (ctx.CTStatic p) (ctx.CTEmpty p))
-    (pr : F.Carrier p.groupParameters × F.Carrier p.groupParameters) :
-    HandshakeDHInputs (F.Carrier p.groupParameters) (ctx.PSK p) :=
-  ⟨v.initStaticPriv • (ctx.scheme p).g, v.respStaticPriv • (ctx.scheme p).g, pr.1, pr.2, 0,
-   v.respStaticPriv • pr.1, v.initStaticPriv • pr.2,
-   (v.initStaticPriv * v.respStaticPriv) • (ctx.scheme p).g, v.psk⟩
-
-private def ikNoEEBit (p : HandshakeParam F)
-    (v : NoiseFSView (F.Carrier p.groupParameters) (F.order p.groupParameters) (ctx.K p) (ctx.D p)
-      (ctx.PSK p) (ctx.CTStatic p) (ctx.CTEmpty p)) : Bool :=
-  match parseIKTwoMsgEphem? v.transcript with
-  | none => false
-  | some pr => decide (v.challengeKeys = (ctx.scheme p).split
-      ((ctx.scheme p).evalPattern noisePatternIKNoEE (ctx.ikNoEEInputs p v pr)).2)
-
-private theorem computable_ikNoEEInputs {α : Type} {enc : α ↪ List Bool}
-    {p : α → HandshakeParam F}
-    {v : ∀ a, NoiseFSView (F.Carrier (p a).groupParameters) (F.order (p a).groupParameters)
-      (ctx.K (p a)) (ctx.D (p a)) (ctx.PSK (p a)) (ctx.CTStatic (p a)) (ctx.CTEmpty (p a))}
-    {pr : ∀ a, F.Carrier (p a).groupParameters × F.Carrier (p a).groupParameters}
-    (hp : ComputableInPolyTime p enc (encHandshakeParam F))
-    (hsI : ComputableInPolyTime (fun a => F.encScalar (p a).groupParameters (v a).initStaticPriv)
-      enc encBits)
-    (hsR : ComputableInPolyTime (fun a => F.encScalar (p a).groupParameters (v a).respStaticPriv)
-      enc encBits)
-    (hpsk : ComputableInPolyTime (fun a => ctx.encPSK (p a) (v a).psk) enc encBits)
-    (he1 : ComputableInPolyTime (fun a => F.encodeEmbedding (p a).groupParameters (pr a).1)
-      enc encBits)
-    (he2 : ComputableInPolyTime (fun a => F.encodeEmbedding (p a).groupParameters (pr a).2)
-      enc encBits) :
-    ComputableInPolyTime (fun a => ctx.encInp (p a) (ctx.ikNoEEInputs (p a) (v a) (pr a)))
-      enc encBits := by
-  have hd := param_desc.comp hp
-  have h0 : ComputableInPolyTime (fun a => F.encodeEmbedding (p a).groupParameters 0) enc encBits :=
-    PrimeOrderGroupFamily.computableInPolyTime_encode_zero hd
-  have hss := ctx.computable_schemeGenSmul hp (computable_familyMulExp hp hsI hsR)
-  exact (encProd_mk (ctx.computable_schemeGenSmul hp hsI)
-    (encProd_mk (ctx.computable_schemeGenSmul hp hsR)
-      (encProd_mk he1 (encProd_mk he2 (encProd_mk h0
-        (encProd_mk (PrimeOrderGroupFamily.computableInPolyTime_encodeEmbedding_smul hd hsR he1)
-          (encProd_mk (PrimeOrderGroupFamily.computableInPolyTime_encodeEmbedding_smul hd hsI he2)
-            (encProd_mk hss hpsk)))))))).of_enc_eq fun _ => rfl
+  refine hfn.of_enc_eq fun tr => ?_
+  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩ <;> try rfl
+  rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
+    (try cases w1) <;> (try cases u1) <;> rfl
 
 /-- **Uniform strict-PPT certificate for the defensive counterexample attacker `ikNoEEFSAttack`**:
 proves the passive Forward-Secrecy attack against `noisePatternIKNoEE` runs in uniform strict-PPT
@@ -2717,54 +2608,43 @@ over `(1^n, d)` and the encoded `NoiseFSView` across the entire `PrimeOrderGroup
 theorem isPPTOn_ikNoEEFSAttack :
     IsPPTOn (encParamInput F _ ctx.encFSView) encBool
       (fun x => (ctx.scheme x.param).ikNoEEFSAttack x.val) := by
-  let encIn := encParamInput F _ ctx.encFSView
-  have hp : ComputableInPolyTime ParamInput.param encIn (encHandshakeParam F) := paramInput_param
-  have hv := (paramInput_val (F := F) (encV := ctx.encFSView)).of_enc_eq
+  have hp := encParamInput_param_polyTime F _ ctx.encFSView .id'
+  have hv := (encParamInput_val_polyTime F _ ctx.encFSView .id').of_enc_eq
     (g := fun x => encProd (F.encScalar x.param.groupParameters)
       (encProd (F.encScalar x.param.groupParameters) (encProd (ctx.encPSK x.param)
-        (encProd (ctx.encTranscript x.param) (encProd (ctx.encD x.param)
-          (ctx.encKeyPair x.param)))))
-      (x.val.initStaticPriv, x.val.respStaticPriv, x.val.psk, x.val.transcript,
-        x.val.handshakeHash, x.val.challengeKeys)) fun _ => rfl
-  have htr : ComputableInPolyTime
-      (fun x => x.val.transcript.map (ctx.mapMsg x.param)) encIn encTrW :=
-    (encProd_fst (encProd_snd (encProd_snd (encProd_snd hv)))).of_enc_eq fun x => by
-      simp only [encBits_apply, ctx.encTranscript_eq_mapMsg]
-  have hck := encProd_snd (encProd_snd (encProd_snd (encProd_snd (encProd_snd hv))))
+        (ctx.encTranscriptOut x.param))) (x.val.initStaticPriv, x.val.respStaticPriv,
+      x.val.psk, x.val.transcript, x.val.handshakeHash, x.val.challengeKeys)) fun _ => rfl
+  have hout := encProd_snd (encProd_snd (encProd_snd hv))
+  have htr := (encProd_fst hout).of_enc_eq (encD := encTrW)
+    (g := fun x => x.val.transcript.map (ctx.mapMsg x.param))
+    fun x => (ctx.encTranscript_eq_mapMsg x.param x.val.transcript).symm
   have hparse := (computable_parseIKTwoMsgEphem?.comp htr).of_enc_eq
     (encD := encOption (encProd encBits encBits))
     (g := fun x => (parseIKTwoMsgEphem? x.val.transcript).map
-      (Prod.map (F.encode x.param.groupParameters) (F.encode x.param.groupParameters))) fun x => by
-        simp only [Function.comp_apply, ctx.parseIKTwoMsgEphem?_mapMsg]
-  have hisSome : ComputableInPolyTime (fun x => (parseIKTwoMsgEphem? x.val.transcript).isSome)
-      encIn encBool := by
-    simpa only [Option.isSome_map] using ComputableInPolyTime.optionIsSome hparse
-  have h0 : ComputableInPolyTime
-      (fun x : ParamInput F _ => F.encodeEmbedding x.param.groupParameters 0) encIn encBits :=
-    PrimeOrderGroupFamily.computableInPolyTime_encode_zero (param_desc.comp hp)
+      (Prod.map (F.encode x.param.groupParameters) (F.encode x.param.groupParameters)))
+    fun x => congrArg _ (ctx.parseIKTwoMsgEphem?_mapMsg x.param x.val.transcript).symm
+  have h0 := PrimeOrderGroupFamily.computableInPolyTime_encode_zero
+    (encHandshakeParam_groupParameters_polyTime F hp)
   have hpairG := (ComputableInPolyTime.optionGetDWithInput hparse (h0.prod h0)).of_enc_eq
     (encD := encBits) (g := fun x =>
-      encGroupPair F x.param ((parseIKTwoMsgEphem? x.val.transcript).getD (0, 0))) fun x => by
-        cases parseIKTwoMsgEphem? x.val.transcript <;> rfl
-  have hinp := ctx.computable_ikNoEEInputs hp (encProd_fst hv) (encProd_fst (encProd_snd hv))
-    (encProd_fst (encProd_snd (encProd_snd hv))) (encProd_fst hpairG) (encProd_snd hpairG)
-  have hsym : ComputableInPolyTime (fun x => ctx.mapSym x.param
-      ((ctx.scheme x.param).evalPattern noisePatternIKNoEE
-        (ctx.ikNoEEInputs x.param x.val ((parseIKTwoMsgEphem? x.val.transcript).getD (0, 0)))).2)
-      encIn encSymW :=
-    (encProd_snd ((ctx.computable_evalPattern noisePatternIKNoEE).comp (paramInput_mk hp hinp)))
-      |>.of_enc_eq fun x => by simp only [encBits_apply, ctx.encSym_eq_mapSym]
-  have hbit := (ComputableInPolyTime.ite' hisSome
-    (ComputableInPolyTime.decide_eq_of_enc hck (ctx.computable_splitOp hp (ctx.sym_ck hsym)))
-    (.const false)).of_enc_eq
-    (encD := encBool) (g := fun x => ctx.ikNoEEBit x.param x.val) fun x => by
-      cases h : parseIKTwoMsgEphem? x.val.transcript with
-      | none => simp [ikNoEEBit, h]
-      | some pr =>
-        simp only [ikNoEEBit, h, Option.isSome_some, Option.getD_some, ↓reduceIte]
-        rfl
-  refine hbit.isPPTOn.congr fun x => ?_
-  unfold ikNoEEFSAttack ikNoEEBit parseIKTwoMsgEphem? ikNoEEInputs
+      encGroupPair F x.param ((parseIKTwoMsgEphem? x.val.transcript).getD (0, 0)))
+    fun x => by cases parseIKTwoMsgEphem? x.val.transcript <;> rfl
+  have hinp := ctx.computable_fsMkInputs.comp
+    (encParamInput_mk_polyTime F _ (encDHInputsArgs F ctx.encFSCtx) hp
+      (encProd_mk (encProd_fst hpairG) (encProd_mk (encProd_snd hpairG) (encProd_mk h0
+        (encProd_mk (encProd_fst hv) (encProd_mk (encProd_fst (encProd_snd hv))
+          (encProd_fst (encProd_snd (encProd_snd hv)))))))))
+  have hsym := (encProd_snd ((ctx.computable_evalPattern noisePatternIKNoEE).comp
+    (encParamInput_mk_polyTime F _ ctx.encInp hp hinp))).of_enc_eq (encD := encSymW)
+    (g := fun x => let pr := (parseIKTwoMsgEphem? x.val.transcript).getD (0, 0)
+      ctx.mapSym x.param ((ctx.scheme x.param).evalPattern noisePatternIKNoEE
+        ((ctx.scheme x.param).fsMkInputs pr.1 pr.2 0
+          (x.val.initStaticPriv, x.val.respStaticPriv, x.val.psk))).2)
+    fun x => by simp only [encBits_apply, ctx.encSym_eq_mapSym]
+  refine (ComputableInPolyTime.ite' (ComputableInPolyTime.optionIsSome hparse)
+    (ComputableInPolyTime.decide_eq_of_enc (encProd_snd (encProd_snd hout))
+      (ctx.computable_splitOp hp (ctx.sym_ck hsym))) (.const false)).isPPTOn.congr fun x => ?_
+  unfold ikNoEEFSAttack parseIKTwoMsgEphem? fsMkInputs
   rcases x.val.transcript with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩ <;> try rfl
   rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
     (try cases w1) <;> (try cases u1) <;> rfl

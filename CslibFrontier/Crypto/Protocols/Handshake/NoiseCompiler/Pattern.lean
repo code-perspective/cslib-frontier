@@ -81,7 +81,8 @@ inductive NoiseToken where
 
 /-- Token appearing in a Noise pre-message pattern (Noise Rev 34 §7.1: `e` or `s` only). -/
 inductive PreMessageToken where
-  /-- Pre-shared ephemeral public key mixed into the initial handshake hash. -/
+  /-- Pre-shared ephemeral public key mixed into the initial handshake hash (and into the
+  chaining key via `MixKey(e)` in PSK mode per Noise Rev 34 §9.2). -/
   | e
   /-- Pre-known static public key mixed into the initial handshake hash. -/
   | s
@@ -204,7 +205,7 @@ structure KeyAvailability where
   deriving DecidableEq, Repr
 
 /-- Coarse post-handshake / transport-key structural security summary of a valid
-`HandshakePattern` (inspired by Noise Rev 34 §§7.6-7.7; these flat booleans summarize
+`HandshakePattern` (inspired by Noise Rev 34 §§7.7-7.8; these flat booleans summarize
 post-handshake transport-key properties and secret-keyed static-key hiding rather than full
 Noise Rev 34 §7.7 per-message payload authentication 0-2 and confidentiality 0-5 grades). -/
 structure NoiseSecurityProfile where

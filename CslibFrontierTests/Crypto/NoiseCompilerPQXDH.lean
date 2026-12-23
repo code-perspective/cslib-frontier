@@ -318,7 +318,7 @@ theorem pqxdh_deriveSK_tamper_sensitivity :
 section SchnorrNoiseWitness
 
 open Cslib.Probability Turing.MultiTapeTM
-open ComputableInPolyTime (encProd_mk encProd_fst encProd_snd)
+open ComputableInPolyTime (encProd_snd)
 open scoped NNReal ENNReal
 
 private abbrev SchnorrParam := HandshakeParam schnorrGroups
@@ -688,11 +688,12 @@ private theorem isPPTOn_schnorrPSKAdv :
 
 /-- Growing-parameter positive witness over `schnorrGroups` (zero `ComputableInPolyTime.of_finite`):
 unconditionally certifies uniform `evalPattern`, unary-count `sampleOverrides`,
-`DDHDistinguisher.IsPPT` for `dhAnchorToDDHFamily`, classical `IsOraclePPTOn` for
-`dhAnchorToDualPRF` and `pskToDualPRF` with unary-polynomial reply caps, uniform `ikNoEEFSAttack`,
-and concrete `IKpsk2` FS and PSK bounds with explicit `δ = 1 / 2 ^ p.secParam` using input-reading
-PPT adversaries (`schnorrFSAdv` and `schnorrPSKAdv`), scoping `schnorrGroups.DDH` strictly to the
-asymptotic `Negligible` consequence. -/
+`DDHDistinguisher.IsPPT` for `dhAnchorToDDHFamily`, classical `IsOraclePPTOn` and exact
+`run_functionOracle_toWord` round-trips for `dhAnchorToDualPRF` and `pskToDualPRF` with
+unary-polynomial reply caps, uniform `ikNoEEFSAttack`, and concrete `IKpsk2` FS and PSK bounds
+with explicit `δ = 1 / 2 ^ p.secParam` using input-reading PPT adversaries (`schnorrFSAdv` and
+`schnorrPSKAdv`), scoping `schnorrGroups.DDH` strictly to the asymptotic `Negligible`
+consequence. -/
 theorem schnorrGroups_noiseCompiler_nonvacuity :
     (∀ p : SchnorrParam,
       let _ : Fintype (schnorrGroups.Carrier p.groupParameters) :=
@@ -766,11 +767,19 @@ theorem schnorrGroups_noiseCompiler_nonvacuity :
           noisePatternIKpsk2 4
           (fsCtxSampler (schnorrGroups.familySampleExp p.secParam p.groupParameters))
           (schnorrNoiseScheme p).fsMkInputs (fsViewAdapter (schnorrFSAdv p)) false)) ∧
+    (∀ (p : SchnorrParam) (oracle : Bool → ProbComp (Bool × Bool))
+        (prog : ProbOracleComp (fun _ : Bool => Bool × Bool) Bool),
+      ProbComp.eval ((boolPairCodec.toWord (fun _ => p.secParam + 2) (fun _ => decBoolPairNC)
+        prog).run (boolPairCodec.functionOracle oracle)) = ProbComp.eval (prog.run oracle)) ∧
     IsOraclePPTOn (encHandshakeParam schnorrGroups) encBool (fun p =>
       boolTripleCodec.toWord (fun _ => p.secParam + 3) (fun _ => decBoolTripleNC)
         ((schnorrNoiseScheme p).pskToDualPRF
           (schnorrGroups.familySampleExp p.secParam p.groupParameters) false
           noisePatternIKpsk2 6 (schnorrPSKAdv p) false)) ∧
+    (∀ (p : SchnorrParam) (oracle : Bool → ProbComp (Bool × Bool × Bool))
+        (prog : ProbOracleComp (fun _ : Bool => Bool × Bool × Bool) Bool),
+      ProbComp.eval ((boolTripleCodec.toWord (fun _ => p.secParam + 3) (fun _ => decBoolTripleNC)
+        prog).run (boolTripleCodec.functionOracle oracle)) = ProbComp.eval (prog.run oracle)) ∧
     IsPPTOn (encParamInput schnorrGroups _ schnorrNoiseCtx.encFSView) encBool
       (fun x => (schnorrNoiseScheme x.param).ikNoEEFSAttack x.val) := by
   have hEncQPair : ComputableInPolyTime
@@ -818,10 +827,14 @@ theorem schnorrGroups_noiseCompiler_nonvacuity :
       schnorrNoiseCtx.computable_fsMkInputs (fun p => fsViewAdapter (schnorrFSAdv p)) hAdapt false
       encUnit (fun _ => boolPairCodec) hEncQPair (fun _ => decBoolPairNC) hDecPair
       (fun p => p.secParam + 2) hCap2,
+    fun _ oracle prog => boolPairCodec.run_functionOracle_toWord oracle
+      (fun _ _ _ => Nat.le_add_left 2 _) (fun _ ⟨_, _⟩ => rfl) prog,
     schnorrNoiseCtx.isOraclePPTOn_pskToDualPRF (fun _ => false) (.const (encBool false))
       noisePatternIKpsk2 6 schnorrPSKAdv isPPTOn_schnorrPSKAdv false
       encUnit (fun _ => boolTripleCodec) hEncQTriple (fun _ => decBoolTripleNC) hDecTriple
       (fun p => p.secParam + 3) hCap3,
+    fun _ oracle prog => boolTripleCodec.run_functionOracle_toWord oracle
+      (fun _ _ _ => Nat.le_add_left 3 _) (fun _ ⟨_, _, _⟩ => rfl) prog,
     schnorrNoiseCtx.isPPTOn_ikNoEEFSAttack⟩
   · let _ : Fintype (schnorrGroups.Carrier p.groupParameters) :=
       Fintype.ofEquiv _
@@ -877,37 +890,25 @@ private theorem computable_parseIKEphem? (p : SchnorrParam) :
       encWT (encOption encG) := by
     have := computable_wireTokenToSum encG encS
     unfold extractEphem?; realize_ppt
-  have hm1 := ComputableInPolyTime.listHeadDWithInput (encIn := encTr) (encA := encMsg)
-    ComputableInPolyTime.id' (ComputableInPolyTime.const ⟨[], none⟩)
-  have hm2 := ComputableInPolyTime.listHeadDWithInput (encIn := encTr) (encA := encMsg)
-    (ComputableInPolyTime.listTail encMsg) (ComputableInPolyTime.const ⟨[], none⟩)
-  have hwt1 := encCompiledMessage_wireTokens_polyTime encG encS encBool hm1
-  have hwt2 := encCompiledMessage_wireTokens_polyTime encG encS encBool hm2
-  have he1 := hExt.comp (ComputableInPolyTime.listHeadDWithInput hwt1
-    (ComputableInPolyTime.const (.ephemeral 0)))
-  have he2 := hExt.comp (ComputableInPolyTime.listHeadDWithInput hwt2
-    (ComputableInPolyTime.const (.ephemeral 0)))
-  have hlen := ComputableInPolyTime.decide_eq'
-    (ComputableInPolyTime.length_list encMsg) (ComputableInPolyTime.const 2)
-  have hl1 := ComputableInPolyTime.decide_eq'
-    ((ComputableInPolyTime.length_list encWT).comp hwt1) (ComputableInPolyTime.const 2)
-  have hl2 := ComputableInPolyTime.decide_eq'
-    ((ComputableInPolyTime.length_list encWT).comp hwt2) (ComputableInPolyTime.const 1)
-  have hcond := ComputableInPolyTime.bool_and' hlen
-    (ComputableInPolyTime.bool_and' (ComputableInPolyTime.bool_and' hl1 hl2)
-      (ComputableInPolyTime.bool_and' (ComputableInPolyTime.optionIsSome he1)
-        (ComputableInPolyTime.optionIsSome he2)))
-  have hval := (ComputableInPolyTime.optionSome (encProd encG encG)).comp
-    ((ComputableInPolyTime.optionGetDWithInput he1 (ComputableInPolyTime.const 0)).prod
-      (ComputableInPolyTime.optionGetDWithInput he2 (ComputableInPolyTime.const 0)))
-  refine (ComputableInPolyTime.ite' hcond hval (ComputableInPolyTime.const none)).of_enc_eq
-    fun tr => ?_
-  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩
-  · rfl
-  · rfl
-  · rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
-      (try cases w1) <;> (try cases u1) <;> rfl
-  · rfl
+  have hfn : ComputableInPolyTime
+      (fun tr : List (CompiledMessage (schnorrGroups.Carrier p.groupParameters)
+          (schnorrGroups.Carrier p.groupParameters × Bool) Bool) =>
+        if decide (tr.length = 2) then
+          let m1 := tr.headD ⟨[], none⟩
+          let m2 := tr.tail.headD ⟨[], none⟩
+          if decide (m1.wireTokens.length = 2) && decide (m2.wireTokens.length = 1) then
+            match extractEphem? (m1.wireTokens.headD (.ephemeral 0)),
+                  extractEphem? (m2.wireTokens.headD (.ephemeral 0)) with
+            | some e1, some e2 => some (e1, e2)
+            | _, _ => none
+          else none
+        else none)
+      encTr (encOption (encProd encG encG)) := by
+    realize_ppt
+  refine hfn.of_enc_eq fun tr => ?_
+  rcases tr with _ | ⟨⟨wt1, _⟩, _ | ⟨⟨wt2, _⟩, _ | _⟩⟩ <;> try rfl
+  rcases wt1 with _ | ⟨w1, _ | ⟨_, _ | _⟩⟩ <;> rcases wt2 with _ | ⟨u1, _ | _⟩ <;>
+    (try cases w1) <;> (try cases u1) <;> rfl
 
 private noncomputable def fixedGroupIKBruteForceCore (p : SchnorrParam)
     (x : ZMod (schnorrGroups.order p.groupParameters) ×
@@ -919,9 +920,7 @@ private noncomputable def fixedGroupIKBruteForceCore (p : SchnorrParam)
   | some (e1, e2) =>
     let eI := ((schnorrGroups.smul_generator_bijective p.groupParameters).surjective e1).choose
     let S := schnorrNoiseScheme p
-    let inp : HandshakeDHInputs (schnorrGroups.Carrier p.groupParameters) Bool :=
-      ⟨x.1 • S.g, x.2.1 • S.g, e1, e2, eI • e2, x.2.1 • e1, x.1 • e2,
-       (x.1 * x.2.1) • S.g, x.2.2.2.1⟩
+    let inp := S.fsMkInputs e1 e2 (eI • e2) (x.1, x.2.1, x.2.2.2.1)
     decide (x.2.2.2.2 = S.split (S.evalPattern noisePatternIK inp).2)
 
 private noncomputable def fixedGroupIKBruteForceBit (p : SchnorrParam)
@@ -977,7 +976,8 @@ theorem fixedGroup_ik_bruteForce_collapse (p : SchnorrParam) :
         ((schnorrNoiseScheme p).evalPattern noisePatternIK
           (HandshakeDHInputs.ofScalars (schnorrNoiseScheme p).g ⟨sI, sR, eI, eR, psk⟩)).1 =
         some (eI • (schnorrNoiseScheme p).g, eR • (schnorrNoiseScheme p).g) := rfl
-    simp only [fixedGroupIKBruteForceBit, fixedGroupIKBruteForceCore, hTr, heI]
+    simp only [fixedGroupIKBruteForceBit, fixedGroupIKBruteForceCore,
+      NoiseCompilerScheme.fsMkInputs, hTr, heI]
     simp [HandshakeDHInputs.ofScalars, smul_smul, mul_comm]
   have hReal : Game.succProbability (ProbComp.eval ((schnorrNoiseScheme p).noiseFSExperiment
       noisePatternIK (fun v => pure (fixedGroupIKBruteForceBit p v)) false)) = 1 := by

@@ -61,11 +61,12 @@ certificates and `PrimeOrderGroupFamily.DDHDistinguisher.IsPPT` witnesses live i
   - `noiseNK_unauthenticated_initiator_counterexample`: `NK` leaves initiator unauthenticated.
   - `noiseIKNoEE_breaks_forwardSecrecy_counterexample`: omitting `ee` from `IK` breaks FS with
     exact distinguishing advantage `1 - |K × K|⁻¹`.
-  - `noise_omitted_mixHash_mitm_attack` and `noise_mixHash_rejects_flight1_swap`: omitting
-    `MixHash` lets a MITM swap flight 1 of interactive `Noise_XX` (`writeMessage`/`readMessage`)
-    and still complete both parties with matching hashes and transport keys (using only AEAD
-    correctness), whereas real `MixHash` rejects flight 2 under the pointwise AEAD non-acceptance
-    condition at the swapped digests (avoiding unsatisfiable universal all-AD injectivity).
+  - `noise_omitted_mixHash_mitm_attack` and
+    `noise_mixHash_rejects_flight1_swap_of_decrypt_eq_none`: omitting `MixHash` lets a MITM swap
+    flight 1 of interactive `Noise_XX` (`writeMessage`/`readMessage`) and still complete both
+    parties with matching hashes and transport keys (using only AEAD correctness), whereas real
+    `MixHash` rejects flight 2 under the pointwise AEAD non-acceptance condition at the swapped
+    digests (avoiding unsatisfiable universal all-AD injectivity).
 
 ## Model scope and references
 
@@ -427,8 +428,8 @@ theorem eval_noisePSKInteractiveExperiment_eq (hS : S.aeadStatic.Correct)
   simp only [hrun, hhI, hhR, hkI, hkR, and_self, ↓reduceIte]
   cases ideal <;> rfl
 
-/-- Base sampler for PSK-PQ reductions: draws all 4 DH scalars via `sampleExp` and injects dummy
-`psk₀` into the overridden `.psk` slot. -/
+/-- Base sampler for DH-assumption-free PSK reductions: draws all 4 DH scalars via `sampleExp`
+and injects dummy `psk₀` into the overridden `.psk` slot. -/
 @[expose] noncomputable def pskBase (sampleExp : ProbComp (ZMod q)) (psk₀ : PSK) :
     ProbComp (HandshakeDHInputs G PSK × (ZMod q × ZMod q × ZMod q × ZMod q)) := do
   let sI ← sampleExp
@@ -1155,10 +1156,11 @@ theorem noiseIKNoEE_breaks_forwardSecrecy_counterexample
 (`SNoMix := { S with mixHashOp := fun h _ => h }`). For any keys `(sI, sR, e₁, eR, psk)` and
 substituted flight-1 ephemeral public key `e₂Pub : G` with `e₁ • g ≠ e₂Pub`,
 `eR • (e₁ • g) = eR • e₂Pub`, and `sR • (e₁ • g) = sR • e₂Pub` (e.g. `eR = sR = 0` in any group,
-or a Curve25519 low-order cofactor-8 torsion shift `e₂Pub = e₁ • g + T`), swapping flight 1 from
-`m₁` to `m₁' = ⟨[.ephemeral e₂Pub], none⟩` completes all three `Noise_XX` flights on both parties
-with identical final `handshakeHash` and identical split transport keys. Requires only AEAD
-correctness (`hS`, `hE`) and imposes no deterministic AD-rejection hypothesis. -/
+or when `8 ∣ q` a Curve25519 low-order cofactor-8 torsion shift `e₂Pub = e₁ • g + T` with clamped
+scalars `8 ∣ eR, sR`), swapping flight 1 from `m₁` to `m₁' = ⟨[.ephemeral e₂Pub], none⟩` completes
+all three `Noise_XX` flights on both parties with identical final `handshakeHash` and identical
+split transport keys. Requires only AEAD correctness (`hS`, `hE`) and imposes no deterministic
+AD-rejection hypothesis. -/
 theorem noise_omitted_mixHash_mitm_attack
     (hS : S.aeadStatic.Correct) (hE : S.aeadEmpty.Correct)
     (sI sR e₁ eR : ZMod q) (e₂Pub : G) (psk : PSK)
@@ -1190,13 +1192,15 @@ theorem noise_omitted_mixHash_mitm_attack
     encryptAndHashStatic, decryptAndHashStatic, encryptAndHashPayload, decryptAndHashPayload,
     mixHash, mixKey, initState, split, hNe, hc e₁ eR, hCollE, hS, hc e₁ sR, hCollS, hc eR sI, hE]
 
-/-- **Defensive Counterexample 3b (`noise_mixHash_rejects_flight1_swap`)**: with real `MixHash`
-enabled on `Noise_XX`, Alice's `readMessage` rejects flight 2 (`= none`) whenever `aeadStatic`
-rejects decrypting Bob's flight-2 static-key ciphertext under Alice's transcript hash `hI` instead
-of Bob's swapped transcript hash `hR` (`hReject`). Using this single pointwise non-acceptance
-condition avoids the unsatisfiable universal deterministic AD-injectivity premise
-`∀ ad₁ ≠ ad₂, decrypt ... = none`, which no fixed-tag AEAD satisfies when `|D| > |Tag|`. -/
-theorem noise_mixHash_rejects_flight1_swap
+/-- **Defensive Counterexample 3b (`noise_mixHash_rejects_flight1_swap_of_decrypt_eq_none`)**:
+with real `MixHash` enabled on `Noise_XX`, Alice's `readMessage` rejects flight 2 (`= none`)
+whenever `aeadStatic` rejects decrypting Bob's flight-2 static-key ciphertext under Alice's
+transcript hash `hI` instead of Bob's swapped transcript hash `hR` (`hReject`). Using this single
+pointwise non-acceptance condition avoids the unsatisfiable universal deterministic AD-injectivity
+premise `∀ ad₁ ≠ ad₂, decrypt ... = none`, which no correct `NonceCipher` satisfies when
+`|D| > |CTStatic|` (or, for a fixed-tag AEAD with an AD-independent ciphertext body, when
+`|D| > |Tag|`). -/
+theorem noise_mixHash_rejects_flight1_swap_of_decrypt_eq_none
     (sI sR e₁ eR : ZMod q) (e₂Pub : G) (psk : PSK)
     (hNe : e₁ • S.g ≠ e₂Pub)
     (hCollE : eR • (e₁ • S.g) = eR • e₂Pub)
@@ -1332,14 +1336,32 @@ private def compressingTagNoiseScheme :
   encodeCTEmpty c := [if c then 1 else 0]
 
 /-- Compressing-tag boundary witness (`|CTStatic| = 6 < 16 = |D|`): universal deterministic AD
-rejection is false, yet `noise_omitted_mixHash_mitm_attack` still applies,
-`noise_mixHash_rejects_flight1_swap` holds on a non-colliding parity pair (`e₁ = 1`, `e₂Pub = 2`),
-and flight 2 is accepted on a tag-colliding pair (`e₁ = 0`, `e₂Pub = 2`) despite distinct hashes. -/
+rejection is false, yet `noise_omitted_mixHash_mitm_attack` completes the omitted-`MixHash` MITM,
+`noise_mixHash_rejects_flight1_swap_of_decrypt_eq_none` holds on a non-colliding parity pair
+(`e₁ = 1`, `e₂Pub = 2`), and flight 2 is accepted on a tag-colliding pair (`e₁ = 0`, `e₂Pub = 2`)
+despite distinct flight-1 hashes (`stI₁.core.handshakeHash ≠ stR₁.core.handshakeHash`). -/
 private example :
     Fintype.card (ZMod 3 × Bool) < Fintype.card (Fin 16) ∧
     ¬ (∀ k pt ad₁ ad₂ n, ad₁ ≠ ad₂ →
         compressingTagNoiseScheme.aeadStatic.decrypt k
           (compressingTagNoiseScheme.aeadStatic.encrypt k pt ad₁ n) ad₂ n = none) ∧
+    (let SNoMix := { compressingTagNoiseScheme with mixHashOp := fun h _ => h }
+     let f1 : MessagePattern := ⟨.initiator, [.e]⟩
+     let f2 : MessagePattern := ⟨.responder, [.e, .ee, .s, .es]⟩
+     let f3 : MessagePattern := ⟨.initiator, [.s, .se]⟩
+     let ksI₀ : PartyKeyState (ZMod 3) 3 := ⟨1, 1, none, none⟩
+     let ksR₀ : PartyKeyState (ZMod 3) 3 := ⟨0, 0, none, none⟩
+     let m₁' : CompiledMessage (ZMod 3) (ZMod 3 × Bool) Bool := ⟨[.ephemeral 2], none⟩
+     ∃ m₁ m₂ m₃ stI₁ ksR₁ stR₁ stR₂ ksI₂ stI₂ stI₃ ksR₃ stR₃,
+       m₁ ≠ m₁' ∧
+       SNoMix.writeMessage false false f1 ksI₀ SNoMix.initState = some (m₁, stI₁) ∧
+       SNoMix.readMessage false false f1 ksR₀ SNoMix.initState m₁' = some (ksR₁, stR₁) ∧
+       SNoMix.writeMessage false false f2 ksR₁ stR₁ = some (m₂, stR₂) ∧
+       SNoMix.readMessage false false f2 ksI₀ stI₁ m₂ = some (ksI₂, stI₂) ∧
+       SNoMix.writeMessage false false f3 ksI₂ stI₂ = some (m₃, stI₃) ∧
+       SNoMix.readMessage false false f3 ksR₁ stR₂ m₃ = some (ksR₃, stR₃) ∧
+       stI₃.core.handshakeHash = stR₃.core.handshakeHash ∧
+       SNoMix.split stI₃ = SNoMix.split stR₃) ∧
     (let f1 : MessagePattern := ⟨.initiator, [.e]⟩
      let f2 : MessagePattern := ⟨.responder, [.e, .ee, .s, .es]⟩
      let ksI₀ : PartyKeyState (ZMod 3) 3 := ⟨1, 1, none, none⟩
@@ -1365,20 +1387,21 @@ private example :
       | some (_, stI₁), some (ksR₁, stR₁) =>
         match compressingTagNoiseScheme.writeMessage false false f2 ksR₁ stR₁ with
         | some (m₂, _) =>
-          (compressingTagNoiseScheme.readMessage false false f2 ksI₀ stI₁ m₂).isSome
+          decide (stI₁.core.handshakeHash ≠ stR₁.core.handshakeHash) &&
+            (compressingTagNoiseScheme.readMessage false false f2 ksI₀ stI₁ m₂).isSome
         | none => false
       | _, _ => false) = true) := by
   have hS : compressingTagNoiseScheme.aeadStatic.Correct := by
     intro k pt ad n; simp [compressingTagNoiseScheme]
   have hE : compressingTagNoiseScheme.aeadEmpty.Correct := by
     intro k pt ad n; cases pt; simp [compressingTagNoiseScheme]
-  have _ := compressingTagNoiseScheme.noise_omitted_mixHash_mitm_attack hS hE 1 0 1 0 2 false
-    (by decide) (by decide) (by decide)
   refine ⟨by decide, fun h => by
       have hc := h false 0 0 2 0 (by decide)
       simp [compressingTagNoiseScheme] at hc,
-    compressingTagNoiseScheme.noise_mixHash_rejects_flight1_swap 1 0 1 0 2 false
+    compressingTagNoiseScheme.noise_omitted_mixHash_mitm_attack hS hE 1 0 1 0 2 false
       (by decide) (by decide) (by decide),
+    compressingTagNoiseScheme.noise_mixHash_rejects_flight1_swap_of_decrypt_eq_none 1 0 1 0 2
+      false (by decide) (by decide) (by decide),
     by decide⟩
 
 end BoundaryWitnesses
