@@ -257,6 +257,21 @@ theorem IsLogconcave.comp_affineMap {E' F' : Type*} [AddCommGroup E'] [Module �
     simpa [AffineMap.lineMap_apply_module] using φ.apply_lineMap x y t
   simpa only [Function.comp_apply, hmap] using hf.rpow_mul_le (φ x) (φ y) t ht
 
+/-- If `u` is concave on `s`, then `Real.log ∘ u` is concave on `{x ∈ s | 0 < u x}`. -/
+theorem ConcaveOn.log_comp_pos {s : Set E} {u : E → ℝ} (hconc : ConcaveOn ℝ s u) :
+    ConcaveOn ℝ {x ∈ s | 0 < u x} (fun x => Real.log (u x)) := by
+  have hpos (x y : E) (hx : 0 < u x) (hy : 0 < u y) (a c : ℝ) (ha : 0 ≤ a) (hc : 0 ≤ c)
+      (hac : a + c = 1) : 0 < a * u x + c * u y := by
+    rcases ha.eq_or_lt with rfl | ha' <;> nlinarith
+  refine ⟨fun x hx y hy a c ha hc hac => ⟨hconc.1 hx.1 hy.1 ha hc hac,
+      lt_of_lt_of_le (hpos x y hx.2 hy.2 a c ha hc hac)
+        (by simpa only [smul_eq_mul] using hconc.2 hx.1 hy.1 ha hc hac)⟩,
+    fun x hx y hy a c ha hc hac => ?_⟩
+  have hlog := strictConcaveOn_log_Ioi.concaveOn.2 hx.2 hy.2 ha hc hac
+  have hmono := Real.log_le_log (hpos x y hx.2 hy.2 a c ha hc hac)
+    (by simpa only [smul_eq_mul] using hconc.2 hx.1 hy.1 ha hc hac)
+  simpa only [smul_eq_mul] using hlog.trans hmono
+
 end Basic
 
 section HaarPrekopa

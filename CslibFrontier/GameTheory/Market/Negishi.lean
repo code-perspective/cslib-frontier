@@ -41,16 +41,33 @@ equilibria from [CodenottiVaradarajan2007]:
    (`Cslib.Kakutani.exists_mem_of_isClosed_graph`) on the product of welfare weights, truncated
    allocations, and bounded Lagrange multipliers, yielding competitive equilibrium existence without
    requiring differentiability.
-2. **Log-homogeneous utilities and Negishi KKT characterization (`Section 6.1.5`, p. 139;
-   `Section 6.1.6`, p. 140):**
-   a utility function `u` is log-homogeneous on `S` (`IsLogHomogeneousOn`) if
-   `u (c • b) = Real.log c + u b` for all `b ∈ S` and `c > 0` (for example, `Real.log ∘ u₀` for any
-   degree-`1` homogeneous `u₀` on `{b ≥ 0 | 0 < u₀ b}`). Differentiating along the ray yields the
-   log-homogeneous Euler identity `L x = 1` (`IsLogHomogeneousOn.fderivWithin_self_eq`). For any
-   differentiable Negishi maximizer, Farkas' lemma unconditionally yields KKT multipliers `(π, lam)`
-   (`ExchangeMarket.exists_isNegishiKKT_of_isNegishiOptimal`). Under log-homogeneity, KKT forces
-   `expenditure π (x i) = α i` (`ExchangeMarket.IsNegishiKKT.expenditure_eq_weight`), so at
-   equilibrium `α i = E.income π i` (p. 140).
+2. **Log-homogeneous utilities and Negishi KKT characterization (motivated by
+   [CodenottiVaradarajan2007], Section 6.1.5, p. 139 and Section 6.1.6, p. 140):**
+   * For finite-on-`ℝ₊^G` differentiable concave utilities, Farkas' lemma yields KKT multipliers
+     `(π, lam)` at any Negishi maximizer (`ExchangeMarket.exists_isNegishiKKT_of_isNegishiOptimal`),
+     and Negishi KKT plus budget balance `expenditure π (x i) = E.income π i` certifies competitive
+     equilibrium (`ExchangeMarket.IsNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income`).
+   * A utility function `u` is log-homogeneous on `S` (`IsLogHomogeneousOn`) if
+     `u (c • b) = Real.log c + u b` for all `b ∈ S` and `c > 0`, as in
+     [CodenottiVaradarajan2007], Section 6.1.5, p. 139—in particular, `Real.log ∘ u₀` on
+     `{b ≥ 0 | 0 < u₀ b}` for any degree-`1` homogeneous `u₀`
+     (`IsHomogeneousDegOne.isLogHomogeneousOn_log`). Because `Real.log (u₀ (c • b)) → -∞` as
+     `c → 0⁺`, a log-homogeneous function cannot be concave or continuous on all of `ℝ₊^G`, and
+     putting `Real.log ∘ u₀` directly in `ExchangeMarket.utility` would admit Mathlib's junk value
+     `Real.log 0 = 0` on `{b ≥ 0 | u₀ b = 0}`.
+   * While [CodenottiVaradarajan2007], pp. 139–140 motivates the log-homogeneous KKT spending
+     identity and equilibrium calculation, the positive-utility domain (`E.IsLogNegishiFeasible`,
+     `E.IsLogNegishiOptimal`) keeping `u₀` in `ExchangeMarket.utility`, Farkas extraction under
+     local continuity and differentiability
+     (`ExchangeMarket.exists_isLogNegishiKKT_of_isLogNegishiOptimal`), Euler's identity `L x = 1`
+     (`IsLogHomogeneousOn.fderivWithin_self_eq`) forcing `expenditure π (x i) = α i`
+     (`ExchangeMarket.IsLogNegishiKKT.expenditure_eq_weight`, which gives `α i = E.income π i`
+     when combined with budget balance `expenditure π (x i) = E.income π i`), and budget-balanced
+     equilibrium sufficiency for `u₀` using concavity of `Real.log ∘ u₀` on `{b ≥ 0 | 0 < u₀ b}`
+     (e.g. via `Cslib.ForMathlib.Analysis.ConcaveOn.log_comp_pos`) plus `u₀ b ≤ 0 < u₀ (x i)` on
+     nonpositive-utility bundles
+     (`ExchangeMarket.IsLogNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income`) are local
+     formalizations for this library's `ExchangeMarket` model.
 3. **Eisenberg's representative-consumer aggregation theorem (`Section 6.7`, p. 155; Eisenberg
    1961):**
    for a `FisherMarket I G` with positive buyer budgets summing to `1` and continuous, concave,
@@ -68,7 +85,14 @@ equilibria from [CodenottiVaradarajan2007]:
 * `Cslib.GameTheory.Market.ExchangeMarket.weightedWelfare`,
   `Cslib.GameTheory.Market.ExchangeMarket.IsNegishiOptimal`,
   `Cslib.GameTheory.Market.ExchangeMarket.IsNegishiKKT`: Negishi weighted welfare objective,
-  optimality predicate, and KKT conditions ([CodenottiVaradarajan2007], Section 6.1.6, pp. 139–140).
+  optimality predicate, and KKT conditions for finite-on-`ℝ₊^G` concave utilities
+  ([CodenottiVaradarajan2007], Section 6.1.6, pp. 139–140).
+* `Cslib.GameTheory.Market.ExchangeMarket.IsLogNegishiFeasible`,
+  `Cslib.GameTheory.Market.ExchangeMarket.weightedLogWelfare`,
+  `Cslib.GameTheory.Market.ExchangeMarket.IsLogNegishiOptimal`,
+  `Cslib.GameTheory.Market.ExchangeMarket.IsLogNegishiKKT`: local positive-utility logarithmic
+  Negishi objective, optimality predicate, and KKT conditions for `ExchangeMarket` with nonnegative
+  homogeneous utilities (motivated by [CodenottiVaradarajan2007], pp. 139–140).
 * `Cslib.GameTheory.Market.FisherMarket.socialUtility`: Eisenberg's representative-consumer social
   utility function ([CodenottiVaradarajan2007], Section 6.7, p. 155).
 
@@ -81,10 +105,16 @@ equilibria from [CodenottiVaradarajan2007]:
   **Theorem 6.3 (Negishi's Theorem)** ([CodenottiVaradarajan2007], Section 6.1.6, pp. 139–140).
 * `Cslib.GameTheory.Market.IsLogHomogeneousOn.fderivWithin_self_eq`,
   `Cslib.GameTheory.Market.ExchangeMarket.exists_isNegishiKKT_of_isNegishiOptimal`,
-  `Cslib.GameTheory.Market.ExchangeMarket.IsNegishiKKT.expenditure_eq_weight`,
-  `ExchangeMarket.IsNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income`:
-  Negishi KKT existence via Farkas' lemma and the log-homogeneous weight identity `α_i = π · x_i =
-  π · w_i` ([CodenottiVaradarajan2007], Section 6.1.6, p. 140).
+  `ExchangeMarket.IsNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income`,
+  `Cslib.GameTheory.Market.ExchangeMarket.exists_isLogNegishiKKT_of_isLogNegishiOptimal`,
+  `Cslib.GameTheory.Market.ExchangeMarket.IsLogNegishiKKT.expenditure_eq_weight`,
+  `ExchangeMarket.IsLogNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income`:
+  local `ExchangeMarket` formalizations motivated by the log-homogeneous KKT spending identity and
+  equilibrium calculation in [CodenottiVaradarajan2007], pp. 139–140: Farkas KKT extraction under
+  local continuity and differentiability, the spending identity `expenditure π (x i) = α i` (which
+  yields `α i = E.income π i` under budget balance `expenditure π (x i) = E.income π i`), and
+  budget-balanced equilibrium sufficiency for finite concave utilities and for nonnegative
+  degree-`1` homogeneous utilities over positive-utility allocations.
 * `Cslib.GameTheory.Market.FisherMarket.isHomogeneousDegOne_socialUtility`,
   `Cslib.GameTheory.Market.FisherMarket.concaveOn_socialUtility`,
   `Cslib.GameTheory.Market.FisherMarket.mem_demandSet_socialUtility_iff`: **Eisenberg's
@@ -550,17 +580,6 @@ structure IsNegishiKKT [DecidableEq G] (α : I → ℝ) (x : I → G → ℝ)
   /-- Stationarity `α_i * ∂u_i/∂x_{ig}(x_i) = π_g - λ_{ig}`. -/
   stationarity : ∀ (i : I) (g : G), α i * L i (Pi.single g 1) = π g - lam i g
 
-/-- **Log-homogeneous Negishi KKT identity** ([CodenottiVaradarajan2007], Section 6.1.6, p. 140):
-whenever trader `i`'s utility is log-homogeneous at `x i`, the Negishi KKT conditions force
-`expenditure π (x i) = α i`. -/
-theorem IsNegishiKKT.expenditure_eq_weight [Fintype G] [DecidableEq G] {E : ExchangeMarket I G}
-    {α : I → ℝ} {x : I → G → ℝ} {L : I → (G → ℝ) →L[ℝ] ℝ} {π : G → ℝ} {lam : I → G → ℝ}
-    (hkkt : E.IsNegishiKKT α x L π lam) {S : Set (G → ℝ)} {i : I}
-    (hlog : IsLogHomogeneousOn S (E.utility i)) (hxS : x i ∈ S) :
-    expenditure π (x i) = α i := by
-  rw [expenditure_eq_mul_of_kkt (hkkt.stationarity i) (hkkt.nonneg_slackness i),
-    hlog.fderivWithin_self_eq hxS (hkkt.feas.1 i) (hkkt.hasFDeriv i), mul_one]
-
 /-- **KKT sufficiency for competitive equilibrium**: if `(x, L, π, lam)` satisfies Negishi KKT
 conditions for strictly positive weights `α > 0` and concave utilities, and every trader's bundle
 costs `E.income π i` (vanishing budget transfers), then `(x, π)` is a competitive equilibrium. -/
@@ -593,6 +612,121 @@ theorem exists_isNegishiKKT_of_isNegishiOptimal [Finite G] [DecidableEq G] {E : 
       hopt.1.1 hopt.1.2 (fun i => (hL i).const_mul (α i))
       (S := fun _ => Set.univ) (fun _ => Filter.Eventually.of_forall fun _ => trivial)
       (fun y h1 h2 _ => hopt.2 y ⟨h1, h2⟩)
+  exact ⟨π, lam, hopt.1, hL, hπ, hlam, fun g => E.excessDemand_eq x g ▸ hsup_cs g, hnn_cs,
+    fun i g => by simpa only [smul_apply, smul_eq_mul] using hstat i g⟩
+
+/-- Feasible allocations of `E` giving every trader strictly positive utility, forming the effective
+domain of this library's local logarithmic Negishi objective `E.weightedLogWelfare` on
+`ExchangeMarket` so `Real.log 0 = 0` never enters the optimization. -/
+@[expose] def IsLogNegishiFeasible (x : I → G → ℝ) : Prop :=
+  E.IsFeasibleAllocation x ∧ ∀ i : I, 0 < E.utility i (x i)
+
+/-- **Logarithmic Negishi weighted social welfare** `∑ i, α i * Real.log (E.utility i (x i))`
+(local formalization for `ExchangeMarket`, motivated by [CodenottiVaradarajan2007], pp. 139–140),
+defined directly from the nonnegative utilities `E.utility` and optimized over
+`E.IsLogNegishiFeasible`. -/
+noncomputable def weightedLogWelfare (α : I → ℝ) (x : I → G → ℝ) : ℝ :=
+  ∑ i : I, α i * Real.log (E.utility i (x i))
+
+theorem weightedLogWelfare_eq_sum (α : I → ℝ) (x : I → G → ℝ) :
+    E.weightedLogWelfare α x = ∑ i : I, α i * Real.log (E.utility i (x i)) := by rfl
+
+/-- Allocation `x` is **positive-utility log-Negishi optimal** for weights `α` if it gives every
+trader strictly positive utility (`E.IsLogNegishiFeasible x`) and maximizes
+`E.weightedLogWelfare α` over all positive-utility feasible allocations. -/
+@[expose] def IsLogNegishiOptimal (α : I → ℝ) (x : I → G → ℝ) : Prop :=
+  E.IsLogNegishiFeasible x ∧
+    ∀ y : I → G → ℝ, E.IsLogNegishiFeasible y →
+      E.weightedLogWelfare α y ≤ E.weightedLogWelfare α x
+
+/-- **Karush–Kuhn–Tucker optimality conditions for the positive-utility logarithmic Negishi
+program** (local formalization for `ExchangeMarket`, motivated by [CodenottiVaradarajan2007],
+pp. 139–140): primal allocation `x` gives every trader strictly positive utility, each
+`Real.log ∘ E.utility i` has Fréchet derivative `L i` within `ℝ_+^G` at `x i`, and dual multipliers
+`(π, lam) ≥ 0` satisfy supply/nonnegativity complementary slackness and stationarity
+`α i * L i (Pi.single g 1) = π g - lam i g`. -/
+structure IsLogNegishiKKT [DecidableEq G] (α : I → ℝ) (x : I → G → ℝ)
+    (L : I → (G → ℝ) →L[ℝ] ℝ) (π : G → ℝ) (lam : I → G → ℝ) : Prop where
+  /-- Primal allocation is feasible and gives every trader strictly positive utility. -/
+  pos_alloc : E.IsLogNegishiFeasible x
+  /-- Each trader's log-utility is differentiable within `ℝ_+^G` at `x i` with derivative `L i`. -/
+  hasFDeriv : ∀ i : I,
+    HasFDerivWithinAt (fun b => Real.log (E.utility i b)) (L i) {b : G → ℝ | ∀ g, 0 ≤ b g} (x i)
+  /-- Prices are nonnegative (`π_g ≥ 0`). -/
+  price_nonneg : ∀ g : G, 0 ≤ π g
+  /-- Nonnegativity multipliers are nonnegative (`λ_{ig} ≥ 0`). -/
+  lam_nonneg : ∀ (i : I) (g : G), 0 ≤ lam i g
+  /-- Supply complementary slackness `π_g * E.excessDemand x g = 0`. -/
+  supply_slackness : ∀ g : G, π g * E.excessDemand x g = 0
+  /-- Nonnegativity complementary slackness `λ_{ig} * x_{ig} = 0`. -/
+  nonneg_slackness : ∀ (i : I) (g : G), lam i g * x i g = 0
+  /-- Stationarity `α_i * ∂(log ∘ u_i)/∂x_{ig}(x_i) = π_g - λ_{ig}`. -/
+  stationarity : ∀ (i : I) (g : G), α i * L i (Pi.single g 1) = π g - lam i g
+
+/-- **Positive-utility log-Negishi KKT spending identity** (local formalization for
+`ExchangeMarket`, motivated by [CodenottiVaradarajan2007], pp. 139–140): when trader `i`'s utility
+`E.utility i` is positively homogeneous of degree `1`, the positive-utility log-Negishi KKT
+conditions force `expenditure π (x i) = α i` (combining with budget balance
+`expenditure π (x i) = E.income π i` yields the income equality `α i = E.income π i`). -/
+theorem IsLogNegishiKKT.expenditure_eq_weight [Fintype G] [DecidableEq G] {E : ExchangeMarket I G}
+    {α : I → ℝ} {x : I → G → ℝ} {L : I → (G → ℝ) →L[ℝ] ℝ} {π : G → ℝ} {lam : I → G → ℝ}
+    (hkkt : E.IsLogNegishiKKT α x L π lam) {i : I}
+    (hhom : IsHomogeneousDegOne (E.utility i)) :
+    expenditure π (x i) = α i := by
+  rw [expenditure_eq_mul_of_kkt (hkkt.stationarity i) (hkkt.nonneg_slackness i),
+    hhom.isLogHomogeneousOn_log.fderivWithin_self_eq ⟨hkkt.pos_alloc.1.1 i, hkkt.pos_alloc.2 i⟩
+      (hkkt.pos_alloc.1.1 i) (hkkt.hasFDeriv i),
+    mul_one]
+
+/-- **Positive-utility log-Negishi KKT sufficiency for competitive equilibrium** (local
+formalization for `ExchangeMarket`, motivated by [CodenottiVaradarajan2007], pp. 139–140): if
+`(x, L, π, lam)` satisfies the positive-utility log-Negishi KKT conditions for `α > 0`, each
+`Real.log ∘ E.utility i` is concave on `{b ≥ 0 | 0 < E.utility i b}`, and budget balance
+`expenditure π (x i) = E.income π i` holds for every trader, then `(x, π)` is a competitive
+equilibrium of `E` for the original utilities `E.utility` (handling nonpositive-utility bundles
+directly via `E.utility i b ≤ 0 < E.utility i (x i)` without evaluating `Real.log` at nonpositive
+values). -/
+theorem IsLogNegishiKKT.isCompetitiveEquilibrium_of_expenditure_eq_income
+    [Fintype G] [DecidableEq G] {E : ExchangeMarket I G} {α : I → ℝ} {x : I → G → ℝ}
+    {L : I → (G → ℝ) →L[ℝ] ℝ} {π : G → ℝ} {lam : I → G → ℝ}
+    (hkkt : E.IsLogNegishiKKT α x L π lam)
+    (hα : ∀ i, 0 < α i)
+    (hlog_conc : ∀ i, ConcaveOn ℝ {b : G → ℝ | (∀ g, 0 ≤ b g) ∧ 0 < E.utility i b}
+      (fun b => Real.log (E.utility i b)))
+    (hbal : ∀ i, expenditure π (x i) = E.income π i) :
+    E.IsCompetitiveEquilibrium x π := by
+  refine ⟨hkkt.price_nonneg, fun i => E.mem_demandSet.2 <| Market.mem_demandSet.2
+    ⟨⟨hkkt.pos_alloc.1.1 i, (hbal i).le⟩, fun b hb => ?_⟩,
+    fun g => E.excessDemand_eq x g ▸ sub_nonpos.2 (hkkt.pos_alloc.1.2 g), hkkt.supply_slackness⟩
+  rcases le_or_gt (E.utility i b) 0 with hb_le | hb_pos
+  · exact hb_le.trans (hkkt.pos_alloc.2 i).le
+  · exact (Real.log_le_log_iff hb_pos (hkkt.pos_alloc.2 i)).1 <|
+      le_of_concaveOn_kkt (hlog_conc i) ⟨hkkt.pos_alloc.1.1 i, hkkt.pos_alloc.2 i⟩
+        ⟨hb.1, hb_pos⟩
+        ((hkkt.hasFDeriv i).mono (s := {b : G → ℝ | (∀ g, 0 ≤ b g) ∧ 0 < E.utility i b})
+          fun _ hz => hz.1)
+        (hα i) (hkkt.lam_nonneg i) hb.1 (hkkt.stationarity i) (hkkt.nonneg_slackness i)
+        ((hbal i).symm ▸ hb.2)
+
+/-- **Farkas KKT extraction for the positive-utility logarithmic Negishi program** (local
+formalization for `ExchangeMarket`, motivated by [CodenottiVaradarajan2007], pp. 139–140): every
+maximizer `x` of `E.weightedLogWelfare α` over positive-utility feasible allocations at which each
+`E.utility i` is continuous within `ℝ_+^G` and `Real.log ∘ E.utility i` has Fréchet derivative
+`L i` within `ℝ_+^G` admits nonnegative KKT multipliers `(π, lam)`. -/
+theorem exists_isLogNegishiKKT_of_isLogNegishiOptimal [Finite G] [DecidableEq G]
+    {E : ExchangeMarket I G} {α : I → ℝ} {x : I → G → ℝ} {L : I → (G → ℝ) →L[ℝ] ℝ}
+    (hopt : E.IsLogNegishiOptimal α x)
+    (hcont : ∀ i : I, ContinuousWithinAt (E.utility i) {b : G → ℝ | ∀ g, 0 ≤ b g} (x i))
+    (hL : ∀ i : I, HasFDerivWithinAt (fun b => Real.log (E.utility i b)) (L i)
+      {b : G → ℝ | ∀ g, 0 ≤ b g} (x i)) :
+    ∃ (π : G → ℝ) (lam : I → G → ℝ), E.IsLogNegishiKKT α x L π lam := by
+  have : Fintype G := Fintype.ofFinite G
+  obtain ⟨π, lam, hπ, hlam, hsup_cs, hnn_cs, hstat⟩ :=
+    FisherMarket.exists_polyhedralAllocation_kkt_multipliers_of_hasFDerivWithinAt
+      hopt.1.1.1 hopt.1.1.2 (fun i => (hL i).const_mul (α i))
+      (S := fun i => {b : G → ℝ | 0 < E.utility i b})
+      (fun i => (hcont i).eventually (Ioi_mem_nhds (hopt.1.2 i)))
+      (fun y h1 h2 h3 => hopt.2 y ⟨⟨h1, h2⟩, h3⟩)
   exact ⟨π, lam, hopt.1, hL, hπ, hlam, fun g => E.excessDemand_eq x g ▸ hsup_cs g, hnn_cs,
     fun i g => by simpa only [smul_apply, smul_eq_mul] using hstat i g⟩
 
