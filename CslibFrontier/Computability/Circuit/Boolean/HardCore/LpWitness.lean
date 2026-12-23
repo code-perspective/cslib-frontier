@@ -35,11 +35,13 @@ import Mathlib.Tactic.Ring
 /-!
 # Generalized `ℓ_p`-Norm Hardcore Lemma and `ℓ_1`-Witness XOR Lemma (Chen–Lyu)
 
-This module formalizes the generalized `ℓ_p`-norm hardcore framework of Chen and Lyu
-[ChenLyu2021], unifying Impagliazzo's hardcore lemma (`p = ∞` / `q = 1`) [Impagliazzo1995],
-an `ℓ_1`-witness proof of Yao's XOR lemma (`p = 1` / `q = ∞`) [Yao1982], and the
-`ℓ_{4/3}`-norm witness regime (`p = 4/3` / `q = 4`) used in Chen and Lyu's derandomized XOR
-lemma [ChenLyu2021].
+This module formalizes the generalized `ℓ_p`-norm witness framework of Chen and Lyu
+[ChenLyu2021], covering the `ℓ_1`-witness proof of Yao's XOR lemma (`p = 1` / `q = ∞`) [Yao1982],
+the `ℓ_{4/3}`-norm witness regime (`p = 4/3` / `q = 4`) used in Chen and Lyu's derandomized XOR
+lemma [ChenLyu2021], and a one-way bridge from pointwise-bounded `ℓ_∞`-witnesses (`p = ∞` /
+`q = 1`) to Impagliazzo's `IsHardCoreMeasure` [Impagliazzo1995] (see
+`CslibFrontier.Computability.Circuit.Boolean.HardCore` for Impagliazzo's hardcore lemma from mild
+hardness).
 
 ## Mathematical summary and source mapping ([ChenLyu2021])
 
@@ -76,11 +78,12 @@ for `p = ⊤`).
    finite-PMF Hoeffding sampling (`Cslib.Probability.PMF.pi_abs_sum_div_sub_sum_mul_ge_le`, for
    `n ≥ 2`) and Carathéodory's theorem (`convexHull_eq_union`, for `n = 1`): for every `n ≥ 1`,
    finite negation-closed family `F` of `[-1, 1]`-bounded functions on `BitString n`, Hölder
-   conjugates `p, q ∈ [1, ∞]`, `[-1, 1]`-bounded `f`, `δ : ℝ`, and `ε > 0`, if every `Sum ∘ F`
-   function `C` with at most `⌊10 * (n : ℝ) / ε ^ 2⌋₊` terms and `extLpNorm q C.eval ≤ 1` satisfies
-   `expectInner f C.eval < 1 - δ`, then `f` admits a `(δ, ε)`-`ℓ_p`-witness against `F`.
+   conjugates `p, q ∈ [1, ∞]`, `[-1, 1]`-bounded `f`, `δ < 1`, and `ε > 0`, if every `Sum ∘ F`
+   function `C` with at most `⌊10 * (n : ℝ) / ε ^ 2⌋₊` terms, `C.weightL1 ≤ δ / ε`, and
+   `extLpNorm q C.eval ≤ 1` satisfies `expectInner f C.eval < 1 - δ`, then `f` admits a
+   `(δ, ε)`-`ℓ_p`-witness against `F`.
 
-4. **`ℓ_1`-witness XOR Lemma and unifying specializations (`p = 1`, `p = ∞`, `p = 4/3`):**
+4. **`ℓ_1`-witness XOR Lemma and specializations (`p = 1`, `p = ∞`, `p = 4/3`):**
    - **`p = 1, q = ∞` (`ℓ_1`-witness XOR lemma):**
      `abs_expectInner_tensorPow_le_of_isL1Witness` proves by block induction that any
      `(δ, ε)`-`ℓ_1`-witness bounds `|expectInner (tensorPow f k) G|` by
@@ -89,9 +92,13 @@ for `p = ⊤`).
      the class-generic XOR lemma on `Cslib.Circuits.Boolean.xorPower`
      (`abs_expectInner_xorPower_le_of_forall_sumLinf_lt`,
      `card_eq_xorPower_div_le_of_forall_sumLinf_lt`), requiring no closure of `F` under majority.
-   - **`p = ∞, q = 1` (Impagliazzo hardcore bridge):**
-     `isHardCoreMeasure_of_isLinfWitness` produces a canonical
+   - **`p = ∞, q = 1` (one-way bridge to `IsHardCoreMeasure`):**
+     `isHardCoreMeasure_of_isLinfWitness` converts a pointwise-bounded `ℓ_∞`-witness
+     (`extLpNorm ⊤ h ≤ 1 - δ`, which forces `M x ≥ δ / 2` on every input `x`) into a
      `Cslib.Circuits.Boolean.IsHardCoreMeasure` of density `δ / 2` and advantage `ε / (2 * δ)`.
+     Because a general Impagliazzo hard-core measure may vanish on an easy `F`-recognizable region,
+     `IsLpWitness ⊤` is strictly stronger than `IsHardCoreMeasure` and does not recover
+     Impagliazzo's hardcore lemma from mild `(1 - δ)`-hardness (see `HardCore.lean`).
    - **`p = 4/3, q = 4`:**
      `exists_isL43Witness_of_forall_sumL4_lt` instantiates the witness lemma for the
      `ℓ_{4/3}`-norm regime of [ChenLyu2021].
@@ -117,8 +124,8 @@ for `p = ⊤`).
   `Cslib.Circuits.Boolean.card_eq_xorPower_div_le_of_forall_sumLinf_lt`: `ℓ_1`-witness XOR lemma
   for arbitrary function classes [ChenLyu2021, Yao1982].
 * `Cslib.Circuits.Boolean.isHardCoreMeasure_of_isLinfWitness`,
-  `Cslib.Circuits.Boolean.exists_isL43Witness_of_forall_sumL4_lt`: Impagliazzo hardcore bridge
-  [Impagliazzo1995] and `ℓ_{4/3}` specialization [ChenLyu2021].
+  `Cslib.Circuits.Boolean.exists_isL43Witness_of_forall_sumL4_lt`: one-way `ℓ_∞`-witness to
+  `IsHardCoreMeasure` bridge [Impagliazzo1995] and `ℓ_{4/3}` specialization [ChenLyu2021].
 
 ## References
 
@@ -674,59 +681,47 @@ private theorem exists_hoeffding_sample {ι : Type*} [Fintype ι]
 omit [Nonempty X] in
 /-- Carathéodory reduction for nonnegative linear combinations in `X → ℝ`: any nonnegative
 linear combination of `F` with total weight `W > 0` equals a combination of at most
-`Fintype.card X + 1` elements of `F`. -/
+`Fintype.card X + 1` elements of `F` with `ℓ₁`-weight at most `W`. -/
 private theorem exists_caratheodory_linearSum (F : Finset (X → ℝ)) (w : F → ℝ)
     (hw0 : ∀ g, 0 ≤ w g) {W : ℝ} (hW : W = ∑ g : F, w g) (hWpos : 0 < W) :
     ∃ T : ℕ, T ≤ Fintype.card X + 1 ∧
-      ∃ C : LinearSum X T, C.AllMem (F : Set (X → ℝ)) ∧
+      ∃ C : LinearSum X T, C.AllMem (F : Set (X → ℝ)) ∧ C.weightL1 ≤ W ∧
         C.eval = fun x => ∑ g : F, w g * g.val x := by
   classical
   let avg : X → ℝ := fun x => ∑ g : F, (w g / W) * g.val x
   have hmem_hull : avg ∈ convexHull ℝ (F : Set (X → ℝ)) := by
     rw [Finset.mem_convexHull']
     refine ⟨fun g => if hg : g ∈ F then w ⟨g, hg⟩ / W else 0,
-      fun g hg => by simp [hg, div_nonneg (hw0 _) hWpos.le], ?_, ?_⟩
+      fun g hg => by simp [hg, div_nonneg (hw0 _) hWpos.le], ?_, funext fun x => ?_⟩
     · rw [← Finset.sum_attach F]
-      simp only [Finset.coe_mem, ↓reduceDIte, Subtype.coe_eta, ← sum_div]
-      rw [← Finset.univ_eq_attach, ← hW, div_self hWpos.ne']
-    · funext x
-      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, avg]
+      simp only [Finset.coe_mem, ↓reduceDIte, Subtype.coe_eta, ← sum_div, ← Finset.univ_eq_attach,
+        ← hW, div_self hWpos.ne']
+    · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, avg]
       rw [← Finset.sum_attach F]
-      simp only [Finset.coe_mem, ↓reduceDIte, Subtype.coe_eta]
-      rfl
+      simp only [Finset.coe_mem, ↓reduceDIte, Subtype.coe_eta, Finset.univ_eq_attach]
+  rw [convexHull_eq_union] at hmem_hull
   obtain ⟨t, ht_sub, ht_indep, havg_t⟩ :
       ∃ t : Finset (X → ℝ), (t : Set (X → ℝ)) ⊆ (F : Set (X → ℝ)) ∧
         AffineIndependent ℝ ((↑) : t → X → ℝ) ∧ avg ∈ convexHull ℝ (t : Set (X → ℝ)) := by
-    rw [convexHull_eq_union] at hmem_hull
     simpa only [Set.mem_iUnion, exists_prop] using hmem_hull
-  obtain ⟨μ, -, -, hμ_eq⟩ := Finset.mem_convexHull'.1 havg_t
+  obtain ⟨μ, hμ0, hμ1, hμ_eq⟩ := Finset.mem_convexHull'.1 havg_t
   let e : Fin t.card ≃ t := t.equivFin.symm
   refine ⟨t.card, by
     simpa only [Fintype.card_coe, Module.finrank_pi] using
       (AffineIndependent.card_le_finrank_succ ht_indep).trans
         (Nat.add_le_add_right (Submodule.finrank_le _) 1),
     ⟨fun i => W * μ (e i).val, fun i => (e i).val⟩,
-    fun i => ht_sub (e i).property, funext fun x => ?_⟩
-  have h1 : ∑ i : Fin t.card, W * μ (e i).val * (e i).val x = W * avg x := by
-    simp_rw [mul_assoc, ← mul_sum]
+    fun i => ht_sub (e i).property, ?_, funext fun x => ?_⟩
+  · rw [LinearSum.weightL1,
+      sum_congr rfl fun i _ => abs_of_nonneg (mul_nonneg hWpos.le (hμ0 _ (e i).property)),
+      ← mul_sum, Equiv.sum_comp e (fun g : t => μ g.val), Finset.sum_coe_sort t μ, hμ1, mul_one]
+  · simp only [LinearSum.eval, mul_assoc, ← mul_sum]
     rw [Equiv.sum_comp e (fun g : t => μ g.val * g.val x),
       Finset.sum_coe_sort t (fun g => μ g * g x),
       show ∑ g ∈ t, μ g * g x = avg x by
-        simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] using congrFun hμ_eq x]
-  simp only [LinearSum.eval, h1, avg, mul_sum]
-  exact sum_congr rfl fun g _ => by field_simp [hWpos.ne']
-
-private theorem le_one_of_forall_zero_linearSum_lt {q : ℝ≥0∞} (hq0 : q ≠ 0)
-    (f : X → ℝ) (F : Set (X → ℝ)) {δ : ℝ} {B : ℕ}
-    (hno : ∀ (T : ℕ), T ≤ B → ∀ (C : LinearSum X T),
-      C.AllMem F → extLpNorm q C.eval ≤ 1 → expectInner f C.eval < 1 - δ) :
-    δ ≤ 1 := by
-  have h0eval : (LinearSum.mk (X := X) Fin.elim0 Fin.elim0).eval = 0 :=
-    funext fun _ => by simp [LinearSum.eval]
-  have hlt := hno 0 (Nat.zero_le B) ⟨Fin.elim0, Fin.elim0⟩ (fun i => Fin.elim0 i)
-    (by simpa only [h0eval, extLpNorm_zero hq0] using zero_le_one)
-  rw [h0eval, expectInner_zero_right] at hlt
-  linarith
+        simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] using congrFun hμ_eq x,
+      mul_sum]
+    exact sum_congr rfl fun g _ => by field_simp [hWpos.ne']
 
 private theorem abs_expectInner_le_of_abs_le_one {f w : X → ℝ} {M : ℝ}
     (hf : ∀ x, |f x| ≤ 1) (hw : ∀ x, |w x| ≤ M) :
@@ -754,8 +749,8 @@ private theorem exists_sparse_linearSum_of_hoeffding {q : ℝ≥0∞} (hq1 : 1 �
     (hWpos : 0 < ∑ g : F, w g)
     (hCnorm : extLpNorm q (fun x => ∑ g : F, w g * g.val x) = 1)
     (hCcorr : 1 - δ + ε * (∑ g : F, w g) < expectInner f (fun x => ∑ g : F, w g * g.val x)) :
-    ∃ Cs : LinearSum X B, Cs.AllMem (F : Set (X → ℝ)) ∧ extLpNorm q Cs.eval ≤ 1 ∧
-      1 - δ < expectInner f Cs.eval := by
+    ∃ Cs : LinearSum X B, Cs.AllMem (F : Set (X → ℝ)) ∧ Cs.weightL1 ≤ ∑ g : F, w g ∧
+      extLpNorm q Cs.eval ≤ 1 ∧ 1 - δ < expectInner f Cs.eval := by
   have hq0 : q ≠ 0 := (zero_lt_one.trans_le hq1).ne'
   set C : X → ℝ := fun x => ∑ g : F, w g * g.val x
   set W : ℝ := ∑ g : F, w g
@@ -769,26 +764,26 @@ private theorem exists_sparse_linearSum_of_hoeffding {q : ℝ≥0∞} (hq1 : 1 �
   have hdiff (x : X) : |S x - C x| ≤ ε * W / 2 := by
     have hSC : S x - C x =
         W * ((∑ t : Fin B, (idx t).val x) / B - ∑ g : F, (w g / W) * g.val x) := by
-      have hCmean : C x = W * ∑ g : F, (w g / W) * g.val x := by
-        simp only [C, mul_sum]
-        exact sum_congr rfl fun g _ => by field_simp [hWpos.ne']
-      simp only [S, hCmean]
-      ring
+      rw [mul_sub, mul_sum, show W * ((∑ t : Fin B, (idx t).val x) / B) = S x from by
+        dsimp only [S]
+        ring]
+      simp only [C, ← mul_assoc, mul_div_cancel₀ _ hWpos.ne']
     rw [hSC, abs_mul, abs_of_pos hWpos]
     nlinarith [hidx x]
   have hdenom_pos : 0 < 1 + ε * W / 2 := by positivity
   let Cs : LinearSum X B := ⟨fun _ => W / (B * (1 + ε * W / 2)), fun t => (idx t).val⟩
+  have hBne : (B : ℝ) ≠ 0 := (Nat.cast_pos.2 hBpos).ne'
   have hCs_eval : Cs.eval = (1 + ε * W / 2)⁻¹ • S := funext fun x => by
-    have hBne : (B : ℝ) ≠ 0 := (Nat.cast_pos.2 hBpos).ne'
     simp only [LinearSum.eval, Cs, Pi.smul_apply, smul_eq_mul, S, ← mul_sum]
     field_simp [hdenom_pos.ne', hBne]
-  refine ⟨Cs, fun t => (idx t).property, ?_, ?_⟩
+  refine ⟨Cs, fun t => (idx t).property, ?_, ?_, ?_⟩
+  · rw [LinearSum.weightL1, sum_congr rfl fun _ _ => abs_of_nonneg (by positivity), sum_const,
+      card_univ, Fintype.card_fin, nsmul_eq_mul, ← mul_div_assoc, mul_div_mul_left _ _ hBne]
+    exact div_le_self hWpos.le (by linarith [show 0 < ε * W / 2 by positivity])
   · rw [hCs_eval, extLpNorm_smul hq0, abs_of_pos (inv_pos.2 hdenom_pos), ← div_eq_inv_mul,
       div_le_one hdenom_pos]
-    have h1 := extLpNorm_add_le hq1 C (S - C)
-    rw [add_sub_cancel] at h1
-    have h2 := (extLpNorm_le_extLpNorm_top hq0 (S - C)).trans (extLpNorm_top_le_iff.2 hdiff)
-    linarith
+    linarith [add_sub_cancel C S ▸ extLpNorm_add_le hq1 C (S - C),
+      (extLpNorm_le_extLpNorm_top hq0 (S - C)).trans (extLpNorm_top_le_iff.2 hdiff)]
   · rw [hCs_eval, expectInner_smul_right, ← div_eq_inv_mul, lt_div_iff₀ hdenom_pos]
     have hge := (abs_le.1 (abs_expectInner_le_of_abs_le_one (w := S - C) hf hdiff)).1
     rw [expectInner_sub_right] at hge
@@ -796,18 +791,18 @@ private theorem exists_sparse_linearSum_of_hoeffding {q : ℝ≥0∞} (hq1 : 1 �
 
 /-- **Generalized `ℓ_p`-Norm Hardcore Lemma (domain-parametric form):** for any finite nonempty
 domain `X`, finite negation-closed family `F` of `[-1, 1]`-bounded functions, Hölder conjugates
-`p, q ∈ [1, ∞]`, `[-1, 1]`-bounded `f`, `δ : ℝ`, `ε > 0`, and any sparsity budget `B` satisfying
+`p, q ∈ [1, ∞]`, `[-1, 1]`-bounded `f`, `δ < 1`, `ε > 0`, and any sparsity budget `B` satisfying
 either `Fintype.card X + 1 ≤ B` or (`1 ≤ B` and `2 * |X| * exp (-B * ε² / 8) < 1`), if every
-`Sum ∘ F` linear combination `C` with at most `B` terms and `‖C‖_q ≤ 1` has `⟨f, C⟩ < 1 - δ`,
-then `f` admits a `(δ, ε)`-`ℓ_p`-witness against `F`. -/
+`Sum ∘ F` linear combination `C` with at most `B` terms, `C.weightL1 ≤ δ / ε`, and `‖C‖_q ≤ 1`
+has `⟨f, C⟩ < 1 - δ`, then `f` admits a `(δ, ε)`-`ℓ_p`-witness against `F`. -/
 theorem exists_isLpWitness_of_forall_sumComplexity_lt_general
     {p q : ℝ≥0∞} (hpq : p.HolderConjugate q) (f : X → ℝ) (hf : ∀ x, |f x| ≤ 1)
     (F : Finset (X → ℝ)) (hneg : ∀ g ∈ F, -g ∈ F) (hFbdd : ∀ g ∈ F, ∀ x, |g x| ≤ 1)
-    {δ ε : ℝ} (hε : 0 < ε) {B : ℕ}
+    {δ ε : ℝ} (hδ1 : δ < 1) (hε : 0 < ε) {B : ℕ}
     (hB : Fintype.card X + 1 ≤ B ∨
       (0 < B ∧ 2 * (Fintype.card X : ℝ) * Real.exp (-(B : ℝ) * ε ^ 2 / 8) < 1))
     (hno : ∀ (T : ℕ), T ≤ B → ∀ (C : LinearSum X T),
-      C.AllMem (F : Set (X → ℝ)) → extLpNorm q C.eval ≤ 1 →
+      C.AllMem (F : Set (X → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm q C.eval ≤ 1 →
       expectInner f C.eval < 1 - δ) :
     ∃ h : X → ℝ, IsLpWitness p f (F : Set (X → ℝ)) δ ε h := by
   have hp0 : p ≠ 0 := (zero_lt_one.trans_le hpq.one_le).ne'
@@ -817,10 +812,9 @@ theorem exists_isLpWitness_of_forall_sumComplexity_lt_general
       (extLpNorm_le_extLpNorm_top hp0 f).trans ((extLpNorm_top_le_iff.2 hf).trans (by linarith)),
       fun _ _ => by simpa only [sub_self, expectInner_zero_left, abs_zero] using hε.le⟩
   push Not at hδ0
-  have hδ1 : δ ≤ 1 := le_one_of_forall_zero_linearSum_lt hq0 f (F : Set (X → ℝ)) hno
   by_cases hε1 : 1 ≤ ε
-  · exact ⟨0, isLpWitness_zero_of_one_le_eps hp0 f hf F hFbdd hδ1 hε1⟩
-  rcases exists_isLpWitness_or_exists_nonneg_linearSum hpq f F hneg hδ1 hε with
+  · exact ⟨0, isLpWitness_zero_of_one_le_eps hp0 f hf F hFbdd hδ1.le hε1⟩
+  rcases exists_isLpWitness_or_exists_nonneg_linearSum hpq f F hneg hδ1.le hε with
     hwit | ⟨w, hw0, hCnorm, hCcorr⟩
   · exact hwit
   exfalso
@@ -830,37 +824,41 @@ theorem exists_isLpWitness_of_forall_sumComplexity_lt_general
     have hC0 : (fun x => ∑ g : F, w g * g.val x) = 0 := funext fun _ => by simp [hall0]
     rw [hC0, extLpNorm_zero hq0] at hCnorm
     norm_num at hCnorm
+  have hW_le : ∑ g : F, w g ≤ δ / ε := by
+    have hcorr1 : expectInner f (fun x => ∑ g : F, w g * g.val x) ≤ 1 :=
+      (le_abs_self _).trans <| (abs_expectInner_le_mul_extLpNorm hpq f _).trans <| by
+        rw [hCnorm, mul_one]
+        exact (extLpNorm_le_extLpNorm_top hp0 f).trans (extLpNorm_top_le_iff.2 hf)
+    exact (le_div_iff₀ hε).2 (by nlinarith)
   rcases hB with hCar | ⟨hBpos, hBprob⟩
-  · obtain ⟨T, hTB, Cs, hmem, heval⟩ := exists_caratheodory_linearSum F w hw0 rfl hWpos
-    have hlt := hno T (hTB.trans hCar) Cs hmem (heval.symm ▸ hCnorm.le)
+  · obtain ⟨T, hTB, Cs, hmem, hwt, heval⟩ := exists_caratheodory_linearSum F w hw0 rfl hWpos
+    have hlt := hno T (hTB.trans hCar) Cs hmem (hwt.trans hW_le) (heval.symm ▸ hCnorm.le)
     rw [heval] at hlt
     nlinarith
-  · obtain ⟨Cs, hmem, hnorm, hcorr⟩ := exists_sparse_linearSum_of_hoeffding hpq.symm.one_le
+  · obtain ⟨Cs, hmem, hwt, hnorm, hcorr⟩ := exists_sparse_linearSum_of_hoeffding hpq.symm.one_le
       f hf F hFbdd hδ0 hε hBpos hBprob w hw0 hWpos hCnorm hCcorr
-    linarith [hno B le_rfl Cs hmem hnorm]
+    linarith [hno B le_rfl Cs hmem (hwt.trans hW_le) hnorm]
 
 /-- **Inapproximability-to-Witness Lemma** [ChenLyu2021]: let `n ≥ 1`, let `F` be a finite
 negation-closed collection of `[-1, 1]`-bounded functions on `BitString n`, and let `p, q ∈ [1, ∞]`
-be Hölder conjugates. For every `[-1, 1]`-bounded function `f : BitString n → ℝ` and `δ : ℝ`,
+be Hölder conjugates. For every `[-1, 1]`-bounded function `f : BitString n → ℝ`, `δ < 1`, and
 `ε > 0`, if `⟨f, C⟩ < 1 - δ` for every `Sum ∘ F` linear combination `C` with at most
-`⌊10 * (n : ℝ) / ε ^ 2⌋₊` terms and `‖C‖_q ≤ 1`, then there exists a `(δ, ε)`-`ℓ_p`-witness `h`
-for `f` against `F`. -/
+`⌊10 * (n : ℝ) / ε ^ 2⌋₊` terms, `C.weightL1 ≤ δ / ε`, and `‖C‖_q ≤ 1`, then there exists a
+`(δ, ε)`-`ℓ_p`-witness `h` for `f` against `F`. -/
 theorem exists_isLpWitness_of_forall_sumComplexity_lt {n : ℕ} (hn : 1 ≤ n)
     {p q : ℝ≥0∞} (hpq : p.HolderConjugate q)
     (f : BitString n → ℝ) (hf : ∀ x, |f x| ≤ 1)
     (F : Finset (BitString n → ℝ)) (hneg : ∀ g ∈ F, -g ∈ F) (hFbdd : ∀ g ∈ F, ∀ x, |g x| ≤ 1)
-    {δ ε : ℝ} (hε : 0 < ε)
+    {δ ε : ℝ} (hδ1 : δ < 1) (hε : 0 < ε)
     (hno : ∀ (T : ℕ), T ≤ ⌊10 * (n : ℝ) / ε ^ 2⌋₊ → ∀ (C : LinearSum (BitString n) T),
-      C.AllMem (F : Set (BitString n → ℝ)) → extLpNorm q C.eval ≤ 1 →
+      C.AllMem (F : Set (BitString n → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm q C.eval ≤ 1 →
       expectInner f C.eval < 1 - δ) :
     ∃ h : BitString n → ℝ, IsLpWitness p f (F : Set (BitString n → ℝ)) δ ε h := by
   have hp0 : p ≠ 0 := (zero_lt_one.trans_le hpq.one_le).ne'
-  have hq0 : q ≠ 0 := (zero_lt_one.trans_le hpq.symm.one_le).ne'
   by_cases hε1 : 1 ≤ ε
-  · exact ⟨0, isLpWitness_zero_of_one_le_eps hp0 f hf F hFbdd
-      (le_one_of_forall_zero_linearSum_lt hq0 f (F : Set (BitString n → ℝ)) hno) hε1⟩
+  · exact ⟨0, isLpWitness_zero_of_one_le_eps hp0 f hf F hFbdd hδ1.le hε1⟩
   push Not at hε1
-  refine exists_isLpWitness_of_forall_sumComplexity_lt_general hpq f hf F hneg hFbdd hε ?_ hno
+  refine exists_isLpWitness_of_forall_sumComplexity_lt_general hpq f hf F hneg hFbdd hδ1 hε ?_ hno
   set B : ℕ := ⌊10 * (n : ℝ) / ε ^ 2⌋₊
   have hε2_pos : 0 < ε ^ 2 := sq_pos_of_pos hε
   have hε2_le : ε ^ 2 ≤ 1 := by nlinarith
@@ -888,14 +886,14 @@ theorem exists_isLpWitness_signVal_of_forall_sumComplexity_lt {n : ℕ} (hn : 1 
     {p q : ℝ≥0∞} (hpq : p.HolderConjugate q)
     (f : BooleanFunction n)
     (F : Finset (BitString n → ℝ)) (hneg : ∀ g ∈ F, -g ∈ F) (hFbdd : ∀ g ∈ F, ∀ x, |g x| ≤ 1)
-    {δ ε : ℝ} (hε : 0 < ε)
+    {δ ε : ℝ} (hδ1 : δ < 1) (hε : 0 < ε)
     (hno : ∀ (T : ℕ), T ≤ ⌊10 * (n : ℝ) / ε ^ 2⌋₊ → ∀ (C : LinearSum (BitString n) T),
-      C.AllMem (F : Set (BitString n → ℝ)) → extLpNorm q C.eval ≤ 1 →
+      C.AllMem (F : Set (BitString n → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm q C.eval ≤ 1 →
       expectInner (fun x => BitString.signVal (f x)) C.eval < 1 - δ) :
     ∃ h : BitString n → ℝ,
       IsLpWitness p (fun x => BitString.signVal (f x)) (F : Set (BitString n → ℝ)) δ ε h :=
   exists_isLpWitness_of_forall_sumComplexity_lt hn hpq _
-    (fun x => by cases f x <;> simp [BitString.signVal]) F hneg hFbdd hε hno
+    (fun x => by cases f x <;> simp [BitString.signVal]) F hneg hFbdd hδ1 hε hno
 
 end StrongDualityAndWitnessLemma
 
@@ -1011,17 +1009,17 @@ theorem signVal_xorPower_eq_tensorPow {n : ℕ} (f : BooleanFunction n) (k : ℕ
 
 /-- **Class-generic XOR Lemma from bounded-`ℓ_∞` linear sums** [ChenLyu2021, Yao1982]:
 let `n ≥ 1`, let `F` be a finite negation-closed class of `[-1, 1]`-bounded functions on
-`BitString n`, and let `0 < δ`, `ε > 0`. If `signVal ∘ f` has correlation `< 1 - δ` with
+`BitString n`, and let `0 < δ < 1`, `ε > 0`. If `signVal ∘ f` has correlation `< 1 - δ` with
 every `Sum ∘ F` linear combination `C` of at most `⌊10 * (n : ℝ) / ε ^ 2⌋₊` terms satisfying
-`‖C‖_∞ ≤ 1`, then for every `k : ℕ` and every `[-1, 1]`-bounded `G : BitString (k * n) → ℝ`
-whose single-block restrictions lie in `F`,
+`C.weightL1 ≤ δ / ε` and `‖C‖_∞ ≤ 1`, then for every `k : ℕ` and every `[-1, 1]`-bounded
+`G : BitString (k * n) → ℝ` whose single-block restrictions lie in `F`,
 `|⟨signVal ∘ xorPower f k, G⟩| ≤ ε * (1 - (1 - δ)^k) / δ + (1 - δ)^k`. -/
 theorem abs_expectInner_xorPower_le_of_forall_sumLinf_lt {n : ℕ} (hn : 1 ≤ n)
     (f : BooleanFunction n) (F : Finset (BitString n → ℝ))
     (hneg : ∀ g ∈ F, -g ∈ F) (hFbdd : ∀ g ∈ F, ∀ x, |g x| ≤ 1)
-    {δ ε : ℝ} (hδ0 : 0 < δ) (hε : 0 < ε)
+    {δ ε : ℝ} (hδ0 : 0 < δ) (hδ1 : δ < 1) (hε : 0 < ε)
     (hno : ∀ (T : ℕ), T ≤ ⌊10 * (n : ℝ) / ε ^ 2⌋₊ → ∀ (C : LinearSum (BitString n) T),
-      C.AllMem (F : Set (BitString n → ℝ)) → extLpNorm ⊤ C.eval ≤ 1 →
+      C.AllMem (F : Set (BitString n → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm ⊤ C.eval ≤ 1 →
       expectInner (fun x => BitString.signVal (f x)) C.eval < 1 - δ)
     (k : ℕ) (G : BitString (k * n) → ℝ) (hG : ∀ x, |G x| ≤ 1)
     (hF : ∀ (i : Fin k) (t : Fin k → BitString n),
@@ -1029,7 +1027,7 @@ theorem abs_expectInner_xorPower_le_of_forall_sumLinf_lt {n : ℕ} (hn : 1 ≤ n
     |expectInner (fun x => BitString.signVal (xorPower f k x)) G| ≤
       ε * (1 - (1 - δ) ^ k) / δ + (1 - δ) ^ k := by
   obtain ⟨h, hh⟩ := exists_isLpWitness_signVal_of_forall_sumComplexity_lt hn
-    ENNReal.HolderConjugate.one_top f F hneg hFbdd hε hno
+    ENNReal.HolderConjugate.one_top f F hneg hFbdd hδ1 hε hno
   rw [show expectInner (fun x => BitString.signVal (xorPower f k x)) G =
       expectInner (tensorPow (fun y => BitString.signVal (f y)) k)
         (fun t => G (BitString.blocksEquiv.symm t)) from
@@ -1043,16 +1041,16 @@ predictor `g : BooleanFunction (k * n)`. -/
 theorem card_eq_xorPower_div_le_of_forall_sumLinf_lt {n : ℕ} (hn : 1 ≤ n)
     (f : BooleanFunction n) (F : Finset (BitString n → ℝ))
     (hneg : ∀ h ∈ F, -h ∈ F) (hFbdd : ∀ h ∈ F, ∀ x, |h x| ≤ 1)
-    {δ ε : ℝ} (hδ0 : 0 < δ) (hε : 0 < ε)
+    {δ ε : ℝ} (hδ0 : 0 < δ) (hδ1 : δ < 1) (hε : 0 < ε)
     (hno : ∀ (T : ℕ), T ≤ ⌊10 * (n : ℝ) / ε ^ 2⌋₊ → ∀ (C : LinearSum (BitString n) T),
-      C.AllMem (F : Set (BitString n → ℝ)) → extLpNorm ⊤ C.eval ≤ 1 →
+      C.AllMem (F : Set (BitString n → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm ⊤ C.eval ≤ 1 →
       expectInner (fun x => BitString.signVal (f x)) C.eval < 1 - δ)
     (k : ℕ) (g : BooleanFunction (k * n))
     (hF : ∀ (i : Fin k) (t : Fin k → BitString n),
       (fun y => BitString.signVal (g (BitString.blocksEquiv.symm (Function.update t i y)))) ∈ F) :
     (#{x | g x = xorPower f k x} : ℝ) / 2 ^ (k * n) ≤
       1 / 2 + (ε * (1 - (1 - δ) ^ k) / δ + (1 - δ) ^ k) / 2 := by
-  have hcorr := abs_expectInner_xorPower_le_of_forall_sumLinf_lt hn f F hneg hFbdd hδ0 hε hno
+  have hcorr := abs_expectInner_xorPower_le_of_forall_sumLinf_lt hn f F hneg hFbdd hδ0 hδ1 hε hno
     k (fun x => BitString.signVal (g x)) (fun x => by cases g x <;> simp [BitString.signVal]) hF
   have hrel : (#{x | g x = xorPower f k x} : ℝ) / 2 ^ (k * n) =
       (1 + expectInner (fun x => BitString.signVal (xorPower f k x))
@@ -1067,10 +1065,16 @@ theorem card_eq_xorPower_div_le_of_forall_sumLinf_lt {n : ℕ} (hn : 1 ≤ n)
     rfl
   linarith [(abs_le.1 hcorr).2]
 
-/-- **Bridge from `ℓ_∞`-witnesses to Impagliazzo's `IsHardCoreMeasure`** [Impagliazzo1995]:
-any `(δ, ε)`-`ℓ_∞`-witness `h` (`0 < δ`) for `signVal ∘ f` against all De Morgan circuits of
-size at most `s` produces an explicit hard-core measure `M x = (1 - signVal (f x) * h x) / 2` of
-density `δ / 2` and advantage `ε / (2 * δ)`. -/
+/-- **One-way bridge from pointwise-bounded `ℓ_∞`-witnesses to `IsHardCoreMeasure`**
+[Impagliazzo1995]: any `(δ, ε)`-`ℓ_∞`-witness `h` (`0 < δ`) for `signVal ∘ f` against all De Morgan
+circuits of size at most `s` produces an explicit hard-core measure
+`M x = (1 - signVal (f x) * h x) / 2` of density `δ / 2` and advantage `ε / (2 * δ)`.
+
+Note that `IsLpWitness ⊤` enforces the pointwise bound `|h x| ≤ 1 - δ`, hence `M x ≥ δ / 2` on
+every input `x`. This is strictly stronger than a general Impagliazzo hard-core measure (which may
+vanish on an easy `F`-recognizable region), so this lemma is a one-way bridge and does not derive
+`IsHardCoreMeasure` from mild `(1 - δ)`-hardness; see
+`CslibFrontier.Computability.Circuit.Boolean.HardCore` for Impagliazzo's hardcore lemma. -/
 theorem isHardCoreMeasure_of_isLinfWitness {n s : ℕ} {f : BooleanFunction n}
     {F : Set (BitString n → ℝ)} {δ ε : ℝ} (hδ0 : 0 < δ)
     (hF : ∀ g : BooleanFunction n, complexity interpretation (single g) ≤ s →
@@ -1122,20 +1126,20 @@ theorem holderConjugate_four_thirds_four : ((4 : ℝ≥0∞) / 3).HolderConjugat
   simpa [ENNReal.ofReal_div_of_pos (by norm_num : (0 : ℝ) < 3)] using h
 
 /-- **`ℓ_{4/3}`-witness specialization (`p = 4/3, q = 4`)** [ChenLyu2021]: from weak
-inapproximability against `Sum ∘ F` linear combinations with `‖C‖_4 ≤ 1` and complexity at most
-`⌊10 * n / ε²⌋₊`, yields a `(δ, ε)`-`ℓ_{4/3}`-witness `h` (whose `k`-fold tensor power has
-`‖h^{\otimes k}‖_{4/3} ≤ (1 - δ)^k`). -/
+inapproximability against `Sum ∘ F` linear combinations with `C.weightL1 ≤ δ / ε`, `‖C‖_4 ≤ 1`,
+and complexity at most `⌊10 * n / ε²⌋₊` (`δ < 1`), yields a `(δ, ε)`-`ℓ_{4/3}`-witness `h` (whose
+`k`-fold tensor power has `‖h^{\otimes k}‖_{4/3} ≤ (1 - δ)^k`). -/
 theorem exists_isL43Witness_of_forall_sumL4_lt {n : ℕ} (hn : 1 ≤ n)
     (f : BitString n → ℝ) (hf : ∀ x, |f x| ≤ 1)
     (F : Finset (BitString n → ℝ)) (hneg : ∀ g ∈ F, -g ∈ F) (hFbdd : ∀ g ∈ F, ∀ x, |g x| ≤ 1)
-    {δ ε : ℝ} (hε : 0 < ε)
+    {δ ε : ℝ} (hδ1 : δ < 1) (hε : 0 < ε)
     (hno : ∀ (T : ℕ), T ≤ ⌊10 * (n : ℝ) / ε ^ 2⌋₊ → ∀ (C : LinearSum (BitString n) T),
-      C.AllMem (F : Set (BitString n → ℝ)) → extLpNorm 4 C.eval ≤ 1 →
+      C.AllMem (F : Set (BitString n → ℝ)) → C.weightL1 ≤ δ / ε → extLpNorm 4 C.eval ≤ 1 →
       expectInner f C.eval < 1 - δ) :
     ∃ h : BitString n → ℝ,
       IsLpWitness ((4 : ℝ≥0∞) / 3) f (F : Set (BitString n → ℝ)) δ ε h :=
   exists_isLpWitness_of_forall_sumComplexity_lt hn holderConjugate_four_thirds_four
-    f hf F hneg hFbdd hε hno
+    f hf F hneg hFbdd hδ1 hε hno
 
 end XORLemmaAndSpecializations
 

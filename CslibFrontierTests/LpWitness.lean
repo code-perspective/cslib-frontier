@@ -25,7 +25,7 @@ branch), the `ℓ_1`-witness XOR lemma on `xorPower`, and the `IsHardCoreMeasure
 set_option linter.privateModule false
 
 open Finset Cslib Cslib.Circuits Cslib.Circuits.Boolean
-open scoped ENNReal
+open scoped BigOperators ENNReal
 
 /-- Helper expansion of `expectInner` on `BitString 2` across all four 2-bit inputs. -/
 private theorem expectInner_bitString2_test (u v : BitString 2 → ℝ) :
@@ -219,7 +219,7 @@ example :
     refine exists_isLpWitness_of_forall_sumComplexity_lt (n := 1) le_rfl
       ENNReal.HolderConjugate.one_top
       (fun x => BitString.signVal (x 0)) (fun x => by cases x 0 <;> simp [BitString.signVal])
-      F1 ?_ ?_ (by norm_num : (0 : ℝ) < 1 / 2) ?_
+      F1 ?_ ?_ (by norm_num : (1 / 2 : ℝ) < 1) (by norm_num : (0 : ℝ) < 1 / 2) ?_
     · intro g hg
       simp only [F1, mem_insert, mem_singleton] at hg ⊢
       rcases hg with rfl | rfl
@@ -232,7 +232,7 @@ example :
     · intro g hg x
       simp only [F1, mem_insert, mem_singleton] at hg
       rcases hg with rfl | rfl <;> norm_num
-    · intro T _ C hmem _
+    · intro T _ C hmem _ _
       have horth1 (g : BitString 1 → ℝ) (hg : g ∈ F1) :
           expectInner (fun x => BitString.signVal (x 0)) g = 0 := by
         have huniv1 : (Finset.univ : Finset (BitString 1)) =
@@ -276,7 +276,7 @@ example :
     rw [← hF2_coe]
     refine exists_isL43Witness_of_forall_sumL4_lt (n := 2) (by decide)
       (fun x => BitString.signVal (xor2 x)) (fun x => by cases xor2 x <;> simp [BitString.signVal])
-      F2 ?_ ?_ (by norm_num : (0 : ℝ) < 1 / 4) ?_
+      F2 ?_ ?_ (by norm_num : (1 / 2 : ℝ) < 1) (by norm_num : (0 : ℝ) < 1 / 4) ?_
     · intro g hg
       simp only [F2, mem_insert, mem_singleton] at hg ⊢
       rcases hg with rfl | rfl | rfl | rfl | rfl | rfl
@@ -321,7 +321,7 @@ example :
       · cases hx : x 0 <;> simp [BitString.signVal, hx]
       · cases hx : x 1 <;> simp [BitString.signVal, hx]
       · cases hx : x 1 <;> simp [BitString.signVal, hx]
-    · intro T _ C hmem _
+    · intro T _ C hmem _ _
       have horth2 (g : BitString 2 → ℝ) (hg : g ∈ F2) :
           expectInner (fun x => BitString.signVal (xor2 x)) g = 0 := by
         simp only [F2, mem_insert, mem_singleton] at hg
@@ -369,7 +369,8 @@ example :
   intro xor2
   let F : Finset (BitString 2 → ℝ) := {fun _ => (1 : ℝ), fun _ => -1}
   refine card_eq_xorPower_div_le_of_forall_sumLinf_lt (n := 2) (by decide) xor2 F ?_ ?_
-    (by norm_num : (0 : ℝ) < 1 / 2) (by norm_num : (0 : ℝ) < 1 / 4) ?_ 2 (fun _ => false) ?_
+    (by norm_num : (0 : ℝ) < 1 / 2) (by norm_num : (1 / 2 : ℝ) < 1)
+    (by norm_num : (0 : ℝ) < 1 / 4) ?_ 2 (fun _ => false) ?_
   · intro g hg
     simp only [F, mem_insert, mem_singleton] at hg ⊢
     rcases hg with rfl | rfl
@@ -382,7 +383,7 @@ example :
   · intro g hg x
     simp only [F, mem_insert, mem_singleton] at hg
     rcases hg with rfl | rfl <;> norm_num
-  · intro T _ C hmem _
+  · intro T _ C hmem _ _
     have horth (g : BitString 2 → ℝ) (hg : g ∈ F) :
         expectInner (fun x => BitString.signVal (xor2 x)) g = 0 := by
       simp only [F, mem_insert, mem_singleton] at hg
@@ -440,3 +441,149 @@ example :
   refine ⟨fun x => (1 - BitString.signVal (xor2 x) * (0 : BitString 2 → ℝ) x) / 2, ?_, ?_⟩
   · simpa only [zero_div] using hM
   · simp
+
+-- Positive `(⊤, 1)` witness and negative 2-term spike witness on `BitString 2`:
+-- with `F = {±1, ±signVal(and2)}` (`δ = 1/4, ε = 1/2`, so `δ / ε = 1/2 < 4 = 2^2`),
+-- (1) `exists_isLpWitness_signVal_of_forall_sumComplexity_lt` produces a `(1/4, 1/2)`-`ℓ_∞`-witness
+-- for `xor2` thanks to the `C.weightL1 ≤ δ / ε` bound;
+-- (2) the 2-term spike `2 • 1 - 2 • signVal(and2)` has `‖C‖_1 = 1` and `⟨xor2, C⟩ = 1 ≥ 3/4`,
+-- but `C.weightL1 = 4 > δ / ε`, showing the weight bound is essential at `(⊤, 1)`.
+example :
+    let xor2 : BooleanFunction 2 := fun x => x 0 ^^ x 1
+    let and2 : BooleanFunction 2 := fun x => x 0 && x 1
+    let Fset : Set (BitString 2 → ℝ) :=
+      {fun _ => 1, fun _ => -1,
+       fun x => BitString.signVal (and2 x), fun x => -BitString.signVal (and2 x)}
+    (∃ h : BitString 2 → ℝ,
+      IsLpWitness ⊤ (fun x => BitString.signVal (xor2 x)) Fset (1 / 4) (1 / 2) h) ∧
+    (∃ C : LinearSum (BitString 2) 2,
+      C.AllMem Fset ∧ extLpNorm 1 C.eval = 1 ∧
+      expectInner (fun x => BitString.signVal (xor2 x)) C.eval = 1 ∧
+      (1 / 4 : ℝ) / (1 / 2) < C.weightL1) := by
+  classical
+  intro xor2 and2 Fset
+  let F : Finset (BitString 2 → ℝ) :=
+    {fun _ => 1, fun _ => -1,
+     fun x => BitString.signVal (and2 x), fun x => -BitString.signVal (and2 x)}
+  have hF_coe : (F : Set (BitString 2 → ℝ)) = Fset := by simp [F, Fset]
+  constructor
+  · rw [← hF_coe]
+    refine exists_isLpWitness_signVal_of_forall_sumComplexity_lt (n := 2) (by decide)
+      ENNReal.HolderConjugate.top_one xor2 F ?_ ?_ (by norm_num : (1 / 4 : ℝ) < 1)
+      (by norm_num : (0 : ℝ) < 1 / 2) ?_
+    · intro g hg
+      simp only [F, mem_insert, mem_singleton] at hg ⊢
+      rcases hg with rfl | rfl | rfl | rfl
+      · exact Or.inr (Or.inl (funext fun _ => by norm_num))
+      · exact Or.inl (funext fun _ => by norm_num)
+      · exact Or.inr (Or.inr (Or.inr (funext fun _ => rfl)))
+      · exact Or.inr (Or.inr (Or.inl (funext fun _ => by simp)))
+    · intro g hg x
+      simp only [F, mem_insert, mem_singleton] at hg
+      rcases hg with rfl | rfl | rfl | rfl
+      · norm_num
+      · norm_num
+      · cases hax : and2 x <;> simp [BitString.signVal, hax]
+      · cases hax : and2 x <;> simp [BitString.signVal, hax]
+    · intro T _ C hmem hwt _
+      have hg_le (g : BitString 2 → ℝ) (hg : g ∈ F) :
+          |expectInner (fun x => BitString.signVal (xor2 x)) g| ≤ 1 / 2 := by
+        simp only [F, mem_insert, mem_singleton] at hg
+        rcases hg with rfl | rfl | rfl | rfl <;>
+          simp only [expectInner_bitString2_test, xor2, and2, BitString.signVal] <;> norm_num
+      have hcorr : expectInner (fun x => BitString.signVal (xor2 x)) C.eval ≤
+          (1 / 2 : ℝ) * C.weightL1 := by
+        change expectInner (fun x => BitString.signVal (xor2 x))
+          (fun x => ∑ i : Fin T, C.weight i * C.term i x) ≤ _
+        rw [expectInner_sum_right, LinearSum.weightL1, mul_sum]
+        refine sum_le_sum fun i _ => ?_
+        rw [show (fun x => C.weight i * C.term i x) = C.weight i • C.term i from rfl,
+          expectInner_smul_right, mul_comm (1 / 2 : ℝ)]
+        exact (le_abs_self _).trans <| (abs_mul _ _).le.trans <|
+          mul_le_mul_of_nonneg_left (hg_le _ (hmem i)) (abs_nonneg _)
+      linarith
+  · let C : LinearSum (BitString 2) 2 :=
+      ⟨![2, -2], ![fun _ => 1, fun x => BitString.signVal (and2 x)]⟩
+    have hC_eval (x : BitString 2) : C.eval x = 2 - 2 * BitString.signVal (and2 x) := by
+      simp only [LinearSum.eval, C, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+      ring
+    refine ⟨C, fun i => by fin_cases i <;> simp [C, Fset], ?_, ?_, ?_⟩
+    · rw [extLpNorm_one]
+      have hsum : expectInner (fun x => |C.eval x|) (fun _ => (1 : ℝ)) = 1 := by
+        simp only [expectInner_bitString2_test, hC_eval, and2, BitString.signVal]
+        norm_num
+      simpa only [expectInner, mul_one] using hsum
+    · simp only [expectInner_bitString2_test, hC_eval, xor2, and2, BitString.signVal]
+      norm_num
+    · have hwt : C.weightL1 = 4 := by
+        simp only [LinearSum.weightL1, C, Fin.sum_univ_two, Matrix.cons_val_zero,
+          Matrix.cons_val_one]
+        norm_num
+      linarith
+
+-- Negative witness for `IsLpWitness ⊤` on a mildly hard function with an easy region:
+-- `f x = x 0 && (x 1 ^^ x 2)` on `BitString 3` has an easy `x 0 = false` half recognized by
+-- size-`≤ 1` De Morgan circuits (`const false` and input wire `0`), so no `(δ, ε)`-`ℓ_∞`-witness
+-- can exist whenever `2 * ε < δ`.
+example {F : Set (BitString 3 → ℝ)}
+    (hF : ∀ g : BooleanFunction 3, complexity interpretation (single g) ≤ 1 →
+      (fun x => BitString.signVal (g x)) ∈ F)
+    {δ ε : ℝ} (hδε : 2 * ε < δ) :
+    let f : BooleanFunction 3 := fun x => x 0 && (x 1 ^^ x 2)
+    ¬ ∃ h : BitString 3 → ℝ, IsLpWitness ⊤ (fun x => BitString.signVal (f x)) F δ ε h := by
+  intro f ⟨h, hh⟩
+  have hmem1 : (fun _ : BitString 3 => (1 : ℝ)) ∈ F := by
+    simpa [BitString.signVal] using hF (fun _ => false) <| complexity_le_iff.2
+      ⟨({ size := 1, program := Program.empty.gate ⟨.const false, Fin.elim0⟩,
+          outputs := fun _ => .gate 0 } : Circuit Boolean.signature 3 1),
+        Circuit.computes_single_iff.2 fun _ => rfl, le_rfl⟩
+  have hmem2 : (fun x : BitString 3 => BitString.signVal (x 0)) ∈ F :=
+    hF (fun x => x 0) <| complexity_le_iff.2
+      ⟨({ size := 0, program := Program.empty, outputs := fun _ => .input 0 } :
+          Circuit Boolean.signature 3 1),
+        Circuit.computes_single_iff.2 fun _ => rfl, Nat.zero_le 1⟩
+  let C : LinearSum (BitString 3) 2 :=
+    ⟨![1, 1], ![fun _ => 1, fun x => BitString.signVal (x 0)]⟩
+  have hC_eval (x : BitString 3) : C.eval x = 1 + BitString.signVal (x 0) := by
+    simp only [LinearSum.eval, C, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+      one_mul]
+  have hexp0 : 𝔼 x : BitString 3, BitString.signVal (x 0) = 0 := by
+    have hinv : Function.LeftInverse (fun x : BitString 3 => Function.update x 0 (!x 0))
+        (fun x : BitString 3 => Function.update x 0 (!x 0)) := fun x => by
+      funext i
+      by_cases hi : i = 0
+      · subst hi
+        simp
+      · simp [hi]
+    let flip0 : BitString 3 ≃ BitString 3 :=
+      ⟨fun x => Function.update x 0 (!x 0), fun x => Function.update x 0 (!x 0), hinv, hinv⟩
+    have heq : 𝔼 x : BitString 3, BitString.signVal (x 0) =
+        𝔼 x : BitString 3, -BitString.signVal (x 0) :=
+      Fintype.expect_equiv flip0 _ _ fun x => by
+        cases hx : x 0 <;> simp [flip0, BitString.signVal, hx]
+    rw [Fintype.expect_eq_sum_div_card, Fintype.expect_eq_sum_div_card, sum_neg_distrib,
+      neg_div] at heq
+    rw [Fintype.expect_eq_sum_div_card]
+    linarith
+  have hC_norm : extLpNorm 1 C.eval = 1 := by
+    rw [extLpNorm_one]
+    have hpt : (fun x : BitString 3 => |C.eval x|) = fun x => 1 + BitString.signVal (x 0) :=
+      funext fun x => by rw [hC_eval]; cases x 0 <;> simp [BitString.signVal]
+    rw [hpt, expect_add_distrib, Fintype.expect_const, hexp0, add_zero]
+  have hC_corr : expectInner (fun x => BitString.signVal (f x)) C.eval = 1 := by
+    rw [expectInner]
+    have hpt : (fun x : BitString 3 => BitString.signVal (f x) * C.eval x) =
+        fun x => 1 + BitString.signVal (x 0) :=
+      funext fun x => by rw [hC_eval]; dsimp only [f]; cases x 0 <;> simp [BitString.signVal]
+    rw [hpt, expect_add_distrib, Fintype.expect_const, hexp0, add_zero]
+  have hC_wt : C.weightL1 = 2 := by
+    simp only [LinearSum.weightL1, C, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+      abs_one]
+    norm_num
+  have hweak := expectInner_sub_le_of_isLpWitness ENNReal.HolderConjugate.top_one hh C
+    (fun i => by
+      fin_cases i
+      · simpa [C] using hmem1
+      · simpa [C] using hmem2) hC_norm.le
+  rw [hC_corr, hC_wt] at hweak
+  linarith
