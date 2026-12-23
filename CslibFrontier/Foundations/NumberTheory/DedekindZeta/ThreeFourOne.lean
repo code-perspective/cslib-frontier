@@ -24,9 +24,8 @@ Builds on `CslibFrontier.Foundations.NumberTheory.DedekindZeta.LogDeriv` to prov
 real-part logarithmic-derivative and magnitude `3-4-1` trigonometric positivity inequalities for
 `NumberField.dedekindZeta K` on `1 < σ`, together with a conditional boundary non-vanishing step on
 `s.re = 1` for any extension `Z` of `NumberField.dedekindZeta K` that is complex differentiable at
-`s` and continuous at `2 * s - 1` (while `#18907`'s `zetaContinuation` is merged on `main` in
-`CslibFrontier.Foundations.NumberTheory.DedekindZeta.HolomorphicContinuation`, applying this step
-to `zetaContinuation` and handling the `s = 1` pole separately remains open in `#19306`).
+`s` and continuous at `2 * s - 1` (applied unconditionally to `zetaContinuation` in
+`CslibFrontier.Foundations.NumberTheory.DedekindZeta.Nonvanishing`).
 
 ## Main results
 
@@ -45,8 +44,8 @@ to `zetaContinuation` and handling the `s = 1` pole separately remains open in `
 * `Cslib.ForMathlib.NumberTheory.DedekindZeta.dedekindZeta_extension_ne_zero_of_re_eq_one`:
   conditional intermediate step toward `Re(s) = 1` non-vanishing (`[Landau1903]`, Part II,
   Introduction, fact 2, p. 666) for any extension matching `dedekindZeta K` on `1 < z.re` that is
-  differentiable at `s` (`s.re = 1`) and continuous at `2 * s - 1` (applying this conditional step
-  to `zetaContinuation` and handling the pole separately remains open in `#19306`).
+  differentiable at `s` (`s.re = 1`) and continuous at `2 * s - 1` (applied unconditionally to
+  `zetaContinuation` in `CslibFrontier.Foundations.NumberTheory.DedekindZeta.Nonvanishing`).
 
 ## References
 
@@ -270,10 +269,9 @@ theorem norm_dedekindZeta_three_four_one (K : Type*) [Field K] [NumberField K]
   simpa only [hP0, hP1, hP2, ← add_assoc] using hcomb
 
 /-- Conditional intermediate step toward `[Landau1903]` (Part II, Introduction, fact 2, p. 666),
-not the unconditional non-vanishing theorem for `NumberField.dedekindZeta` (while `#18907`'s
-`zetaContinuation` in `CslibFrontier.Foundations.NumberTheory.DedekindZeta.HolomorphicContinuation`
-is already merged on `main`, applying this conditional step to `zetaContinuation` and handling the
-pole at `s = 1` separately to record the unconditional endpoint remains open in `#19306`). For any
+not by itself the unconditional non-vanishing theorem for `NumberField.dedekindZeta`; it is
+applied unconditionally to `zetaContinuation` in
+`CslibFrontier.Foundations.NumberTheory.DedekindZeta.Nonvanishing`. For any
 function `Z : ℂ → ℂ` that agrees with `NumberField.dedekindZeta K` on `1 < z.re`, is complex
 differentiable at `s` (with `s.re = 1`), and is continuous at `2 * s - 1` (`= 1 + 2 * s.im * I`),
 we have `Z s ≠ 0` (the `IsBigO` boundary contradiction adapts

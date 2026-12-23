@@ -71,7 +71,6 @@ register_result "dedekind-zeta-three-four-one" where
     GDZ PDF p. 6 following the p. 648 trigonometric identity and immediately preceding the ζ(1+ε) \
     bound; distinct from the subsequent eq. (9) with numerator ε^(3/4)/2^(3/4) for 0 < ε ≤ 1). \
     The conditional boundary non-vanishing lemma dedekindZeta_extension_ne_zero_of_re_eq_one in \
-    ThreeFourOne.lean is excluded from registration: while #18907's zetaContinuation is already \
-    merged on main, #19306 remains open to apply this conditional step to zetaContinuation, \
-    handle the pole separately, and record the unconditional Re(s) = 1 non-vanishing endpoint \
-    (Landau1903 Part II Introduction fact 2)."
+    ThreeFourOne.lean is excluded from this entry because the unconditional endpoint composing it \
+    with zetaContinuation is registered separately under dedekind-zeta-nonvanishing \
+    (Nonvanishing.lean)."
