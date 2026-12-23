@@ -1,0 +1,3 @@
+count Standards.Rfc9380.elements Standards.Rfc9380.expand_message_xmd Standards.Rfc9380.sgn0_eq -- a length or an index that the definition or statement names
+count Standards.Rfc9380.b -- the index of the block, which the statement names
+count Standards.Rfc9380.sgn0_eq -- a length or an index that the definition or statement names

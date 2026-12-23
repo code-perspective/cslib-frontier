@@ -1,0 +1,4 @@
+abbrev SHAKE256_256 (max := 2 ^ 61) (h : 136 + 32 < max := by decide) : Hash :=	41:136	137	The bound on max is the one that Hash asks for. A stricter one only excludes the least limit.
+abbrev SHAKE256_256 (max := 2 ^ 61) (h : 136 + 32 < max := by decide) : Hash :=	47:32	33	The bound on max is the one that Hash asks for. A stricter one only excludes the least limit.
+abbrev SHAKE256_192 (max := 2 ^ 61) (h : 136 + 24 < max := by decide) : Hash :=	41:136	137	The bound on max is the one that Hash asks for. A stricter one only excludes the least limit.
+abbrev SHAKE256_192 (max := 2 ^ 61) (h : 136 + 24 < max := by decide) : Hash :=	47:24	25	The bound on max is the one that Hash asks for. A stricter one only excludes the least limit.

@@ -1,0 +1,153 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	defined	zeroes	The rest of the notation is Lean's, as the head of the file lists it. I2OSP is that of RFC 8017, and its error is passed on. The arguments of xor and ct_equal have one length by their types.
+1.2	proved	examples	
+2	defined	Nn Nseed	
+2.1	defined	contextString info Noe Nok Blind Finalize BlindEvaluate DeriveKeyPair SerializeElement DeserializeElement	A password has at most 2^16 - 1 bytes, as RFC 9497, 1.2, requires and this text does not repeat. Its 5.1 allows one byte less. 5.2.2 and 6.3.2.2 give DeriveKeyPair a seed of Nok bytes, where RFC 9497, 3.2.1, takes 32. These agree for the OPRFs of section 7, and otherwise the seed has Nok bytes. SerializeElement can fail, as in RFC 9497, 2.1. The subtraction is from a positive number.
+2.2	defined	KeyDerivation MessageAuthentication	The text sets no limit on the inputs, and a function can refuse them. Expand is also given keys of Nh bytes (oprf_seed, masking_key), so prk is any string. An absent salt is the empty string, which is the only salt that the text uses.
+2.3	defined	HashFunction KeyStretching	As in 2.2. The text gives no length for the output of Stretch.
+3	guidance		
+3.1	defined	PermittedSeeds	The text does not say how the server chooses its key pair. The keys and oprf_seed are arguments. That the keys are a pair is a hypothesis of complete (Figure 2). A client is named by its credential identifier.
+3.2	guidance		
+Figure 1	proved	Registered exists_registered	
+3.3	guidance		
+Figure 2	proved	complete	
+4	defined	Identity CleartextCredentials CleartextCredentials.encode CreateCleartextCredentials	An identity that is given has the lengths that the structure admits, so it is not empty. The subtraction is from a positive number. client_private_key, which is encoded here, in 4.1.3 and in 6.3.2.3, has the type of private keys (6.4.1).
+4	proved	CleartextCredentials.encode_inj	
+4.1	guidance		
+4.1.1	defined	Envelope Envelope.encode Envelope.read	
+4.1.1	proved	Envelope.read_eq_some	
+4.1.2	defined	Store Store.toCompletion	The text asks servers to run the function again, but the client runs it. The repetition follows a failure of DeriveDiffieHellmanKeyPair only. 5.2.3 calls Store once, as printed. randomized_password, here and in 4.1.3, is an output of Extract and has Nx bytes.
+4.1.2	proved	Store_eq_none Store.Fails Store.toCompletion_eq_some Store.toCompletion_eq_none	
+4.1.3	defined	Recover	The field that the text calls envelope.nonce is envelope_nonce. A structure in concat stands for its encoding.
+4.1.3	proved	Store_eq_some	
+5	defined	acceptRecord RecommendedSeeds	The text requires that both parties validate the other's public key, and the pseudocode has no such step. The client does so in FinalizeRegistrationRequest, and the server before it stores the record. The exception to RecommendedSeeds is in 10.9. What the server stores with the record is an argument of GenerateKE2.
+5	proved	acceptRecord_registered	
+5.1	defined	RegistrationRequest RegistrationRequest.encode RegistrationRequest.read RegistrationResponse RegistrationResponse.encode RegistrationResponse.read RegistrationRecord RegistrationRecord.encode RegistrationRecord.read	
+5.1	proved	RegistrationRequest.read_eq_some RegistrationResponse.read_eq_some RegistrationRecord.read_eq_some	
+5.2	guidance		
+5.2.1	defined	CreateRegistrationRequest	The draw of Blind is an argument.
+5.2.1	proved	CreateRegistrationRequest_eq_none	
+5.2.2	defined	CreateRegistrationResponse	After DeriveKeyPairError, the function can be called with another credential_identifier.
+5.2.2	proved	server_public_key_eq CreateRegistrationResponse_eq_none	
+5.2.3	defined	FinalizeRegistrationRequest	The validation is that of section 5.
+5.2.3	proved	randomized randomize_eq randomize_eq_none	
+6	defined	ClientState ServerState	The diagram omits the argument client_identity of GenerateKE2, which 6.2.2 has. GenerateKE3 returns export_key only after auth_tag and server_mac are verified.
+6.1	defined	AuthRequest AuthRequest.encode AuthRequest.read KE1 KE1.encode KE1.read AuthResponse AuthResponse.encode AuthResponse.read KE2 KE2.encode KE2.read KE3 KE3.encode KE3.read PermittedNonces	The text says that client_mac is computed using Km2. 6.4.3 and 6.4.4 use Km3, as do the vectors. A fresh nonce is read as one that differs from those of the party's other runs.
+6.1	proved	AuthRequest.read_eq_some KE1.read_eq_some AuthResponse.read_eq_some KE2.read_eq_some KE3.read_eq_some	
+6.2	guidance		
+6.2.1	defined	GenerateKE1	
+6.2.2	defined	GenerateKE2	
+6.2.2	proved	GenerateKE2_isSome	
+6.2.3	defined	GenerateKE3	
+6.2.4	defined	ServerFinish	
+6.2.4	proved	ServerFinish_eq_some	
+6.3	guidance		
+6.3.1	defined	CredentialRequest CredentialRequest.encode CredentialRequest.read CredentialResponse CredentialResponse.encode CredentialResponse.read	
+6.3.1	proved	CredentialRequest.read_eq_some CredentialResponse.read_eq_some	
+6.3.2	guidance		
+6.3.2.1	defined	CreateCredentialRequest	
+6.3.2.1	proved	CreateCredentialRequest_eq CreateCredentialRequest_eq_none	
+6.3.2.2	defined	CreateCredentialResponse fakeRecord recordOrFake RecommendedFakeRecords	DeriveKeyPairError, which 5.2.2 lists, can occur here too. The text does not say how the public key of a fake record is generated, and it is an argument. GenerateKE2 fails if it is not valid (10.7). A response to an unknown client is required where enumeration is to be prevented, and this form of it is recommended. That record belongs to credential_identifier is a hypothesis of complete (Figure 2).
+6.3.2.2	proved	CreateCredentialResponse_eq_some encode_fakeRecord	That the two responses are indistinguishable is a computational claim, and is not proved.
+6.3.2.3	defined	RecoverCredentials	concat on the left of an assignment is read as cutting the string into Npk, Nn and Nm bytes, as the verifier's note to the rejected erratum 8675 does. Each drop is within the string. client_identity is optional, as in 6.2.3.
+6.3.2.3	proved	RecoverCredentials_eq RecoverCredentials.fromBackup_eq	
+6.4	defined	ClientAkeState ServerAkeState	client_secret, a string of Nsk bytes here, has the type of private keys, which 6.4.1 leaves to the implementation.
+6.4.1	defined	Group	The text does not name the length of an output. DiffieHellman fails on a key that is not valid and on a shared secret at infinity (10.7). That the output is unique is read as both parties computing the same string (Group.Correct). The three groups below are on elliptic curves, as recommended.
+6.4.1	proved	Group.Correct primeOrderGroup.correct Curve25519.correct	
+6.4.1.1	defined	primeOrderGroup ristretto255	The text does not give the context string of DeriveKeyPair. It is that of modeOPRF for the ciphersuite of the group, as in the vectors, and "the OPRF group" is read as that group also where it is not the OPRF's. DeserializeElement is Decode, and refuses the identity (10.7).
+6.4.1.1	proved	primeOrderGroup.DiffieHellman_eq_none ristretto255.DiffieHellman_eq ristretto255.valid_iff	
+6.4.1.2	defined	P256	The text refers to FIPS 186-5 for Octet-String-to-Elliptic-Curve-Point, which is in SEC 1, 2.3.4. The ciphersuite is P256-SHA256.
+6.4.1.2	proved	P256.DiffieHellman_eq P256.valid_iff	
+6.4.1.3	defined	Curve25519	The private key k based on seed is read as the decoded scalar, in 32 bytes, which is the form of the three private keys in C.1.3 and C.2.2. The text uses the output raw and does not say how 10.7 applies. Every string is a valid public key, and the all-zero output, which stands for the point at infinity, is refused. The scalar is below 2^255, so nothing is reduced.
+6.4.1.3	proved	Curve25519.derive_eq Curve25519.DiffieHellman_eq_some Curve25519.DiffieHellman_eq_none	
+6.4.2	guidance		
+6.4.2.1	defined	CustomLabel CustomLabel.encode Label label empty Expand_Label Derive_Secret Preamble	The identities are those of CleartextCredentials, from which both callers take them. The text gives no bound on context, and I2OSP refuses more than 2^16 - 1 bytes. The presentation language is that of RFC 9846, which replaces RFC 8446. An absent context is the empty string.
+6.4.2.1	proved	CustomLabel.encode_inj Preamble_eq Preamble_eq_none Preamble_inj	
+6.4.2.2	defined	DeriveKeys	
+6.4.3	defined	AuthClientStart AuthClientFinalize	
+6.4.3	proved	AuthClientFinalize_eq	
+6.4.4	defined	AuthServerRespond AuthServerFinalize	The list of inputs omits credential_response, which the function takes.
+6.4.4	proved	AuthServerRespond_eq_none	
+7	defined	Configuration HKDF HMAC hashFunction Argon2id.inputs Argon2id scrypt ristretto255_SHA512_Argon2id P256_SHA256_Argon2id P256_SHA256_scrypt RecommendedNh SizesFit RecommendedKeyLength	The bounds in sizes follow from the structures and are not stated here. The message is the password P of Argon2id and scrypt, the letter T is that of RFC 9106, and nil for K and X is the empty string. PBKDF2 and SHAKE128 are named without parameters. HKDF refuses a PRK of fewer than Nx bytes, so it needs Nx <= Nh, and the pad has Npk + Nn + Nm bytes. The first consideration states neither. The subtraction is from a positive number. The text gives the length Nh for 128 bits of security only, and it is read of every hash function. Group should match the OPRF, which is Group = primeOrderGroup OPRF and is proved of the recommended configurations. The first consideration gives a bound for HKDF only. In the second, a suitable length is read as in RFC 2104, 3.
+7	proved	Stretch_eq_some recommended HKDF.refuses	
+8	defined	PermittedIdentifiers RecommendedIdentities RecommendedSeeds recordOrFake	The same configuration for all clients is recommended to servers that send the fake response of 6.3.2.2, and only oprf_seed is named. A credential identifier is any string, so it can be a client identity. A change of the configuration or the server's key is a new registration, and a change of the password is one with new draws. The fake response is recommended here, and may be left out where enumeration is no concern. The rest is guidance.
+9	guidance		
+9.1	guidance		The text gives no encoding for identities in the input of the OPRF.
+9.2	defined	authenticated	The first paragraph is guidance.
+9.3	elsewhere		All errors are none. A message of the wrong size is refused by decode of RFC 9846, 3.6.
+9.3	proved	sizes	
+10	guidance		
+10.1	guidance		The text says here and in 6.1 that the group of 3DH has prime order, which is not so in 6.4.1.3.
+10.2	guidance		
+10.3	guidance		The text says that identities that are not supplied are omitted from the envelope. 4.1.2 puts the public keys in their places, as do the vectors. complete (Figure 2) assumes that both parties use the identities and public keys of the registration. The text lets identities change between sessions, and auth_tag covers those of the registration.
+10.4	guidance		
+10.5	guidance		
+10.6	guidance		Random-key robustness, which is required for auth_tag, is a computational property. The text allows a MAC without it in 6.4, and a configuration (7) has a single MAC for both.
+10.7	elsewhere		5, 6.4.1 to 6.4.1.3. For P-384 and P-521, primeOrderGroup of the ciphersuites of RFC 9497, 4.4 and 4.5, makes this validation.
+10.7	proved	validated	
+10.8	guidance		
+10.9	guidance		The text gives no steps for OPRF keys that are not derived from oprf_seed. A seed for each client (3.1) is a value of that argument.
+10.10	guidance		
+10.11	guidance		
+10.12	guidance		
+10.13	defined	randomize RecoverCredentials.fromBackup GenerateKE3.fromBackup	With a backup, the steps before randomized_password are left out. evaluated_message is then not deserialized, and enters the preamble only.
+10.13	proved	FinalizeRegistrationRequest_eq GenerateKE3.fromBackup_eq complete_of_Store complete_fromBackup	The text says that the backup does not let its holder act as the server. The client takes server_public_key from KE2, and these steps do not compare it with the registered key.
+11	guidance		
+12	guidance		
+12.1	guidance		
+12.2	guidance		
+A	guidance		The text defines no mechanism that encrypts, and key commitment is a computational property. For export_key see 6.
+B	guidance		
+B.1	defined	HMQV.preamble HMQV.L HMQV.clientIKM HMQV.serverIKM HMQV.u HMQV.s HMQV.RecommendedKeys HMQV.PermittedIKM	The text calls this a sketch. The prefix is said to replace "3DH", where 6.4.2.1 has "OPAQUEv1-", and the context is absent, as printed. info is not defined and is an argument. \* is the product. The keys are elements, which DeserializeElement validates. IKM is left as an element, since no encoding is given. The steps do not compare it with the identity, which 10.7 asks for. The digest is read as big-endian. mod L is as printed, which leaves at most L values for u and s. The sentence on the output length suggests mod 2^L. That p is prime, that Hash is that of the configuration, and that epkU and epkS encode the keys in IKM are left to the caller.
+B.1	proved	HMQV.L_spec HMQV.IKM_eq HMQV.exponents_lt	
+B.2	omitted		A sketch in words, which fixes neither the messages nor what is signed. It names the prefix "SIGMA-I" and an IKM from the ephemeral keys only, and gives neither the preamble nor IKM in full.
+C	defined	identity	The text says that the group matches that of the OPRF. C.1.3, C.1.4 and C.2.2 have ristretto255 and curve25519. client_private_key in C.2 enters no output, and is checked against its public key.
+C	proved	C13 total_C13 runs_C13	
+C.1	guidance		
+C.1.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.1.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.1.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.1.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.1.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.2.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.2.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.2.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.2.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.3.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.3.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.3.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.3.3	proved	Kernel.example_C13	
+C.1.3.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.4.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.4.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.4.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.4.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.5	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.5.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.5.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.5.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.5.3	proved	Kernel.example_C15	
+C.1.5.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.6	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.6.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.6.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.6.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.1.6.4	elsewhere		vectors/Rfc9807/appendix.txt
+C.2	guidance		
+C.2.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.1.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.1.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.1.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.2.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.2.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.2.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.3	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.3.1	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.3.2	elsewhere		vectors/Rfc9807/appendix.txt
+C.2.3.3	elsewhere		vectors/Rfc9807/appendix.txt

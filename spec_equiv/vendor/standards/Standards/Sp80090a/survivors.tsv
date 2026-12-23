@@ -1,0 +1,23 @@
+let Key := (Vector.replicate H.L (byte 0x00)).flatten.cast (Nat.mul_comm ..)	36:byte		The numeral 0 is the same eight zeros.
+let max_number_of_bits := 512	28:512	513	The precondition admits only multiples of 8.
+if h2 : temp < E.seedlen then (first temp X ++ zeros (E.seedlen - temp)).cast (by omega) else first E.seedlen X	15:<	≤	At equal lengths no zeros are appended.
+if h2 : temp < E.seedlen then (first temp X ++ zeros (E.seedlen - temp)).cast (by omega) else first E.seedlen X	10:temp < E.seedlen	True	At equal lengths no zeros are appended.
+if h : ctr_len < E.blocklen then	17:<	≤	At ctr_len = blocklen the branches agree, as increment_eq_inc shows.
+if h : ctr_len < E.blocklen then	9:ctr_len < E.blocklen	True	At ctr_len = blocklen the branches agree, as increment_eq_inc shows.
+have : _ ∧ _ ∧ _ := h.1	9:_ ∧ _	_	This only unfolds a hypothesis for the proofs of bounds.
+have : _ ∧ _ ∧ _ := h.1	13:_ ∧ _	_	This only unfolds a hypothesis for the proofs of bounds.
+(h : 0 < r := by bound) : IfEnds (Option (Fin r)) :=	11:<	≤	The precondition is weaker, and the result is the same for every r > 0. For r = 0 no draw is accepted.
+(additional_input : Bits) (h : len(additional_input) ≤ 512 := by bound) :	59:512	513	The precondition is weaker, and the callers keep to the limit in the text.
+(h : len(entropy_input) ≤ 1000 ∧ len(personalization_string) ≤ 160 := by bound) : HMAC_DRBG.State SHA256 :=	30:1000	1001	The precondition is weaker, and the callers keep to the limit in the text.
+(h : len(entropy_input) ≤ 1000 ∧ len(personalization_string) ≤ 160 := by bound) : HMAC_DRBG.State SHA256 :=	67:160	161	The precondition is weaker, and the callers keep to the limit in the text.
+let V : Vector Bool 256 := (Vector.replicate (256 / 8) (byte 0x01)).flatten	48:256	257	The quotient is the same.
+let (_, ⟨temp, _⟩) := whileShorter 256 V temp fun V =>	37:256	257	Step 3 cuts off the additional block.
+let temp := leftmost temp 256	14:leftmost	rightmost	temp has two blocks, which are exactly 256 bits.
+let (Key, V) := CTR_DRBG_Update seed_material Key V	48:Key	V	In B.3.2, Key and V are both 128 zeros.
+let (Key, V) := CTR_DRBG_Update seed_material Key V	52:V	Key	In B.3.2, Key and V are both 128 zeros.
+def CTR_DRBG_Instantiate_algorithm (entropy_input : Input 8 0 1000) (nonce : Input 8 0 32)	62:1000	1001	The length is a multiple of 8.
+def CTR_DRBG_Reseed_algorithm (W : CTR_DRBG.State AES_128) (entropy_input : Input 8 0 1000)	86:1000	1001	The length is a multiple of 8.
+if h : temp < 256 then (first temp X.val ++ zeros (256 - temp)).cast (by omega) else first 256 X.val	14:<	≤	At equal lengths no zeros are appended.
+if h : temp < 256 then (first temp X.val ++ zeros (256 - temp)).cast (by omega) else first 256 X.val	16:256	257	At equal lengths no zeros are appended.
+if h : temp < 256 then (first temp X.val ++ zeros (256 - temp)).cast (by omega) else first 256 X.val	9:temp < 256	True	At equal lengths no zeros are appended.
+match Instantiate_function Get_entropy_input (D.set 0 none) nonce requested_instantiation_security_strength	54:0	1	In Fin 1 the numeral 1 is 0.

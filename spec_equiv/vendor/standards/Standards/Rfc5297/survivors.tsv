@@ -1,0 +1,10 @@
+let n := rightmost X 32	23:32	33	The added bit is dropped by the reduction on the next line.
+let n := rightmost X 64	23:64	65	The added bit is dropped by the reduction on the next line.
+let m := (len(P) + 127) / 128	21:127	128	More blocks than needed do not change the leftmost bits of X.
+let m := (len(P) + 127) / 128	26:/	*	More blocks than needed do not change the leftmost bits of X.
+let m := (len(P) + 127) / 128	28:128	127	More blocks than needed do not change the leftmost bits of X.
+let m := (len(C) + 127) / 128	21:127	128	More blocks than needed do not change the leftmost bits of X.
+let m := (len(C) + 127) / 128	26:/	*	More blocks than needed do not change the leftmost bits of X.
+let m := (len(C) + 127) / 128	28:128	127	More blocks than needed do not change the leftmost bits of X.
+let m := (len(P) + 127) / 128	11:(len(P) + 127) / 128	(len(P) + 127)	More blocks than needed do not change the leftmost bits of X.
+let m := (len(C) + 127) / 128	11:(len(C) + 127) / 128	(len(C) + 127)	More blocks than needed do not change the leftmost bits of X.

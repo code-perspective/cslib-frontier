@@ -1,0 +1,12 @@
+def wrap (K : KEK Nk) (IV : Block64) (P : Vector Block64 n) (h : 2 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) :	79:<	≤	A multiple of 6 is not a power of 2.
+let mut R : Vector Block64 (n + 1) := .replicate _ (zeros 64)	34:1	2	The additional register is not used.
+for ⟨i, _⟩ in between 1 n do	24:1	0	The loop also sets a register that is not used.
+A := MSB 64 (AES K (A' ++ R'[1])) ^^^ binary t 64	24:A'	A	A still has the value A'.
+for ⟨i, _⟩ in between 1 (n - 1) do	26:1	0	The loop also sets a register that is not used.
+R := R.set i R'[i + 1]	19:R'	R	The entry that is read still has its value in R'.
+def Indexed.wrap (K : KEK Nk) (IV : Block64) (P : Vector Block64 n) (h : 2 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) :	87:<	≤	A multiple of 6 is not a power of 2.
+def unwrapRegisters (K : KEK Nk) (C : Vector Block64 (n + 1)) (h : 2 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) :	81:<	≤	A multiple of 6 is not a power of 2.
+A := MSB 64 (AES_1 K ((A' ^^^ binary t 64) ++ R'[n]))	27:A'	A	A still has the value A'.
+R := R.set 1 (LSB 64 (AES_1 K ((A' ^^^ binary t 64) ++ R'[n])))	59:R'	R	The entry that is read still has its value in R'.
+def unwrap (K : KEK Nk) (IV : Block64) (C : Vector Block64 (n + 1)) (h : 2 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) :	87:<	≤	A multiple of 6 is not a power of 2.
+(h : 2 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) : Option (Vector Block64 n) := Id.run do	23:<	≤	A multiple of 6 is not a power of 2.

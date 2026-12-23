@@ -1,0 +1,102 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	guidance		
+4.1	elsewhere		4.2.2, 5.1, 5.2 and D, for the terms that denote strings, operations and errors. The rest is guidance.
+4.2	guidance		
+4.2.1	defined	term assign sequence	X_j is the element j - 1 of a vector, and 1 ≤ j guards the subtraction.
+4.2.2	defined	LSB MSB binary	These are shared with the other parts of SP 800-38, and are also defined for m = 0, which CFB uses when s = b. len(X) - m is guarded by m ≤ len(X). Concatenation is Lean's, and ⊕ is in Basic.lean.
+5	guidance		
+5.1	defined	Block	CIPH_K and its inverse are any functions on blocks. A theorem that needs one to undo the other has that hypothesis. The requirements on the cipher and the key are guidance.
+5.1	proved	aes_inverse	
+5.2	defined	segments Blocks count rest Blocks.ofBits Blocks.toBits	segments also takes n = 0, and each mode asks for 1 ≤ n. A sequence of blocks or segments is a string by Vector.flatten. n is ⌈l / b⌉ and u is l - (n - 1)b, which count_rest_unique shows to be the pair of the text. The subtractions are guarded by 1 ≤ n and (n - 1)b < l. That the ciphertext has the lengths of the plaintext is in the types. The empty string has no representation.
+5.2	proved	count_rest count_rest_unique flatten_segments segments_flatten toBits_ofBits toBits_injective	
+5.3	defined	PermittedNonces	The rule holds across executions under a key, so it is not a precondition of one call. That the IVs of CBC and CFB are unpredictable is not a condition on values. This clause and C say each execution and name no key. They are read as under one key, as in 6.4.
+5.4	elsewhere		vectors/Sp80038a/text.vec
+5.4	proved	concatenation_example	
+6	guidance		
+6.1	defined	ECB_Encryption ECB_Decryption	The advice on when not to use the mode is guidance.
+6.1	proved	ECB_Decryption_Encryption ECB_Encryption_Decryption ECB_codebook	
+Figure 1	guidance		
+6.2	defined	CBC_Encryption CBC_Decryption	j - 1 is guarded by 2 ≤ j. Unpredictability is in 5.3. That the integrity of the IV should be protected is not a condition on values.
+6.2	proved	term_CBC_Encryption term_CBC_Decryption CBC_Decryption_Encryption CBC_Encryption_Decryption	The first two show that the equations hold of the result, so no initial zero is read.
+Figure 2	guidance		
+6.3	defined	CFB_Encryption CFB_Decryption	The four equations are evaluated together for j = 1, 2, …, n. The subtractions are guarded by j ≠ 1 and s ≤ b. The description of decryption in words speaks of the s most significant bits of the previous ciphertext, which is read as the whole previous segment, as in the equations.
+6.3	proved	term_CFB_Encryption term_CFB_Decryption window_one window_succ window_feedback CFB_Decryption_Encryption CFB_Encryption_Decryption	The first four show that the equations hold of the result, with window as I_j, so no initial zero is read.
+Figure 3	guidance		
+6.4	defined	OFB_Encryption OFB_Decryption PermittedNonces	I_j and O_j are evaluated together for j = 1, 2, …, n. C' and P' are C*_n and P*_n. The subtractions are guarded by j ≠ 1 and 1 ≤ n.
+6.4	proved	OFB_eq_CTR OFB_Decryption_eq OFB_reuse OFB_Decryption_Encryption OFB_Encryption_Decryption	OFB_eq_CTR shows that no initial zero is read.
+Figure 4	guidance		
+6.5	defined	CTR_Encryption CTR_Decryption PermittedCounters	C' and P' are C*_n and P*_n, and n - 1 is guarded by 1 ≤ n. That counters are distinct is a requirement across all messages under a key, so it is not a precondition of one call. B.1 and B.2 show that the methods meet it.
+6.5	proved	index_div_lt getElem_CTR_Encryption CTR_Decryption_eq CTR_Decryption_Encryption CTR_Encryption_Decryption CTR_error_counter GCTR_eq_CTR	
+Figure 5	guidance		
+A	defined	pad unpad	The number of zeros is -(len(X) + 1) mod s. Every message is padded, which is the first of the two ways that the text offers. unpad is defined on every string with a one, also where pad does not give it, and tail removes the last one.
+A	proved	length_pad length_pad_complete pad_injective unpad_pad	
+B	defined	PermittedCounters	
+B	proved	CTR_reuse	This covers the statement on a repeated counter block. The rest is guidance.
+B.1	defined	increment Part Part.positions Part.size Part.bits Part.increment incrementLSB counters PermittedIncrementing int	[x+1 mod 2^m]_m is read as [(x + 1) mod 2^m]_m, as the example shows. The text does not say which sets of m bits are parts, or in which order their bits are read. Every nonempty set is a part, read from left to right, and Part.size is m. idxOf is applied to members only. The subtractions are guarded by m ≤ b and 2 ≤ j. increment is also defined for m = 0. counters takes any function. The n unique strings are read as including the initial one, as the counter blocks do. The shift register of the example, whose initial strings are not zero, is one such function and is not defined.
+B.1	proved	int_increment increment_binary Part.size_bounds Part.bits_increment Part.getElem_increment Part.exists_LSB MSB_incrementLSB LSB_incrementLSB term_counters distinct_of_increment counters_distinct Part.counters_nodup permittedIncrementing_increment	term_counters shows that no initial zero is read. The bound n ≤ 2^m is also necessary.
+B.2	defined	Part.nextInitial nextInitial SameParts PermittedBlocks nonceCounters PermittedNonces	In the second approach m is b - ⌈b/2⌉, the number of remaining bits. The limit on the total number of blocks holds across messages, so it is not a precondition of one call.
+B.2	proved	Part.counters_append counters_append Part.counters_nodup nonceCounters_succ nonceCounters_distinct	
+C	defined	nonceIV PermittedNonces RecommendedIVs	A counter or a message number is an example of a nonce. In the second method the IV is the output of the generator. The recommendation on how IVs for OFB are generated is read as one on their values, among the IVs of OFB under one key, in either order. Unpredictability is in 5.3. The rest is guidance.
+C	proved	nonceIV_injective OFB_reuse OFB_reuse_nonceIV	These cover the statements on a repeated IV, on an input block used as an IV and on the cipher of another IV.
+D	proved	ECB_error CBC_error CBC_error_previous CFB_error CFB_error_IV window_error window_error_IV CFB_error_complete CFB_synchronization OFB_error OFB_error_IV CTR_error CTR_error_counter CTR_error_counter_iff	These cover the specific bit errors, the blocks that are not affected and the complete blocks that are. For CFB they give the input blocks that an error reaches. An error in the IV reaches ⌈i/s⌉, as printed. An error in a segment reaches ⌈b/s⌉ from the last bit, and as few as ⌊b/s⌋ from the others. Random bit errors, and any effect on a string shorter than a block, are expectations about the cipher. For a deleted bit the b + 1 positions are counted in the string that was sent. That synchronization must be restored externally in the other cases is guidance.
+Table D.1	elsewhere		Table D.2. The text has one table, which it cites as D.1 and captions as D.2. A broken line before it also names D.1.
+Table D.2	elsewhere		D. The table does not round b/s.
+E	defined	TDEA SegmentSizeTCFB	DES and its inverse are arguments, each with its key.
+E	omitted		The rest relates the modes to those of ANSI X9.52, which are not transcribed and should not serve as the cipher. The modes take any block size. The text counts six modes here, and five elsewhere.
+F	guidance		
+F.1	guidance		
+F.1.1	elsewhere		vectors/Sp80038a/appendixF.txt
+F.1.1	proved	f11	The first two blocks.
+F.1.2	elsewhere		vectors/Sp80038a/appendixF.txt
+F.1.3	elsewhere		vectors/Sp80038a/appendixF.txt
+F.1.4	elsewhere		vectors/Sp80038a/appendixF.txt
+F.1.5	elsewhere		vectors/Sp80038a/appendixF.txt
+F.1.6	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2	guidance		
+F.2.1	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2.1	proved	f21	The first two blocks.
+F.2.2	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2.3	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2.4	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2.5	elsewhere		vectors/Sp80038a/appendixF.txt
+F.2.6	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3	guidance		
+F.3.1	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.2	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.3	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.4	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.5	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.6	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.7	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.7	proved	f37	The first two segments.
+F.3.8	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.9	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.10	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.11	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.12	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.13	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.14	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.15	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.16	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.17	elsewhere		vectors/Sp80038a/appendixF.txt
+F.3.18	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4	guidance		
+F.4.1	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4.1	proved	f41	The first two blocks.
+F.4.2	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4.3	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4.4	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4.5	elsewhere		vectors/Sp80038a/appendixF.txt
+F.4.6	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5	guidance		
+F.5.1	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5.1	proved	f51	The first two blocks.
+F.5.2	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5.3	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5.4	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5.5	elsewhere		vectors/Sp80038a/appendixF.txt
+F.5.6	elsewhere		vectors/Sp80038a/appendixF.txt
+G	guidance		

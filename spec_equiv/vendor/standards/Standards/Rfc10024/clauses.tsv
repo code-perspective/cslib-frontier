@@ -1,0 +1,22 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	defined	Order Order.join Order.split HybridGroup HybridGroup.ekLength HybridGroup.dkLength HybridGroup.cLength	The three groups differ in their parameters and in the order of the parts. drop is within the checked length.
+4	proved	Order.split_join Order.join_split	
+4.1	defined	HybridGroup.clientShare	The encapsulation key is an argument. HybridGroup.agree in 4.3 is for a pair from key generation.
+4.1	proved	sizes	
+4.2	defined	HybridGroup.serverShare HybridGroup.server HybridGroup.client	The ECDHE part has a fixed length, so the checks on the lengths of the encapsulation key and the ciphertext are made on the whole share. The text names no alert for a failure of the random bit generator in encapsulation. The client's own key is a checked input, and decapsulation has no other failure. The alerts are one value, so the order of the checks does not show.
+4.2	proved	sizes	
+4.3	defined	HybridGroup.sharedSecret HybridGroup.server HybridGroup.client	
+4.3	proved	sizes HybridGroup.server_clientShare HybridGroup.client_serverShare HybridGroup.sharedSecret_inj HybridGroup.agree mlkem768 witness	
+5	guidance		Informal notes. The order of the parts that they explain is in 4.1 to 4.3.
+6	guidance		
+7	guidance		
+7.1	defined	X25519MLKEM768 Recommended registry	
+7.2	defined	SecP256r1MLKEM768 Recommended registry	
+7.3	defined	SecP384r1MLKEM1024 Recommended registry	
+7.4	defined	Recommended X25519Kyber768Draft00 SecP256r1Kyber768Draft00 obsoleted	Only the code points. This document does not define the groups.
+8	guidance		
+8.1	guidance		
+8.2	guidance		

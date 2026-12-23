@@ -1,0 +1,11 @@
+count Standards.Rfc8554.LMOTS.K Standards.Rfc8554.LMOTS.sign Standards.Rfc8554.LMOTS.candidate Standards.Rfc8554.LMOTS.chain -- the steps of a Winternitz chain
+count Standards.Rfc8554.LMOTS.Cksm Standards.Rfc8554.LMOTS.sum -- the digits of the string
+count Standards.Rfc8554.LMS.iterative Standards.Rfc8554.LMS.iterative.depth Standards.Rfc8554.LMS.iterative.eq_foldlM -- the leaves of the tree
+count Standards.Rfc8554.HSS.verify -- the number Nspk of signed public keys
+count Standards.Rfc8554.HSS.generateKeyPair Standards.Rfc8554.HSS.sign Standards.Rfc8554.HSS.count Standards.Rfc8554.HSS.capacity -- the level
+count Standards.Rfc8554.HSS.After -- the number of signatures made
+ends Standards.Rfc8554.HSS.sign.while -- the level d falls
+ends Standards.Rfc8554.LMS.T -- the node number grows toward the leaves
+ends Standards.Rfc8554.LMS.candidate.while Standards.Rfc8554.LMS.iterative.while -- the node number is halved
+count Standards.Rfc8554.LMS.example_path -- the height of the tree
+count Standards.Rfc8554.LMS.candidate Standards.Rfc8554.HSS.parseSignature Standards.Rfc8554.HSS.parsePublicKey Standards.Rfc8554.LMOTS.verify_sign Standards.Rfc8554.LMS.candidate_sign Standards.Rfc8554.LMS.verify_sign -- a search in a table of parameter sets

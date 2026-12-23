@@ -1,0 +1,4 @@
+C := assign C 1 (CIPH_K (P⟦1⟧ ^^^ IV))	14:C	P	Every term is set before it is read (term_CBC_Encryption).
+P := assign P 1 (CIPH_K_inv C⟦1⟧ ^^^ IV)	14:P	C	Every term is set before the sequence is returned (term_CBC_Decryption).
+O := assign O j (CIPH_K I⟦j⟧)	16:O	I	In CFB only O_j is read, just after it is set. In OFB the vectors catch the change.
+I := assign I j (if h₁ : j = 1 then IV else O⟦j - 1⟧)	16:I	O	Only I_j is read, just after it is set.

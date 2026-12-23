@@ -1,0 +1,181 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	I2OSP	I2OSP is that of RFC 8017, with the precondition that n fits, and OS2IP is that of RFC 8017. The lengths of the arguments of xor are in its type. A string in double quotes is read as ASCII without a terminator, which the text does not say and Appendix A confirms.
+3	proved	length_ascii OS2IP_I2OSP examples	
+4	defined	KEM KEM.Auth KEM.PrivateKeys KEM.RecommendedIkm	The optional functions are classes. The identifiers of 7 and the bounds that 7.2.1 asks for are fields. pk, GenerateKeyPair and DeriveKeyPair can fail, as they do for the KEMs of 7.1. Of the entropy of ikm, only the length that it needs is defined.
+4	defined	KDF AEAD Ciphersuite	The text gives Extract and Expand no errors, so their limits are preconditions. max_L is below 2^16, or I2OSP(L, 2) would fail. The length of ct is that of 5.2. prk has Nh bytes, as in every call of Expand in the text.
+4	defined	LabeledExtract LabeledExpand	
+4	defined	variant	GenerateKeyPair is left open in DHKEM. The variants of Table 2 take the implementation that this section notes, which is that of Appendix A. Nsecret is as 4.1 says.
+4	proved	KEM.Correct KEM.AuthCorrect AEAD.Correct suite_id_starts suite_id_identifies	The classes state what the text says of Decap, AuthDecap and Open.
+4.1	defined	Group KEM.suite_id DHKEM DHKEM.ExtractAndExpand DHKEM.Encap DHKEM.Decap DHKEM.AuthEncap DHKEM.AuthDecap DHKEM.toKEM DHKEM.auth DHKEM.privateKeys	The subtraction in max_ikm is of a smaller number, by sizes. ExtractAndExpand takes the lengths that its callers pass.
+4.1	defined	NIST.DH	DH is not defined for P-256, P-384 and P-521 beyond "the x-coordinate of the resulting elliptic curve point". It is taken of skX times pkY and encoded as a field element of SEC 1, in Ndh bytes.
+4.1	proved	Group.Correct DHKEM.Correct DHKEM.Decap_Encap DHKEM.AuthDecap_AuthEncap DHKEM.Encap_succeeds NIST.DH_of_onCurve NIST.DH_eq	
+5	defined	PermittedMode	The setup procedures of the other modes also ask for KEM.Auth. mode is as in 5.1. That decryption fails when the AEAD algorithm does is proved under 5.2.
+Table 1	defined	mode_base mode_psk mode_auth mode_auth_psk	
+5.1	defined	Role Ciphersuite.suite_id default_info default_psk default_psk_id VerifyPSKInputs Lengths KeySchedule SetupS SetupR	mode is any byte, and one that is not in Table 1 passes the last two checks. Lengths are the limits of 7.2.1 in terms of the KDF, on the info of HPKE and not on that of LabeledExpand (erratum 7934). The third field of the context is seq (erratum 7933, held). The text gives the default value of info no name.
+5.1	defined	KeyScheduleContext KeyScheduleContext.serialize	
+5.1	proved	VerifyPSKInputs_iff KeySchedule_eq_none_iff KeySchedule_serialize Context.Matches KeySchedule_roles Agree	
+5.1.1	defined	SetupBaseS SetupBaseR	
+5.1.1	proved	SetupBase_agree	
+5.1.2	defined	SetupPSKS SetupPSKR PermittedPSK RecommendedPSK	Of the entropy of the PSK, only the length that it needs is defined. The setup procedures do not check it.
+5.1.2	proved	SetupPSK_agree	
+5.1.3	defined	SetupAuthS SetupAuthR RecommendedInfo	An identifier is read as included if its bytes occur in info, next to each other.
+5.1.3	proved	SetupAuth_agree	
+5.1.4	defined	SetupAuthPSKS SetupAuthPSKR PermittedPSK RecommendedPSK	The PSK is as in 5.1.2.
+5.1.4	proved	SetupAuthPSK_agree	
+5.2	defined	Context ContextS ContextR Context.ComputeNonce Context.IncrementSeq ContextS.Seal ContextR.Open	seq has Nn bytes, and the shorter numbers that the text allows are left out. The subtraction is from a power of two. After a failure the caller holds the context unchanged. "The pseudocode below" is above the paragraph that refers to it (erratum 7932).
+5.2	proved	ComputeNonce_injective IncrementSeq_eq_some IncrementSeq_eq_none ContextS.Seal_eq_none ContextR.Open_eq_none Seals nonces_distinct ContextR.Open_Seal sealAll openAll openAll_sealAll	
+5.3	defined	ExportLengths Context.Export	The limits are preconditions. For Export-only see Table 5, where key and base_nonce are still computed and have length 0.
+5.3	proved	Export_eq Export_with	
+6	guidance		
+6.1	defined	Seal Open SealAuthPSK OpenAuthPSK	Seal<MODE>(pkR, info, aad, pt, ...) is Seal (Setup<MODE>S pkR info ...) aad pt, and so for the other templates, in every mode of 5.1 (erratum 6941).
+6.1	proved	SealAuthPSK_eq OpenAuthPSK_eq Open_Seal	
+6.2	defined	SendExport ReceiveExport	
+6.2	proved	ReceiveExport_SendExport	
+7	proved	ciphersuites agree_tables Seal_succeeds Open_Seal_tables	
+7.1	defined	NIST.group NIST.pk XDH.group	A private key that is a multiple of order has no public key.
+7.1	proved	NIST.pk_eq NIST.pk_eq_none_iff NIST.correct XDH.correct25519 XDH.correct448 correct_KEMs	
+Table 2	defined	DHKEM_P256 DHKEM_P384 DHKEM_P521 DHKEM_X25519 DHKEM_X448	The lengths are computed from the curve and the KDF. The curves of FIPS 186-4 are taken from SP 800-186, to which they have moved. The column Auth is an instance for each row. The reserved row has nothing to compute.
+Table 2	proved	table2	With the values of Ndh in 4.1.
+7.1.1	defined	NIST.SerializePublicKey NIST.DeserializePublicKey XDH.group	The point at infinity has no encoding of length Npk and is no public key.
+7.1.1	proved	NIST.Deserialize_eq_some	
+7.1.2	defined	NIST.SerializePrivateKey NIST.DeserializePrivateKey XDH.clamp25519 XDH.clamp448 XDH.DeserializePrivateKey XDH.group	The conversions of SEC 1 are applied with q equal to order, to integers that are not negative. The check for 0 is a SHOULD and is made in all five groups, where order is that of the base point. The note that it is trivially true holds for X25519. For X448, 4 times order is a clamped value, whose public key is the all-zero string, and the check refuses it.
+7.1.2	proved	Group.Nonzero Group.KeysCorrect NIST.DeserializePrivateKey_Serialize NIST.DeserializePrivateKey_eq_some NIST.nonzero_iff NIST.keysCorrect XDH.clamp25519_eq XDH.clamp448_eq XDH.decodeScalar_clamp XDH.clamped25519_ne_zero XDH.clamped448_eq_zero XDH.DeserializePrivateKey_eq XDH.nonzero_iff XDH.keysCorrect25519 XDH.keysCorrect448 keysCorrect_KEMs	
+7.1.3	defined	NIST.rejectionSampling NIST.DeriveKeyPair XDH.DeriveKeyPair KEM.RecommendedIkm	The loop is a recursion that ends when counter is 256. suite_id is that of the KEM (erratum 7937). For X25519 and X448 the derived sk is not clamped. The entropy of ikm and the likelihood of failure are guidance.
+7.1.3	proved	order NIST.candidate NIST.rejectionSampling_eq NIST.DeriveKeyPair_eq NIST.nonzero_DeriveKeyPair	
+7.1.4	defined	NIST.DH XDH.group	Validation is in DH, through which each public key input passes, and the range of coordinates is in its type. The check for the all-zero value is optional in RFC 7748, and here required of recipients by name. It is made for senders too, since 4.1 and 5.1 ask both to validate outputs.
+7.1.4	proved	DHKEM.Encap_isSome DHKEM.Decap_isSome DHKEM.AuthEncap_isSome DHKEM.AuthDecap_isSome NIST.DH_validates NIST.DH_eq_none_iff XDH.DH_eq	
+7.1.5	defined	PermittedMode	As in 5. The rest is guidance.
+7.2	defined	HKDF	The subtractions are of smaller numbers, by the precondition. An empty salt is passed on as it is, and HMAC pads it to the default of RFC 5869.
+Table 3	defined	HKDF_SHA256 HKDF_SHA384 HKDF_SHA512	The reserved row has nothing to compute.
+Table 3	proved	table3	
+7.2.1	defined	RecommendedLength	The limit is the 64 bytes of the text. Erratum 7251, which is held, would make it 66.
+7.2.1	proved	limits	max_size_hash_input is 2^61 - 1 or 2^125 - 1. The label of 13 bytes is shared_secret.
+Table 4	proved	Limits table4	
+7.3	defined	AEAD.ofRfc5116	The table cites SP 800-38D for AES-GCM. The algorithms are those of RFC 5116, with the tag last as 10 says. Inputs that are too long are refused.
+Table 5	defined	AES_128_GCM AES_256_GCM ChaCha20Poly1305 ExportOnly	For Export-only the table has N/A. The lengths are taken as 0, as in A.7, where key and base_nonce are empty, and Seal and Open refuse every input. The reserved row has nothing to compute.
+Table 5	proved	table5 AEAD.correct_ofRfc5116 correct_AEADs Seal_eq_none	
+8	guidance		
+8.1	defined	RecommendedAuxiliary RecommendedSingleShot	A parameter is read as used if it is not empty. The rest is guidance.
+8.2	guidance		Every error is none, and a retry of DeriveKeyPair is a further call with another ikm. That Encap fails on an invalid key is proved under 7.1.4. DeserializationError in the last paragraph is read as DeserializeError.
+9	guidance		
+9.1	guidance		
+9.1.1	guidance		A signature over (enc, ct) is named as one possibility, with no scheme or encoding.
+9.1.2	guidance		Erratum 7790 narrows the notions that the analysis proves.
+Table 6	guidance		
+9.1.3	guidance		
+9.2	guidance		
+9.2.1	guidance		
+9.2.2	guidance		
+9.2.3	defined	PermittedIkms PermittedRandomness	Uses outside HPKE are not modelled, and random inputs are compared within one KEM, for draws that succeed. Each kind of input is compared with its own kind. Deriving the same key pair again is not read as reuse.
+9.3	defined	RecommendedLevels	The text assigns no levels, and they are arguments.
+9.4	guidance		
+9.5	defined	PermittedPSK RecommendedPSK	As in 5.1.2. The rest is guidance.
+9.6	proved	suite_id_prefix_free KDF.altered altered_same altered_other separated_from_KEM separated_from_HPKE NIST.separated_from_HPKE XDH.separated_from_HPKE	That the calls use separate input domains is stated as independence: changing the KDF on the domain of one part leaves the other part unchanged.
+9.7	guidance		
+9.7.1	defined	PermittedOrder RecommendedAad	The order is read with the last paragraph, so that none is skipped, and over the ciphertexts of the sender alone. Included is read as in 5.1.3. Detecting a loss and discarding the context are not modelled.
+9.7.2	guidance		
+9.7.3	guidance		
+9.7.4	guidance		
+9.7.5	guidance		The mitigation that it names is defined in RFC 8937.
+9.7.6	guidance		
+9.8	defined	response	
+9.9	guidance		The encryption is that of 6.1 in Base mode, and no encoding of psk_id and pkS is given.
+10	elsewhere		AEAD.ofRfc5116. There is no wire format, and the least that one includes (enc, the ciphertexts in order, and info that is not implicit) is left to applications.
+11	guidance		
+11.1	defined	KEM.registry	0x0000 and unassigned values have no algorithm, here and in 11.2 and 11.3. The numbers in a template are fields of the algorithm, and Auth is as in Table 2.
+11.2	defined	KDF.registry	
+11.3	defined	AEAD.registry	0xFFFF is ExportOnly, as 7.3 reserves it.
+12	guidance		
+12.1	guidance		
+12.2	guidance		
+A	elsewhere		vectors/Rfc9180. For X25519, skXm is printed as DeriveKeyPair gives it, without the clamping that 7.1.2 asks of SerializePrivateKey. It is compared with the derived key, and the clamped values of erratum 7121 with its serialization.
+A	proved	Kernel.derived Kernel.unclamped Kernel.encapsulated Kernel.sampled	
+A.1	guidance		
+A.1.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.1.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.1.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.2.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.2.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.3	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.3.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.3.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.4	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.4.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.1.4.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.2	guidance		
+A.2.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.2.1.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.2.1.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.2.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.2.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.2.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.4	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.4.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.2.4.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3	guidance		
+A.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.1.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.1.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.2.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.2.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.3.4	elsewhere		vectors/Rfc9180/appendix-short.json
+A.3.4.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.3.4.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.4	guidance		
+A.4.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.1.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.1.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.4.2.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.4.2.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.4.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.4	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.4.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.4.4.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5	guidance		
+A.5.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.1.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.1.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.2.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.2.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.4	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.4.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.5.4.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6	guidance		
+A.6.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.6.1.1	elsewhere		vectors/Rfc9180/appendix-short.json
+A.6.1.2	elsewhere		vectors/Rfc9180/appendix-short.json
+A.6.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.2.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.2.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.3.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.4	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.4.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.6.4.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7	guidance		
+A.7.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.1.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.2	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.2.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.3	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.3.1	elsewhere		vectors/Rfc9180/appendix-long.json
+A.7.4	elsewhere		vectors/Rfc9180/appendix-short.json
+A.7.4.1	elsewhere		vectors/Rfc9180/appendix-short.json

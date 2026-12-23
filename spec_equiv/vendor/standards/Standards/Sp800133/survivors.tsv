@@ -1,0 +1,7 @@
+(_h : K.length ≥ 1 ∧ K.length + D.length ≥ 2 ∧ (K.length = 1 → xorAll D ≠ zeros kLen) := by bound) :	47:2	1	The other conditions imply n + m ≥ 2, by data_needed.
+L ≤ b ∧ 8 * salt.length < 2 ^ b ∧ x.length < 2 ^ b - 8 * b ∧ 8 * L < 2 ^ b - 8 * b	63:8	9	With L ≤ b, both forms hold for b ≥ 7, for b = 6 if L ≤ 1, and never for b ≤ 5.
+L ≤ b ∧ 8 * salt.length < 2 ^ b ∧ x.length < 2 ^ b - 8 * b ∧ 8 * L < 2 ^ b - 8 * b	79:8	9	With L ≤ b, both forms hold for b ≥ 7, for b = 6 if L ≤ 1, and never for b ≤ 5.
+(takes : Takes b L salt (K.flatten ++ D.flatten) := by bound) : Vector Bool kLen :=	29:K.flatten ++ D.flatten	D.flatten ++ K.flatten	Only the length counts.
+(h : K.length ≥ 1 ∧ kLen ≤ 8 * L ∧ X.Perm (K ++ D) := by bound)	47:K ++ D	D ++ K	The two lists have the same permutations.
+(_h : K.length ≥ 1 ∧ K.length + D.length ≥ 2 ∧ (K.length = 1 → xorAll D ≠ zeros kLen) := by bound) :	10:K.length ≥ 1 ∧ K.length + D.length ≥ 2	K.length ≥ 1	The other conditions imply n + m ≥ 2, by data_needed.
+(_h : K.length ≥ 1 ∧ K.length + D.length ≥ 2 ∧ (K.length = 1 → xorAll D ≠ zeros kLen) := by bound) :	25:K.length + D.length ≥ 2 ∧ (K.length = 1 → xorAll D ≠ zeros kLen)	(K.length = 1 → xorAll D ≠ zeros kLen)	The other conditions imply n + m ≥ 2, by data_needed.

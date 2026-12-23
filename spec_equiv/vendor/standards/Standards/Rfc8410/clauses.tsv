@@ -1,0 +1,28 @@
+clause	kind	leanNames	departure
+1	defined	noContext	For Ed448, which always has a context, this is read as the empty one.
+2	guidance		
+3	defined	id_X25519 id_X448 id_Ed25519 id_Ed448 Algorithm Pkix.absent Pkix.identify	
+3	proved	Pkix.identify_eq_some	
+3	elsewhere		AlgorithmIdentifier is in Standards.Rfc8017.
+4	defined	Pkix.SubjectPublicKeyInfo Pkix.PublicKey Pkix.PublicKey.subjectPublicKeyInfo Pkix.SubjectPublicKeyInfo.publicKey Algorithm.size keyFormat publicKey	The text gives no lengths. They are those of RFC 7748 and RFC 8032, and Appendix A calls other lengths incorrect. The textual encoding of the examples (RFC 7468) is left out.
+4	proved	publicKey_eq_some	
+5	defined	keyUsage Rfc9295.keyUsage	"One of" is read as exclusive. The published section forbids nothing else. Erratum 5696 (held) is part of RFC 9295. In RFC 9295, every paragraph that applies to a certificate has to hold, and a certificate that is not a CA certificate is an end entity certificate. The rules hold where the extension is present.
+5	proved	keyUsage_of_Rfc9295 keyUsage_differs	
+6	defined	Pkix.SIGNED sign verify	The text does not say how the data is prepared. It is read as DER, as in RFC 5280, 4.1.1.3. Messages that are too long for SHA-512 are refused. The text describes signing only, and verify is its counterpart.
+6	proved	verify_sign verify_Ed25519 verify_Ed448 verify_takes	
+7	defined	Pkix.OneAsymmetricKey Pkix.KeyPackage Pkix.KeyPackage.oneAsymmetricKey Pkix.OneAsymmetricKey.keyPackage CurvePrivateKey keyFormat	Erratum 6738 removes the word IMPLICIT, and the tags stay implicit by the default of the module in RFC 5958. RFC 5958 asks receivers to take BER, and only DER is read here. The version follows RFC 5958, 2, and components after publicKey are refused, since no version allows them. The length is as for section 4.
+7	proved	keyPackage_eq_some	
+8	defined	Algorithm.name Algorithm.genericName	The names are recommended. The advice on deviations is guidance.
+9	defined	pk_Ed25519 sa_Ed25519 pk_Ed448 sa_Ed448 pk_X25519 kaa_X25519 pk_X448 kaa_X448	pk-Ed448 and sa-Ed448 are from erratum 7384. id-edwards-curve-algs is written out. SMIME-CAPS, UKM and KeyWrapAlgorithms, which serve CMS, are left out. The objects for X25519 and X448 do not list encipherOnly and decipherOnly, which section 5 allows and erratum 9045 (reported) would add. The identifier of the module is left out.
+9	proved	Rfc9295.keyUsage_hasOnly	
+10	guidance		The examples are in vectors/Rfc8410/text.vec.
+10.1	guidance		
+10.2	guidance		The certificate encodes default values, against DER (errata 6936 and 7070). SIGNED leaves the type of what is signed open, so the signature can be checked.
+10.3	proved	example_key	The attribute keeps the printed identifier, which erratum 8297 takes for a slip.
+11	guidance		
+12	defined	PermittedUses	The text states this as a consequence of the two ways to compute a public key. It is read as a rule.
+13	guidance		
+13.1	guidance		
+13.2	guidance		
+A	defined	masked reduced wellFormed consistent	The text leaves open which keys are masked or reduced and which are rejected. Reading a key does neither: masked and reduced tell the private and public keys that RFC 7748 leaves as they are, and wellFormed the public keys that RFC 8032 can decode. The valid example in BER is refused, see section 7. The three incorrect examples tag publicKey explicitly, which alone refuses them. The bottom three bits of the first are 000, not 001.
+A	proved	wellFormed_of_verify	

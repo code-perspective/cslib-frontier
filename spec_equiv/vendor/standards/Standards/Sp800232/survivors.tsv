@@ -1,0 +1,5 @@
+let h := ceilDiv L 64 - 1	24:-	+	Further blocks are squeezed, and the last step cuts them off.
+let h := ceilDiv L 64 - 1	26:1	0	A further block is squeezed, and the last step cuts it off.
+first n (X ++ [1] ++ (zeros j).toList) (by have := length_padded X.length r; bound)	30:j	n	first n cuts off the further zeros.
+let h := ceilDiv L 64 - 1	11:ceilDiv L 64 - 1	ceilDiv L 64	A further block is squeezed and cut off, as in the steps of 5.2 (Steps.Ascon_XOF128_eq).
+let j := (-X.length - 1) mod r	13:X.length - 1	1 - X.length	-1 - |X| is the same integer.

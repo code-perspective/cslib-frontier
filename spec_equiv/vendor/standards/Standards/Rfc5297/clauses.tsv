@@ -1,0 +1,45 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		The components are octet strings here and strings of bits in 2, which the definitions follow.
+1.2	guidance		
+1.3	guidance		
+1.3.1	guidance		
+1.3.2	guidance		
+1.3.3	elsewhere		2.4, for S2V, which is the key derivation function. The rest is guidance.
+1.3.4	guidance		
+1.3.5	guidance		The text gives no algorithm for the use as a message authentication algorithm.
+2	guidance		
+2.1	defined	pad leftmost rightmost xorend bitand zero one E	127 - len(X) and len(A) - n are guarded by the preconditions. first changes only the type of X. bitand zips strings of one length. dbl is defined by 2.3.
+2.1	proved	pad_eq getElem_xorend polynomial_dbl modulus_eq primitive	
+2.2	defined	HalfKey Key	The three lengths are those of Combination, which every function that invokes AES takes.
+2.3	defined	dbl	The bit that is shifted off is the leftmost.
+2.3	proved	dbl_bitsMsb SUBK_eq	
+2.4	defined	AES_CMAC Figures.chain S2V	AES-CMAC is CMAC of SP 800-38B with Tlen = 128. The limit of 7 on n is a precondition. n - 1 is guarded by n ≠ 0. The words and the figures do not cover n = 0, and the pseudocode does.
+2.4	proved	S2V_push	
+Figure 2 (2.4)	defined	Figures.S2V_long	The RFC numbers its four figures 2, 3, 8 and 10. The limit of 7 is a precondition, where S holds n - 1 components.
+Figure 3 (2.4)	defined	Figures.S2V_short	As Figure 2.
+2.5	defined	add add32 add64 PermittedLength32 PermittedLength64 clear CTR CTR32 CTR64	The result of CTR is C, as in the figures and in the second paragraph. The first paragraph calls it Z. X+i is addition modulo 2^128, as 5 says, and add32 and add64 are the alternatives, which CTR32 and CTR64 use. SIV is defined with CTR alone. The limits of the alternatives on the plaintext, which the text gives as those of safe use, are read as requirements. Bit j of the string E(K, X)||E(K, X+1)||… is bit j mod 128 of block ⌊j / 128⌋. The subtractions are of constants.
+2.5	proved	int_add add_succ add_clear add_clear_ne add_distinct CTR_eq_CTR_Encryption CTR_CTR CTR32_eq CTR64_eq	Within the printed limits on the plaintext the counters of add32 and add64 are distinct. They are those of add for i ≤ 2^31 and i ≤ 2^63 + 2^31, and can differ from them beyond, which is within the printed limits.
+2.6	defined	Figures.K1 Figures.K2 mask SIV_ENCRYPT	Q+i is addition modulo 2^128. The length of K is even. The blocks of the loop are given at once. first changes only the type of P.
+2.6	proved	bitand_mask SIV_ENCRYPT_eq	
+Figure 8 (2.6)	defined	Figures.SIV_encrypt	CTR clears the two bits of the counter.
+2.7	defined	mask SIV_DECRYPT	As 2.6. The text does not say what becomes of a Z of fewer than 128 bits, and 128 ≤ len(Z) is a precondition, which guards the subtraction. len(Z) - 128 is len(C).
+2.7	proved	SIV_DECRYPT_eq SIV_DECRYPT_eq_some	
+Figure 10 (2.7)	defined	Figures.SIV_decrypt	As 2.7.
+3	defined	nonceEncrypt nonceDecrypt RecommendedNonce RecommendedPool DistinctNonces encrypt decrypt	The nonce is one of the 126 components of 2.6 and 2.7. In encrypt and decrypt one string precedes it, as in 6. The entropy of the pool is an argument. The rest is guidance.
+4	elsewhere		2.6 and 2.7, with no nonce among the associated data, as in A.1. The rest is guidance.
+5	proved	add_clear add_clear_ne add_distinct chain_map chain_append	As 2.5, which also has the limits on the plaintext. The rest is guidance.
+6	defined	encrypt decrypt PermittedLength128 RecommendedCMACInvocations RecommendedInvocations registry	The vector of associated data is A, N. That A is one string is the requirement to marshal several inputs, by any technique. encrypt and decrypt take any lengths, which 6.1 to 6.3 bound. The text does not say whether an empty A is a component, and it is taken to be one. Wycheproof's vectors agree. The ciphertext is Z. One of fewer than 16 octets is refused, which guards the subtraction. first changes only the type of K. The limit on the plaintext is read as a requirement. It is P_MAX in octets, and no precondition in 2.5 to 2.7, which take any length. The limit on CMAC is the advice of SP 800-38B, which the text reports. S2V on n components invokes CMAC n + 1 times, so this limit is reached before that on SIV. Of the two limits on invocations of SIV, 2^48 is the one that the text advises. Limits across invocations under a key are not preconditions of one call.
+6	proved	decrypt_eq_some registry_correct add_distinct	
+6.1	defined	AEAD_AES_SIV_CMAC_256	A_MAX and N_MAX are unlimited, and so they are arguments.
+6.2	defined	AEAD_AES_SIV_CMAC_384	As 6.1.
+6.3	defined	AEAD_AES_SIV_CMAC_512	As 6.1.
+7	defined	DistinctNonces	Distinct nonces are a condition for full security and not a requirement. The limits on the number of components are in 2.4, 2.6, 2.7 and their figures. That the secret input of S2V as a key derivation function is uniformly random is a condition on its source. The rest is guidance.
+8	guidance		
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	elsewhere		A.1, A.2
+A.1	elsewhere		vectors/Rfc5297/text.vec. The example has no nonce, so that it is one of 2.6 with the key length of 6.1.
+A.1	proved	A_1	
+A.2	elsewhere		vectors/Rfc5297/text.vec. The example has two components besides the nonce, so that it is one of 2.6 with the key length of 6.1.

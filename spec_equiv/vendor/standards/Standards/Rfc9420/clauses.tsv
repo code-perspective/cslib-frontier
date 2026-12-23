@@ -1,0 +1,224 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	defined	MLSMessage.handshake MLSMessage.application	
+2.1	defined	Syntax decode struct uint enum	The base syntax is that of RFC 9846, which replaces RFC 8446. An enumerated type that selects a case has only the values that the text names, without reserved(0), and others are refused. ProtocolVersion, CipherSuite, ExtensionType, ResumptionPSKUsage and the types in lists of capabilities are numbers, since unknown values have to pass (13.4, and 3.5 of RFC 9846).
+2.1	proved	Lawful Occupies decode_write write_decode write_append_injective write_injective enum_lawful lawful_structures	Every structure, select and enum has an instance of Lawful, except Padding, PrivateMessageContent and RatchetTree.
+2.1.1	defined	optional	The literals are bytes.
+2.1.1	proved	read_optional_malformed	
+2.1.2	defined	next_byte ReadVarint vector opaqueVector	length is 1, 2 or 4, so the subtractions do not truncate where the value is used, and the division is exact for prefix >= 1. The text has vectors of up to 2^30 bytes, and Table 1 ends at 2^30 - 1, which is taken. StructWithVectors is an example. Limits of available storage are not expressed.
+2.1.2	proved	ReadVarint_WriteVarint WriteVarint_ReadVarint natOfBytesBE_WriteVarint ReadVarint_prefix_11 varint_examples write_opaque_isSome write_vector write_vector_isSome opaqueVector_eq	The greatest length is 2^30 - 1, not 2^30.
+Table 1	defined	WriteVarint	The literals fit their two bits.
+Table 1	proved	WriteVarint_isSome length_WriteVarint	
+3	guidance		
+3.1	guidance		
+Figure 1	guidance		
+3.2	guidance		
+Figure 2	guidance		
+Figure 3	guidance		
+Figure 4	guidance		
+Figure 5	guidance		
+3.3	guidance		
+Figure 6	guidance		
+3.4	guidance		
+Figure 7	guidance		
+Figure 8	guidance		
+Figure 9	guidance		
+4	guidance		
+4.1	defined	Place Leaf AnyPlace Place.subtree Place.leaves Tree.subtree Tree.left Tree.right	A node is named by the way to it from the root. Place.subtree has the head with its descendants. The size is the length of Place.leaves, and an intermediate node is a place on a level between the leaves and the root.
+4.1	proved	Place.self_mem_subtree Place.subtree_trans Place.mem_subtree_root Place.ancestor_unique Place.mem_leaves	
+4.1.1	defined	Place.index Place.leaf Tree RatchetTree Tree.leafNode Tree.parentNode Tree.encryption_key Tree.replace Tree.setLeaf Tree.setParent Tree.resolution Tree.PermittedPublicKeys	An entry of unmerged_leaves beyond the last leaf names no node and is passed over. 12.4.3.1 refuses such a tree. No step has a receiver check the keys, and a key for X25519 or X448 is any string of the right length. That a leaf is unmerged is a statement about knowledge (4.2).
+4.1.1	proved	Place.length_leaves Place.length_subtree Place.index_lt Place.index_leaves Place.index_injective Place.leaf_eq_some Place.leaf_isSome Tree.subtree_ext Tree.ext Tree.subtree_replace Tree.leafNode_setLeaf Tree.parentNode_setLeaf Tree.leafNode_setParent Tree.parentNode_setParent Tree.subtree_setLeaf Tree.subtree_setParent Tree.resolution_congr Tree.resolution_covers Tree.UnmergedBelow Tree.resolution_nonblank	That a resolution has only non-blank nodes of the subtree needs the check of 12.4.3.1 on unmerged_leaves.
+Figure 10	proved	Example.leafNode Example.tree Example.labels Example.show' Example.none' Example.figure10	
+4.1.2	defined	Step Place.steps Place.directPath Place.copath Tree.filteredDirectPath	Both paths are projections of one list of pairs.
+4.1.2	proved	Place.parent Place.sibling Place.directPath_eq Place.copath_eq Place.mem_directPath Place.mem_steps	
+Figure 11	elsewhere		Table 2
+Table 2	proved	Example.table2	Also Figure 11.
+4.2	defined	Tree.members Tree.member PrivateKeys	A private key is kept with its public key and not at a node, and is found by the public key in the node. The tree invariant is a statement about knowledge.
+4.2	proved	Tree.mem_members Tree.member_eq_some pairs_processCommit RatchetTree.Knows Member.Knows knows_processCommit knows_createCommit pairs_createCommit pairs_processWelcome Example.commit Example.created Example.views	Knows is the converse of the tree invariant, with the exception for unmerged leaves.
+5	guidance		
+5.1	defined	Suite Suite.KEM Suite.KDF Suite.AEAD Suite.Secret Suite.Hash Suite.Extract Suite.Expand Suite.DeriveKeyPair Suite.SetupBaseS Suite.SetupBaseR FramedContent.PermittedContext	The text names no limits on inputs. Those of the primitives are checked. A secret that comes from a message and is expanded has to have KDF.Nh bytes, as in RFC 9180. The caller passes the suite that the GroupContext names.
+5.1	proved	Suite.Correct Suite.Pair Suite.pair_DeriveKeyPair suites_room	
+5.1.1	defined	HPKEPublicKey SignaturePublicKey eddsaKey ecdsaKey	The text does not say whether an ECDSA key is validated. It is validated as in 4.3.8.2 of RFC 9846.
+5.1.1	proved	signaturePair_ed25519 signaturePair_ed448 signaturePair_ecdsa	
+5.1.2	defined	Signing SignContent SignWithLabel VerifyWithLabel LeafNode.PermittedAlgorithm RecommendedSignatureLabels	A string in double quotes is read as ASCII without a terminator, which the text does not say. That signature_key is a key for the algorithm of the suite is in KeyPackage.PermittedKeys and VerifyWithLabel. The text does not give the identifiers of the algorithms in certificates, so the identifier is an argument, and it is compared with that in subjectPublicKeyInfo. The lower-case should on labels is taken as a recommendation, also in 5.1.3.
+5.1.2	proved	SignContent_injective Suite.SignaturePair Signing.Returns VerifyWithLabel_SignWithLabel	
+5.1.3	defined	EncryptContext EncryptWithLabel DecryptWithLabel RecommendedEncryptionLabels	
+5.1.3	proved	EncryptContext_injective DecryptWithLabel_EncryptWithLabel	
+5.2	defined	HashReference KeyPackageRef ProposalRef RefHashInput RefHash MakeKeyPackageRef MakeProposalRef KeyPackage.ref AuthenticatedContent.ref	The prose speaks of the KDF and of "the latter two cases", where the formula has Hash and one case follows. The hash algorithm is taken. The caller passes the suite that the KeyPackage or the group names, and resolve takes only references to proposals.
+5.2	proved	RefHashInput_injective	
+5.3	defined	Certificate Certificate.subjectPublicKeyInfo Credential.Select Credential LeafNode.PermittedCredential Credential.PermittedCertificates	A certificate is parsed only as far as its key. Identical is read as equal octets, so a compressed point differs from the format of 5.1.1, and an empty chain has no key. No step has a receiver check this. PermittedCertificates parses the outer structure of each certificate.
+5.3.1	defined	AS LeafNode.PermittedIdentity PermittedExternalSenders	The Authentication Service is an argument. The caller applies PermittedIdentity at the first five events, with the replaced leaf node for an Update or an UpdatePath (the removed one in an external Commit), and to each leaf of a tree that it joins. The list does not have a new signature_key under the same credential.
+5.3.2	guidance		Expiry is a policy of the Authentication Service, and no step refuses a message on account of it.
+5.3.3	defined	application_id Extension.PermittedData	PermittedData covers the five named types of Table 9. The identifier is not authenticated by the Authentication Service and need not be unique.
+6	defined	ProtocolVersion mls10 Version ContentType SenderType Sender.Select Sender Sender.leaf_index FramedContent.Select FramedContent AuthenticatedContent MLSMessage.Select MLSMessage RecommendedHandshakeFormat	A field that is fixed to mls10 is refused if it has another value. The recommendation is for members. Other senders use PublicMessage, since PrivateMessage.protect refuses them. Each protect function refuses other wire formats.
+Figure 12	guidance		
+6.1	defined	FramedContentTBS MAC FramedContentAuthData.Select FramedContentAuthData FramedContent.sign FramedContent.signatureKey AuthenticatedContent.verifySignature confirmation_tag FramedContent.PermittedContext	The prose has the GroupContext covered for the sender type member, and the structure also for new_member_commit. The structure is taken. The confirmation tag is checked in 12.4.2, which has the key. The sender's conditions are those of signatureKey. Here and in 7.2, 10, 12.4.1 and 12.4.3, the caller passes the private key for the signature key under which the receiver verifies.
+6.1	proved	FramedContentTBS_injective verifySignature_sign verifySignature_createCommit	
+6.2	defined	PublicMessage.Select PublicMessage AuthenticatedContentTBM membership_tag PublicMessage.protect PublicMessage.unprotect	By 6, application data is not encoded in this form. The text does not have a receiver refuse it. It also does not say that group_id is compared with that of the group, which the caller selects by it (15).
+6.2	proved	PublicMessage.unprotect_protect	
+6.3	defined	PrivateMessage PrivateMessage.protect PrivateMessage.unprotect	The caller chooses an unused generation (9.1). The caller passes the depth of the group's tree.
+6.3	proved	PrivateMessage.unprotect_protect	
+6.3.1	defined	Padding PrivateMessageContent PrivateContentAAD contentKeys	The limits on the sizes of AAD and ciphertext are those of a draft, which is not transcribed. AEAD.Nn is at least 4 in all suites (suites_room).
+6.3.1	proved	decode_padding decode_PrivateMessageContent PrivateContentAAD_injective contentKeys_guard	
+6.3.2	defined	SenderData ciphertext_sample sender_data_key sender_data_nonce SenderDataAAD	
+6.3.2	proved	ciphertext_sample_eq	
+7	guidance		
+7.1	defined	ParentNode ParentNode.PermittedUnmerged ParentNode.addUnmerged	Increasing is read as strictly increasing. No step has a receiver check that the entries are sorted.
+7.1	proved	ParentNode.addUnmerged_sorted ParentNode.mem_addUnmerged Add.sorted Tree.Sorted	
+7.2	defined	LeafNodeSource Capabilities Lifetime Extension LeafNode.Select LeafNode LeafNodeTBS LeafNode.sign defaultProposals defaultExtensions Capabilities.omitsDefaults Lifetime.atMost Capabilities.RecommendedGREASE Capabilities.includes Capabilities.PermittedListing LeafNode.PermittedCapabilities LeafNode.PermittedModification	That default types are not listed binds the creator, and no step has a receiver check it. The application chooses the maximum lifetime and applies Lifetime.atMost. Some GREASE values is read as at least one, and that they are random is not expressed. Times are seconds since the Unix epoch.
+7.2	proved	LeafNodeTBS_injective LeafNode.verify_sign	
+7.3	defined	LeafNode.validate Tree.validateLeaves Lifetime.covers LeafNode.current Proposal.current ProposalOrRef.current Tree.RecommendedCurrent	The credential is the caller's to check, and so is the time in a message that is received, where the check is only recommended. createCommit checks the time for the proposals by value, in which a leaf node appears. The sender of a proposal applies Proposal.current. A leaf node is checked in the tree that results from adding it, and leaf_node_source where it is received (10.1, 12.1, 12.4.2). Compatible with the parameters is read as in 11.1 and 13.4: the version, the cipher suite and each extension in the GroupContext are supported. The text has each extension and each required type listed in capabilities, but 7.2 forbids listing default types, so these count as supported. A node has to support its own credential type (7.2). The sender of another message with a leaf node applies LeafNode.current. Public keys are compared as strings.
+7.4	defined	path_secret nodeKeyPair Tree.blankDirectPath	The last step says direct path where the filtered direct path is meant.
+7.4	proved	Tree.leafNode_blankDirectPath Tree.parentNode_blankDirectPath path_secret_add Suite.Generates suites_generate	
+Figure 13	proved	Example.origin_figure13	The operations in A do not lead to this tree. When D removes C, the resolution of C is empty, so Z is not on the filtered direct path of D and stays blank.
+Figure 14	guidance		path_secret[0] is drawn as derived from a leaf_secret, which the steps above do not have (erratum 8211, reported). The steps are taken.
+Figure 15	proved	Example.figure15	Also Table 3.
+7.5	defined	setDirectPath updateDirectPath recipients encryptPathSecrets mergeUpdatePath derivePrivateKeys decryptPathSecrets deleteOutdated Tree.PermittedRoot	The lists that are zipped have been checked for equal lengths, in setDirectPath for the nodes. The merge does not say that the leaf node of the sender is replaced, which is added. In step 3, the parent hash in the last node of the filtered direct path is empty also if that node is not the root, and so is that in the leaf if the path is empty (see 7.9). Of several private keys, the first is used. A key pair is outdated if its public key is in no node. Path secrets and node secrets are not kept. A node has no ciphertext if the resolution of its copath child has only new members, where the text says one or more.
+7.5	proved	leafNode_merge subtree_merge filteredDirectPath_merge encryption_key_merge blank_merge mem_filteredDirectPath mergeUpdatePath_updateDirectPath decryptPathSecrets_eq keys_processCommit permittedRoot_merge permittedRoot_createCommit permittedRoot_processCommit	
+Table 3	elsewhere		Figure 15
+7.6	defined	HPKECiphertext UpdatePathNode UpdatePath	The recipient checks the number of ciphertexts for every node of the path, in decryptPathSecrets.
+7.7	defined	Tree.blank Tree.extend Tree.truncate Tree.PermittedTruncation	The condition for truncating is in 12.1.3, which speaks of leaves where this section speaks of nodes.
+7.7	proved	Tree.truncate_extend RatchetTree.leaf leaf_left Tree.UnmergedBelow.extend Tree.Sound.extend Tree.Sound.truncate	
+Figure 16	proved	Example.figure16	
+Figure 17	proved	Example.figure17	
+7.8	defined	NodeType LeafNodeHashInput ParentNodeHashInput TreeHashInput treeHash	
+7.8	proved	TreeHashInput_injective LeafNodeHashInput_injective ParentNodeHashInput_injective treeHash_congr hashInput subtree_eq_of_treeHash	The collision is between the strings hashed for one node of the two trees.
+Figure 18	guidance		
+7.9	defined	Tree.removeUnmerged original_sibling_tree_hash ParentHashInput parentHash Tree.hashedNode Tree.PermittedRoot	parent_hash is the field of P (7.9.1) unless P is the root. The text gives no value if P is not the root and no node follows it on the filtered direct path, as when the other half of the tree is blank. The zero-length string is taken. PermittedRoot is meant for the tree after a Commit, and no step has a receiver check it. The reuse of subtree hashes is left out.
+7.9	proved	ParentHashInput_injective original_sibling_tree_hash_eq original_sibling_tree_hash_add Tree.hashedNode_eq	That it does not change between updates of P is proved for an Add. Updates and Removes below P blank P. See also Tree.Sound.
+Figure 19	guidance		
+Figure 20	guidance		
+Figure 21	proved	Example.figure21	
+7.9.1	defined	LeafNode.parent_hash Tree.parent_hash	setDirectPath (7.5) computes the value.
+7.9.2	defined	validLink validWithRespectTo ParentHashValid verifyParentHashes BottomUp.chain BottomUp.verifyParentHashes	Equality in the third criterion is that of sets. ParentHashValid holds of leaves, where chains begin. 12.4.3.1 uses the check top down.
+7.9.2	proved	validLink_place validLink_unique parentHashValid_of_verify parentHashValid_merge Tree.Sound Tree.sound_iff_valid Tree.OneSided verifyParentHashes_iff BottomUp.verifyParentHashes_eq sound_merge	Sound takes the field of the root as it is, since extending and truncating change the root. Two valid links on different sides would need a cycle of hashes, which is not excluded by proof.
+8	defined	KDFLabel ExpandWithLabel DeriveSecret zero externalKeyPair Member.PermittedExtensions	
+8	proved	KDFLabel_injective ExpandWithLabel_isSome Kernel.derived	
+Figure 22	defined	joiner_secret welcome_secret epoch_secret	The secrets that enter Extract are strings of any length. On a joiner_secret from a message see GroupSecrets.PermittedLengths.
+Table 4	defined	EpochSecrets deriveSecrets	
+8.1	defined	GroupContext Group.PermittedTreeHash	
+8.1	proved	processCommit_context	
+8.2	defined	ConfirmedTranscriptHashInput InterimTranscriptHashInput confirmed_transcript_hash interim_transcript_hash	interim_transcript_hash_[0] is empty here, and 11 computes it from a confirmation tag. 11 is taken. That content_type is commit holds where the hash is computed (12.4.1, 12.4.2). The input to the tag is confirmed_transcript_hash_[epoch], for which the prose writes ConfirmedTranscriptHashInput_[epoch].
+8.2	proved	ConfirmedTranscriptHashInput_injective write_commit_split	
+Figure 23	guidance		
+8.3	defined	exportInitSecret externalInitS externalInitR	
+8.3	proved	externalInitR_externalInitS	
+8.4	defined	PSKType ResumptionPSKUsage ResumptionPSKUsage.application ResumptionPSKUsage.reinit ResumptionPSKUsage.branch PreSharedKeyID.Resumption PreSharedKeyID.Select PreSharedKeyID PreSharedKeyID.usage PSKLabel psk_secret PSKs PSKs.secret PSKs.of resumptionID PermittedNonces ResumptionPSKUsage.Permitted Proposals.PermittedPSKs GroupSecrets.PermittedLengths	Fresh is read as distinct. The nonce is a random draw in resumptionID, and for an external PSK the caller draws it. Its length is checked in 12.1. There are at most 65535 PSKs, since count is a uint16.
+8.4	proved	PSKLabel_injective psk_secret_nil	
+Figure 24	guidance		psk_secret_[i-1] enters Extract from the top, which in Figure 22 is the salt. In the formula it is the second argument, the input keying material. The formula is taken.
+8.5	defined	MLS_Exporter RecommendedLabels	Refreshing exported values after a Commit is guidance.
+8.6	defined	RecommendedEpochs	The secret is in Table 4. The application chooses the limit.
+8.7	elsewhere		Table 4
+9	guidance		
+Figure 25	defined	tree_node_secret	
+Figure 26	defined	handshake_ratchet_secret_0 application_ratchet_secret_0	
+9.1	defined	DeriveTreeSecret ratchet_secret ratchet_nonce ratchet_key PermittedGenerations PermittedSequence	
+Figure 27	elsewhere		vectors/Rfc9420/text.vec
+9.2	defined	TreeValue consumed	The values of the key schedule above encryption_secret, which are consumed as well, are not listed, and deletion is not expressed. The text has the first j secrets of the ratchet, and its example those from 0 to j, which is taken.
+10	defined	KeyPackage KeyPackageTBS KeyPackage.sign KeyPackage.listsExtensions KeyPackage.PermittedKeys PermittedInitKeys MLSMessage.key_package RecommendedUses RecommendedGREASE KeyPackage.PermittedSupport	That the extensions of a KeyPackage are listed in capabilities binds the creator. A receiver ignores unknown ones, and 10.1 has no such check. It also has no check that init_key is a public key of the KEM, which shows when a Welcome is encrypted. In PermittedKeys, a key for X25519, X448 or EdDSA is any string of the right length. The application decides which KeyPackages are last resort ones. On GREASE see 7.2. With Capabilities.PermittedListing, version and cipher_suite are listed in capabilities. The signature is checked in 10.1.
+10	proved	KeyPackageTBS_injective	
+10.1	defined	KeyPackage.validate	The text takes the public key from leaf_node.credential, which has none. It is leaf_node.signature_key.
+10.1	proved	KeyPackage.validate_sign	
+11	defined	Group Member createGroup GroupContext.PermittedChoice GroupContext.RecommendedChoice	That the version and the cipher suite are the best option depends on an order that the text does not give. The group ID is the caller's, with a random value of KDF.Nh bytes as the example. The creator's leaf, or its replacement, is checked with the first Commit, and leaf_priv is the private key for it.
+11	proved	sound_createGroup knows_createGroup	
+11.1	defined	RequiredCapabilities	The last paragraph speaks of all current members, and 12.1.7 of the members after the Commit, which is taken.
+11.2	defined	PermittedOperation PermittedContinuation	The rest is in 8.4, 12.1 and 12.4.3.1. That the Welcome has the identifier binds the committer, and a receiver checks it where it is present. The last sentence makes each PreSharedKey proposal with usage reinit invalid, and 12.1.4 makes an exception, which is taken. Any member may take step 3, where 12.1.5, 12.4.1 and 12.4.2 speak of the committer, and the sender of the Welcome is not restricted.
+11.2	proved	resumptionID_spec	Also 11.3.
+11.3	defined	PermittedOperation PermittedContinuation	As 11.2. Step 2 needs the proposal with usage branch that the last sentence makes invalid.
+12	guidance		
+12.1	defined	Proposal.Select Proposal Proposal.validate resolve	A reference that matches no received proposal is refused (erratum 8815, reported).
+12.1.1	defined	Add RatchetTree.freeLeaf RatchetTree.freeLeaf.leftmost Add.apply	A tree has at most 2^32 members, since the index is a uint32.
+12.1.1	proved	RatchetTree.freeLeaf_spec Add.apply_spec Add.unmergedBelow Add.sound	
+12.1.2	defined	Update Update.apply	
+12.1.2	proved	Update.sound Member.KnowsUpdates	
+12.1.3	defined	Remove Tree.truncateAll Remove.apply	If no member is left, one blank leaf remains.
+12.1.3	proved	Tree.leaf_truncateAll Tree.depth_truncateAll Remove.sound	
+12.1.4	defined	PreSharedKey Proposals.psks	On psk_nonce see 8.4.
+12.1.5	defined	ReInit	
+12.1.6	defined	ExternalInit	The context is checked in 12.2.
+12.1.7	defined	GroupContextExtensions	The check of capabilities is that of 7.3 on the new tree.
+12.1.8	defined	externalSenderTypes	PrivateMessage.protect refuses a sender that is not a member. Whether an external proposal is authorized is the application's to decide.
+12.1.8.1	defined	ExternalSender external_senders	
+12.2	defined	Proposals Proposals.ofType Proposals.validate replacesKey PermittedProposalType Proposals.RecommendedChoice Proposals.processing	Left to the caller is what the application decides: which KeyPackages represent the same client, and which credentials may succeed others. Non-default proposal types have no encoding here, and PermittedProposalType states the item on them. The same PreSharedKeyID is read as equal in all fields, with the nonce. The text does not repeat the first and the last item for external Commits, and they are applied. The last item is in 12.4.1 and 12.4.2. The preferences are read among valid proposals, and those that are preferred to a ReInit as those of other types. Additional rules are the application's. Of the criteria for an Update, that on leaf_node_source is replaced by 12.4.2.
+12.3	defined	Proposals.apply initSecret	PSKs are looked up in 12.4.1 and 12.4.2. Noting a ReInit proposal is the caller's.
+12.3	proved	Update.apply_comm Remove.apply_comm Proposals.sound	Updates of different leaves; Removes without a condition.
+12.4	defined	ProposalOrRefType ProposalOrRef.Select ProposalOrRef Commit Proposals.pathRequiredTypes Proposals.pathRequired Proposals.RecommendedComplete PermittedApplicationData	msg_type in the pseudocode is proposal_type. The recommendation to include all valid proposals binds the sender only, and is read for each omitted proposal. The validity of a list is an argument, since it depends on the application (12.2). The three configurations summarize pathRequired. The sentence that a type requires a path if it cannot change the membership is read as the list that follows it. Resending a proposal is the caller's.
+12.4	proved	pathRequired_iff	
+12.4.1	defined	committerLeaf provisionalContext CommitRandom createPath commit_secret commonPathSecret nextEpoch createCommit createWelcome PermittedWelcomes Proposals.PermittedPSKs PermittedContinuation Member.PermittedExtensions	With path secrets numbered from 0, commit_secret is the one whose number is the length of the path, and path_secret[0] if the path is empty, where the text has no last value. EncryptedGroupSecrets is said to hold the init_secret, and GroupSecrets has the joiner_secret, which is taken. The fields named for GroupInfo are not those of the structure in 12.4.3. There is no epoch after 2^64 - 1. The new leaf node is signed with the key for its own signature_key, which may be new (7.5), and the content with the key of 6.1. The identifier in the last step is resumptionID. Protection is 6.2 or 6.3. The caller protects the Commit with the keys of the old epoch, and passes createWelcome its own GroupInfo and the welcome_secret of the new epoch, the same for all Welcome messages.
+12.4.1	proved	sound_committerLeaf sound_createCommit verifyTree_createCommit permittedWelcomes_createWelcome	
+12.4.2	defined	processPath processCommit Proposals.PermittedSending	The first steps are PublicMessage.unprotect or PrivateMessage.unprotect. The path is required as in 12.4, which names two more types than this section. The public keys in the UpdatePath are read as encryption keys, and the check on them includes that on the current leaf. An external sender is given room as in 12.4.1, where this section adds one blank leaf. A member who is removed gets none.
+12.4.2	proved	SenderInit processCommit_createCommit sound_processCommit verifyTree_processCommit UpdatePath.Fresh processCommit_accepts	The sender does not check that the keys in its path are new, so this is a hypothesis.
+12.4.3	defined	GroupInfo GroupInfoTBS GroupInfo.PermittedJoin createGroupInfo GroupInfo.verify RecommendedGREASE	The new member applies PermittedJoin, with the list of its groups. On GREASE see 7.2.
+12.4.3	proved	GroupInfoTBS_injective verify_createGroupInfo GroupInfo.sound	The tree is Sound if PermittedRoot holds.
+12.4.3.1	defined	PathSecret GroupSecrets EncryptedGroupSecrets Welcome welcome_nonce welcome_key verifyParentNodes verifyTree Welcome.decrypt pathKeys Referenced verifyContinuation continued processWelcome GroupSecrets.PermittedLengths	The additional data for encrypted_group_info is not given, and is empty. The only such PSK is read as the only one with usage reinit or branch. Each parent of the common ancestor is read as each later node in the filtered direct path of the signer, as in 7.5. The check on the encryption key stands among those for each entry of unmerged_leaves, and is made for every non-empty parent node (16.7). For usage reinit, the epoch in the identifier is compared too (11.2). Both groups have the version mls10. The comparison of members is the application's. The caller selects the KeyPackage among its own and passes the private keys for it. No step checks the lengths of joiner_secret and the nonces. On path_secret see 5.1.
+12.4.3.1	proved	unmergedBelow_of_verify common_ancestor decrypt_createWelcome processWelcome_createCommit processWelcome_accepts Tree.UnmergedBetween Tree.KeysApart verifyParentNodes_iff verifyTree_iff sound_processWelcome	From a tree that is Sound and has PermittedRoot, the tree after a Commit passes verifyTree exactly if it is KeysApart, which members do not check (16.7), and OneSided (7.9.2).
+12.4.3.2	defined	ExternalPub prepareExternalCommit	The requirements are in createCommit, processCommit, resolve and FramedContent.signatureKey. The text does not list the checks on a GroupInfo for this case. Those of 12.4.3.1 are made. The last paragraph has a resync Commit with a reinit PSK, which 11.2 and 12.1.4 make invalid outside a reinitialization. These are taken. The joiner passes createCommit the proposal and the init secret from prepareExternalCommit. A GroupInfo serves for one join, since the epoch changes. A resync Commit is one with a Remove, which the application may refuse.
+12.4.3.3	defined	Node.Select Node Tree.nodes Place.position Tree.ofNodes ratchet_tree Member.PermittedExtensions	The subtraction is from a power of two. A node of the wrong type for its position is refused, which the text does not say. If there is also a tree from another source, the extension is taken.
+12.4.3.3	omitted		sample code: subtree_root
+12.4.3.3	proved	Tree.length_nodes Tree.ofNodes_nodes Tree.nodes_position write_decode_tree decode_tree_least decode_write_tree Place.position_subtree Place.position_subtree_root Place.position_leaf Place.position_root	decode_write_tree needs a non-blank node at the root or to its right; otherwise the receiver gets a tree of less depth. nodes_position is stated with [i]?.join.
+Figure 28	proved	Example.figure28	
+13	guidance		
+13.1	guidance		
+13.2	defined	PermittedProposalType	
+13.3	defined	Tree.PermittedCredentialType	7.3 checks this for leaf nodes. No step checks it for external senders. Unallocated identifiers are those that credentialTypeRegistry gives as unassigned.
+13.4	defined	extension distinctTypes GroupInfo.PermittedJoin Capabilities.includes KeyPackage.PermittedSupport PermittedGroupExtensions	That types are distinct binds the sender, and no step has a receiver check it. Of two extensions of one type, the first is taken. Support for the extensions of the group is checked in 7.3 for all leaves (erratum 8745, reported). Unknown values are ignored in that no step compares them with the receiver's own list. 7.3 compares with the lists in the leaves, which may have GREASE values, and a member applies PermittedGroupExtensions with its own list.
+13.5	defined	GREASE omitsGREASE Capabilities.PermittedOwn GroupContext.PermittedValues Proposal.PermittedValues PermittedExtensions LeafNode.PermittedValues KeyPackage.PermittedValues ReInit.PermittedVersion	proposal_type and credential_type have no encoding for these values. That they appear only in the listed fields is applied to cipher_suite and to the extensions of ReInit as well. The contents of extension_data are not examined. A random selection may be empty, so the recommendation to include one restricts no single field. 7.2, 10 and 12.4.3 ask for some values. It is also applied to versions, and the predicates on a LeafNode and a KeyPackage hold for those in proposals and Commits too. The cipher suite in a Welcome is that of the group. An argument own has to satisfy PermittedOwn.
+13.5	proved	GREASE_unassigned	
+14	guidance		The caller takes up the state from createCommit, and delivers the Welcome, once the Commit is accepted.
+15	guidance		The group and the epoch are in FramedContent.PermittedContext (6.1), the ratchet and the generation in contentKeys (6.3.1).
+15.1	defined	MLSMessage.RecommendedPadding	The maximum is that of the deployment.
+15.2	guidance		As 6.3.1. That a change is applied before the next application message is left to the caller, which chooses encryption_secret in 6.3.
+15.3	defined	RecommendedSteps	The application chooses the maximum. Unused nonce and key pairs are not kept here, so the limits on keeping them are left out.
+16	guidance		
+16.1	guidance		
+16.2	guidance		
+16.3	guidance		AE1 security of the AEAD, on which distinct samples rest, is a security notion and is not expressed.
+16.4	guidance		
+16.4.1	guidance		
+16.4.2	guidance		
+16.4.3	guidance		
+16.5	guidance		
+16.6	guidance		
+Figure 29	guidance		
+16.7	defined	Tree.PermittedKeys	Distinct is read of all keys of both kinds together. The checks that are named do not compare the key of an added or updated leaf with those of parent nodes, nor the keys in an UpdatePath with each other. 12.4.3.1 does so for a new member.
+16.7	proved	keys_distinct keysApart_processCommit	
+16.8	elsewhere		10. The rest is guidance for the publication system.
+16.9	guidance		
+16.10	guidance		
+16.11	guidance		
+16.12	defined	Tree.acknowledged	A subtree with only new members needs an acknowledgement from one of them.
+17	guidance		
+17.1	defined	CipherSuite HMAC suite PermittedSuites Entry registry Entry.recommended	No entry has D, and an unassigned value has the default N. A suite has no protocol version, as in 13.1. On future suites see 16.3.
+17.1	proved	registry_named	For Tables 8 to 11.
+Table 5	guidance		In Table 7, the hash is that of the KDF and of HMAC.
+Table 6	defined	cipherSuiteRegistry	Table 7 has the names and values. The caption names another registry.
+Table 7	defined	MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 MLS_128_DHKEMP256_AES128GCM_SHA256_P256 MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519 MLS_256_DHKEMX448_AES256GCM_SHA512_Ed448 MLS_256_DHKEMP521_AES256GCM_SHA512_P521 MLS_256_DHKEMX448_CHACHA20POLY1305_SHA512_Ed448 MLS_256_DHKEMP384_AES256GCM_SHA384_P384	
+Table 7	proved	suites table7 suites_correct	
+17.2	guidance		
+Table 8	defined	WireFormat wireFormatRegistry	This registry has no GREASE values, where 13.5 speaks of each registry.
+17.3	defined	ExtensionPlace PermittedExtensions	No step has a receiver check the place. A type that Table 9 does not list, or reserves, is not restricted.
+Table 9	defined	ExtensionType ExtensionType.application_id ExtensionType.ratchet_tree ExtensionType.required_capabilities ExtensionType.external_pub ExtensionType.external_senders ExtensionType.messages extensionTypeRegistry	
+17.4	guidance		
+Table 10	defined	ProposalType proposalTypeRegistry	The columns Ext and Path are the lists in 12.1.8 and 12.4.
+17.5	guidance		
+Table 11	defined	CredentialType CredentialType.value credentialTypeRegistry	The GREASE values are in 13.5.
+17.6	defined	RecommendedSignatureLabels	
+Table 12	defined	signatureLabels	All are recommended. They are used in 6.1, 7.2, 10 and 12.4.3.
+17.7	defined	RecommendedEncryptionLabels	
+Table 13	defined	encryptionLabels	Both are recommended. They are used in 7.5 and 12.4.3.1.
+17.8	guidance		
+Table 14	guidance		
+17.9	guidance		
+17.10	defined	mediaTypeVersion	Only 1.0 has a ProtocolVersion. Decoding an MLSMessage does not depend on the parameter, so the protocol takes precedence.
+18	guidance		
+18.1	guidance		
+18.2	guidance		
+A	proved	Example.origins	See Figure 13 for the third sequence.
+B	guidance		
+Figure 30	proved	Example.evolution Example.figure30	
+Table 15	elsewhere		vectors/Rfc9420/text.vec
+Figure 31	elsewhere		vectors/Rfc9420/text.vec
+C	omitted		sample code; on the common ancestor see common_ancestor (12.4.3.1)
+C	proved	Place.position_bits Tree.nodes_blank Tree.nodes_extend Tree.nodes_truncate	
+Figure 32	elsewhere		vectors/Rfc9420/text.vec
+D	omitted		sample code

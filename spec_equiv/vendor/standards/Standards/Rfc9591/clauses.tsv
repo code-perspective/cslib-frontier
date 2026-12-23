@@ -1,0 +1,76 @@
+clause	kind	leanNames	departure
+1	proved	Ed25519.verify_aggregate Ed448.verify_aggregate	
+2	proved	notation_examples	The notation is Lean's, as the head of the file lists it. range(1, MAX_PARTICIPANTS + 1) is identifiers.
+3	guidance		
+3.1	defined	Group Group.Scalar Group.NonZeroScalar Group.ScalarBaseMult	A buffer has the length Ne or Ns by its type. An output of RandomScalar is an argument, and Appendix D has the methods. Scalar(x) is a numeral or GF.ofNat. The types Element of 6 also have values that represent no element of the group. The functions apply to them, and the theorems assume values that do.
+3.1	proved	Group.Lawful Group.Lawful.baseMult multiples Group.lawful_of_points	
+3.2	defined	Ciphersuite	The text does not say what happens to an input that is too long for SHA-256 or SHA-512. It is refused. H1 to H5 are fields, which 6.1 to 6.5 build from H.
+4	proved	forIn_eq	
+4.1	defined	nonce_generate WithinBound	The count is the condition of a bound on the probability of nonce reuse, which is not proved.
+4.2	defined	derive_interpolating_value PermittedPoints	The denominator is nonzero. A polynomial is its list of coefficients, and points are stated for shares only.
+4.2	proved	derive_interpolating_value_eq denominator_ne_zero polynomial_example	
+4.3	defined	Commitment Ascending CommitmentList BindingFactorList encode_group_commitment_list participants_from_commitment_list binding_factor_for_participant	Ascending order is a part of the type. It is read as admitting equal identifiers, which derive_interpolating_value refuses. The errors of SerializeElement, which the text does not list here or below, are passed on.
+4.3	proved	encode_group_commitment_list_eq participants_from_commitment_list_eq binding_factor_for_participant_eq	
+4.4	defined	compute_binding_factors	
+4.4	proved	compute_binding_factors_eq	
+4.5	defined	compute_group_commitment	
+4.5	proved	compute_group_commitment_eq	
+4.6	defined	compute_challenge	
+5	defined	Threshold Selection PermittedIdentifiers PermittedList PermittedPoints PermittedGroupInfo encodeCommitment validateCommitment recommendedRelease	The text gives f the degree MIN_PARTICIPANTS - 1. It is at most that, as in C.2, since a coefficient can be zero. No function of 4 or 5 takes these numbers, so the conditions on them are predicates, and Selection is a hypothesis of the theorems. The group info is the output of derive_group_info. A share is sent as SerializeScalar gives it. The text gives no format for the group info or vss_commitment.
+Figure 1	proved	Run Run.valid Run.witness	
+5.1	defined	commit PermittedNonces	
+5.1	proved	commit_log	
+5.2	defined	PermittedList PermittedCommitment PermittedNonce validateCommitmentList sign PermittedNonces	The text gives no format for the list. It is taken as triples of encodings. The text does not say who checks the order and that identifiers are nonzero. The participant does. The signing group, on which lambda_i depends, is the set of identifiers in the list (erratum 9209, reported). group_public_key is PK of the group info, here and in aggregate. The validation of msg, which depends on the application, is not modelled.
+5.2	proved	validateCommitmentList_eq_some validateCommitmentList_isSome	
+5.3	defined	validateShares aggregate recommendedRelease verify_signature_share PermittedKeys PermittedCommitment misbehaving	The steps do not compare NUM_PARTICIPANTS with the length of commitment_list. The set of shares is a vector, in which equal shares count each time. The verification depends on the ciphersuite and is an argument of recommendedRelease. For 6.1 and 6.3 it is verify on the encodings of the signature and the key. misbehaving is optional.
+5.3	proved	validateShares_eq_some aggregate_eq verify_signature_share_eq prime_order_verify_aggregate prime_order_verify_subset prime_order_verify_of_shares	The text says that subsets of valid shares do not yield a valid signature. That holds unless the shares left out have the sum zero.
+5.4	defined	recommendedRelease misbehaving	
+5.4	proved	verify_signature_share_eq prime_order_verify_of_shares	If the signature is invalid, some share does not pass, and the shares that sign computes do.
+6	defined	PermittedContextString recommendedSuite	The rest is guidance.
+6	proved	contextStrings Group.Lawful	
+6.1	defined	Ed25519.contextString Ed25519.Order Ed25519.group Ed25519.H Ed25519.reduce Ed25519.suite Ed25519.verify	RFC 7748 does not define the identity. It is (0, 1), as in RFC 8032, 5.1.4. RFC 8032 does not reduce the challenge, which does not change the equation. R and PK are decoded as in RFC 8032, here and in 6.3, so that points outside the subgroup pass. Section 5 could be read as asking for DeserializeElement. verify has the bound on the length of msg that RFC 8032 has in this library.
+6.1	proved	Ed25519.Order_eq Ed25519.lawful Ed25519.top_bits Ed25519.rfc8032_eq holds_iff	
+6.2	defined	ristretto255.contextString ristretto255.Order ristretto255.group ristretto255.H ristretto255.suite	Verification, here and in 6.4 and 6.5, is prime_order_verify.
+6.2	proved	ristretto255.Order_eq ristretto255.lawful ristretto255.top_bits	
+6.3	defined	Ed448.contextString Ed448.Order Ed448.group Ed448.H Ed448.reduce Ed448.suite Ed448.verify	The identity is (0, 1), as in 6.1. Each 0 in H2 is read as one zero byte, as in dom4 of RFC 8032. The subtraction in Order is of a smaller number.
+6.3	proved	Ed448.Order_eq Ed448.lawful Ed448.rfc8032_eq	
+6.4	defined	weierstrassGroup weierstrassSuite P256.contextString P256.Order P256.suite	The curve is that of SP 800-186, 3.2.1.3, in place of ANSI X9.62. The check of the order in SEC 1, 3.2.2.1, which the text allows to omit, is made.
+6.4	proved	weierstrassGroup_lawful validation_of_order P256.Order_eq P256.lawful	
+6.5	defined	secp256k1.contextString secp256k1.Order secp256k1.suite	The curve is that of SP 800-186, H.2, with the values in SEC 2.
+6.5	proved	secp256k1.Order_eq secp256k1.lawful	
+6.6	proved	Ed25519.lawful ristretto255.lawful Ed448.lawful P256.lawful secp256k1.lawful contextStrings	Item 3, for the five ciphersuites. Item 1 is not proved. Of item 2, the five context strings are distinct. The text names 6.1 as the exception, but H2 in 6.3 has no context string either. For item 4, all five use Appendix A.
+7	guidance		The security claim, which assumes at most MIN_PARTICIPANTS - 1 corrupted participants, is not modelled.
+7.1	guidance		
+7.2	guidance		
+7.3	guidance		The Coordinator may track the commitments used for a group key. The text does not say what it does with them.
+7.4	guidance		
+7.5	elsewhere		5.1, 5.2 and 5.3. Each participant runs verify_signature_share on the shares and then aggregate.
+7.6	defined	recommendedPreHash RecommendedPrefix	The manner similar to H4 is read as the form of the example, with any prefix. The collision resistance and the security level of the hash function are not modelled.
+7.7	guidance		The recommended validation of messages depends on the application.
+8	guidance		
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	defined	encodeSignature decodeSignature	The text gives the structure only. Reading it back drops Ne bytes of a string that has Ne + Ns.
+A	proved	decodeSignature_eq_some decodeSignature_encodeSignature	
+B	defined	prime_order_sign prime_order_verify	That R and PK belong to the group is a hypothesis of the theorems, and decodeSignature and DeserializeElement give such values.
+B	proved	prime_order_verify_eq prime_order_verify_sign	
+C	defined	trusted_dealer_keygen Share PermittedShare	The random coefficients are an argument. The subtraction is from a positive number. The entropy of secret_key is not modelled.
+C	proved	trusted_dealer_keygen_spec	
+C.1	defined	identifiers secret_share_shard PermittedPoints secret_share_combine	The identifier in a share is Scalar(x_i), where the text writes the integer x_i. The loop that appends is a map. secret_share_shard asks for all of Threshold, where the text names only the bound on MAX_PARTICIPANTS here. trusted_dealer_keygen and derive_group_info ask for it too, where the text names no bound.
+C.1	proved	identifiers_val secret_share_shard_spec secret_share_combine_shard	
+C.1.1	defined	polynomial_evaluate polynomial_interpolate_constant PermittedPoints	The x-coordinates are Scalars here and NonZeroScalars in 4.2. They are taken as nonzero, as C.1 requires. The errors of derive_interpolating_value are passed on.
+C.1.1	proved	polynomial_evaluate_eq_foldr polynomial_evaluate_eq polynomial_interpolate_constant_eq polynomial_interpolate_constant_eq_some	
+C.2	defined	vss_commit vss_verify derive_group_info	The loops that append are maps.
+C.2	proved	vss_commit_log vss_verify_iff derive_group_info_log	
+D	guidance		
+D.1	defined	rejectionSampling CloseToPower withoutRejection	b/2 is read as exact. An integer of b bits can exceed p - 1 if p < 2^b, which the text does not address. It is reduced.
+D.1	proved	rejectionSampling_eq_some closeToPower_iff closeToPower_orders	
+D.2	defined	l wideReduction	The text gives no byte order, and that of RFC 9380, 5.2, is taken. The inner division is read as exact.
+D.2	proved	l_eq l_suites	
+E	guidance		
+E.1	proved	Kernel.example_E1	All vectors are in vectors/Rfc9591/appendix.txt.
+E.2	elsewhere		vectors/Rfc9591/appendix.txt
+E.3	elsewhere		vectors/Rfc9591/appendix.txt
+E.4	elsewhere		vectors/Rfc9591/appendix.txt
+E.5	elsewhere		vectors/Rfc9591/appendix.txt

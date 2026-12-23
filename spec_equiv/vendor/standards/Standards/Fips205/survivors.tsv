@@ -1,0 +1,17 @@
+let total := 0	15:0	1	The bit is shifted above those that step 11 keeps.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	54:1	0	The index is odd here (foldl_climb), and the division drops its last bit.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	56:1	0	The index is odd here (foldl_climb), and the division drops its last bit.
+let mut ADRS : Address := toByte 0 32	35:0	1	setTypeAndClear overwrites the last byte before the address is used.
+if j < d - 1 then	9:<	≤	The root of the top layer is computed and not used.
+if j < d - 1 then	13:-	+	The root of the top layer is computed and not used.
+if j < d - 1 then	15:1	0	The root of the top layer is computed and not used.
+if j < d - 1 then	7:j < d - 1	True	The root of the top layer is computed and not used.
+instance : NeZero (8 * d) := ⟨by have := P.range; omega⟩	19:8 * d	d	The instance for the product is then found from that for d.
+S := S.set (n - 1 - i) (.ofFin (total mod 256))	20:1 - i	i - 1	The order of two subtractions does not matter.
+csum := csum + w - 1 - msg[i].val	23:1 - msg[i].val	msg[i].val - 1	The order of two subtractions does not matter.
+csum := csum <<< ((8 - len₂ * lg_w % 8) % 8)	25:len₂	len	len₁ ⋅ lg_w is 8n, a multiple of 8.
+tmp := tmp.set i (chain sig[i] msg[i] (w - 1 - msg[i]) PK_seed ADRS)	47:1 - msg[i]	msg[i] - 1	The order of two subtractions does not matter.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	34:ADRS.getTreeIndex - 1	ADRS.getTreeIndex	The index is odd here (foldl_climb), and the division drops its last bit.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	36:ADRS.getTreeIndex - 1	ADRS.getTreeIndex	The index is odd here (foldl_climb), and the division drops its last bit.
+if j < d - 1 then	11:d - 1	d	The root of the top layer is computed and not used.
+layer < d ∧ toInt ADRS[4 ∶ 16] < 2 ^ ((d - 1 - layer) * h')	45:1 - layer	layer - 1	The order of two subtractions does not matter.

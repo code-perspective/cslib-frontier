@@ -1,0 +1,45 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		
+1.4	guidance		
+2	defined	AEAD	The lengths of 2.1 and 4 are preconditions of encrypt and decrypt. The additional inputs that an implementation may accept, which must not affect interoperability, are not in the interface.
+2.1	defined	AEAD.tryEncrypt AEAD.tryDecrypt PermittedNonces RecommendedLength	The admissible lengths are those of 4. The length of K is in its type. The rule for nonces holds across invocations under a key, so it is not a precondition of one call. The recommended formation of nonces is in 3.2, and the empty nonces of other applications are in 3. The rule that K is not copied into N, P or A is no condition on their values, and N may be part of P or A. The further limits of an implementation and the generation of K are guidance.
+2.1	proved	AEAD.isSome_tryEncrypt AEAD.length_tryEncrypt AEAD.exists_C_LEN_eq PermittedNonces_iff PermittedNonces.nonRepeating repeated encryptGCM_nil	The remark on an empty P, a MAC on A, is proved for GCM.
+2.2	defined	AEAD.tryDecrypt AEAD.Authentic AEAD.Correct	The error code of 2.1 and FAIL are one value. N and A in an authentic input are the given ones. That decryption returns the plaintext that was encrypted is not stated here, and 7 tests it. Erratum 4008 corrects the sentence on adversaries, which is guidance.
+2.2	proved	AEAD.tryDecrypt_tryEncrypt AEAD.not_authentic AEAD.eq_none_iff	The converse of not_authentic needs an algorithm that accepts nothing but ciphertexts (AEAD.Exact in Lemmas.lean), as the four algorithms of 5 do.
+2.3	defined	RecommendedPosition	
+3	defined	PermittedEmpty RecommendedLength	The rule on empty nonces is a requirement here and a recommendation in 2.1. The rest is guidance.
+3.1	defined	RecommendedCheckpoint	The text calls checkpointing essential and gives this as one way, with the example that erratum 4268 corrects. Uniqueness is in 2.1 and 3.2. The rest is guidance.
+3.2	defined	RecommendedSupport PermittedCounters RecommendedCounters PermittedFixed	The format is in Figure 1. A monotonically increasing sequence is read as strictly increasing. The lengths of the fields are in the types, and a device has one Fixed field. Counter values may be skipped under PermittedCounters, not under RecommendedCounters. The supported lengths are as printed, and erratum 6415, which is not verified, is not applied.
+3.2	proved	nonces_distinct nonces_distinct_example permitted_nonce PermittedCounters.nonces card_nonces card_devices	
+Figure 1	defined	nonce	
+Figure 1	proved	nonce_inj natOfBytesBE_nonce	
+3.2.1	defined	PermittedFixed PermittedCommon	The format is in Figure 2, as printed. That Fixed-Common is common to all nonces is read as binding where the format is used. If it is explicit too, the whole nonce is sent. The lengths in GCM ESP and CCM ESP, eight explicit octets and at least four and three in the Fixed field, belong to the rationale and are not defined. Erratum 4338, which is not verified, is not applied.
+Figure 2	defined	explicit reconstruct	
+Figure 2	proved	reconstruct_explicit reconstruct_inj	
+3.3	defined	PermittedAD PermittedPlaintext	Unambiguous parsing is injectivity, which the text says of the AD input. For the plaintext it names the AD input alone as a help.
+3.3	proved	PermittedAD.fixed PermittedAD.length PermittedPlaintext.length	For two elements, and a length of one octet.
+3.4	defined	ESP	The fields are any octet strings, since other documents define them, and the algorithm is any AEAD.
+3.4	proved	tryDecrypt_ESP	
+4	defined	AEAD AEAD.Recommended AEAD.RecommendedStateful	The relation between the lengths is taken to be a function of the length of P, which is at least p also above P_MAX, where it is not used. N_MIN ≤ N_MAX is implied. Encryption has no random source and no state. A randomized or stateful algorithm is one AEAD for each output of its source or each state, all with the same decryption.
+4	proved	AEAD.exists_iff AEAD.length_tryEncrypt registry_recommended	The bounds in exists_iff are those of the structure, which also admits the identity on P, with no tag.
+5	proved	registry_correct registry_C_LEN	
+5.1	defined	lengthsGCM encryptGCM decryptGCM AEAD_AES_128_GCM	P_MAX is 2^36 - 32, as in erratum 5219, which is not verified, and C_MAX is 16 more. The text has 2^36 - 31 and 2^36 - 15, but GCM does not permit such a plaintext. Decryption is not described: the last 16 octets are the tag, and a shorter C is refused, which guards the subtractions and drop. GCM-AD refuses lengths that are not supported, so decryptGCM has no precondition. SP 800-38D has no appendix of test cases.
+5.1	proved	decryptGCM_eq_some not_permitted limitsGCM Kernel.gcm128	
+5.1.1	proved	registry_reuse	This covers the loss of confidentiality. N_MIN excludes empty nonces, so PermittedNonces (2.1) is uniqueness. It binds encryption alone, and has no exception for a repeated invocation with the same P and A. The rest is guidance.
+5.2	defined	AEAD_AES_256_GCM	
+5.3	defined	encryptCCM decryptCCM AEAD_AES_128_CCM	The output of CCM already ends with the encrypted tag, and it is C. An empty P is decrypted, as 4 requires, by the reading of step 1 of 6.2 in SP 800-38C. C.length - t is as in that clause, and the other subtractions are of constants. That clause refuses invalid lengths, so decryptCCM has no precondition. Erratum 5233, which is not verified, takes octets for bits and is not applied. No example in SP 800-38C has these parameters.
+5.3	proved	valid_octets decryptCCM_eq_some limitsCCM	
+5.3.1	proved	registry_reuse	
+5.4	defined	AEAD_AES_256_CCM	
+5.4	proved	ccm256	
+6	defined	registry PrivateUse PermittedEntry RecommendedNumber	registry has only the entries that this document adds, whose names are those of the definitions. The reference in an entry and the procedure of registration are guidance.
+6	proved	registry_entry	
+7	elsewhere		AEAD.Correct (2.2) is the property that the test checks. The rest is guidance.
+8	guidance		
+9	guidance		
+10	guidance		
+10.1	guidance		
+10.2	guidance		

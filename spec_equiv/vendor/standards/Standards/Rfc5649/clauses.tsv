@@ -1,0 +1,21 @@
+clause	kind	leanNames	departure
+1	elsewhere		4.1 for the limits on length, and RFC 3394, 1, for the KEK. The rest is guidance.
+2	elsewhere		RFC 3394, 2.1
+3	defined	constant AIV checkAIV	The constant fits in 32 bits. b is guarded by check 2. 8(n - 1) is computed in the integers. For n = 2^29, only seven of the eight values fit in 32 bits. AIV is also defined for MLI = 0 and checkAIV for n = 0, which 4.1 and 4.2 exclude. The padding is in 4.1.
+3	proved	constant_ne toList_AIV valid_MLI valid_MLI_example checkAIV_eq_some	
+4	guidance		
+4.1	defined	r extendedWrap	The plaintext has fewer than 2^32 octets, as erratum 6943 says. A in step 2 is read as the AIV. Of the two descriptions in RFC 3394, the first is used. r is also defined for m = 0. r - m is guarded by m ≤ r, and r / 8 is exact. P[i] is block i - 1 of Q, and first 64 changes only its type.
+4.1	proved	r_least r_div ECB	
+4.2	defined	extendedUnwrap	The text gives no bounds on n. The lower bound is the least n that step 1 covers, and the upper one is that of Rfc3394.unwrapRegisters. It decides nothing, since every n above 2^29 gives an error.
+4.2	proved	extendedUnwrap_eq_some extendedUnwrap_long	
+5	defined	id_aes128_wrap_pad id_aes192_wrap_pad id_aes256_wrap_pad sizesOfKEK identifiers	The other object identifiers are those of RFC 3394.
+6	proved	example_7_octets	Both examples are in vectors/Rfc5649/text.vec.
+7	defined	PermittedStrength effectiveSecurity	Strengths are arguments, in bits. The advice to encrypt nothing but keying material concerns the meaning of the data, and is guidance.
+7	proved	effective_examples unwrap_extendedWrap extendedUnwrap_wrap card_extendedUnwrap	RFC 3394 does not define the unwrap of two blocks, so unwrap_extendedWrap covers key data of more than eight octets. The amount of integrity protection is read as the share of all ciphertexts that are accepted, for n < 2^29. The rest is guidance.
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+9	guidance		
+A	guidance		
+A.1	elsewhere		5, which has the same identifiers. The identifier of the module is left out.
+A.2	elsewhere		5, which has the same identifiers. The identifiers of modules, and the objects and their sets, which serve CMS, are left out.

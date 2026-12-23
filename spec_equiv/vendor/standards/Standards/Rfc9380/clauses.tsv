@@ -1,0 +1,202 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+2	guidance		
+2.1	defined	Basis q GFp2 I embed elements PointOperations PermittedField	The basis is a class, with instances for GF(p) and GF(p^2). The definitions, here and in 4.1 and 5.2, take any p ≠ 0 and m. The text assumes the arithmetic of both and the group laws, which are those of Standards.Curve. The entries x_1, …, x_m have the indices 0 to m - 1. elements reads the digits of a number in base p. GFp2 is a field if β is not a square, which the theorems assume.
+2.1	proved	Basis.Lawful GFp2.ext GFp2.ext_iff coordinates finite card_eq charP natCast_ne_zero two_ne_zero three_ne_zero neg_one_ne_one q_odd pow_q_sub_one pow_q mem_elements embed_eq eq_embed_add BLS12381.x BLS12381.r BLS12381G1.h BLS12381G2.h BLS12381.c BLS12381.prime_r BLS12381.cofactors	The text gives neither the order r nor the cofactors of BLS12-381. They are written as polynomials in the parameter of G.3.
+Table 1	defined	PermittedGroup	F, q, p and E are under 2.1. G and the orders of the curves are in Theorems.Rfc9380.
+2.2	guidance		
+2.2.1	guidance		
+2.2.2	guidance		
+2.2.3	guidance		
+2.2.4	guidance		
+2.2.5	guidance		The example has the form of Hpo in 10.7.
+3	defined	encode_to_curve hash_to_curve	The three basic functions are arguments. An encoding fails if hash_to_field does.
+3	proved	Suite.Lands isSome_encode Suite.Total Suite.Xmd.total Suite.Xof.total total	Section 8 has the theorem for each suite. Nothing is proved about the distributions.
+3.1	defined	IsTag RecommendedTagLength RecommendedTagParts PermittedTags RecommendedTagFormat	The requirements are on applications. IsTag is a precondition of DST_xmd and DST_xof in 5.3.3, and the steps of expand_message give a result for the empty string too. The identifiers of a ciphersuite and of an independent encoding are further substrings, like version. Two example tags are vectors of RecommendedTagParts.
+4	defined	CMOV substr strxor is_square IsSqrt inv0	I2OSP and OS2IP are those of RFC 8017. The exponents are computed in the natural numbers, where q ≥ 3 is odd. The precondition keeps substr within the string. sqrt is an argument of each function that calls it.
+4	proved	pow_half isSquare_mul is_square_iff inv0_eq IsSqrt.sq sgn0_zero sgn0_neg CMOV_decide examples	
+4.1	defined	sgn0 sgn0_m_eq_1 sgn0_m_eq_2	0 and 1 are bits. sgn0_m_eq_2 writes x_0 and x_1 for the entries that 2.1 calls x_1 and x_2.
+4.1	proved	sgn0_eq sgn0_m_eq_1_eq sgn0_m_eq_2_eq	
+5	defined	ceilLog2 L	n - 1 is not cut off for n ≥ 2. Hashing to scalars is hash_to_field with GF r as F.
+5	proved	ceilLog2_eq bias Suite.Xmd Suite.Xof lengths	The bound is proved for the sum of the differences, which is twice the statistical distance.
+5.1	guidance		“m * log2(p) + k bytes” is read as bits. The requirements on an alternative function, among them the bound on its bias, are not stated.
+5.2	defined	hash_to_field	L is an argument, since each suite gives it. Steps 7 and 8 number the entries from 0. ofNat is the reduction modulo p. Suite.Xmd and Suite.Xof, under 5, ask that L follows the formula. count may be 0, while sections 3 and 5 speak of one or more elements.
+5.2	proved	isSome_hash_to_field	
+5.3	defined	ExpandMessage	
+5.3.1	defined	expand_message_xmd PermittedHash	The function also aborts if msg_prime is too long for H, which the text does not consider. If len_in_bytes is 0, b_1 is computed and the string of step 11 is empty. i - 1 is not cut off for i ≥ 2. That b is a multiple of 8 and at most s is part of Hash. PermittedHash is proved for each suite that uses it (lengths). H is any Hash, and the criteria on its construction and the recommended choices, SHA-2 and SHA-3, are not stated.
+5.3.1	proved	DST_prime msg_prime b Accepted xmd_eq xmd_eq_none size_examples	
+5.3.2	defined	XOF expand_message_xof	H is any function of this type. The criteria on its security, among them a collision resistance of k bits, and the recommended choice, SHAKE, are not stated.
+5.3.2	proved	xof_eq	
+5.3.3	defined	oversize shortDST_xmd shortDST_xof DST_xmd DST_xof	The names are ours. expand_message aborts on a long tag, as its steps say, so a suite is given DST_xmd or DST_xof of the tag. The tag must be short enough for H.
+5.3.3	proved	length_shortDST DST_accepted	
+5.3.4	defined	PermittedInput RecommendedInput PermittedEXP_TAGs	The encoding of DST is an argument. The other requirements, on security, rejection sampling and reading msg once, are not stated.
+5.3.4	proved	DST_prime_suffix_free msg_prime_injective	Only that the two variants hash distinct strings for distinct inputs.
+6	guidance		
+6.1	defined	Form Form.recommendedMethod	The names are ours. A Method covers both clauses that share its MAP_ID, and the form and the coefficients tell them apart. A curve with A ≠ 0 and B ≠ 0 is taken as supported by 6.6.2. The use of 6.6.1 for any curve is under D.
+6.2	elsewhere		The types of the mappings.
+6.3	guidance		
+6.4	defined	sqrtWithSign	The root 0 has the sign 0, whichever is asked for.
+6.4	proved	eq_of_sq_eq sqrtWithSign_sq sgn0_sqrtWithSign sqrtWithSign_congr	
+6.5	elsewhere		Each mapping is proved for all inputs.
+6.6	defined	g Nonsingular	SvdW and SSWU do not repeat the condition, which their theorems do not need.
+6.6	proved	nonsingular_iff	
+6.6.1	defined	SvdW map_to_curve_svdw	The name is that of F.1. The divisors are not zero under the criteria, which the theorems assume. The use for other forms of curves is under D.
+6.6.1	proved	svdw_onCurve svdw_sgn0 svdw_congr witness_svdw	If y = 0 its sign is 0, whatever the sign of u.
+6.6.2	defined	is_irreducible SSWU map_to_curve_simple_swu	Irreducibility is a search for a root, which runs for small fields only. The divisors are not zero under the preconditions, which the theorems assume.
+6.6.2	proved	is_irreducible_iff is_irreducible_iff_irreducible sswu_onCurve sswu_sgn0 sswu_neg sswu_congr	As in 6.6.1. The proofs need neither criterion 2 nor 3.
+6.6.3	defined	map_to_curve_simple_swu_AB0 PermittedCurves	The names are ours. The criteria for Z are those of SSWU for A' and B'. That iso_map is an isogeny from E' to E is not stated here, and the theorems assume what they need of it. The result can be the identity, which the interface of 6.2 cannot express.
+6.6.3	proved	sswu_AB0_onCurve IsogenyMap.IsHomomorphism sswu_AB0_add BLS12381G1.f_eq_none	Appendix E has the theorems for each map.
+6.7	elsewhere		Montgomery of Standards.Curve, with A = J and B = K.
+6.7.1	defined	Elligator2 map_to_curve_elligator2	K is not zero under the preconditions, which the theorems assume.
+6.7.1	proved	elligator2_onCurve elligator2_sgn0 elligator2_congr mod_four_of_exceptional	
+6.8	elsewhere		Edwards of Standards.Curve. The conditions on a and d are hypotheses in D.1, which has the equivalence.
+6.8.1	defined	edwards25519.rational_map edwards448.rational_map recommendedMap PermittedSign	6.8.2 refers to this clause for the exceptions of the rational map, and it gives none for the maps of RFC 7748. They are taken from D.1, G.2.2 and G.2.4. The maps here go from the Montgomery curve, and the rule on the sign speaks of the map in the other direction. What a suite or the definition of a curve has to specify is guidance.
+6.8.1	proved	edwards25519.rational_map_eq edwards448.rational_map_eq edwards25519.rational_map_base edwards25519.rational_map_onCurve edwards448.rational_map_onCurve	
+6.8.2	defined	map_to_curve_elligator2_edwards	The preconditions are not asked for. The theorem assumes those of 6.7.1, and that rational_map takes points of M to points of E.
+6.8.2	proved	elligator2_edwards_onCurve	
+7	defined	clear_cofactor PermittedScalar	This clause binds h_eff to a fast method that the curve admits, and 8.9 to one that is to be used. The argument fast leaves both readings open.
+7	proved	Clears BLS12381G1.clear BLS12381G1.clears BLS12381G2.clear BLS12381G2.clears BLS12381.h_eff_eq h_eff_eq	
+8	defined	EncodingType Suite PermittedEncoding RecommendedEncoding	The need of an application is an argument. The basis is the instance of Basis, and f holds its parameters. The fields of Suite are independent. Suite.Xmd and Suite.Xof, under 5, tie L to p and k and expand_message to a variant, and Suite.Named, under 8.10, ties ID to the encoding type. That f is a mapping of section 6, and that ID names f and expand_message, is not stated.
+8	proved	curves_eq primes_eq Recommended	
+Table 2	elsewhere		8.2 to 8.8.2, and named under 8.10 for the IDs by curve.
+8.1	defined	Suite.encode	hash_to_field is that of 5.2. An alternative function (5.1) is given to the encodings of section 3 directly.
+8.2	defined	P256.F P256.A P256.B P256.E P256.Z P256_XMD_SHA256_SSWU_RO P256_XMD_SHA256_SSWU_NU	p is that of SP 800-186. The root is that of I.4, with Z as the non-square.
+8.2	proved	P256.recommended P256.lands	
+8.3	defined	P384.F P384.A P384.B P384.E P384.Z P384_XMD_SHA384_SSWU_RO P384_XMD_SHA384_SSWU_NU	As in 8.2.
+8.3	proved	P384.recommended P384.lands	
+8.4	defined	P521.F P521.A P521.B P521.E P521.Z P521_XMD_SHA512_SSWU_RO P521_XMD_SHA512_SSWU_NU	As in 8.2.
+8.4	proved	P521.recommended P521.lands	
+8.5	defined	curve25519.J curve25519.K curve25519.E curve25519.Z edwards25519.E curve25519_XMD_SHA512_ELL2_RO curve25519_XMD_SHA512_ELL2_NU edwards25519_XMD_SHA512_ELL2_RO edwards25519_XMD_SHA512_ELL2_NU	p is that of RFC 7748. The root is that of I.4, with Z as the non-square. The points have another type than the elements of ristretto255, for which the suites must not be used.
+8.5	proved	curve25519.elligator2 elligator2_recommended curve25519.lands edwards25519.lands f_NU_eq	
+8.6	defined	curve448.J curve448.K curve448.E curve448.Z edwards448.E curve448_XOF_SHAKE256_ELL2_RO curve448_XOF_SHAKE256_ELL2_NU edwards448_XOF_SHAKE256_ELL2_RO edwards448_XOF_SHAKE256_ELL2_NU	As in 8.5. SHAKE256 on bytes is that of RFC 8032.
+8.6	proved	curve448.elligator2 curve448.lands edwards448.lands	
+8.7	defined	secp256k1.F secp256k1.E secp256k1.Z secp256k1.A' secp256k1.B' secp256k1_XMD_SHA256_SSWU_RO secp256k1_XMD_SHA256_SSWU_NU	As in 8.2.
+8.7	proved	secp256k1.E' secp256k1.recommended secp256k1.lands	
+8.8	guidance		
+8.8.1	defined	BLS12381.p BLS12381G1.F BLS12381G1.E BLS12381G1.Z BLS12381G1.A' BLS12381G1.B' BLS12381G1_XMD_SHA256_SSWU_RO BLS12381G1_XMD_SHA256_SSWU_NU	The root is that of I.4, with Z as the non-square.
+8.8.1	proved	BLS12381.prime_p BLS12381G1.E' BLS12381G1.recommended BLS12381G1.lands	
+8.8.2	defined	BLS12381G2.F BLS12381G2.E BLS12381G2.Z BLS12381G2.A' BLS12381G2.B' BLS12381G2_XMD_SHA256_SSWU_RO BLS12381G2_XMD_SHA256_SSWU_NU	The root is that of I.4, with Z as the non-square.
+8.8.2	proved	BLS12381G2.E' BLS12381G2.recommended BLS12381G2.lands	
+8.9	defined	securityLevel	The name is ours. The other steps refer to their sections.
+8.9	proved	securityLevel_eq securityLevel_examples	The suites for P-521, curve25519 and curve448 have other values of k.
+8.10	defined	suiteID IsField hashID Variant Variant.EXP_TAG Method Method.MAP_ID EncodingType.IsENC_VAR EncodingType.RecommendedENC_VAR	The names are ours. The tag of an alternative hash_to_field function is appended by hashID HASH_ID tag. The rules for fields are predicates apart from suiteID. A subfield of ENC_VAR may be empty, since the text does not exclude it.
+8.10	proved	suiteID_prefix_free ID_examples Suite.Named named	
+9	guidance		
+10	guidance		
+10.1	guidance		The advice on the encoding type is that of 8.
+10.2	guidance		The advised bound on the hash function under the key derivation function is PermittedHash, under 5.3.1.
+10.3	guidance		
+10.4	guidance		
+10.5	guidance		
+10.6	guidance		Erratum 7844 mends a reference. The auxiliary information follows the message in 5.3.1, step 6, and only the zeros precede it. The advice to take distinct tags for other uses of expand_message_xmd has the form of PermittedTags, under 3.1.
+10.7	defined	Hso Hps Hpo DST_key Hro XOF.Hso XOF.Hps Hpo.RecommendedTag Variant.methods suffixFree prefixFree	I2OSP(0, 1) is written as the byte 0. The inputs must be short enough for H. That DST_ext differs from DST_prime and has a prefix-free or suffix-free encoding is left to hypotheses of the theorems. The nonzero bit in method 3 is read as part of the advice on the length. The two encodings fail on more than 255 bytes, as I2OSP does. That several functions take distinct values of DST_ext has the form of PermittedTags, under 3.1.
+10.7	proved	xmd_congr xof_congr not_suffix_zero not_suffix_tag not_prefix_zeros Separated XOF.Separated Hso_separated Hso_eq_xof Hps_separated Hpo_congr DST_key_separated Hro_eq_extract	Method 1 needs more than that DST_ext is distinct from DST_prime. A length byte at the end of both is enough (not_suffix_tag). What holds only with high probability is not proved.
+10.8	guidance		
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	guidance		
+B	defined	hash_to_ristretto255 ristretto255.ID	The one-way map of the draft that the text cites is the element derivation function of RFC 9496, 4.3.4, which takes 64 bytes, and not the MAP of that clause. DST, expand_message and HASH_ID are arguments, and the conditions on them are under 3.1, 5.3.1 to 5.3.4, 8.10 and 10.7.
+B	proved	valid_hash_to_ristretto255	
+C	defined	hash_to_decaf448 decaf448.ID	As in B, with RFC 9496, 5.3.4.
+C	proved	valid_hash_to_decaf448	
+D	defined	mapToMontgomery mapToEdwards	The names are ours. The mapping of 6.6.1 or 6.6.2, with its Z, is an argument.
+D	proved	weierstrassToMontgomery_onCurve weierstrassToEdwards_onCurve maps_eq_sp800186	
+D.1	defined	montgomeryOf montgomeryToEdwards monty_to_edw_generic edwardsOf edwardsToMontgomery	The names are ours but for monty_to_edw_generic. The divisors are not zero if a ≠ d and K ≠ 0, or by the tests. The maps take any pair, and the theorems assume that it is on the curve where they need it.
+D.1	proved	monty_to_edw_generic_eq montgomeryOf_edwardsOf edwardsOf_montgomeryOf smooth_montgomeryOf edwardsOf_ne montgomeryToEdwards_onCurve edwardsToMontgomery_onCurve edwardsToMontgomery_montgomeryToEdwards montgomeryToEdwards_edwardsToMontgomery exceptional_iff rational_maps_eq	
+D.2	defined	weierstrassOf montgomeryToWeierstrass weierstrassToMontgomery	The names are ours. The divisors are not zero if K ≠ 0 and p > 3.
+D.2	proved	montgomery_weierstrass	
+E	defined	IsogenyMap polynomial IsogenyMap.iso_map	The three maps have one form, with monic denominators. The test keeps the divisors from zero.
+E	proved	Poly.Hom.map Poly.Hom.eval IsogenyMap.Maps IsogenyMap.Maps.onCurve	The degrees 3, 11 and 3 of the maps are not stated.
+E.1	defined	secp256k1.isogeny	
+E.1	proved	secp256k1.iso_map_onCurve secp256k1.isHomomorphism	
+E.2	defined	BLS12381G1.isogeny	
+E.2	proved	BLS12381G1.iso_map_onCurve BLS12381G1.isHomomorphism	
+E.3	defined	BLS12381G2.isogeny	
+E.3	proved	BLS12381G2.iso_map_onCurve BLS12381G2.isHomomorphism	
+F	guidance		
+F.1	defined	F1.map_to_curve_svdw	The divisors are those of 6.6.1.
+F.1	proved	F1.svdw_eq	
+F.2	defined	F2.map_to_curve_simple_swu	sqrt_ratio is an argument. tv4 is not zero under the preconditions of 6.6.2.
+F.2	proved	F2.sswu_eq F2.sswu_eq_any F2.sswu_eq_3mod4 F2.sswu_eq_5mod8 F2.sswu_ne	With F.2.1.1 the procedure can differ from 6.6.2 on a curve with a point of order two. No suite has such a curve.
+F.2.1	defined	IsSqrtRatio	The theorems assume that v ≠ 0 and that Z is not a square, and those of F.2 give sqrt_ratio the Z of the mapping.
+F.2.1.1	defined	sqrt_ratio	For u = 0 the procedure returns (False, 0), and its description (True, 0). The procedure is transcribed. c1 is from SP 800-186, E.3. The divisions are exact and nothing is cut off, since q is odd and i ≥ 2.
+F.2.1.1	proved	isSqrtRatio sqrt_ratio_zero	
+F.2.1.2	defined	sqrt_ratio_3mod4	The division is exact and nothing is cut off under the precondition.
+F.2.1.2	proved	isSqrtRatio_3mod4 ratio_3mod4	
+F.2.1.3	defined	sqrt_ratio_5mod8	As in F.2.1.2. c2 is not zero.
+F.2.1.3	proved	isSqrtRatio_5mod8 ratio_5mod8 witness_fields	
+F.3	defined	F3.map_to_curve_elligator2	The divisors are those of 6.7.1.
+F.3	proved	F3.elligator2_eq	
+G	guidance		
+G.1	defined	Ratios Ratios.toAffine Homogeneous.toAffine ofAffine Ratios.toHomogeneous Jacobian.toAffine Ratios.toJacobian	The names are ours. The theorems show or assume that the denominators are not zero.
+G.1	proved	Ratios.Represents toAffine_ofAffine Ratios.Represents.toHomogeneous Ratios.Represents.toJacobian	
+G.2	guidance		
+G.2.1	defined	map_to_curve_elligator2_curve25519	J is an argument, since the text offers the procedure for other curves, and Z is 2. The divisions are exact and nothing is cut off under the precondition.
+G.2.1	proved	elligator2_curve25519 curve25519.f_eq	
+G.2.2	defined	map_to_curve_elligator2_edwards25519	
+G.2.2	proved	elligator2_edwards25519	
+G.2.3	defined	map_to_curve_elligator2_curve448	As in G.2.1, with Z = -1.
+G.2.3	proved	elligator2_curve448 curve448.f_eq	
+G.2.4	defined	map_to_curve_elligator2_edwards448	
+G.2.4	proved	elligator2_edwards448	
+G.2.5	defined	map_to_curve_elligator2_3mod4	As in G.2.3. The comment on step 6 has 1 + 2 * u^2 for 1 - u^2.
+G.2.5	proved	elligator2_3mod4 elligator2_curve448_eq	
+G.2.6	defined	map_to_curve_elligator2_5mod8	As in G.2.1.
+G.2.6	proved	elligator2_5mod8 elligator2_curve25519_eq isSquare_two_iff	
+G.3	defined	BLS12381G2.frobenius BLS12381G2.psi BLS12381G2.psi2 BLS12381G2.affine BLS12381G2.clear_cofactor_bls12381_g2	The text does not say how psi and psi2 treat the identity, which has no form (xn, xd, yn, yd), or how such forms are added. clear_cofactor_bls12381_g2 works on affine points, as the text allows. The exponents are exact, and 1 + I and 2 are not zero. The functions take any coordinates, and the theorems assume that they are those of a point on E where they need it.
+G.3	proved	BLS12381G2.frobenius_eq BLS12381G2.psi2_eq BLS12381G2.affine_toAffine BLS12381G2.endomorphisms BLS12381G2.clear_cofactor_bls12381_g2_eq	
+H	omitted		Sample code. Nothing else defines the recommended Z, so what the scripts return is stated as a relation, IsFirst: the first candidate that meets the criteria of section 6.
+H.1	proved	IsFirst witness_svdw	The script does not test that Z is not zero, which 6.6.1 asks for and its proofs do not need. SvdW has the test. The first candidate is 1, and the advice to try F.gen() next is not stated.
+H.2	proved	P256.recommended P384.recommended P521.recommended secp256k1.recommended BLS12381G1.recommended BLS12381G2.recommended	The text does not define F.gen(). With 1 in a prime field and I in GF(p^2) the first candidates that meet the criteria are the values of Z in section 8.
+H.3	proved	elligator2_recommended	F.gen() is as in H.2.
+I	guidance		
+I.1	defined	sqrt_3mod4	The division is exact under the precondition.
+I.1	proved	isSqrt_3mod4	
+I.2	defined	sqrt_5mod8	As in I.1. The constant comes from any other square root.
+I.2	proved	isSqrt_5mod8 isSquare_neg_one_iff	
+I.3	defined	sqrt_9mod16	As in I.2.
+I.3	proved	isSqrt_9mod16	
+I.4	defined	sqrt_ts_ct	c1 is from SP 800-186, E.3. The divisions are exact and nothing is cut off, since q is odd and i ≥ 2.
+I.4	proved	isSqrt_ts_ct	The text says GF(p), and the algorithm works in every field of odd order.
+I.5	defined	I5.is_square	The text offers the method for any basis (1, I). It needs I^2 to lie in GF(p).
+I.5	proved	I5.is_square_eq I5.is_square_ne	
+J	guidance		
+J.1	guidance		
+J.1.1	proved	Kernel.P256	All vectors are in vectors/Rfc9380/appendix.txt.
+J.1.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.2	guidance		
+J.2.1	proved	Kernel.P384	All vectors are in vectors/Rfc9380/appendix.txt.
+J.2.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.3	guidance		
+J.3.1	proved	Kernel.P521	All vectors are in vectors/Rfc9380/appendix.txt.
+J.3.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.4	guidance		
+J.4.1	proved	Kernel.curve25519	All vectors are in vectors/Rfc9380/appendix.txt.
+J.4.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.5	guidance		
+J.5.1	proved	Kernel.edwards25519	All vectors are in vectors/Rfc9380/appendix.txt.
+J.5.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.6	guidance		
+J.6.1	proved	Kernel.curve448	All vectors are in vectors/Rfc9380/appendix.txt.
+J.6.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.7	guidance		
+J.7.1	proved	Kernel.edwards448	All vectors are in vectors/Rfc9380/appendix.txt.
+J.7.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.8	guidance		
+J.8.1	proved	Kernel.secp256k1	All vectors are in vectors/Rfc9380/appendix.txt.
+J.8.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.9	guidance		
+J.9.1	proved	Kernel.BLS12381G1	All vectors are in vectors/Rfc9380/appendix.txt.
+J.9.2	elsewhere		vectors/Rfc9380/appendix.txt
+J.10	guidance		
+J.10.1	elsewhere		vectors/Rfc9380/appendix.txt
+J.10.2	elsewhere		vectors/Rfc9380/appendix.txt
+K	guidance		
+K.1	elsewhere		vectors/Rfc9380/appendix.txt
+K.2	elsewhere		vectors/Rfc9380/appendix.txt
+K.3	elsewhere		vectors/Rfc9380/appendix.txt
+K.4	elsewhere		vectors/Rfc9380/appendix.txt
+K.5	elsewhere		vectors/Rfc9380/appendix.txt
+K.6	elsewhere		vectors/Rfc9380/appendix.txt

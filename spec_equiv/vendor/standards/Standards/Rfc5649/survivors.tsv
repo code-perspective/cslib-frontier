@@ -1,0 +1,8 @@
+if h : ¬(8 * (n - 1 : Int) < int (LSB 32 A) ∧ int (LSB 32 A) ≤ 8 * n) then none else	40:32	33	The additional bit is the last bit of the constant, which has been checked and is 0.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	9:Q.length = r m ∧ m ≤ r m	Q.length = r m	The line states a fact for the proofs of bounds.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	9:Q.length = r m ∧ m ≤ r m	m ≤ r m	The line states a fact for the proofs of bounds.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	26:m ≤ r m ∧ r m < m + 8	r m < m + 8	The line states a fact for the proofs of bounds.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	30:r		The line states a fact for the proofs of bounds.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	40:<	≤	The line states a fact for the proofs of bounds.
+have : Q.length = r m ∧ m ≤ r m ∧ r m < m + 8 ∧ 8 ∣ r m := (by simp +zetaDelta [r]; split <;> omega)	46:8	9	The line states a fact for the proofs of bounds.
+def extendedUnwrap (K : KEK Nk) (C : Vector Block64 (n + 1)) (h : 1 ≤ n ∧ 6 * n < 2 ^ 64 := by bound) :	80:<	≤	A multiple of 6 is not a power of 2.

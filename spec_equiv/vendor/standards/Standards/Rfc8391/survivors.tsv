@@ -1,0 +1,30 @@
+base_w.for X w 0 (in' := 0) (out := 0) (total := 0) (bits := 0) (consumed := 0) ⟨h, rfl, rfl⟩	51:0	1	total is set before it is read, since bits starts at 0.
+size : 8 ≤ n := by decide	9:8	9	No w meets the condition of 3.1.1 for n = 8, where len_2 · lg(w) is 8.
+size : 8 ≤ n := by decide	11:≤	<	No w meets the condition of 3.1.1 for n = 8, where len_2 · lg(w) is 8.
+if len' % 2 = 1 then	9:len' % 2 = 1	True	For an even len' the entry set lies beyond the next level and is not read again.
+let ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	58:1	0	The index is odd, and the division rounds down.
+let node := ⟨RAND_HASH top.value node.value SEED ADRS, node.height + 1⟩	75:1	2	Heights are only compared with each other.
+Stack := treeHash.while SEED Stack ⟨node, 0⟩ ADRS	46:0	1	Heights are only compared with each other.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	54:1	0	The index is odd, and the division rounds down.
+let mut SK : PrivateKey (h / d) := ⟨idx_leaf, SK_MT.xmss_sk idx_tree ⟨0, by omega⟩, SK_PRF, toByte 0 n, SEED⟩	101:0	1	treeSig and treeHash do not read the root of SK.
+ADRS := ADRS.setLayerAddress 0	2:ADRS := ADRS.setLayerAddress 0	pure ()	The address is zero at this point.
+SK := ⟨idx_leaf, SK_MT.xmss_sk idx_tree ⟨j, by omega⟩, SK_PRF, toByte 0 n, SEED⟩	74:0	1	treeSig and treeHash do not read the root of SK.
+(chain sig[i] msg[i] (w - 1 - msg[i]) SEED ADRS).get (chain_isSome (by omega))	30:1 - msg[i]	msg[i] - 1	w - msg[i] - 1 is the same number.
+ADRS := ADRS.setTreeIndex (word i)	35:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+let ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	38:ADRS.getTreeIndex - 1	ADRS.getTreeIndex	The index is odd, and the division rounds down.
+ADRS := ADRS.setOTSAddress (word (s + i))	32:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setLTreeAddress (word (s + i))	34:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setTreeIndex (word (i + s))	31:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+let ADRS := ADRS.setOTSAddress (word idx_sig)	34:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setTreeHeight (word k)	32:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setTreeIndex ((ADRS.getTreeIndex - 1) / 2)	34:ADRS.getTreeIndex - 1	ADRS.getTreeIndex	The index is odd, and the division rounds down.
+ADRS := ADRS.setLayerAddress (word layer)	34:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setTreeAddress tree	6:ADRS := ADRS.setTreeAddress tree	pure ()	The last pass sets the tree address to 0, and no earlier address is read.
+((Address.zero.setLayerAddress (word (d - 1))).setTreeAddress 0)	36:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+ADRS := ADRS.setLayerAddress (word j)	34:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+let mut node := XMSS_rootFromSig (word idx_leaf) (getSig_ots Sig') (getAuth Sig') M' SEED ADRS	36:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+node := XMSS_rootFromSig (word idx_leaf) (getSig_ots Sig') (getAuth Sig') node SEED ADRS	30:word		The number fits into a word, so the coercion that takes the place of word reduces nothing.
+if _ : PK.length < 4 then return false else	19:<	≤	A key of four bytes is refused by the next check of lengths.
+if _ : PK.length < 4 then return false else	21:4	5	A key of four bytes is refused by the next check of lengths.
+if _ : PK_MT.length < 4 then return false else	22:<	≤	A key of four bytes is refused by the next check of lengths.
+if _ : PK_MT.length < 4 then return false else	24:4	5	A key of four bytes is refused by the next check of lengths.

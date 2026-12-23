@@ -1,0 +1,36 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	guidance		
+4.1	elsewhere		5.1, 5.2, 6 and B, for the terms that denote strings, operations and algorithms. The rest is guidance.
+4.2	guidance		
+4.2.1	guidance		
+4.2.2	elsewhere		5.1, 5.2
+5	guidance		
+5.1	defined	shiftLeft LSB MSB zeros ceilDiv	len(X) - s is guarded by s ≤ len(X). 0^s, LSB_s and MSB_s are also defined for s = 0, which 6.2 uses. The ceiling is given for quotients of natural numbers, the only use. lg is used only in A.2. The other examples are vectors.
+5.1	proved	getElem_shiftLeft concatenation_example lg_example	
+5.2	elsewhere		SP 800-38A, 5.1. CIPH_K is any function on blocks, and the requirements on the cipher and the key are guidance. The block sizes of AES and TDEA are those of BlockSize (5.3).
+5.3	defined	BlockSize R₁₂₈ R₆₄ R	R_b is defined for the two block sizes that the text prints, those of the approved ciphers. The general rule is IsFirst. That the subkeys and intermediate values are secret is guidance.
+5.3	proved	BlockSize.eq represented coeff_represented IsFirst existsUnique_first first_R₁₂₈ first_R₆₄ first_R	The text says lexicographically first, and not on which form of a polynomial. The order is that of the strings c_(b-1) … c_0, read from the left, which the two printed strings fit.
+5.4	guidance		
+5.5	defined	PermittedMacLengths	The rule holds across invocations under a key, so it is not a precondition of one call. CMAC takes messages of every length, and those that a system allows are a subset. The rest is in 6.2 and A.2.
+6	guidance		
+6.1	defined	SUBK	
+6.1	proved	SUBK_eq SUBK_field	
+6.2	defined	CMAC	The text does not bound Tlen, and MSB_Tlen needs Tlen ≤ b. Tlen = 0 is admitted and gives the empty MAC. Mn' is what follows n - 1 complete blocks, as step 3 says. C holds the latest C_i. j is used only if Mn' is not complete, where Mlen < nb, and step2 guards the other subtractions. For Mlen = 0, Mn' is empty. Subkeys that are computed in advance are the values of step 1.
+6.2	proved	step2 CMAC_eq chain_eq_CBC CMAC_complete CMAC_partial CMAC_MSB	CMAC_eq chains the complete blocks first, and finds the case and j from the length of M_n*. With n = 1 it is footnote 2. The iterations that the text ascribes to step 5 are those of step 6.
+Figure 1	guidance		
+6.3	defined	VER	The subkeys among the prerequisites are not arguments, since step 1 derives them. T' may have any length. With Tlen = 0 the empty T' is VALID for every message.
+6.3	proved	VER_iff	
+A	guidance		
+A.1	defined	RecommendedInvalids	The limit is MaxInvalids of A.2.
+A.1	proved	VER_iff card_valid	These cover the statements on INVALID and on a MAC chosen at random. The rest is guidance.
+A.2	defined	PermittedLength RecommendedLength RecommendedInvalids SufficientLength	Risk is a positive rational number, so the quotient is exact, and it is not bounded by 1. The limits concern the use of a key, so they are not preconditions of CMAC. The rest is guidance.
+A.2	proved	SufficientLength_iff SufficientLength_example	
+B	defined	messageSpan RecommendedMessages RecommendedBlocks	The same numbers limit messages, as the default for general-purpose applications, and, for higher confidence, message blocks. The blocks of a message are counted as in step 2 of 6.2, so the empty message has one. The requirement on the level of risk is guidance.
+B	proved	exists_collision messageSpan_examples	These cover the existence of collisions and the arithmetic, with 2^30 and 2^20 bytes as units. C_m in footnote 3 is C_n. The rest is guidance.
+C	guidance		Identifying information is the beginning of M.
+D	elsewhere		The appendix points to a web page. vectors/Sp80038b/nist/ has the examples of the edition of 2005.
+D	proved	example1 example2	
+E	guidance		

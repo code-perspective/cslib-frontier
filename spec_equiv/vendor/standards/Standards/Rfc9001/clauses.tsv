@@ -1,0 +1,99 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	defined	Keys PermittedApplicationData	That handshake and alert messages may appear at any level is said of TLS, and 4.1.3 has the rule for QUIC.
+Figure 1	guidance		
+Figure 2	guidance		
+3	guidance		
+Figure 3	guidance		
+Figure 4	guidance		
+4	omitted		State machine and interface to TLS.
+Table 1	defined	Keys PacketType Space table1	N/A is none.
+4.1	omitted		State machine and interface to TLS.
+4.1.1	omitted		State machine and interface to TLS.
+4.1.2	defined	reached	The comparison is optional, and for a client. The rest belongs to the state machine.
+4.1.3	defined	table1 PermittedCrypto PermittedPreviousLevel	Frames are not read, so their offsets, lengths and contents are arguments. The rest belongs to the state machine.
+4.1.4	omitted		State machine and interface to TLS.
+4.1.5	omitted		State machine and interface to TLS.
+Figure 5	omitted		State machine and interface to TLS.
+4.2	defined	PermittedVersions	
+4.3	omitted		State machine and interface to TLS.
+4.4	defined	PermittedPostHandshake	Authentication is that of TLS.
+4.5	elsewhere		The advice on tickets is in C.4 of RFC 9846. The rest is interface to TLS.
+4.6	omitted		State machine and interface to TLS. The limit of seven days is in 4.7.1 of RFC 9846.
+4.6.1	defined	PermittedMaxEarlyDataSize indicates0RTT	The rest belongs to the state machine.
+4.6.2	defined	indicates0RTT Permitted0RTT PermittedReceiving	The check of a client on acknowledgments of rejected packets and the rest belong to the state machine.
+4.6.3	omitted		State machine and interface to TLS.
+4.7	omitted		State machine and interface to TLS.
+4.8	defined	cryptoError handshake_failure CONNECTION_CLOSE	The frame that has the code is defined in RFC 9000. The level of an alert is not an argument, since every alert is treated as fatal. A generic code such as handshake_failure may replace any other.
+4.8	proved	codes_eq	
+4.9	omitted		State machine and interface to TLS. Frames are not read, so the rule on those sent at a previous level is not stated.
+4.9.1	omitted		State machine and interface to TLS.
+4.9.2	omitted		State machine and interface to TLS.
+4.9.3	omitted		State machine and interface to TLS.
+5	defined	initialSuite table1	
+5.1	defined	key iv hp trafficSecret	The length of the IV is iv_length of TLS, which has the same definition. The secrets are those of 7.1 of RFC 9846 for the same levels. Only a client has one for 0-RTT, and those of Initial packets are in 5.2.
+5.2	defined	ConnectionID initial_salt initial_secret client_initial_secret server_initial_secret initialConnectionID	The advice for future versions is not stated.
+5.3	defined	Suite AES_128_GCM AES_256_GCM CHACHA20_POLY1305 AES_128_CCM suites PacketNumber nonce encrypt decrypt DecodePacketNumber protect unprotect PermittedCipherSuite	A packet that is sent has at most 2^16 bytes before expansion, the size that appendix B calls the maximum. The payload is any string, and RFC 9000 has the rules for it. That the Packet Number field has the least significant bits of the number is said in 17.1 of RFC 9000. The reconstruction is the sample algorithm of RFC 9000, where x & ~mask is written x - (x & mask), which is not truncated, and the other subtractions are guarded or of a power of 2. That text has no value of largest_pn for the first packet, so expected_pn is the argument. After the number 2^62 - 1 the algorithm can give a number out of range, and the packet is discarded. drop is within the checked length. That a ClientHello with other cipher suites is not rejected is negotiation. Erratum 7785 is rejected. Suite admits any pair of a cipher suite and a scheme, and suites has those of this text, to which PermittedCipherSuite is limited. DecodePacketNumber is defined for all numbers, and unprotect gives it a field of 1 to 4 bytes.
+5.3	proved	suites_eq suites_correct suites_sizes nonce_eq nonce_inj decrypt_encrypt eq_encrypt DecodePacketNumber_eq DecodePacketNumber_closest DecodePacketNumber_low DecodePacketNumber_mod Kernel.decode unprotect_protect eq_protect	
+5.4	proved	getElem_maskFirstByte getElem_apply	The theorems are for a pn_offset above 0, as both forms of 5.4.2 are. That the key does not change is in 6.1. The type of a packet is not read, so leaving out Retry and Version Negotiation packets is left to the caller.
+5.4.1	defined	HeaderProtection removeHeaderProtection	
+5.4.1	proved	getElem_remove remove_apply apply_remove	
+Figure 6	defined	pn_length maskFirstByte maskPacketNumber applyHeaderProtection	The slices in this figure exclude their upper ends, and those of 5.4.4 and appendix A include them. maskPacketNumber also admits the length 0, which pn_length does not give.
+Figure 6	proved	pn_length_le getElem_maskPacketNumber maskFirstByte_maskFirstByte	
+Figure 7	elsewhere		5.4.2. A header is given in bytes, with pn_offset. Its fields are defined in RFC 9000.
+5.4.2	defined	pn_offset.short pn_offset.long Sampled sample	The slice excludes its upper end, as the example shows. len(payload_length) and len(token_length) are the lengths of the encoded fields. drop is within the checked length. The offsets are defined for any fields. Figure 7 limits a connection ID to 20 bytes, and RFC 9000 has the encoding of lengths.
+5.4.2	proved	sample_apply sample_remove pn_offset_pos sampled_iff sample_example	
+5.4.3	defined	AES_128_ECB AES_256_ECB	The output has 16 bytes, and the mask is the first 5 (5.4.1, A.2). ECB mode on one block is the cipher. The algorithm protects headers (erratum 9272).
+5.4.4	defined	ChaCha20	drop is within the fixed length.
+5.5	omitted		State machine.
+5.6	defined	PermittedSending PermittedReceiving RecommendedSending	The rules on frames and for application protocols are not stated.
+5.7	defined	PermittedReceiving	The rest belongs to the state machine.
+5.8	defined	retryKey retryNonce retrySecret retryIntegrityTag validRetry	The text names no hash function for the derivation, and SHA-256 gives the values. It does not describe verification: the last 16 bytes are compared, and a shorter packet is refused, which guards the subtraction and drop.
+5.8	proved	Kernel.retry_derived validRetry_iff	
+Figure 8	defined	retryPseudoPacket	The rest is the transmitted packet without its tag, given in bytes. Its fields are not checked.
+6	defined	keyPhase PermittedMessage unexpected_message PermittedKeyPhase	
+6	proved	keyPhase_eq	
+Figure 9	guidance		
+6.1	defined	secret keys PermittedUpdate reached	How long old keys are retained belongs to the state machine.
+6.2	defined	PermittedAcknowledgment	A sender has to meet the condition, and a receiver may check it. The rest belongs to the state machine.
+6.3	guidance		
+6.4	defined	PermittedKeyOrder	Newer keys are those after more key updates.
+6.5	defined	ReadKeys readKeys	"Lower than any" is read as lower than all, and so is "higher than any". The text names no keys for a number between those of the current phase, which gives none, and without such numbers both cases hold, which the precondition excludes. Before the first update there are no previous keys. The periods in PTO and the choice by the bit alone belong to the state machine.
+6.6	defined	confidentialityGCM confidentialityCCM integrityGCM integrityChaCha20 integrityCCM	For 2^21.5 both sides of the inequality are squared. The counters belong to the state machine. The text sets no confidentiality limit for AEAD_CHACHA20_POLY1305. The higher limits are in B. Suite has no limits, so it is not stated that a new cipher suite defines them. The code of AEAD_LIMIT_REACHED is in RFC 9000.
+6.6	proved	limitCCM_iff limits	
+6.7	defined	KEY_UPDATE_ERROR	
+7	guidance		
+8	omitted		State machine and negotiation.
+8.1	defined	PermittedALPN PermittedProtocol no_application_protocol	Which versions an application protocol admits is an argument.
+8.2	defined	PermittedTransportParameters missing_extension	The type of the extension is in 4.3 of RFC 9846, with the same value. The alert outside QUIC is unsupported_extension, in 6 of RFC 9846.
+8.3	defined	PermittedMessage PermittedCrypto	The place of EndOfEarlyData in 4.1 of RFC 9846 is empty.
+8.4	defined	PermittedSessionId	A client requests the mode with a legacy_session_id that is not empty. A server should refuse such a message (PROTOCOL_VIOLATION).
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+9.3	omitted		The minimum size and the limit on what a server sends are rules of RFC 9000.
+9.4	elsewhere		Figure 6
+9.5	guidance		
+9.6	guidance		The advice for new versions is not stated.
+9.7	guidance		
+10	guidance		
+Table 2	elsewhere		4.3 and Table 1 of RFC 9846 have the value and the messages. The column Recommended is not stated.
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc9001/text.vec. The printed values are whole HkdfLabel structures, not their label fields.
+A.1	proved	Kernel.labels Kernel.initial	
+A.2	elsewhere		vectors/Rfc9001/text.vec. The packet is the printed one. Erratum 9231 (held) concerns its connection IDs.
+A.3	elsewhere		vectors/Rfc9001/text.vec
+A.4	elsewhere		vectors/Rfc9001/text.vec
+A.5	elsewhere		vectors/Rfc9001/text.vec
+B	guidance		The number l of blocks is a variable in the theorems of B.1.1 to B.2.
+B.1	guidance		
+B.1.1	defined	higherConfidentialityGCM	The text counts these packets in a single connection, and 6.6 under one key.
+B.1.1	proved	confidentiality_GCM limits_small	The arithmetic only. The bounds are quoted from other work.
+B.1.2	defined	higherIntegrityGCM	The text counts attempts to remove protection, and 6.6 the packets that fail authentication.
+B.1.2	proved	integrity_GCM limits_small	The arithmetic only. The fourth term gives l + 1 where the approximation has l.
+B.2	defined	higherLimitCCM	One limit for confidentiality and for integrity. Both sides of the inequality are squared.
+B.2	proved	limit_CCM limits_small	The arithmetic only.

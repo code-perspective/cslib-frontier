@@ -1,0 +1,12 @@
+abbrev l (b : Nat) : Nat := (b / 25).log2	33:25	24	The value is the same for each of the seven widths.
+let mut A' : StateArray b := array fun _ _ _ => 0	50:0	1	Every bit is set before the array is returned (get_ρ).
+A' := setLane A' 0 0 fun z => A[0, 0, z]	16:A'	A	Every bit is set before the array is returned (get_ρ).
+if t mod 255 = 0 then return 1	5:t mod 255 = 0	False	With no turn of the loop, step 4 returns R[0] = 1 as well.
+R' := R'.set 0 (R'[0] ^^ R'[8])	26:^^	||	R[0] is 0 after step 3a.
+if h : d ≤ Z'.length then Trunc d Z'	11:≤	<	One more turn appends bits that Trunc drops.
++ b i 3 * 2 ^ 3 + b i 2 * 2 ^ 2 + b i 1 * 2 ^ 1 + b i 0 * 2 ^ 0	32:^	*	2 * 2 = 2 ^ 2.
++ b i 3 * 2 ^ 3 + b i 2 * 2 ^ 2 + b i 1 * 2 ^ 1 + b i 0 * 2 ^ 0	48:^	*	2 * 1 = 2 ^ 1.
++ b i 3 * 2 ^ 3 + b i 2 * 2 ^ 2 + b i 1 * 2 ^ 1 + b i 0 * 2 ^ 0	62:2	3	3 ^ 0 = 2 ^ 0.
++ b i 3 * 2 ^ 3 + b i 2 * 2 ^ 2 + b i 1 * 2 ^ 1 + b i 0 * 2 ^ 0	62:2	1	1 ^ 0 = 2 ^ 0.
+R' := R'.set 0 (R'[0] ^^ R'[8])	20:R'[0] ^^ R'[8]	R'[8]	R[0] is 0 after step 3a.
++ b i 3 * 2 ^ 3 + b i 2 * 2 ^ 2 + b i 1 * 2 ^ 1 + b i 0 * 2 ^ 0	54:b i 0 * 2 ^ 0	b i 0	2 ^ 0 = 1.

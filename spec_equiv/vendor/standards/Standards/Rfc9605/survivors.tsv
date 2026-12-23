@@ -1,0 +1,1 @@
+let initial_counter := nonce ++ bytesBE (n := 4) 0x00000000	36:bytesBE	bytesLE	Zero has the same bytes in both orders.

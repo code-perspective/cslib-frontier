@@ -1,0 +1,2 @@
+count Standards.Rfc7914.core Standards.Rfc7914.scrypt Standards.Rfc7914.scryptBlockMix Standards.Rfc7914.scryptROMix -- the number of rounds and the parameters r, N and p
+count Standards.Rfc7914.Y Standards.Rfc7914.scryptROMix_eq -- a length or an index that the definition or statement names

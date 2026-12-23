@@ -1,0 +1,39 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	defined	Flavor BLAKE2b BLAKE2s Ranges	hashBytes and keyBytes are the largest nn and kk, and inputBytes is the bound on ll. range holds what the indices need of a column.
+2.1	proved	inputBytes_eq	
+2.2	guidance		The variables are the arguments and constants of the same names.
+2.3	defined	rotr ceilDiv mod	w - n is guarded by n < w, which leaves out n = w, where the formula gives x. floor and frac are Mathlib's, in IV_eq. ceil is used only on quotients of natural numbers, and dd_eq compares it with Mathlib's.
+2.3	proved	toNat_operators rotr_eq_rotateRight	
+2.4	defined	Word word words bytes	w / 8 is exact. word reduces modulo 2^w, which changes nothing, as bytes_words shows.
+2.4	proved	example_words getElem_bytes bytes_words	
+2.5	defined	p	Four bytes fit in a word. BLAKE2 does not call p, as 3.3 writes p[0] out. p takes any two bytes, and BLAKE2 asks for the ranges of 2.1. The fields for salting, personalization and tree hashing are not defined in the text.
+2.5	proved	initial_eq	
+2.6	defined	BLAKE2b BLAKE2s	IV is a field of the flavor, with the values that Appendices C and D print.
+2.6	proved	IV_eq BLAKE2b.IV_eq_SHA512 BLAKE2s.IV_eq_SHA256	The values are compared with those of FIPS 180-4, which RFC 6234 restates.
+2.7	defined	SIGMA	
+2.7	proved	SIGMA_perm round_ten	
+3	guidance		
+3.1	defined	G	Addition is that of words, modulo 2^w. G takes any four indices, and round gives it four different ones.
+3.2	defined	round F	The body of the loop over the rounds is a function of its own, which takes any i and which F calls for i < r. t mod 2**w and t >> w are cut to w bits, which keeps their values.
+3.2	proved	F_eq offset_words	
+3.3	defined	pad dd blocks BLAKE2 digest PermittedBlocks	blocks and dd take any lengths, and digest asks for the ranges of 2.1. BLAKE2 takes any blocks, at least one, and does not check PermittedBlocks, which reads the description of d as a requirement. In the range of kk, the key fills one block. A key of length zero gives no block, since pad adds nothing to it. kk and nn fit in a word. dd - 2 and dd - 1 are guarded by dd > 1 and dd > 0. With a key and ll ≥ 2^(2w) - bb, the offset ll + bb does not fit in the 2w bits of t, nor for ll > 2^(2w) - bb the offset before it, and the text does not say what happens. They are reduced modulo 2^(2w), as the counters of Appendices C and D are.
+3.3	proved	dd_pos dd_eq blocks_empty blocks_key blocks_data blocks_permitted BLAKE2_eq offsets_fit offset_overflow	
+4	defined	BLAKE2b.bytes BLAKE2s.bytes hashAlgs macAlgs blake2b blake2s id_blake2b160 id_blake2b256 id_blake2b384 id_blake2b512 id_blake2s128 id_blake2s160 id_blake2s224 id_blake2s256 RecommendedIdentifier	Support for the sizes of the table is optional. An identifier is paired with the unkeyed function. It also names the keyed one, which is digest with the same flavor and nn. No identifier lies under macAlgs. The columns on architecture and collision security have nothing to compute.
+4	proved	identifiers	
+5	guidance		
+6	guidance		
+6.1	guidance		
+6.2	guidance		
+A	elsewhere		vectors/Rfc7693/text.vec
+A	proved	BLAKE2b_abc	
+B	elsewhere		vectors/Rfc7693/text.vec
+B	proved	BLAKE2s_abc	
+C	guidance		
+C.1	omitted		Sample code. It is run for vectors/Rfc7693/appendix.vec.
+C.2	omitted		Sample code. It is run for vectors/Rfc7693/appendix.vec.
+D	guidance		
+D.1	omitted		Sample code. It is run for vectors/Rfc7693/appendix.vec.
+D.2	omitted		Sample code. It is run for vectors/Rfc7693/appendix.vec.
+E	omitted		Sample code. Its two results are in vectors/Rfc7693/text.vec.

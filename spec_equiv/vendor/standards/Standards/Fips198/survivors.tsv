@@ -1,0 +1,4 @@
+if h1 : K.length = 8 * B then first (8 * B) K	10:K.length = 8 * B	False	Step 3 appends no zeros to a key of B bytes.
+else if h2 : K.length > 8 * B then (H K ++ zeros (8 * (B - L))).cast (by omega)	24:>	≥	Step 1 has taken the case of equal lengths.
+(h : text.length < 2 ^ B - 8 * B ∧ 8 * L < 2 ^ B - 8 * B := by bound) (hn : n ≤ 8 * L := by bound) : Bool :=	39:8	9	As for HMAC.
+(h : text.length < 2 ^ B - 8 * B ∧ 8 * L < 2 ^ B - 8 * B := by bound) (hn : n ≤ 8 * L := by bound) : Bool :=	55:8	9	As for HMAC.

@@ -1,0 +1,7 @@
+range : 4 ≤ 4 * symmetric.length ∧ 4 * symmetric.length ≤ 65532	10:4	3	A multiple of 4 that is at least 3 is at least 4.
+range : 4 ≤ 4 * symmetric.length ∧ 4 * symmetric.length ≤ 65532	14:4	5	Both say that the list is not empty.
+range : 4 ≤ 4 * symmetric.length ∧ 4 * symmetric.length ≤ 65532	60:65532	65533	65533 is not a multiple of 4.
+if _ : 4 ≤ length.toNat ∧ length.toNat ≤ 65532 ∧ 4 ∣ length.toNat ∧ X.length = length.toNat then	9:4	3	A multiple of 4 that is at least 3 is at least 4.
+if _ : 4 ≤ length.toNat ∧ length.toNat ≤ 65532 ∧ 4 ∣ length.toNat ∧ X.length = length.toNat then	43:65532	65533	65533 is not a multiple of 4.
+if _ : 4 ≤ length.toNat ∧ length.toNat ≤ 65532 ∧ 4 ∣ length.toNat ∧ X.length = length.toNat then	9:4 ≤ length.toNat ∧ length.toNat ≤ 65532	4 ≤ length.toNat	A multiple of 4 that has 16 bits is at most 65532.
+if _ : 4 ≤ length.toNat ∧ length.toNat ≤ 65532 ∧ 4 ∣ length.toNat ∧ X.length = length.toNat then	28:length.toNat ≤ 65532 ∧ 4 ∣ length.toNat	4 ∣ length.toNat	A multiple of 4 that has 16 bits is at most 65532.

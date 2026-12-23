@@ -1,0 +1,3 @@
+count Standards.Rfc7253.keyDependent Standards.Rfc7253.offset -- the subscript of L_i and of Offset_i
+count Standards.Rfc7253.HASH Standards.Rfc7253.OCB_DECRYPT Standards.Rfc7253.OCB_ENCRYPT -- the number of whole blocks
+ends Standards.Rfc7253.ntz -- the argument is halved

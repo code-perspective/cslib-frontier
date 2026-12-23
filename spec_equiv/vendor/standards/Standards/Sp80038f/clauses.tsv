@@ -1,0 +1,57 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+3.1	guidance		KW may be used with any reversible padding scheme, which is applied to the plaintext outside KW. The list of methods that are approved for keys and for general data is not defined.
+3.2	elsewhere		B.1
+4	guidance		
+4.1	proved	W_inv_W W_W_inv	The wrapping function is a permutation, and the unwrapping function is its inverse. The other entries are guidance.
+4.2	guidance		
+4.3	defined	ICV1 ICV2	The constants fit in their lengths. ICV3 is left out with TKW.
+4.4	elsewhere		Basic.lean, Modes.lean and Algorithms 1 and 2
+4.5	proved	examples	The other examples are in vectors/Sp80038f/text.vec. 0^s and [x]_s are also defined for s = 0, and int(X) for the empty string. Of these, only 0^0 is used (Algorithms 5 and 6). The ceiling is given for quotients of natural numbers.
+5	guidance		
+5.1	defined	Block Designation Designation.CIPH PermittedKEK	CIPH_K and CIPH_K_inv are any functions on blocks, and the theorems assume that each undoes the other. The lengths are those of AES, which the text names as the only cipher that fits at present. The other requirements on the cipher and the key are guidance.
+5.1	proved	aes_inverse Designation.CIPH_inverse	
+5.2	defined	Semiblock Semiblocks	
+5.2	proved	KW_AD_eq_some KWP_AD_eq_some	That W keeps the length and that C is longer than P is in the types. The enlarged plaintext is S in Algorithms 3 to 6.
+5.3	guidance		
+5.3.1	elsewhere		Table 1
+Table 1	defined	KW_plaintext KW_ciphertext KWP_plaintext KWP_ciphertext	The subtractions are of constants and are not cut off. The row of TKW is left out. The limit of 2^29 semiblocks is kept as printed, so KWP-AD is not defined on the ciphertexts of the seven longest plaintexts, which have 2^29 + 1.
+Table 1	proved	KW_lengths KWP_lengths	
+5.3.2	defined	PermittedLengths RecommendedKWLengths RecommendedKWPLengths	Algorithms 3 to 6 name the valid lengths as a prerequisite and no step reads them, so the algorithms take every length of Table 1, as a precondition. A set of lengths is a list. That it is not empty is required in 8. The correspondence, which the text calls ideal, is that the lengths of ciphertexts are exactly those that the lengths of plaintexts give. Within Table 1 it excludes the seven longest plaintexts of KWP.
+5.4	guidance		The one limit concerns TKW, which is left out.
+6	guidance		
+6.1	elsewhere		Algorithms 1 and 2. Algorithms 3 to 6 pass on their own cipher function. For one KEK and designation, Designation.CIPH gives that of encryption and that of decryption.
+Algorithm 1	defined	W	The text gives no upper bound on n, and 6(n - 1) < 2^64 is what [t]_64 needs. A and R hold the latest values. The registers start as zeros, and W_eq shows that no such value is read. The subtractions are guarded by 1 ≤ i and 3 ≤ n, and S has exactly n blocks of 64 bits.
+Algorithm 1	proved	W_eq	
+Figure 1	guidance		
+Figure 2	guidance		
+Algorithm 2	defined	W_inv	As Algorithm 1, with W_inv_eq.
+Algorithm 2	proved	W_inv_eq	
+Figure 3	guidance		
+6.2	elsewhere		Algorithms 3 and 4
+Algorithm 3	defined	KW_AE	Step 1 is the constant of 4.3.
+Algorithm 4	defined	KW_AD	The text does not define n, which is read as the number of semiblocks in C, as in Algorithm 6. Step 1 is the constant of 4.3. n - 1 is guarded by 3 ≤ n. The sentence before the algorithm places W⁻¹ in step 4, and the steps are followed.
+6.3	elsewhere		Algorithms 5 and 6
+Algorithm 5	defined	KWP_AE	len(P) / 8 is exact, and padlen is not cut off at zero, since 64⌈x / 64⌉ ≥ x. Step 1 is the constant of 4.3. first changes only the type of P. 0^s is used with s = 0, where it is empty.
+Algorithm 6	defined	KWP_AD	n is in the type of C, and step 2 is the constant of 4.3. padlen is an integer, and toNat follows the check that it is not negative. n - 1 is guarded by 2 ≤ n. LSB_s and 0^s are used with s = 0, where they are empty. The sentence before the algorithm places W⁻¹ in step 4, and the steps are followed.
+7	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+7.1	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+Algorithm 7	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+Algorithm 8	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+7.2	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+Algorithm 9	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+Algorithm 10	omitted		TKW is defined on TDEA, which NIST has withdrawn.
+8	elsewhere		5.3.2, for the support of at least one length. Conformance may be claimed for one or more of Algorithms 3 to 6, 9 and 10, computed by any equivalent steps. The wrapping and unwrapping functions are not approved for use alone, and TKW should not be used for new applications.
+A	guidance		
+A.1	defined	RecommendedPlaintexts prepend discard	The rule holds across invocations under a KEK and a designated cipher function, so it is not a precondition of one call. The subtraction in discard is guarded by the precondition.
+A.1	proved	KW_AE_inj KWP_AE_inj discard_prepend prepend_inj	
+A.2	defined	impliedStrength RecommendedStrength	Strengths are arguments, in bits.
+A.3	proved	KW_AD_eq_some KWP_AD_eq_some card_KW card_KWP card_isSome card_strings	The probabilities are given as the numbers of strings that are accepted. The limit on unsuccessful verification attempts for each key has no number in the text. The rest is guidance.
+A.4	proved	A Collisions W_inv_eq_unwound check_collisions collision_lasts collisions_example KW_AD_collisions KWP_AD_collisions P P_eq P_le P_lt	The conditions are as printed, and the theorems add i₆ < 6m (Equation 1). Equation 1 and check_collisions hold where Algorithm 2 is defined, which is for 6m < 2^64, short of the 2^67 semiblocks of the text. The theorems on KW-AD and KWP-AD hold on the lengths of Table 1. The example has the identity as the cipher. P is taken in the text's model of independent events, and the approximation is proved as an upper bound on P. The procedure considers more than m indices if it meets few collisions, and the sixth has to be among the first m. No theorem bounds the probability of the conditions by P: after a collision at j, with 5m < j < 6m, a collision at j - m lasts to j - m - 1, which the model does not count. TKW is left out, and the rest is guidance.
+Equation 1	proved	equation_1 equation_1_fails	The text allows i₆ = 6m. There A and B are both the first semiblock of S, and the equation does not follow, so i₆ < 6m is read.
+A.5	guidance		
+B	guidance		
+B.1	proved	W_eq_key_wrap KW_AE_eq_wrap KW_AD_eq_unwrap KWP_AE_eq_extendedWrap KWP_AD_eq_extendedUnwrap	This covers RFC 3394 and RFC 5649, on the lengths of Table 1 and with the forward transformation of AES. Both RFCs also take longer inputs. The section says that the decryption functions check the length of the ciphertext. Algorithms 4 and 6 have no such step, and 5.3.2 leaves it open, so a valid length is a precondition. The padding and the formats of the other specifications are not defined.
+B.2	guidance		

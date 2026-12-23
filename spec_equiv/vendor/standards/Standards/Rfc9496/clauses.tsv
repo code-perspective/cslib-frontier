@@ -1,0 +1,58 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	defined	slice	The precondition keeps B - A and the elements dropped within the array.
+2.1	defined	IS_NEGATIVE	
+2.1	proved	IS_NEGATIVE_neg	
+2.2	defined	CT_EQ CT_SELECT CT_ABS	
+2.2	proved	CT_ABS_eq_CT_SELECT CT_ABS_eq_iff CT_ABS_spec eq_of_sq_eq	
+3	elsewhere		The operations are defined in sections 4 and 5.
+3	proved	ristretto255.group_laws decaf448.group_laws	The round trips and the order are under sections 4 and 5. That element derivation is close to uniform, and can be inverted at random, is not proved.
+4	defined	ristretto255.F ristretto255.Element ristretto255.l ristretto255.identity ristretto255.generator ristretto255.add ristretto255.neg ristretto255.sub ristretto255.mul ristretto255.multiMul	The text gives no formulas for the operations. They are those of Standards.Curve. Element holds any four coordinates, and the theorems are about the valid representations (8).
+4	proved	ristretto255.represents_operations ristretto255.represents_multiMul ristretto255.valid_operations ristretto255.valid_generator ristretto255.exists_unique_mul_generator Kernel.ristretto255_generator	
+4.1	defined	ristretto255.D ristretto255.SQRT_M1 ristretto255.SQRT_AD_MINUS_ONE ristretto255.INVSQRT_A_MINUS_D ristretto255.ONE_MINUS_D_SQ ristretto255.D_MINUS_ONE_SQ	
+4.1	proved	ristretto255.constants	
+4.2	defined	ristretto255.SQRT_RATIO_M1	The exponent is computed in the natural numbers, where the division is exact (constants).
+4.2	proved	ristretto255.SQRT_RATIO_M1_spec IsSqrtRatio.cases IsSqrtRatio.inv	
+4.3	guidance		
+4.3.1	defined	ristretto255.Decode	
+4.3.1	proved	ristretto255.valid_Decode	
+4.3.2	defined	ristretto255.Encode	
+4.3.2	proved	ristretto255.Encode_Decode ristretto255.Decode_Encode ristretto255.isSquare_Encode ristretto255.was_square_Encode	The argument is always a square. For the identity it is zero, and was_square is FALSE. The two statements write the argument out.
+4.3.3	defined	ristretto255.Equals	Element also has Lean's equality, which compares internal representations in a way that the text forbids. The comparison of encodings that it allows is the left side of Encode_eq_iff.
+4.3.3	proved	ristretto255.Equals_iff ristretto255.Encode_eq_iff	
+4.3.4	defined	ristretto255.MAP ristretto255.Derive	The mask is the byte 0x7f. The hash construction that gives the input is out of the text's scope, here and in 4.4, 5.3.4 and 5.4.
+4.3.4	proved	ristretto255.valid_MAP ristretto255.valid_Derive ristretto255.mask_eq	
+4.4	defined	ristretto255.decodeScalar ristretto255.encodeScalar ristretto255.scalarOfUniform	Scalars are reduced by their type. Parsing without the range check and encoding without reduction, which the text allows, are left out.
+4.4	proved	ristretto255.decodeScalar_eq_some	The reduced scalar is close to uniform, not uniform, since l does not divide 2^512. No bound is proved.
+5	defined	decaf448.F decaf448.Element decaf448.l decaf448.identity decaf448.generator decaf448.add decaf448.neg decaf448.sub decaf448.mul decaf448.multiMul	The text gives no formulas for the operations, and RFC 8032 has none for edwards448 in these coordinates. They are those of Standards.Curve. The subtraction in l is of a smaller number. Element is as in 4.
+5	proved	decaf448.represents_operations decaf448.represents_multiMul decaf448.valid_operations decaf448.valid_generator decaf448.exists_unique_mul_generator Kernel.decaf448_generator decaf448.Encode_generator	
+5.1	defined	decaf448.D decaf448.ONE_MINUS_D decaf448.ONE_MINUS_TWO_D decaf448.SQRT_MINUS_D decaf448.INVSQRT_MINUS_D	
+5.1	proved	decaf448.constants	
+5.2	defined	decaf448.SQRT_RATIO_M1	The exponent is computed in the natural numbers, where the division is exact (constants).
+5.2	proved	decaf448.SQRT_RATIO_M1_spec	
+5.3	guidance		
+5.3.1	defined	decaf448.Decode	
+5.3.1	proved	decaf448.valid_Decode	
+5.3.2	defined	decaf448.Encode	
+5.3.2	proved	decaf448.Encode_Decode decaf448.Decode_Encode decaf448.isSquare_Encode decaf448.was_square_Encode	The argument is always a square. For the identity it is zero, and was_square is FALSE. The two statements write the argument out.
+5.3.3	defined	decaf448.Equals	As in 4.3.3.
+5.3.3	proved	decaf448.Equals_iff decaf448.Encode_eq_iff	
+5.3.4	defined	decaf448.MAP decaf448.Derive	The d in u0 is read as D.
+5.3.4	proved	decaf448.valid_MAP decaf448.valid_Derive	
+5.4	defined	decaf448.decodeScalar decaf448.encodeScalar decaf448.scalarOfUniform	Scalars are reduced by their type. Parsing without the range check and encoding without reduction, which the text allows, are left out.
+5.4	proved	decaf448.decodeScalar_eq_some	The reduced scalar is close to uniform, not uniform, since l does not divide 2^512. No bound is proved.
+6	proved	ristretto255.Constructed ristretto255.Constructed.valid decaf448.Constructed decaf448.Constructed.valid	Constructed holds a recommendation, and the theorems are the invariant of section 8. The identity and the generator count as constructed, and sub and multiMul are composed of the other operations. Element is not opaque here, since the theorems speak of the representation. The other advice on the interface is guidance.
+7	guidance		
+8	proved	Valid.add Valid.neg Valid.mul ristretto255.valid_Decode ristretto255.valid_Derive ristretto255.valid_operations decaf448.valid_Decode decaf448.valid_Derive decaf448.valid_operations	The text does not define the valid representations. They are taken to be those of the doubles of points.
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc9496/text.vec
+A.2	elsewhere		vectors/Rfc9496/text.vec
+A.3	proved	Kernel.ristretto255_derive	All vectors are in vectors/Rfc9496/text.vec.
+A.4	elsewhere		vectors/Rfc9496/text.vec
+B	guidance		
+B.1	elsewhere		vectors/Rfc9496/text.vec
+B.2	elsewhere		vectors/Rfc9496/text.vec
+B.3	proved	Kernel.decaf448_derive	All vectors are in vectors/Rfc9496/text.vec.

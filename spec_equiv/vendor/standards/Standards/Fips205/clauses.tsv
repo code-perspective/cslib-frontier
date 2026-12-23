@@ -1,0 +1,146 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+2	guidance		
+2.1	guidance		
+2.2	guidance		
+2.3	defined	slice Trunc	slice takes the length of its result and a proof that the bounds fit. It also allows i = j, which Algorithms 19 and 20 need if d = 1. The ceiling and mod are those of Basic.
+2.3	proved	symbols Trunc_eq_slice	The examples with negative numbers are left out.
+3	proved	slh_verify_internal_slh_sign_internal keygen_copy values	The overview describes verification. That generated signatures verify is proved.
+3.1	defined	strength PublicKeyCheck PrivateKeyCheck	A check returns the key that it has parsed by Figure 15 or 16. That the three random values are fresh and come from an approved generator is a property of the arguments. The other requirements concern implementations.
+3.1	proved	PublicKeyCheck_eq_some PrivateKeyCheck_eq_some ceilDiv_eq	
+3.2	guidance		
+4	guidance		
+4.1	defined	𝔹 ParameterSet	The text gives PRF_msg and H_msg on all byte strings, but SHA-2 limits the length of its input, so a set says which lengths fit. For the same reason T takes ℓ ≤ 2^32. The input of H has n + n bytes.
+4.1	proved	H_eq_T	
+4.2	defined	Address WOTS_HASH WOTS_PK TREE FORS_TREE FORS_ROOTS WOTS_PRF FORS_PRF PermittedTree PermittedWords	Addresses are passed by value. The description of the words is read as a rule. It gives no ranges for the chain address and the hash address. The heights, and the index in an XMSS tree, are bounded as in 6.1 and 8.2. The subtractions are taken for a layer below d and such heights. That words agree between two addresses is left to the algorithms, which copy them.
+4.2	proved	address_inj treeAt_lt indices_fit heights_fit toByte_inj Inputs Agreeing Agreeing.set Agreeing.public Agreeing.private not_two_inputs one_input_sign one_input_verify ByReference.keygen_eq ByReference.sign_eq ByReference.verify_eq	That a different address is used for each call is read as: each address has one input, in all signatures under a key and in each verification. Addresses recur from one signature to the next.
+4.3	elsewhere		Table 1, and Algorithms 11, 13, 17 and 20 for the parts of signatures
+4.4	defined	strings	
+4.4	proved	strings_flatten flatten_strings toInt_eq_sum toInt_toByte toByte_toInt base_2b_eq_bits Word.while Word.for base_2b_width narrow_word	A word of fixed width drops the bits that overflow.
+5	defined	PermittedWOTSAddress	Table 1 has no function that reads the type, which is bytes 16 to 19 (Figure 2). That the other words name the key and the chain is a property of the arguments.
+5	proved	len_of_lg_w_eq_four	
+5.1	elsewhere		Algorithm 6, and 5 for the address
+5.2	proved	digit checksum checksum_max checksum_lt wots_msg_eq	That M is an XMSS or FORS public key (footnote 10) is a property of the argument.
+5.3	proved	wots_pkFromSig_wots_sign	
+6	defined	PermittedWOTSMessages PermittedXMSSMessages	The number of messages that a key may sign is read as a limit, and the messages as different ones, since SLH-DSA signs the same message again under a key that it selects again.
+6	elsewhere		Figure 11
+6.1	elsewhere		Algorithm 9. That the layer address and the tree address name the XMSS tree is a property of the arguments.
+6.2	elsewhere		Algorithm 10. That the address and idx name the signing keys is a property of the arguments. So is footnote 13, as in 5.2.
+6.3	elsewhere		Algorithm 11. As in 6.2 for the address and idx.
+6.3	proved	xmss_pkFromSig_xmss_sign	
+7	defined	h'	The text gives h = d ⋅ h′, and h' is h / d, where d is positive and divides h. The numbers of trees in the layers are the ranges in PermittedTree (4.2).
+7	proved	sizes	
+7.1	elsewhere		Algorithm 12. That M is a FORS public key (footnote 14) is a property of the argument.
+7.2	proved	ht_verify_ht_sign	
+8	defined	t	
+8.1	defined	PermittedFORSAddress PermittedFORSIndex	As in 5. The layer address is bytes 0 to 3. The ranges of the other words are in 4.2. idx is read as an index into the k sets of t values (8).
+8.1	elsewhere		Algorithm 14
+8.2	elsewhere		Algorithm 15, and 8.1 for the address
+8.3	elsewhere		Algorithm 16, and 8.1 for the address
+8.4	proved	fors_pkFromSig_fors_sign	
+9	defined	m	h' ≤ h, so the subtraction is exact. The last two terms of m are in the other order in the text. The requirements on interfaces and modules concern implementations.
+9	proved	ceilDiv_layers m_bounds	
+9.1	defined	RecommendedVariants	A key does not carry its variant, so the text is read as one variant for each key pair. The list holds the variants of the signatures that are generated or verified.
+9.1	elsewhere		Algorithm 18, and 3.1 for the strength of the generator. The last line bundles the computed PK.root, where the prose says PK.seed.
+9.2	defined	RecommendedVariant	The variant is always given, also where it is the default, the hedged one. That addrnd is random and fresh, and how it is generated, are properties of the argument.
+9.2	proved	deterministic_eq	
+9.3	proved	slh_verify_internal_eq slh_verify_internal_length	
+10	guidance		
+10.1	elsewhere		Algorithm 21, and 3.1 for the strength of the generator
+10.2	defined	Variant Version RecommendedVersions PermittedDigest	The context is always given, also where it is the default, the empty string. The preference for the pure version and the advice on identifiers are guidance, and the requirements on modules concern implementations. The length of the digest is a rule for applications, which Algorithms 23 and 25 do not check. The approval and the strength of a pre-hash function are claims about it.
+10.2	proved	digest_length appropriate_iff	
+10.2.1	proved	message message_inj message_empty	
+10.2.2	defined	SHA_256 SHA_512 SHAKE128 SHAKE256 PreHash PreHash.takes PreHash.Appropriate	The text does not say how byte strings become bit strings. The order is that of FIPS 180-4 for SHA-2 and that of FIPS 202, B.1, for SHAKE. The text gives neither the OIDs of other functions nor the lengths of other XOF outputs, so these are arguments, and neither the form of an OID nor the approval of a function is checked. The remark on category 1 names two functions, and 10.2 holds for the others.
+10.2.2	proved	OID_eq content_inj	
+10.3	proved	slh_verify_slh_sign hash_slh_verify_hash_slh_sign	
+11	defined	Parameters RBG category PermittedSignatures	The definitions hold for all values in the ranges given, of which the six rows of Table 2 are approved. The text gives only the values of the approved sets. The range of n is its three values, and the other ranges are wider. That lg_w divides 8n is needed by step 2 of Algorithm 7, where base_2b would otherwise read past M. The subtraction and division are those of h' and m. The last case of category is n = 32. Claims of security are not proved. The number of messages for which the text makes them and allows a key to be used is read as a limit. The parameter sets of SP 800-230, whose limits are lower, are left out.
+11	proved	costs	
+11.1	defined	SHAKE	
+11.2	defined	MGF1_SHA_256 MGF1_SHA_512 HMAC_SHA_256 HMAC_SHA_512 Address.c	The lengths that MGF1 refuses and those that HMAC does not take are preconditions. ADRS[3] and ADRS[19] are read as strings of one byte, and the other parts are as for Table 1.
+11.2	proved	MGF1_isSome limits HMAC_SHA_256_eq HMAC_SHA_512_eq toList_c c_inj	
+11.2.1	defined	SHA2_1	Also defined for other values with n = 16 whose addresses can be compressed. 64 - n is exact since n ≤ 32. The limit on M is that of HMAC, which is the lower of the two.
+11.2.2	defined	SHA2_3_5	As in 11.2.1.
+A	guidance		
+A.1	guidance		
+Algorithm 1	defined	gen_len₂ gen_len₂.while	lg_w is positive, so both subtractions are exact. The division is the text's floor.
+Algorithm 1	proved	gen_len₂_eq_log gen_len₂_eq	
+Algorithm 2	defined	toInt	n is in the type of X.
+Algorithm 2	proved	toInt_eq	
+Algorithm 3	defined	toByte	x is a natural number. If x ≥ 256^n, for which 4.4 gives no string, the steps reduce it. n - 1 - i is exact since i < n.
+Algorithm 3	proved	toByte_eq	
+Algorithm 4	defined	base_2b base_2b.for base_2b.while	The loops are recursions that carry the number of bits read, which bounds the index at step 6 and makes the subtraction at step 10 exact.
+Algorithm 4	proved	getElem_base_2b	
+Algorithm 5	defined	chain	Also defined for addresses of other types. The loop runs over integers from i, so j is not negative.
+Algorithm 5	proved	chain_eq	
+Algorithm 6	defined	wots_pkGen	Also defined for addresses of other types. w - 1 is exact.
+Algorithm 6	proved	wots_pkGen_eq	
+Algorithm 7	defined	wots_msg wots_sign	Also defined for addresses of other types. The subtractions are exact since msg[i] < w and a remainder modulo 8 is below 8.
+Algorithm 7	proved	wots_sign_eq	
+Algorithm 8	defined	wots_pkFromSig	Also defined for addresses of other types. Steps 1 to 7 are wots_msg, as 5.3 says. The subtraction is exact since msg[i] < w.
+Algorithm 8	proved	wots_pkFromSig_eq	
+Algorithm 9	defined	xmss_node	z - 1 is taken for z ≠ 0, and h' - z for z ≤ h'.
+Algorithm 9	proved	child_lt xmss_node_eq	
+Algorithm 10	defined	xmss_sign	The range of idx is in its type. The division is the text's floor.
+Algorithm 10	proved	sibling_lt xmss_sign_eq	
+Algorithm 11	defined	XMSSSignature.getWOTSSig XMSSSignature.getXMSSAUTH xmss_pkFromSig	The divisions at steps 11 and 14 and the subtraction are exact, since the tree index at height k is ⌊idx / 2^k⌋ (foldl_climb).
+Algorithm 11	proved	XMSSSignature.get_append foldl_climb xmss_pkFromSig_eq	
+Algorithm 12	defined	ht_sign	Steps 4 and 12 set entry j of the array of Figure 13. The ranges of both indices, which the text gives in 4.2, are in their types. d is positive and h' ≤ h.
+Algorithm 12	proved	ht_sign_eq	
+Algorithm 13	defined	HTSignature.getXMSSSignature ht_verify	As for Algorithm 12.
+Algorithm 13	proved	ht_verify_eq	
+Algorithm 14	defined	fors_skGen	Also defined for other addresses and indices.
+Algorithm 14	proved	fors_skGen_eq	
+Algorithm 15	defined	fors_node	Also defined for other addresses. z - 1 is taken for z ≠ 0, and a - z for z ≤ a.
+Algorithm 15	proved	fors_node_eq	
+Algorithm 16	defined	fors_sign	Steps 4 and 9 together set entry i of the array of Figure 14. a - j is exact since j < a, and the division is the text's floor.
+Algorithm 16	proved	fors_sign_eq	
+Algorithm 17	defined	FORSSignature.getSK FORSSignature.getAUTH fors_pkFromSig	The divisions at steps 11 and 14 and the subtraction are exact, as in Algorithm 11.
+Algorithm 17	proved	FORSSignature.get_flatten foldl_climb fors_pkFromSig_eq	
+Algorithm 18	defined	slh_keygen_internal	d is positive.
+Algorithm 18	proved	root_keygen	
+Algorithm 19	defined	split slh_sign_internal	d is positive and divides h. Steps 4, 15 and 18 are one concatenation. M fits the hash function (4.1).
+Algorithm 19	proved	slh_sign_internal_eq	
+Algorithm 20	defined	Signature.getR Signature.getSIG_FORS Signature.getSIG_HT slh_verify_internal	Steps 9 to 13 are split. The length of PK is in its type (3.1). M fits the hash function, also where step 2 returns.
+Algorithm 20	proved	Signature.get_append slh_verify_internal_eq	
+Algorithm 21	defined	slh_keygen	
+Algorithm 21	proved	slh_keygen_eq	
+Algorithm 22	defined	slh_sign	M′ fits the hash function (4.1), also where steps 2 and 6 return.
+Algorithm 22	proved	Variant.addrnd slh_sign_eq	
+Algorithm 23	defined	PreHash.switch hash_slh_sign	As for Algorithm 22, and PH takes M.
+Algorithm 23	proved	hash_slh_sign_eq	
+Algorithm 24	defined	slh_verify	As for Algorithm 22.
+Algorithm 24	proved	slh_verify_eq	
+Algorithm 25	defined	hash_slh_verify	As for Algorithm 23. Steps 4 to 19 are PreHash.switch.
+Algorithm 25	proved	hash_slh_verify_eq	
+Equation 5.1	defined	w	
+Equation 5.2	defined	len₁	
+Equation 5.2	proved	len₁_eq	
+Equation 5.3	defined	len₂	The logarithm is rounded down before the division, which is by a positive number. w - 1 is exact.
+Equation 5.3	proved	len₂_eq	
+Equation 5.4	defined	len	
+Table 1	defined	Address.setLayerAddress Address.setTreeAddress Address.setTypeAndClear Address.setKeyPairAddress Address.setChainAddress Address.setTreeHeight Address.setHashAddress Address.setTreeIndex Address.getKeyPairAddress Address.getTreeIndex	The length j - i of ADRS[i ∶ j] is a difference of numbers with i < j. Also defined for values that do not fit, which toByte reduces and the algorithms do not set (indices_fit, heights_fit).
+Table 1	proved	setLayerAddress_address setTreeAddress_address setTypeAndClear_address setKeyPairAddress_address setChainAddress_address setTreeHeight_address setHashAddress_address setTreeIndex_address getKeyPairAddress_address getTreeIndex_address	
+Table 2	defined	row128s row128f row192s row192f row256s row256f SLH_DSA_SHA2_128s SLH_DSA_SHAKE_128s SLH_DSA_SHA2_128f SLH_DSA_SHAKE_128f SLH_DSA_SHA2_192s SLH_DSA_SHAKE_192s SLH_DSA_SHA2_192f SLH_DSA_SHAKE_192f SLH_DSA_SHA2_256s SLH_DSA_SHAKE_256s SLH_DSA_SHA2_256f SLH_DSA_SHAKE_256f	
+Table 2	proved	table2	
+Table 3	defined	CompressedAddress.setLayerAddress CompressedAddress.setTreeAddress CompressedAddress.setTypeAndClear CompressedAddress.setKeyPairAddress CompressedAddress.setChainAddress CompressedAddress.setTreeHeight CompressedAddress.setHashAddress CompressedAddress.setTreeIndex CompressedAddress.getKeyPairAddress CompressedAddress.getTreeIndex	As for Table 1.
+Table 3	proved	table3	
+Figure 1	guidance		
+Figure 2	proved	address_toInt exists_address toList_address	
+Figure 3	proved	chain_eq xmss_node_eq	The closed forms give the address of each call.
+Figure 4	proved	wots_pkGen_eq wots_pkFromSig_eq	
+Figure 5	proved	xmss_node_eq xmss_pkFromSig_eq	
+Figure 6	proved	fors_node_eq fors_pkFromSig_eq slh_verify_internal_eq	
+Figure 7	proved	fors_pkFromSig_eq	
+Figure 8	proved	wots_pkGen_eq wots_sign_eq	
+Figure 9	proved	fors_skGen_eq	
+Figure 10	defined	WOTSSignature	
+Figure 11	defined	XMSSSignature	
+Figure 12	proved	figure12 climb_eq	The figure leaves out PK.seed and the address.
+Figure 13	defined	HTSignature	
+Figure 14	defined	FORSSignature	
+Figure 15	defined	PrivateKey PrivateKey.bytes	
+Figure 16	defined	PublicKey PublicKey.bytes	
+Figure 17	defined	Signature	
+Figure 18	defined	CompressedAddress Compressible	h' ≤ h, so the subtraction is exact.

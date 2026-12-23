@@ -1,0 +1,1 @@
+if one : n = 1 then CBC_CS1_Decrypt CIPH_K_inv IV C else	22:CBC_CS1_Decrypt	CBC_CS2_Decrypt	One block is complete, and there the two are equal (CBC_CS2_complete).

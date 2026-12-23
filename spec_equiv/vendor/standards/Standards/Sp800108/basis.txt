@@ -1,0 +1,2 @@
+count Standards.Sp800108.CounterMode.for Standards.Sp800108.FeedbackMode.for Standards.Sp800108.DoublePipelineMode.for -- the number of iterations n
+count Standards.Sp800108.*Mode.KDF_eq Standards.Sp800108.CounterMode.guarded_eq -- the number of iterations n

@@ -1,0 +1,5 @@
+opaque String.Internal.append -- in the panic message of the instance that also gives x[i]?
+count Standards.multiple -- the number of bits
+count Standards.frobenius -- the number of squarings
+count Standards.flatten_blocks Standards.flatten_take -- a length or an index that the definition or statement names
+count Standards.fromTo Standards.between -- the bounds of a loop

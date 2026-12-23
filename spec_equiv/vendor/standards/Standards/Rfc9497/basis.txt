@@ -1,0 +1,3 @@
+count Standards.Rfc9497.ComputeCompositesFast Standards.Rfc9497.ComputeComposites Standards.Rfc9497.weights -- the length of the lists
+count Standards.Rfc9497.deriveScalar_eq -- the 256 values of the counter
+ends Standards.Rfc9497.deriveScalar -- the counter rises to 256

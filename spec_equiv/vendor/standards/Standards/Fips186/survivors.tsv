@@ -1,0 +1,131 @@
+if h : ¬(0 < a ∧ 0 < z ∧ z < a) then none else	11:0	1	The condition follows from 0 < z < a.
+if h : ¬(0 < a ∧ 0 < z ∧ z < a) then none else	13:<	≤	The condition follows from 0 < z < a.
+if h : ¬(0 < a ∧ 0 < z ∧ z < a) then none else	15:a	z	The condition follows from 0 < z < a.
+if h : ¬(0 < a ∧ 0 < z ∧ z < a) then none else	11:0 < a ∧ 0 < z	0 < z	The condition follows from 0 < z < a.
+if h : n < len N then (zeros (len N - n) ++ first n b).cast (by omega)	13:<	≤	For equal lengths both branches give b.
+let X := «until» C (m C) (next C X₀)	22:m	octetLength	A smaller m only lets the loop run longer, and note 3 still applies.
+let X := «until» C (m C) (next C X₀)	24:C	X₀	A smaller m only lets the loop run longer, and note 3 still applies.
+if a.val = 1 ∨ n = 1 then 1 else	5:a.val = 1 ∨ n = 1	n = 1	For a = 1 the further steps give 1 as well.
+for k in List.finRange (J / p + 1) do	30:/	*	Further turns mark nothing, since the guard refuses places after J.
+for k in List.finRange (J / p + 1) do	36:1	2	Further turns mark nothing, since the guard refuses places after J.
+for k in List.finRange (J / p + 1) do	28:J / p	J	Further turns mark nothing, since the guard refuses places after J.
+for k in List.finRange (J / p + 1) do	32:p + 1	1	In the first sieve J turns reach every place, since the first is at least 1.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	44:-	+	A longer array has the same entries up to L.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	54:+	-	A longer array has the same entries up to L.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	56:1	0	A longer array has the same entries up to L.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	42:L - (L.sqrt + 1)	L	A longer array has the same entries up to L.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	47:L.sqrt + 1	L.sqrt	A longer array has the same entries up to L.
+let array := sieve base (L.sqrt + 1) (L - (L.sqrt + 1))	47:L.sqrt + 1	1	A longer array has the same entries up to L.
+for _ in between 1 (a - 1) do	19:1	0	In B.3.1 a further turn cannot give w - 1, since 2^(a+1) would then divide w - 1.
+for _ in between 1 (a - 1) do	24:-	+	In B.3.1 a further turn cannot give w - 1, since 2^(a+1) would then divide w - 1.
+for _ in between 1 (a - 1) do	26:1	0	In B.3.1 a further turn cannot give w - 1, since 2^(a+1) would then divide w - 1.
+for _ in between 1 (a - 1) do	22:a - 1	a	In B.3.1 a further turn cannot give w - 1, since 2^(a+1) would then divide w - 1.
+if z = 1 then break	11:1	0	In B.3.1 z stays 1 or 0, and the result is COMPOSITE either way.
+if z = 1 then break	7:z = 1	False	In B.3.1 z stays 1 or 0, and the result is COMPOSITE either way.
+let m := (w - 1) / 2 ^ a	16:1	0	w is odd, so the quotient is the same.
+let m := (w - 1) / 2 ^ a	12:w - 1	w	w is odd, so the quotient is the same.
+if g > 1 then return .compositeWithFactor g	9:1	2	g divides the odd number w, so it is not 2.
+z := x ^ 2 % w	9:x	z	x equals z at this step.
+let g := Int.gcd (x - 1) w	20:x - 1	1 - x	The GCD does not depend on the sign.
+def Lucas.find (C i : Nat) (h : C % 2 = 1 ∧ 1 < C ∧ 5 + 2 * i ≤ 3 * C := by bound) : Option Int :=	52:5	4	5 + 2 i and 3 C are both odd.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	35:1	2	D is 1 modulo 4 and C is odd, so the GCD is the same.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	37:-	+	D is 1 modulo 4 and C is odd, so the GCD is the same.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	42:/	*	D is 1 modulo 4 and C is odd, so the GCD is the same.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	35:1 - D	D	D is 1 modulo 4 and C is odd, so the GCD is the same.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	35:1 - D	D - 1	D is 1 modulo 4 and C is odd, so the GCD is the same.
+if Jacobi D C = -1 ∧ Int.gcd C ((1 - D) / 4) = 1 then some D	34:(1 - D) / 4	(1 - D)	D is 1 modulo 4 and C is odd, so the GCD is the same.
+def Lucas.half (A : Int) (C : Nat) [NeZero C] : Int := ((if A % 2 = 0 then A / 2 else (A + C) / 2) mod C).val	89:+	-	A - C and A + C have halves that agree modulo C.
+def Lucas.half' (A : Int) (C : Nat) [NeZero C] : Int := ((A * ((C + 1) / 2)) mod C).val	68:1	2	C is odd, so the quotient is the same.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	45:-	+	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	47:1	2	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	47:1	0	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	27:perfectSquare.m C - 1	perfectSquare.m C	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	27:perfectSquare.m C - 1	1	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	27:perfectSquare.m C - 1	1 - perfectSquare.m C	The line serves a proof only.
+have := Nat.two_pow_pos (perfectSquare.m C - 1)	2:have := Nat.two_pow_pos (perfectSquare.m C - 1)	pure ()	The line serves a proof only.
+let Vtemp := half (V ^ 2 + D * U ^ 2) C	17:half	half'	Lucas.half_eq_half'.
+U := half (Utemp + Vtemp) C	11:half	half'	Lucas.half_eq_half'.
+V := half (Vtemp + D * Utemp) C	11:half	half'	Lucas.half_eq_half'.
+if T.enhanced then (decide <| · = .probablyPrime) <$> EnhancedMillerRabin w T.iterations (DRBG w)	7:T.enhanced	True	EnhancedMillerRabin_agrees.
+if T.enhanced then (decide <| · = .probablyPrime) <$> EnhancedMillerRabin w T.iterations (DRBG w)	7:T.enhanced	False	EnhancedMillerRabin_agrees.
+let t := if 2 * t * c₀ + 1 > 2 ^ length then ceilDiv (2 ^ (length - 1)) (2 * c₀) else t	27:1	2	The left side is odd and the right side is even.
+let t := if 2 * t * c₀ + 1 > 2 ^ length then ceilDiv (2 ^ (length - 1)) (2 * c₀) else t	29:>	≥	The left side is odd and the right side is even.
+if 1 = Int.gcd (z - 1) c ∧ 1 = powMod z c₀ c then some (c, prime_seed, prime_gen_counter) else	18:z - 1	1 - z	The GCD does not depend on the sign.
+if (2 * r₁.val).gcd r₂ ≠ 1 then return none	6:2	1	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+if (2 * r₁.val).gcd r₂ ≠ 1 then return none	6:2 * r₁.val	2	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+if (2 * r₁.val).gcd r₂ ≠ 1 then return none	6:2 * r₁.val	r₁.val	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+if (2 * r₁.val).gcd r₂ ≠ 1 then return none	5:(2 * r₁.val).gcd r₂ ≠ 1	False	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+let t := if 2 * (t * p₂ - y) * p₀ * p₁ + 1 > 2 ^ L then	43:1	2	The left side is odd and the right side is even.
+let t := if 2 * (t * p₂ - y) * p₀ * p₁ + 1 > 2 ^ L then	45:>	≥	The left side is odd and the right side is even.
+if 1 = Int.gcd (z - 1) p ∧ 1 = powMod z p₀ p then return some (p, pseed)	20:z - 1	1 - z	The GCD does not depend on the sign.
+if (p₀.val * p₁).gcd p₂ ≠ 1 then none else	6:p₀.val * p₁	p₀.val	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+if (p₀.val * p₁).gcd p₂ ≠ 1 then none else	5:(p₀.val * p₁).gcd p₂ ≠ 1	False	Without the check the inverse in the next step does not exist, which gives FAILURE too.
+let y ← if p₂.val = 1 then some 1 else inverse (p₀ * p₁ % p₂) p₂	34:1	2	For p₂ = 1 the difference t - y does not depend on y.
+let y ← if p₂.val = 1 then some 1 else inverse (p₀ * p₁ % p₂) p₂	34:1	0	For p₂ = 1 the difference t - y does not depend on y.
+2 * L ≥ 2048 ∧ (N₁ = 1 ∨ N₁ > T.min) ∧ (N₂ = 1 ∨ N₂ > T.min) ∧ N₁ + N₂ ≤ T.provable	10:2048	2047	The number is even.
+def validLength (nlen : Nat) : Bool := nlen % 2 = 0 ∧ nlen ≥ 2048	61:2048	2047	The number is even.
+def validExponent (e : Nat) : Bool := e % 2 = 1 ∧ 2 ^ 16 < e ∧ e < 2 ^ 256	57:<	≤	e is odd.
+def validExponent (e : Nat) : Bool := e % 2 = 1 ∧ 2 ^ 16 < e ∧ e < 2 ^ 256	65:<	≤	e is odd.
+def close (nlen p q : Nat) : Bool := (p - q : Int).natAbs ≤ 2 ^ (nlen / 2 - 100)	38:p - q	q - p	The distance is symmetric.
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	4:p	e	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	4:p	q	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	15:e	p	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	21:∧	∨	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	24:q	e	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	24:q	p	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	24:q		Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	35:e	q	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	4:p - 1	1	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	3:(p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1	(p - 1).gcd e = 1	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	3:(p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1	(q - 1).gcd e = 1	Criterion 3 (b) implies 2 (a).
+((p - 1).gcd e = 1 ∧ (q - 1).gcd e = 1) ∧	24:q - 1	1	Criterion 3 (b) implies 2 (a).
+(2 ^ (nlen / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	18:<	≤	By 3 (b), d is odd and not a multiple of the LCM.
+(2 ^ (nlen / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	26:<	≤	By 3 (b), d is odd and not a multiple of the LCM.
+if nlen < 2048 then return none	12:2048	2047	nlen is even.
+if nlen < 2048 then return none	5:nlen < 2048	False	For the provable methods, step 1 of B.10 refuses the length too.
+(h : sLen ≤ H.L ∧ 8 + 2 * H.L < H.bytes.max := by bound) : Option (Vector Byte (k K.n)) :=	22:8	9	A bound on lengths that no approved hash function or message reaches.
+(h : sLen ≤ H.L ∧ 8 + 2 * H.L < H.bytes.max := by bound) : Option (Vector Byte (k K.n)) :=	26:2	3	A bound on lengths that no approved hash function or message reaches.
+let dbMask ← MGF (first H.L (EM.toList.drop (emLen - H.L - 1))) (emLen - H.L - 1)	55:H.L - 1	1 - H.L	The order of the two subtractions does not matter.
+(X690.encode (DigestInfo.mk ⟨id, some .null⟩ (.replicate H.L 0x00))).map (·.length)	63:0x00	0x1	expectedLength_eq.
+if D.digest.length ≠ H.L then none else D.digest	5:D.digest.length ≠ H.L	False	The total length and the identifier fix the length of the digest.
+if t < 64 then none else	9:64	63	A.4.1 refuses ε > 2^-64 too.
+if t < 64 then none else	5:t < 64	False	A.4.1 refuses ε > 2^-64 too.
+(h : M.length < 2 ^ Hash.B ∧ Hash.B + Hash.L + 1 + 2 * octetLength D.n < Hash.bytes.max := by bound) :	51:1	2	A bound on lengths that no approved hash function or message reaches.
+(h : M.length < 2 ^ Hash.B ∧ Hash.B + Hash.L + 1 + 2 * octetLength D.n < Hash.bytes.max := by bound) :	55:2	3	A bound on lengths that no approved hash function or message reaches.
+let E : Bits := if h : ceilLog2 n ≥ H.length then H else first (ceilLog2 n) H	36:≥	>	For equal lengths both branches give H.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	16:r	s	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	24:-	+	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	26:1	0	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	32:1	0	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	36:s	D.n	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	36:s	r	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	38:∧	∨	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	40:s	r	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	48:-	+	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	50:1	0	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	8:1 ≤ r ∧ r ≤ D.n - 1	1 ≤ r	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	20:D.n - 1	D.n	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	7:(1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)	(1 ≤ r ∧ r ≤ D.n - 1)	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	32:1 ≤ s ∧ s ≤ D.n - 1	1 ≤ s	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	32:1 ≤ s ∧ s ≤ D.n - 1	s ≤ D.n - 1	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+if ¬((1 ≤ r ∧ r ≤ D.n - 1) ∧ (1 ≤ s ∧ s ≤ D.n - 1)) then return false	44:D.n - 1	D.n	An s out of range has no inverse in B.1, and an r above the range fails step 9.
+| Ed448, d => first 912 (bitsOfBytesLsb (SHAKE256 d 912))	54:912	913	The length in octets is the same.
+have : 256 ≤ E.b := by have := sizes E; bound	9:256	255	The line serves a proof only.
+(hM : E.Short 64 M := by bound) : Vector Byte (E.octets + E.octets) :=	18:64	65	A bound on lengths that no approved hash function or message reaches.
+else SHAKE256 (dom4 0 context ++ hdigest2 ++ M) 912	52:912	913	The length in octets is the same.
+else SHAKE256 (dom4 0 context ++ R ++ Q ++ M) 912	50:912	913	The length in octets is the same.
+(context : Context := ⟨[], by decide⟩) (hM : E.Short 64 M := by bound) : Bool := Id.run do	57:64	65	A bound on lengths that no approved hash function or message reaches.
+if e : E = Ed25519 then SHA512 M (by have := hM e; bound) else SHAKE256 M 512	76:512	513	The length in octets is the same.
+(hM : E.Short 0 M := by bound) : Vector Byte (E.octets + E.octets) :=	18:0	1	A bound on lengths that no approved hash function or message reaches.
+else SHAKE256 (dom4 1 context ++ hdigest2 ++ hM) 912	53:912	913	The length in octets is the same.
+else SHAKE256 (dom4 1 context ++ R ++ Q ++ hM) 912	51:912	913	The length in octets is the same.
+(Q : Vector Byte E.octets) (context : Context := ⟨[], by decide⟩) (hM : E.Short 0 M := by bound) : Bool :=	84:0	1	A bound on lengths that no approved hash function or message reaches.
+have := sizes E	2:have := sizes E	pure ()	The line serves a proof only.
+else SHAKE256 (dom4 1 context ++ HashData) 912	47:912	913	The length in octets is the same.
+| .toStep3 => search r₁ r₂ nlen e c R starts (j + 1)	50:+	-	Not harmless: a loop without a bound does not end.
+| .toStep3 => search r₁ r₂ nlen e c R starts (j + 1)	52:1	0	Not harmless: a loop without a bound does not end.
+| .toStep3 => search r₁ r₂ nlen e c R starts (j + 1)	48:j + 1	1	Not harmless: a loop without a bound does not end.
+probableWithProbable.q nlen e b p Xp Xq₁ Xq₂ starts (j + 1)	59:+	-	Not harmless: a loop without a bound does not end.
+probableWithProbable.q nlen e b p Xp Xq₁ Xq₂ starts (j + 1)	61:1	0	Not harmless: a loop without a bound does not end.
+probableWithProbable.q nlen e b p Xp Xq₁ Xq₂ starts (j + 1)	57:j + 1	1	Not harmless: a loop without a bound does not end.
+def ECDSA.RecommendedHash (key hash : Nat) (agreed : Bool) : Prop := hash = key ∨ agreed ∧ hash > key	96:>	≥	Equal strengths pass by the first case.

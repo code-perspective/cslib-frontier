@@ -1,0 +1,7 @@
+count Standards.Sp80090a.Hash_df.for Standards.Sp80090a.Hashgen.for Standards.Sp80090a.B1.Hash_DRBG_Generate_function.for -- the number of passes, len and m in the text
+count Standards.Sp80090a.BCC -- the number of blocks
+ends Standards.Sp80090a.whileShorter Standards.Sp80090a.Block_Cipher_df.pad -- the string grows towards the length in the condition
+ends Standards.Sp80090a.Generate_function.from7 Standards.Sp80090a.B3.CTR_DRBG_Generate_function.from7 -- the jump to step 7 is not reached after a reseed
+count Standards.Sp80090a.Requests -- the number of requests since the last seeding
+count Standards.Sp80090a.BCC_eq Standards.Sp80090a.Block_Cipher_df_eq Standards.Sp80090a.CTR_DRBG_Update_eq Standards.Sp80090a.CTR_DRBG_Generate_eq Standards.Sp80090a.HMAC_DRBG_Generate_eq Standards.Sp80090a.blocks_distinct Standards.Sp80090a.counters_distinct Standards.Sp80090a.stream Standards.Sp80090a.whileShorter_eq -- a length or an index that the definition or statement names
+count Standards.Sp80090a.complex_discard Standards.Sp80090a.simple_discard -- the index of a draw or a length, in a loop without a bound

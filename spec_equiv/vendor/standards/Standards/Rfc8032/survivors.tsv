@@ -1,0 +1,17 @@
+let x := a ^ ((p + 3) / 8)	21:3	4	The quotient is rounded down to the same exponent.
+else if x ^ 2 = -a then some (2 ^ ((p - 1) / 4) * x)	40:-	+	The quotient is rounded down to the same exponent.
+else if x ^ 2 = -a then some (2 ^ ((p - 1) / 4) * x)	42:1	0	The quotient is rounded down to the same exponent.
+let x := u * v ^ 3 * (u * v ^ 7) ^ ((p - 5) / 8)	43:5	4	The quotient is rounded down to the same exponent.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	50:-	+	The quotient is rounded down to the same exponent.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	52:1	0	The quotient is rounded down to the same exponent.
+buffer := buffer.set 31 (buffer[31] &&& 0x7F)	42:0x7F	0x3f	The next step sets the bit.
+let x := a ^ ((p + 1) / 4)	21:1	2	The quotient is rounded down to the same exponent.
+let x := u ^ 3 * v * (u ^ 5 * v ^ 3) ^ ((p - 3) / 4)	47:3	2	The quotient is rounded down to the same exponent.
+let h := SHAKE256 privateKey 114	31:114	115	Only a prefix of the output is used.
+let h := SHAKE256 privateKey 114	31:114	113	Only a prefix of the output is used.
+else if x ^ 2 = -a then some (2 ^ ((p - 1) / 4) * x)	38:p - 1	p	The quotient is rounded down to the same exponent.
+let x := u * v ^ 3 * (u * v ^ 7) ^ ((p - 5) / 8)	39:p - 5	p	The quotient is rounded down to the same exponent.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	48:p - 1	p	The quotient is rounded down to the same exponent.
+h.set 56 (h[56] ||| BitVec.ofNat 8 (x.val % 2) <<< 7)	14:h[56] ||| BitVec.ofNat 8 (x.val % 2) <<< 7	BitVec.ofNat 8 (x.val % 2) <<< 7	The last octet is zero, as 5.2.2 says.
+let x := u ^ 3 * v * (u ^ 5 * v ^ 3) ^ ((p - 3) / 4)	43:p - 3	p	The quotient is rounded down to the same exponent.
+{ x := A * F * (H - C - D), y := A * G * (D - C), z := F * G }	24:C - D	D - C	H - D - C is H - C - D.

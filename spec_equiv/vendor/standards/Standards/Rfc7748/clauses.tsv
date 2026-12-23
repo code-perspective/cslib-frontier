@@ -1,0 +1,39 @@
+clause	kind	leanNames	departure
+1	guidance		The form of the Edwards curve for each residue of p is the coefficient a in 4.1 and 4.2, and a recommendation in Rfc8032, 3.
+2	guidance		
+3	defined	PermittedA PermittedD PermittedTwistedD	GF(p) is GF p of Standards.Field, and the curves are those of Standards.Curve. The text assumes their group laws without giving them. That p and order are prime, and the order of each P, are proved in 4.1 and 4.2, where E448.P is an exception.
+4	guidance		
+4.1	defined	p25519 F25519 curve25519 curve25519.order curve25519.cofactor curve25519.P edwards25519 edwards25519.order edwards25519.cofactor edwards25519.P recommendedPrimes	V(P) is that of erratum 4730, which leaves the first value, -V(P), in the sentence after the table. The subtraction in p is of a smaller number.
+4.1	defined	sqrtMinus486664 edwards25519.toMontgomery curve25519.toEdwards	The text does not say which root is meant. This one, the even one, makes the base points correspond. Division by zero gives zero, which takes (0, -1) and (0, 0) to each other and has no meaning at (0, 1).
+4.1	proved	primes25519 mod_four sqrt_sq birational25519 order_eight order_edwards25519 order_curve25519 card25519	
+4.2	defined	p448 F448 curve448 curve448.order curve448.cofactor curve448.P E448 E448.order E448.cofactor E448.P edwards448 edwards448.order edwards448.cofactor edwards448.P recommendedPrimes	The name E448 is that of SP 800-186. E448.P is as printed, and has twice the order of the subgroup (order_E448). Each subtraction is of a smaller number.
+4.2	defined	sqrt156324 E448.toMontgomery curve448.toE448	The text does not say which root is meant. This one makes the base points correspond. The maps are as printed. They differ from an isomorphism of groups by the sign of y (birational448). Division by zero gives zero, which takes (0, 1) and (0, 0) to each other and has no meaning at (0, -1).
+4.2	defined	edwards448.toMontgomery curve448.toEdwards448	Division by zero gives zero. It occurs only at (0, 1), (0, -1) and (0, 0), where the results have no meaning.
+4.2	proved	primes448 birational448 order_edwards448 order_E448 order_curve448 card448 isogeny448	The degree of the isogeny is not stated. The map to curve448 followed by the map back is multiplication by four.
+5	defined	decodeUCoordinate25519 decodeUCoordinate448 decodeScalar25519 decodeScalar448 NonCanonical25519 NonCanonical448	Written from the prose, with the names of the sample code. The encoding of a u-coordinate is GF.bytesLE (bytesLE_minimal). The non-canonical values are numbers after the mask, and each subtraction is of a smaller number.
+5	omitted		sample code: decodeLittleEndian, decodeUCoordinate, encodeUCoordinate, decodeScalar25519, decodeScalar448
+5	defined	a24_25519 a24_448 ladder X25519 X448	swap ^= k_t is exclusive or (erratum 7625). p - 2 is not cut off for p ≥ 2. ladder takes any bits, and is called with 255 and 448, which the scalars fit.
+5	defined	mask cswapWords cswap	The words have bits bits. They hold every element if p ≤ 2^bits, and swap is 0 or 1.
+5	proved	mask_eq bytesLE_minimal decode_bytesLE25519 decode_bytesLE448 decodeScalar25519_eq decodeScalar448_eq a24_eq cswap_eq ladder_eq exists_point exists_point25519 exists_point448 X25519_eq X448_eq X25519_msb	
+5.1	guidance		
+5.2	proved	Kernel.x25519 Kernel.x448	All vectors are in vectors/Rfc7748. The decimal coordinates are the decoded ones (erratum 5028). The iteration is in the operations that run them.
+6	guidance		
+6.1	defined	isAllZero base25519 publicKey25519 keyGeneration25519 sharedSecret25519	The check is optional, and sharedSecret25519 makes it. The text names no key-derivation function, and says that it includes K, K_A and K_B.
+6.1	proved	isAllZero_iff decode_base X25519_comm sharedSecret25519_comm sharedSecret25519_eq_none	
+6.2	defined	base448 publicKey448 keyGeneration448 sharedSecret448	As for 6.1.
+6.2	proved	X448_comm sharedSecret448_comm sharedSecret448_eq_none exists_publicKey448_zero	One scalar, four times the order, gives the all-zero value on every point of curve448.
+7	proved	sharedSecret25519_eq_none sharedSecret448_eq_none X25519_add_small X448_add_small	The security levels are not treated. Nor are implementations that refuse points on the twist or non-minimal elements, which the text does not recommend.
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	defined	trace Requirement1 Requirement2 Requirement3	Requirement 2 is multiplied by 100. The discriminant is negative, so requirement 3 is read for its absolute value. It is the least one of a D congruent to 0 or 1 modulo 4 such that t^2 - 4p is D times a square. That p is prime is left to the caller, and is a hypothesis of the theorems about points. The searches of A.1 and A.2 do not test the requirements, which are proved for the two curves.
+A	proved	requirement1_iff requirement2_iff requirement3_iff requirements25519 requirements448	
+A.1	defined	curveOrder twistOrder HasCofactor Suitable find1Mod4	Written from the prose. A is in GF(p), as in section 3, so the search ends below p, and none means that no A is suitable. twistOrder_eq shows that 2 (p + 1) is the larger number. A - 2 follows A > 2, and the division follows h | n.
+A.1	omitted		sample code: findCurve, find1Mod4 (erratum 7096 concerns it alone)
+A.1	proved	curveOrder_eq twistOrder_eq hasCofactor_iff suitable_iff Suitable.smooth four_dvd_card minimal_cofactors find1Mod4_eq_some suitable_curve25519	That no smaller A is suitable is not proved.
+A.2	defined	find3Mod4	Written from the prose.
+A.2	omitted		sample code: find3Mod4
+A.2	proved	minimal_cofactors find3Mod4_eq_some suitable_curve448	That no smaller A is suitable is not proved.
+A.3	defined	findBasepoint	Written from the prose. The text fixes u and leaves the sign of v open, so the result is u. The correct subgroup is read as that of prime order, which is an argument. A is any element, and is not 2 or -2 in the theorems.
+A.3	omitted		sample code: findBasepoint
+A.3	proved	findBasepoint_eq_some findBasepoint_curve25519 findBasepoint_curve448	

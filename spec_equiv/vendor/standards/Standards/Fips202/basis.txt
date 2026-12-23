@@ -1,0 +1,6 @@
+count Standards.Fips202.ρ Standards.Fips202.ι Standards.Fips202.rc -- the bounds of the loops in Algorithms 2, 5 and 6
+count Standards.Fips202.KECCAK_p Standards.Fips202.rounds -- the round indices
+count Standards.Fips202.SPONGE Standards.Fips202.absorb -- the number of blocks
+ends Standards.Fips202.squeeze -- the output grows
+count Standards.Fips202.Lane_eq Standards.Fips202.RC Standards.Fips202.blocks_padded Standards.Fips202.blocks_unique Standards.Fips202.getElem_SPONGE Standards.Fips202.toBitString_eq -- a length or an index that the definition or statement names
+count Standards.Fips202.table2_offsets -- a length or an index that the definition or statement names

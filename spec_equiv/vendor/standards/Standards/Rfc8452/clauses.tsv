@@ -1,0 +1,27 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	Element Poly poly x irreducible mul x_128 dot element string POLYVAL POLYVAL_strings	The sum is ^^^. After the reduction the bits from 128 on are zero, so that setWidth drops nothing, and the number in element is below 2^128. S holds the latest S_j.
+3	proved	polynomial_x polynomial_irreducible irreducible_irreducible polynomial_mul exists_galoisField x_128_inverse polynomial_dot getElem_element element_string string_element POLYVAL_eq POLYVAL_eq_GHASH	The product by x in the relation to GHASH is taken in the field of GHASH, as in Appendix A.
+4	defined	POLYVAL_bytes KeyLength AES messageKeys lengthBlock padded series tag initialCounter advance counterMode encrypt Pseudocode.little_endian_uint32 Pseudocode.read_little_endian_uint32 Pseudocode.little_endian_uint64 Pseudocode.derive_keys Pseudocode.right_pad_to_multiple_of_16_bytes Pseudocode.AES_CTR.loop Pseudocode.AES_CTR Pseudocode.encrypt	In words: the authentication key comes first in the key material, which only the pseudocode and 8 say. The limits on the lengths, those of 6, are a precondition. SP 800-38A has no empty plaintext, and its encryption is empty. The division in POLYVAL_bytes counts whole blocks, and first 128 changes only the type. In pseudocode: derive_keys returns the authentication key first, and encrypt receives the pair under the names in the other order. The names are followed, as in the words and the vectors. The counter wraps, which only the words say. The functions on little-endian integers are known by their names only. The inner loop of AES_CTR is one append, the length of keystream_block is 16, and drop is guarded by todo ≤ bytelen(in).
+4	proved	dvd_length_series Pseudocode.dvd_length_right_pad derive_keys_eq right_pad_eq toList_AES_CTR AES_CTR_eq counter_eq counters_distinct encrypt_eq	
+5	defined	decrypt Pseudocode.decrypt	The check on additional_data is in the pseudocode only, and the limit is a precondition of the words. The nonce is XORed into the first twelve bytes of S_s, and the keys are received, as in 4. The subtraction and drop are guarded by the check on the ciphertext, and the last first changes only the type of the result. Constant time is guidance.
+5	proved	decrypt_eq decrypt_eq_some	
+6	defined	AEAD_AES_128_GCM_SIV AEAD_AES_256_GCM_SIV	first 12 changes only the type of N.
+6	proved	registry_correct	
+7	elsewhere		vectors/Rfc8452/text.vec
+7	proved	field_examples	
+8	elsewhere		vectors/Rfc8452/text.vec
+8	proved	worked_example	
+9	defined	limits256 limitsRandom limits1024 limitsRepeated RecommendedMessages	The limits are the text's examples. The first and the last assume associated data of less than 64 bytes. The 1,024 repeats are read as uses, and limitsRepeated is none beyond these two cases. A GiB, MiB and KiB are 2^30, 2^20 and 2^10 bytes. That unauthenticated plaintext is not released is in 5. The recommendation that nonces are random, and not fixed as a policy, concerns how they are chosen and is not a condition on values. The rest is guidance.
+10	defined	registry	
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	defined	elementGHASH mulX_GHASH mulX_POLYVAL ByteReverse POLYVAL_strings GHASH_strings	GHASH and its field are those of SP 800-38D, where GHASH takes at least one block. first 128 changes only the type. The examples are vectors, with erratum 5854.
+A	proved	reverse_irreducible polynomial_mulX POLYVAL_eq_GHASH GHASH_eq_POLYVAL	
+B	proved	length_series	This is the count of multiplications for AES-GCM-SIV, one dot for each element. The counts of AES operations, p + 5 and p + 7, and the counts for AES-GCM are not stated. The rest is guidance.
+C	elsewhere		C.1 to C.3
+C.1	elsewhere		vectors/Rfc8452/appendixC.vec
+C.2	elsewhere		vectors/Rfc8452/appendixC.vec
+C.3	elsewhere		vectors/Rfc8452/appendixC.vec

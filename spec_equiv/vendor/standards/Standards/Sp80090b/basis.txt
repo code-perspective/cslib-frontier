@@ -1,0 +1,4 @@
+count Standards.Sp80090b.factorial Standards.Sp80090b.tail Standards.Sp80090b.AdaptiveProportion.CRITBINOM -- the number of trials
+count Standards.Sp80090b.CBC_MAC -- the number of blocks
+count Standards.Sp80090b.RepetitionCount.state Standards.Sp80090b.AdaptiveProportion.state Standards.Sp80090b.startupTests -- the number of samples
+count Standards.Sp80090b.IsRanking -- the number of bits in a sample

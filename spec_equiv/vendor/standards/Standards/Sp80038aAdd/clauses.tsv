@@ -1,0 +1,21 @@
+clause	kind	leanNames	departure
+1	defined	parts	The functions take every length from b on, and the valid lengths of an implementation are a subset, such as the multiples of 8. parts cuts a ciphertext where the steps name its last two strings. LSB_r is also used with r = 0. The requirements on the cipher, the key and the IV are those of SP 800-38A.
+1	proved	step1 parts_eq parts_append	
+2	elsewhere		CBC-CS1-Encrypt, CBC-CS1-Decrypt
+CBC-CS1-Encrypt	defined	CBC_CS1_Encrypt	The steps name C_(n-1), which does not exist for n = 1, although section 1 admits len = b. The result is then C_1, since the text says that the algorithm is CBC encryption when P_n* is complete. n and d are count and rest of SP 800-38A, 5.2. The subtractions are guarded by step1 and n ≠ 1.
+CBC-CS1-Encrypt	proved	count_least CBC_CS1_Encrypt_complete CBC_CS1_Encrypt_steals	
+Figure 1	guidance		
+CBC-CS1-Decrypt	defined	CBC_CS1_Decrypt	The steps name C_(n-1), which does not exist for n = 1, although section 1 admits len = b. The result is then that of CBC decryption, as the text says for complete blocks. head is C_1 || … || C_(n-2). The subtractions are guarded by step1 and n ≠ 1.
+CBC-CS1-Decrypt	proved	CBC_CS1_Decrypt_complete CBC_CS1_Decrypt_Encrypt CBC_CS1_Encrypt_Decrypt	
+Figure 2	guidance		
+3	elsewhere		CBC-CS2-Encrypt, CBC-CS2-Decrypt
+CBC-CS2-Encrypt	defined	CBC_CS2_Encrypt	The result of step 2 is cut into its parts only where step 3 reorders them, and there d < b gives n ≥ 2. The blocks P_j of step 1 are not used.
+CBC-CS2-Encrypt	proved	CBC_CS2_complete CBC_CS1_Encrypt_complete CBC_CS2_partial CBC_CS3_Encrypt_swap	
+CBC-CS2-Decrypt	defined	CBC_CS2_Decrypt	C is cut into its parts after step 2, where d < b gives n ≥ 2. Step 4 does not name IV and K, which are those of step 2.
+CBC-CS2-Decrypt	proved	CBC_CS2_Decrypt_Encrypt CBC_CS2_Encrypt_Decrypt	
+4	elsewhere		CBC-CS3-Encrypt, CBC-CS3-Decrypt
+CBC-CS3-Encrypt	defined	CBC_CS3_Encrypt	The steps name C_(n-1), which does not exist for n = 1, although section 1 admits len = b. The text gives no rule for this variant. The result is C_1, with the IV added, as in case 4440 of NIST's vectors. Ref. [2] names ECB mode for one block, which agrees for a zero IV. n and d are those of CBC-CS1-Encrypt, and n - 2 is guarded by n ≠ 1.
+CBC-CS3-Encrypt	proved	CBC_CS3_Encrypt_swap CBC_CS3_one CBC_CS3_ne_CBC CBC_CS2_partial case2154	
+CBC-CS3-Decrypt	defined	CBC_CS3_Decrypt	As CBC-CS3-Encrypt.
+CBC-CS3-Decrypt	proved	CBC_CS3_Decrypt_eq CBC_CS3_Decrypt_Encrypt CBC_CS3_Encrypt_Decrypt	
+References	guidance		

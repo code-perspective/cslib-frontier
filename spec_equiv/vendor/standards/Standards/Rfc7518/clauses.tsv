@@ -1,0 +1,137 @@
+clause	kind	leanNames	departure
+1	guidance		RFC 9864 updates the instructions for the registries, and changes no algorithm.
+1.1	elsewhere		RFC 7515, 1.1.
+2	defined	minimum Base64urlUInt Base64urlUInt.decode	The text does not say what a consumer does with more than the minimum number of octets. They are refused. The division gives whole octets.
+2	proved	lt_minimum	
+2	proved	minimum_isLeast Base64urlUInt.decode_eq_some example_uint	
+3	guidance		
+3.1	defined	JWS.Algorithm JWS.algorithms sign validate JWS.requirements	A key of another type or curve is refused. The tables in 3.2 to 3.5 repeat the values. Their definitions take any hash function, and this table fixes it.
+3.1	proved	validate_sign accepted	
+3.2	defined	HMAC.sign HMAC.validate HMAC.validateEncoded	A key that is too short is refused by both parties. Inputs beyond the limits of the hash function are refused. Constant time and the security strength are guidance. Erratum 8568 mends a reference.
+3.2	proved	HMAC.validateEncoded_eq example_HS256	
+3.3	defined	RSA.large RSASSA_PKCS1_v1_5.sign RSASSA_PKCS1_v1_5.validate	The size of the key is the length of the modulus in bits, and a smaller key is refused by both parties.
+3.4	defined	Crv.octets ECDSA.sign ECDSA.validate	The steps of generation and of validation have the same numbers. With erratum 6612. R and S always fit. Step 2 of validation cites SEC 1, 2.3.7, and uses its reverse, 2.3.8. Inputs beyond the limits of the hash function are refused.
+3.4	proved	Crv.lengths ECDSA.validate_sign	
+3.5	defined	RSASSA_PSS.sign RSASSA_PSS.validate	The remaining default is the trailer field 0xbc, which RFC 8017 fixes.
+3.6	defined	Unsecured.sign Unsecured.validate	acceptUnsecured has no default, and the application gives it for each object.
+3.6	proved	validate_none reader example_unsecured	
+4	defined	Cipher	The key and the Header Parameters are checked before the cipher runs, so that RFC 7516, 11.5, substitutes a CEK for errors of the encrypted key only.
+4.1	defined	JWE.Algorithm JWE.algorithms encryptKey decryptKey JWE.Algorithm.parameters JWE.requirements	The text names the Key Management Modes of ECDH-ES only. By the terms of RFC 7516, AES GCM and PBES2 are Key Wrapping, as the table says, although 4.7 and 4.8 are headed Key Encryption. The two modes are processed alike. The modes of "dir" and "ECDH-ES" give the empty JWE Encrypted Key. The tables in 4.3 to 4.8 repeat the values. As in 3.1, this table fixes the parameters.
+4.1	proved	recovers disjoint	
+4.2	defined	RSA1_5.Padding RSA1_5.encrypt RSA1_5.decrypt	The subtraction is in the length of the padding string, and RFC 8017 refuses a message that is too long first.
+4.3	defined	RSA_OAEP.encrypt RSA_OAEP.decrypt	The label is empty in both cases. For the second the text does not mention it.
+4.4	defined	AES AES.Nk AES.Nr AES.Key AES_KW.wrap AES_KW.unwrap	SEC 1, 3.9, applies RFC 3394 to octets.
+4.4	proved	AES_KW.unwrap_eq_some	
+4.5	elsewhere		4.1. A key of another length than the CEK is refused.
+4.6	defined	ECDH_ES.Agreement ECDH_ES.mode ECDH_ES.PermittedEphemeral	The text cites RFC 6090 for ECDH here, and SP 800-56A, 6.2.2.2, for Z in 4.6.2. The primitive of SP 800-56A is used. The three curves have the cofactor 1, so Z is the x-coordinate of the shared point, which is the compact output of RFC 6090, 4.2, in the full size of a coordinate. RFC 6090 also allows the whole point as output, and C confirms the x-coordinate. New is read as distinct.
+4.6	proved	ECDH_ES.CDH_eq ECDH_ES.Agree ECDH_ES.agree ECDH_ES.decryptKey_mode	
+4.6.1	guidance		
+4.6.1.1	defined	ECDH_ES.epk ECDH_ES.RecommendedEpk	A key with "d", the private parameter of its type (7.5.1), is refused by both parties. Other parameters are ignored, which is one of two options. The minimum parameters are those of 6.2.1.
+4.6.1.2	defined	ECDH_ES.apu	
+4.6.1.3	defined	ECDH_ES.apv	
+4.6.2	defined	ECDH_ES.producer ECDH_ES.recipient ECDH_ES.counted ECDH_ES.OtherInfo ECDH_ES.ConcatKDF ECDH_ES.agreedKey ECDH_ES.RecommendedParties	The Concat KDF is now Option 1 of SP 800-56C, 4.1, with the limit on inputs of SHA-256. SuppPubInfo has no Datalen, which SP 800-56A Revision 3, 5.8.2.1.1, requires, so the parameters are concatenated here. That "epk" is on the curve of the recipient's key follows from SP 800-56A only, and it is validated fully. Both parties refuse equal "apu" and "apv" if both are present. The subtractions are in constants and in the type of a private key. In the manner of RFC 2631, the two alternatives that the text allows for "apu" are read as the only ones, and that the value is random is not expressed. The requirements of SP 800-56A on the contents of "apu" and "apv" are the application's.
+4.6.2	proved	ECDH_ES.OtherInfo_inj ECDH_ES.ConcatKDF_isSome	
+4.7	defined	AES_GCM_KW.encrypt AES_GCM_KW.decrypt	The producer draws the IV and computes the tag before it creates the header, and encryption is refused if the tag differs. The IVs are subject to 8.4.
+4.7.1	guidance		
+4.7.1.1	defined	iv	
+4.7.1.2	defined	tag	
+4.8	defined	PBES2.password PBES2.derive PBES2.encrypt PBES2.decrypt	The two steps of PBES2 are written out, since key wrap does not take every message.
+4.8	proved	PBES2.decrypt_eq	
+4.8.1	guidance		
+4.8.1.1	defined	PBES2.salt PBES2.PermittedSalts	A Salt Input that is too short is refused by both parties. It is drawn before the header is created. New is read as distinct.
+4.8.1.1	proved	PBES2.salt_inj	
+4.8.1.2	defined	PBES2.count PBES2.RecommendedCount	A JSON integer is read as a number without a fraction or an exponent. toNat of a negative integer is 0, which is refused. There is no upper limit.
+5	guidance		
+5.1	defined	encryptions encryptions.requirements	The lengths of the IVs are in the next row.
+5.1	proved	lengths encryptions_correct example_direct	
+5.2	guidance		
+5.2.1	elsewhere		5.2.2. PKCS #7 padding (RFC 5652, 6.3) is that of RFC 8018, B.2.5.
+5.2.2	defined	AES_CBC_HMAC_SHA2 AES_CBC_HMAC_SHA2.Key	The cipher and the hash function are fixed in 5.2.3 to 5.2.5. The bound on MAC_KEY_LEN serves 5.2.2.2, step 2.
+5.2.2.1	defined	AES_CBC_HMAC_SHA2.keys AES_CBC_HMAC_SHA2.AL AES_CBC_HMAC_SHA2.M AES_CBC_HMAC_SHA2.encrypt	Inputs beyond the limits of AL and of the hash function are refused. The IV is drawn in RFC 7516, 5.1. The equations after step 6 repeat the steps.
+5.2.2.1	proved	AES_CBC_HMAC_SHA2.keys_append AES_CBC_HMAC_SHA2.M_isSome AES_CBC_HMAC_SHA2.input_inj	
+5.2.2.2	defined	AES_CBC_HMAC_SHA2.decrypt	Step 2 compares T to the first MAC_KEY length bits, which is read as MAC_KEY_LEN octets. Encryption uses T_LEN octets, and the two agree in the three instances. T is an input and does not come from the previous step.
+5.2.2.2	proved	AES_CBC_HMAC_SHA2.decrypt_eq_some AES_CBC_HMAC_SHA2.decrypt_eq_none	
+5.2.3	defined	AES_128_CBC_HMAC_SHA_256	
+5.2.4	defined	AES_192_CBC_HMAC_SHA_384	
+5.2.5	defined	AES_256_CBC_HMAC_SHA_512	
+5.2.6	defined	AES_CBC_HMAC_SHA2.contentEncryption	
+5.3	defined	AES_GCM.encrypt AES_GCM.decrypt AES_GCM.contentEncryption	The lengths are the largest that SP 800-38D permits. The subtractions are in constants.
+5.3	proved	AES_GCM.decrypt_eq_some AES_GCM.encrypt_isSome	
+6	guidance		
+6.1	defined	kty Public Public.toJWK Public.ofJWK Private Private.public Private.toJWK Private.ofJWK kty.requirements	The parameters of RFC 7517, such as "use" and "alg", are ignored. That the private and the public part belong together is not checked. Public takes the public part of any key, and the whole of a symmetric key.
+6.1	proved	Private.Valid Public.Valid Private.Valid.public Private.Valid.witness Public.ofJWK_toJWK Private.ofJWK_toJWK	
+6.2	guidance		
+6.2.1	defined	Crv.writePoint Crv.readPoint	A pair that is not a point on the curve is refused. So are curves that other specifications register.
+6.2.1.1	defined	Crv Crv.name Crv.ofJWK Crv.p Crv.K Crv.D	The curves are now in SP 800-186.
+6.2.1.2	defined	Crv.writeCoordinate Crv.readCoordinate	
+6.2.1.3	elsewhere		6.2.1.2.
+6.2.2	elsewhere		6.1.
+6.2.2.1	defined	Crv.privateLength Crv.writePrivate Crv.readPrivate	A value outside the interval from 1 to n - 1 is refused. The order n is positive.
+6.2.2.1	proved	Crv.lt_privateLength	
+6.3	defined	writeUInt readUInt	Zero is refused. The conditions of RFC 8017, 3.2, and those of 3.1 that need the factors are not checked, and the theorems assume them.
+6.3.1	defined	RSA.writePublic RSA.readPublic	The range of e is that of RFC 8017, 3.1, and other values are refused. n is positive, so the subtraction is exact.
+6.3.1.1	elsewhere		6.3.1.
+6.3.1.2	elsewhere		6.3.1.
+6.3.2	defined	RSA.writeOthers RSA.readOthers RSA.RecommendedOthers	An incomplete set of parameters is refused. The computations use n and d. Whether "oth" is needed depends on the number of primes, which the other members do not give (6.3.2.7).
+6.3.2	proved	RSA.optimization	
+6.3.2.1	elsewhere		6.1.
+6.3.2.2	elsewhere		6.3.2.
+6.3.2.3	elsewhere		6.3.2.
+6.3.2.4	elsewhere		6.3.2.
+6.3.2.5	elsewhere		6.3.2.
+6.3.2.6	elsewhere		6.3.2.
+6.3.2.7	defined	RSA.writeTriplet RSA.readTriplet RSA.PermittedOth RSA.PermittedUse	An empty array is refused. Any number of primes is supported. The number applies to a key that includes the other parameters of 6.3.2.
+6.3.2.7.1	elsewhere		6.3.2.7.
+6.3.2.7.2	elsewhere		6.3.2.7.
+6.3.2.7.3	elsewhere		6.3.2.7.
+6.4	defined	oct.write oct.read oct.RecommendedAlg	
+6.4.1	elsewhere		6.4.
+7	guidance		
+7.1	defined	PermittedRegistry	The rest is guidance.
+7.1.1	defined	PermittedName PermittedLocations PermittedLevel	Erratum 8747 mends the template. The rule on case is that of RFC 7515, 9.1.1.
+7.1.2	elsewhere		3.1, 4.1 and 5.1. The usage location is "alg" for the first two and "enc" for the third.
+7.1.2	proved	requirements_names	
+7.2	guidance		
+7.2.1	elsewhere		4.1 and RFC 7516, 4.1. The usage location is JWE.
+7.3	guidance		
+7.3.1	elsewhere		RFC 7515, 9.1.1, has the same rules for names, but no second registration of a name is provided for here.
+7.3.2	elsewhere		RFC 7516, 4.1.3.
+7.4	guidance		
+7.4.1	elsewhere		As 7.3.1, and 7.1.1 for the requirements, without the rule on unsuitable algorithms.
+7.4.2	elsewhere		6.1.
+7.5	guidance		
+7.5.1	defined	publicParameters privateParameters	
+7.6	guidance		
+7.6.1	elsewhere		As 7.4.1.
+7.6.2	defined	Crv.requirements	
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+8.3	guidance		No bound is given for a low public exponent. The constraints on keys are those of RFC 8017, 7.2.
+8.4	defined	AES_GCM.PermittedIVs	It applies to 4.7 and 5.3. The counter is an example.
+8.4	proved	AES_GCM.PermittedIVs_iff	
+8.5	defined	validateAmong	The second example. The first is in 3.6.
+8.6	guidance		No upper limit on key sizes is given, and none is enforced.
+8.7	defined	RecommendedKeyMaterial RecommendedNewPiece	A set is a list of its pieces in a fixed order.
+8.8	defined	PBES2.RecommendedPassword PBES2.IdealPassword	No recommended lengths are given for PBES2-HS384+A192KW.
+8.9	elsewhere		RFC 7515, 10.1.
+8.10	guidance		
+8.11	elsewhere		RFC 7516, 11.3.
+8.12	elsewhere		RFC 7516, 11.4.
+8.13	elsewhere		RFC 7516, 11.5. RFC 7515, 10.9, is guidance.
+8.14	guidance		
+9	guidance		The preparation by PRECIS is left out, and 4.8 takes the prepared text.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	guidance		
+A.1	defined	JWS.identifiers	The object identifiers. The names in XML and JCA are left out.
+A.2	defined	JWE.identifiers	As in A.1.
+A.3	defined	encryptions.identifiers	As in A.1.
+A.3	proved	identifiers_eq	
+B	guidance		
+B.1	elsewhere		vectors/Rfc7518/appendices.json
+B.2	elsewhere		vectors/Rfc7518/appendices.json
+B.3	elsewhere		vectors/Rfc7518/appendices.json
+C	elsewhere		vectors/Rfc7518/appendices.json. Under PartyVInfo the text has PartyUInfo content.
+C	proved	example_OtherInfo	

@@ -1,0 +1,89 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	guidance		
+4.1	defined	PermittedSenders	See 4.4.1.
+Figure 1	guidance		
+4.2	elsewhere		Figure 2 and 4.4.3, where the AAD also has the metadata.
+Figure 2	defined	parse_ciphertext	The text names parse_ciphertext in 4.4.4 and does not define it. It is read from this figure and 4.3. The figure calls the fields K, KLEN, C and CLEN, which are X, K, Y and C in Figure 3. The subtraction is of the length of a suffix.
+Figure 2	proved	parse_some parse_encode	
+4.3	defined	minimum compact parse_compact PermittedHeaders	The division gives whole bytes, and minimum is at least 1. The rule on the minimum number of bytes is addressed to the encoder, and the text does not say what a receiver does with a longer encoding. It is accepted, and 4.4.4 authenticates the header as received. A field of 3 bits and a string of at most 8 bytes fit in 64 bits, and drop follows a check of the length. Exactly one operation is read of the combinations that are used. See also 4.4.1.
+4.3	proved	minimum_bounds minimum_isLeast parse_compact_compact parse_longer parse_compact_some	
+Figure 3	defined	encode_sframe_header	Bit 0 of the figure is the most significant bit, which the text does not say and C.1 confirms.
+Figure 3	proved	encode_sframe_header_inj	
+Figure 4	proved	header_forms	The lengths are KLEN + 1 and CLEN + 1, as 4.3 says. The figure has length=KLEN and length=CLEN.
+4.4	defined	AEAD CipherSuite CipherSuite.Nh	Nka is a parameter of the compound AEAD only. The text gives no limits on lengths, so Encrypt can refuse. That Nn is at least 8 is not in the text. It makes every CTR fit, and Nn is 12 in Table 1.
+4.4.1	defined	BaseKey Stored Client Client.encrypt Client.decrypt PermittedSenders PermittedMarks	The text does not say here what happens after the last CTR. Encryption is refused, as 7.4 requires. key_store holds the result of derive_key_salt for the keys with the matching mark. The mark is stored for each KID, so the rules that a base_key has one sender and one use are predicates. In 5.2 all members share a base_key, so there the rules hold only of a base_key with its KID.
+4.4.1	proved	Client.encrypt_eq_some Client.decrypt_some Client.decrypt_encrypt Client.encryptAll Client.no_reuse	
+4.4.2	defined	derive_key_salt	A string in double quotes is read as ASCII without a terminator, which C.3 confirms. The remarks after the pseudocode concern the labels, although they are introduced for sframe_secret.
+4.4.2	proved	label expanded labels_inj	
+4.4.3	defined	encode_big_endian KeyStore encrypt	The nonce is xor(sframe_salt, ctr), by erratum 8321. A KID without an entry is refused.
+4.4.3	proved	CTR_fits natOfBytesBE_encode nonce_eq nonce_inj encrypt_eq_some length_encrypt	encrypt_eq_some has the description of the nonce in words.
+Figure 5	guidance		
+4.4.4	defined	decrypt	A missing key and the other failures are one value. A client tells them apart by parse_ciphertext and key_store. Buffering and timing are guidance.
+4.4.4	proved	AEAD.Correct decrypt_encrypt decrypt_eq_some	
+Figure 6	guidance		
+4.5	defined	AEAD.ofRfc5116	The text cites no document for AES-GCM. The algorithms are those of RFC 5116, 5.1 and 5.2. Truncated tags occur only in the compound AEAD of 4.5.1. A session is said to use a single suite, and also to have different ones for different streams. A Client has one suite.
+4.5	proved	AEAD.correct_ofRfc5116	
+Table 1	defined	AES_128_CTR_HMAC_SHA256_80 AES_128_CTR_HMAC_SHA256_64 AES_128_CTR_HMAC_SHA256_32 AES_128_GCM_SHA256_128 AES_256_GCM_SHA512_128	The algorithms are read from the names. HMAC uses the hash function of the suite.
+Table 1	proved	table1 registry_correct	Nka is the length of key in the type of AES_128.
+4.5.1	defined	Compound.counterBlocks Compound.AES_CTR.Length Compound.AES_CTR.Encrypt Compound.AES_CTR.Decrypt	The text cites no document for AES-CTR and does not say how the counter is incremented. It is the mode of SP 800-38A with the standard incrementing function on the last 32 bits, for at most 2^32 blocks. The empty string, which SP 800-38A leaves out, gives the empty string. The mode is unauthenticated, by erratum 8565.
+4.5.1	defined	Compound.derive_subkeys Compound.truncate Compound.TagLengths Compound.compute_tag Compound.split_ct Compound.Encrypt Compound.Decrypt Compound.toAEAD	split_ct is not defined in the text, and tag_len in AEAD.Decrypt is read as Nt. constant_time_equal is equality. A ciphertext shorter than the tag is refused, which guards the subtractions and drop. In derive_subkeys the length of the key guards drop. Nn is 12, since four bytes complete a block. The text gives no limits on lengths. Those of CTR mode, of the 8-byte encodings and of HMAC are checked.
+4.5.1	proved	Compound.subkeys_append Compound.counterBlocks_eq Compound.counterBlocks_increment Compound.AES_CTR.Decrypt_Encrypt Compound.auth_data Compound.compute_tag_eq Compound.auth_data_inj Compound.split_ct_eq_some Compound.Decrypt_eq_some	counterBlocks_increment shows that any width of counter from 32 to 128 bits gives the same blocks.
+5	guidance		
+5.1	defined	ratchet SenderKeys.Sender SenderKeys.Sender.distribute SenderKeys.Sender.ratchet SenderKeys.FreshKeys SenderKeys.InWindow SenderKeys.receive	CipherSuite.Nh is Hash.Nh. The text does not say that a new key sets the ratchet step back to zero, and distribute leaves it. The first key has generation 0. It does not say how a receiver counts the steps from R bits, and receive covers one step, has no key for another KID or for R = 0, and takes the KID to be new to the receiver. Keeping and deleting the old key, and what a new participant receives, are not modelled. The modulus is not zero. KIDs of different senders can coincide, so a receiver has a Client for each sender, as A says. A KID comes back after 2^R steps, as it does after 2^E epochs in 5.2, and then the combination of 9.1 is unique where that of 4.3 need not be. Freshness is read as difference from the other keys. InWindow counts the steps of one key generation.
+5.1	proved	expanded label_ne_ratchet	
+Figure 7	defined	SenderKeys.KID	With the formula above the figure. That the key generation fits in 64 - R bits is a precondition, which guards the subtraction. The modulus is not zero.
+Figure 7	proved	shift_add_lt mod_shift_lt SenderKeys.KID_fields SenderKeys.KID_window	
+5.2	defined	MLS.base_key MLS.Epochs MLS.Epochs.introduce MLS.Epochs.select MLS.Epochs.key_store MLS.S MLS.PermittedKID	sframe_epoch_secret is not defined and is read as base_key. group_size is not defined either. The sender index fits in S bits if it is the number of leaves in the tree of RFC 9420, blank ones included. AEAD.Nk is that of the SFrame cipher suite. The text does not describe how a receiver finds the epoch for a KID. select compares the low-order bits. The modulus is not zero. E is bounded only in Figure 8. That an index is constant and belongs to a member is left to RFC 9420, and key_store has a key for every KID of an epoch.
+5.2	proved	MLS.base_key_fits MLS.S_isLeast MLS.index_lt MLS.Epochs.mem_introduce MLS.Epochs.Distinct MLS.Epochs.Distinct.introduce MLS.Epochs.Distinct.length_le MLS.Epochs.Distinct.select_KID	
+Figure 8	defined	MLS.KID	With the formula above the figure. That the fields fit is a precondition, which guards the subtractions. The modulus is not zero. S is an argument, which MLS.PermittedKID ties to the size of the group.
+Figure 8	proved	MLS.KID_fields MLS.KID_window MLS.PermittedKID_KID MLS.KID_shortest	
+Figure 9	proved	figure9	
+6	guidance		
+6.1	guidance		
+6.1.1	guidance		
+6.1.2	elsewhere		4.3 and 4.4.1. Each frame is a separate encryption, and under one KID it has a CTR of its own.
+6.1.3	omitted		Layers are not modelled. Each has to be the plaintext of a separate encryption.
+6.2	guidance		For the update of keys see 7.3.
+6.3	guidance		
+7	guidance		
+7.1	guidance		
+7.2	guidance		
+7.3	defined	RecommendedKeys	A change is read as the replacement of every base_key that is marked for encryption. A ratchet whose output is new meets the predicate, and 5.1 asks for a fresh key when a participant is evicted.
+7.4	defined	PermittedNonces	encrypt keeps no state, so the rule is a predicate. Under one KID, Client.encrypt keeps it by no_reuse and nonce_inj.
+7.5	defined	NoReplay	The controls are optional by 9.3. The text does not name the KID, and the list is read as that of one KID.
+7.5	proved	attacker_success_rate forgery_rate	The formula and the arithmetic of the example only.
+8	guidance		
+8.1	guidance		A value has two bytes, as in CipherSuite. The values Y, N and D of the column Recommended, its default N and the policies of registration are left out.
+Table 2	defined	registry Reserved PrivateUse	The reserved values have no suite. The three suites that RFC 10079 adds are not in the table, and their vectors run on the construction of 4.5.1. The column R has Y for each of the five suites.
+9	guidance		
+9.1	defined	PermittedCombinations SeparateKIDs	See 4.4.1, and nonce_inj and labels_inj for the keys and nonces. The combination here is (base_key, KID, CTR), used at most once, and in 4.3 it is (KID, CTR), used exactly once. The monotonic counter is that of Client.encrypt. The advice on storage is left out.
+9.2	elsewhere		9.1.
+9.3	elsewhere		7.4 and 7.5. Mitigations based on time are left out.
+9.4	omitted		The use of metadata outside decrypt is not modelled, and with it the rule against use before authentication.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	defined	Client.create Client.add_send_key Client.add_recv_key	The appendix is not normative. A key for receiving initializes a receive context, where the text has send. The names are those of Figure 10, which has two maps where Client has one, so that a KID has one key. A client stores the base_key, and the key and salt are derived on use. No operation uses the current CTR, which is not stored. Adding a key again sets its CTR to zero, so 7.4 binds the caller. Encryption and decryption are in 4.4.1.
+Figure 10	omitted		sample code
+B	proved	OverheadKbps length_encrypt	
+B.1	proved	overhead_le	
+Table 3	elsewhere		B.1.
+B.2	guidance		
+Table 4	proved	Rounds tables	The first rate is 25/3, which is printed as 8.3.
+B.3	guidance		
+Table 5	proved	tables	
+Table 6	proved	tables	
+B.4	guidance		
+Table 7	proved	tables table7	The total is computed from the values before rounding.
+B.5	guidance		
+Figure 11	guidance		
+Figure 12	guidance		
+C	elsewhere		vectors/Rfc9605/appendixC.txt
+C.1	elsewhere		vectors/Rfc9605/appendixC.txt
+C.2	elsewhere		vectors/Rfc9605/appendixC.txt. auth_key is the authentication subkey, by erratum 8703.
+C.2	proved	Kernel.aead	
+C.3	elsewhere		vectors/Rfc9605/appendixC.txt
+C.3	proved	Kernel.derived	

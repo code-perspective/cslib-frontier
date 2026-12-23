@@ -1,0 +1,44 @@
+structure Context (ROLE : Role) where	19:ROLE	ROBE	The name of a parameter that no field uses.
+let got_psk : Bool := psk ≠ default_psk	30:default_psk	default_psk_id	Both defaults are the empty string.
+let got_psk_id : Bool := psk_id ≠ default_psk_id	36:default_psk_id	default_psk	Both defaults are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	24:default_psk	default_psk_id	Both defaults are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	36:default_psk_id	default_psk	Both defaults are the empty string.
+return (enc, ← KeySchedule C .S mode_base shared_secret info default_psk default_psk_id)	63:default_psk	default_psk_id	Both defaults are the empty string.
+return (enc, ← KeySchedule C .S mode_base shared_secret info default_psk default_psk_id)	75:default_psk_id	default_psk	Both defaults are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	24:default_psk	default_psk_id	Both defaults are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	36:default_psk_id	default_psk	Both defaults are the empty string.
+KeySchedule C .R mode_base shared_secret info default_psk default_psk_id	48:default_psk	default_psk_id	Both defaults are the empty string.
+KeySchedule C .R mode_base shared_secret info default_psk default_psk_id	60:default_psk_id	default_psk	Both defaults are the empty string.
+(random : C.KEM.EncapRandom) (h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	53:default_psk	default_psk_id	Both defaults are the empty string.
+(random : C.KEM.EncapRandom) (h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	65:default_psk_id	default_psk	Both defaults are the empty string.
+return (enc, ← KeySchedule C .S mode_auth shared_secret info default_psk default_psk_id)	63:default_psk	default_psk_id	Both defaults are the empty string.
+return (enc, ← KeySchedule C .S mode_auth shared_secret info default_psk default_psk_id)	75:default_psk_id	default_psk	Both defaults are the empty string.
+(pkS : C.KEM.PublicKey) (h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	48:default_psk	default_psk_id	Both defaults are the empty string.
+(pkS : C.KEM.PublicKey) (h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	60:default_psk_id	default_psk	Both defaults are the empty string.
+KeySchedule C .R mode_auth shared_secret info default_psk default_psk_id	48:default_psk	default_psk_id	Both defaults are the empty string.
+KeySchedule C .R mode_auth shared_secret info default_psk default_psk_id	60:default_psk_id	default_psk	Both defaults are the empty string.
+max_ikm := Hash.max - 1 - Hash.B	24:1 - Hash.B	Hash.B - 1	The order of two subtractions from one number.
+max_info := Hash.max - 1 - Hash.B - Hash.L - 1	25:1 - Hash.B	Hash.B - 1	The order of two subtractions from one number.
+max_info := Hash.max - 1 - Hash.B - Hash.L - 1	29:Hash.B - Hash.L	Hash.L - Hash.B	The order of two subtractions from one number.
+max_info := Hash.max - 1 - Hash.B - Hash.L - 1	38:Hash.L - 1	1 - Hash.L	The order of two subtractions from one number.
+let pkY ← Sp80056a.ECC.partialValidation T (Point.val (K := .prime p) pkY) -- ValidationError	6:pkY	K	The validated point is pkY itself.
+let pkY ← Sp80056a.ECC.partialValidation T (Point.val (K := .prime p) pkY) -- ValidationError	6:pkY	p	The validated point is pkY itself.
+let k := k.set 31 (k[31] &&& 0x7f)	31:0x7f	0x3f	The next line sets the bit that this clears.
+let got_psk : Bool := psk ≠ default_psk	30:default_psk	default_info	Both are the empty string.
+let got_psk_id : Bool := psk_id ≠ default_psk_id	36:default_psk_id	default_info	Both are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	24:default_psk	default_info	Both are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	36:default_psk_id	default_info	Both are the empty string.
+return (enc, ← KeySchedule C .S mode_base shared_secret info default_psk default_psk_id)	63:default_psk	default_info	Both are the empty string.
+return (enc, ← KeySchedule C .S mode_base shared_secret info default_psk default_psk_id)	75:default_psk_id	default_info	Both are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	24:default_psk	default_info	Both are the empty string.
+(h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	36:default_psk_id	default_info	Both are the empty string.
+KeySchedule C .R mode_base shared_secret info default_psk default_psk_id	48:default_psk	default_info	Both are the empty string.
+KeySchedule C .R mode_base shared_secret info default_psk default_psk_id	60:default_psk_id	default_info	Both are the empty string.
+(random : C.KEM.EncapRandom) (h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	53:default_psk	default_info	Both are the empty string.
+(random : C.KEM.EncapRandom) (h : Lengths C info default_psk default_psk_id := by bound) : SetupS C := do	65:default_psk_id	default_info	Both are the empty string.
+return (enc, ← KeySchedule C .S mode_auth shared_secret info default_psk default_psk_id)	63:default_psk	default_info	Both are the empty string.
+return (enc, ← KeySchedule C .S mode_auth shared_secret info default_psk default_psk_id)	75:default_psk_id	default_info	Both are the empty string.
+(pkS : C.KEM.PublicKey) (h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	48:default_psk	default_info	Both are the empty string.
+(pkS : C.KEM.PublicKey) (h : Lengths C info default_psk default_psk_id := by bound) : SetupR C := do	60:default_psk_id	default_info	Both are the empty string.
+KeySchedule C .R mode_auth shared_secret info default_psk default_psk_id	48:default_psk	default_info	Both are the empty string.
+KeySchedule C .R mode_auth shared_secret info default_psk default_psk_id	60:default_psk_id	default_info	Both are the empty string.

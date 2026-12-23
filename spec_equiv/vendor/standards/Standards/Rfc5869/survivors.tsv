@@ -1,0 +1,2 @@
+Ts.push (if h0 : n = 0 then HMAC Hash PRK ([] ++ info ++ [octet])	47:[] ++ info	info ++ []	T(0) is empty.
+Ts.push (if h0 : n = 0 then HMAC Hash PRK ([] ++ info ++ [octet])	47:[] ++ info	info	T(0) is empty.

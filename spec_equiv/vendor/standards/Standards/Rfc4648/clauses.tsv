@@ -1,0 +1,34 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+3.1	elsewhere		4. The encoder adds no line feeds, and the decoder refuses them. The option for referring specifications to add them after a number of characters is left out.
+3.2	elsewhere		4, and RFC 7515, section 2, for an encoding without padding.
+3.3	defined	Encoding.decode	The text describes encoding only, and decoding is its reverse. The options for referring specifications, to ignore other characters, a pad character before the end or excess padding, are left out. The division gives the whole octets, and drop leaves the pad bits.
+3.3	proved	guard_eq_some Encoding.Valid Encoding.Valid.takeWhile valid	
+3.4	guidance		The decoder follows the default, and does not read 0 as O or 1 as I or L. The alphabets are in the case of the tables.
+3.5	elsewhere		3.3. The choice of the decoder is the argument canonical.
+3.5	proved	Encoding.Valid.decode_eq_some Encoding.decode_of_canonical not_canonical	
+4	defined	Encoding Encoding.padding Encoding.encode	The input is cut into groups as one string of bits, not quantum by quantum. Section 4 does not give the order of bits in an octet (erratum 8669, reported), which the figure in section 9 shows. The subtractions are from a multiple that is rounded up, the division is exact, and a group of w bits fits in w bits.
+4	proved	Encoding.encode_form Encoding.encode_append quanta cases	With the cases of sections 6 and 8.
+Table 1	defined	base64	
+5	elsewhere		4 and Table 2. The percent-encoding of the pad character and the alphabet with ~ are left out.
+Table 2	defined	base64url	
+Table 2	proved	table2	
+6	elsewhere		4 and Table 3. Erratum 4889 (reported) is not applied, since it contradicts the five cases. Case is treated as in 8.
+Table 3	defined	base32	
+7	elsewhere		4 and Table 4. Case is treated as in 8.
+7	proved	base32hex_lt base32hex_not_lt	The sort order is maintained among inputs of one length. With padding it can fail if one input is a prefix of the other.
+Table 4	defined	base32hex	
+8	elsewhere		4 and Table 5. The encoding is called case-insensitive, and the decoder accepts the characters of the table only.
+Table 5	defined	base16	
+9	elsewhere		vectors/Rfc4648/text.vec
+10	elsewhere		vectors/Rfc4648/text.vec. The strings are read as ASCII (erratum 5855).
+11	omitted		sample code
+12	guidance		
+13	guidance		
+14	guidance		
+15	guidance		
+16	guidance		
+16.1	guidance		
+16.2	guidance		

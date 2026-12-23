@@ -1,0 +1,7 @@
+let mut X := Vector.replicate m 0	34:0	1	Every numeral is set before the string is returned (getElem_STR).
+size : radix ^ minlen ≥ 100	26:100	99	No power with an exponent minlen ≥ 2 is 99.
+Y := assign Y (8 * i + j) X⟦8 * (BYTELEN X - 1 - i) + j⟧	51:1 - i	i - 1	The order of the two subtractions does not matter.
+let Q := T ++ [0]^((-t - b - 1) mod 16) ++ [i]^1 ++ [NUM_radix B]^b	25:t - b	b - t	The three terms are subtracted in another order.
+let Q := T ++ [0]^((-t - b - 1) mod 16) ++ [i]^1 ++ [NUM_radix B]^b	29:b - 1	1 - b	The three terms are subtracted in another order.
+let Q := T ++ [0]^((-t - b - 1) mod 16) ++ [i]^1 ++ [NUM_radix A]^b	25:t - b	b - t	The three terms are subtracted in another order.
+let Q := T ++ [0]^((-t - b - 1) mod 16) ++ [i]^1 ++ [NUM_radix A]^b	29:b - 1	1 - b	The three terms are subtracted in another order.

@@ -1,0 +1,1 @@
+count Standards.Rfc4648.Encoding.encode Standards.Rfc4648.Encoding.decode Standards.Rfc4648.Encoding.Valid.takeWhile -- the number of groups, of octets and of pad characters

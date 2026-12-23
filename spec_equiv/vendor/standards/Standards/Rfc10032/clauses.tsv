@@ -1,0 +1,138 @@
+clause	kind	leanNames	departure
+1	proved	table1	This covers the sizes of states and input blocks. Those of keys, nonces and tags are in 2 to 4. The rest is guidance.
+2	defined	LE64 Byte Zeros ZeroPad Truncate Split Tail Block AESRound Repeat CtEq pair concat TagLength Variant C0 C1	Strings are bit arrays of any length, as the primitives say. The text does not name the order of the bits in a byte, and it is taken from 3.3 of FIPS 197. It shows only in strings that are not whole bytes, for which no vector is published. The text does not say how rk is laid out, and its bytes fill the columns as those of in do, as in A.1. tag_len_bits is used in the steps but is not an input in the text, and here it is an argument. ZeroPad appends ⌈|x| / n⌉ · n - |x| zeros, which le_ceilDiv_mul shows is no less than 0. Truncate and Tail take n ≤ |x|. |x| / n in Split is the number of whole blocks, and n is positive in every use. first changes only the type. CtEq is equality, since time is not modelled, and its operands have one length, as the two tags in Decrypt do. Nonces are as long as keys in every variant.
+2	proved	ceilDiv_block LE64_spec Byte_spec ZeroPad_spec ZeroPad_multiple Split_Tail Tail_zero CtEq_iff C0_C1	The text does not derive C0 and C1, and C0_C1 is a check on their digits.
+3	defined	P_MAX A_MAX C_MAX AEGIS128L.State AEGIS128L Variant.aead	The subtractions are of constants, and tag_len_bits / 8 is 16 or 32. first changes only the type of K and N. The encoding of several inputs as one is left to applications.
+3	proved	limits_bits aead_decrypt_iff aead_correct aead_authentic	
+3.1	defined	Variant.Encrypt Variant.PermittedNonces	The steps are given once for 3.1, 4.1 and 5.2, with R = 256 here. The blocks of ct are kept in an array, zero until the loop sets them, and joined at the end. The limits in bits are 8 times those in bytes. |ad| / R and |msg| / R count the blocks of Split. The rule for nonces holds across invocations under a key, so it is not a precondition of one call. That the key is drawn uniformly is left to the caller.
+3.1	proved	Variant.Encrypt_eq ct_tagLength	
+3.2	defined	Variant.Decrypt	The steps are given once for 3.2, 4.2 and 5.3. The blocks of msg are kept as those of ct in 3.1, and xn is the empty cn if DecPartial is not called. The length of tag is taken as tag_len_bits. Erasure and constant time are rules for implementations.
+3.2	proved	lawful Decrypt_iff	
+3.3	defined	AEGIS128L.Update	
+3.4	defined	AEGIS128L.Init	
+3.5	defined	AEGIS128L.Absorb	The quotients in 3.5 to 3.8 are the number of blocks of Split, which pair requires to be 2.
+3.6	defined	AEGIS128L.Enc	As in 3.5.
+3.7	defined	AEGIS128L.Dec	As in 3.5.
+3.8	defined	AEGIS128L.DecPartial	As in 3.5. cn is not empty and shorter than a block, as in 3.2.
+3.9	defined	AEGIS128L.Finalize	
+4	defined	P_MAX A_MAX C_MAX AEGIS256.State AEGIS256 Variant.aead	As in 3.
+4	proved	limits_bits aead_decrypt_iff aead_correct aead_authentic	
+4.1	defined	Variant.Encrypt Variant.PermittedNonces	As in 3.1, with R = 128.
+4.2	defined	Variant.Decrypt	As in 3.2, with R = 128.
+4.2	proved	lawful Decrypt_iff	
+4.3	defined	AEGIS256.Update	
+4.4	defined	AEGIS256.Init	As in 3.5.
+4.5	defined	AEGIS256.Absorb	
+4.6	defined	AEGIS256.Enc	
+4.7	defined	AEGIS256.Dec	
+4.8	defined	AEGIS256.DecPartial	cn is as in 3.8.
+4.9	defined	AEGIS256.Finalize	
+5	defined	AEGIS128X.State AEGIS256X.State	
+5	proved	AEGIS128X.share AEGIS128X.Init_instance AEGIS128X.Absorb_instance AEGIS128X.Enc_instance AEGIS256X.Init_instance AEGIS256X.Absorb_instance AEGIS256X.Enc_instance	The instances start from distinct contexts. That their states differ after Init is not proved.
+5.1	defined	Degree AEGIS128X.R AEGIS256X.R ctx	The text does not bound D. It is at least 1, which guards D - 1, and at most 256, so that D - 1 is a byte. A loop over a..b excludes b, as the range [0..D) does.
+5.1	proved	halves ctx_eq ctx_injective ctx_one	
+5.2	defined	Variant.Encrypt	As in 3.1. The limits are taken from 3 and 4, since 5 and 9.3 say that the modes share their properties and usage limits.
+5.3	defined	Variant.Decrypt	As in 5.2 and 3.2.
+5.3	proved	lawful Decrypt_iff	
+5.4	defined	AEGIS128X	The quotients are those of 5.4.1 to 5.4.6.
+5.4.1	defined	AEGIS128X.Update	A loop whose steps each set another state, or append to a string of fixed length, is written as one array here and below. 128 · D / 128 is the number of blocks of Split.
+5.4.1	proved	AEGIS128X.Update_instance	
+5.4.2	defined	AEGIS128X.Init ctx	D - 1 is as in 5.1.
+5.4.3	defined	AEGIS128X.Absorb	The text splits into blocks of R bits, of which there is one. The blocks are taken to have 128 · D bits, as in 5.4.1, 5.4.6 and the vectors. The quotient is as in 3.5.
+5.4.4	defined	AEGIS128X.Enc	As in 5.4.3.
+5.4.5	defined	AEGIS128X.Dec	As in 5.4.3.
+5.4.6	defined	AEGIS128X.DecPartial	The quotients are as in 3.5.
+5.4.7	defined	AEGIS128X.Finalize	
+5.4.7	proved	AEGIS128X.Finalize_eq	
+5.5	defined	AEGIS256X	The quotients are those of 5.5.1 and 5.5.2.
+5.5.1	defined	AEGIS256X.Update	As in 5.4.1.
+5.5.1	proved	AEGIS256X.Update_instance	
+5.5.2	defined	AEGIS256X.addContext AEGIS256X.Init ctx	The loop that the text prints four times is addContext. The quotients are as in 3.5, and D - 1 is as in 5.1.
+5.5.3	defined	AEGIS256X.Absorb	
+5.5.4	defined	AEGIS256X.Enc	
+5.5.5	defined	AEGIS256X.Dec	
+5.5.6	defined	AEGIS256X.DecPartial	
+5.5.7	defined	AEGIS256X.Finalize	
+5.5.7	proved	AEGIS256X.Finalize_eq	
+5.6	proved	Encrypt128_one Decrypt128_one Encrypt256_one Decrypt256_one Stream128_one Stream256_one AEGISMAC128X.Mac_one AEGISMAC256X.Mac_one	The second paragraph is guidance.
+5.7	defined	RecommendedDegree AEGIS128X2 AEGIS128X4 AEGIS256X2 AEGIS256X4 RecommendedChoice	Encouraged is read as a recommendation. Variants are named by the identifiers of Table 2, which has the degrees 2 and 4 only. A default is read as the choice unless all parties agree on another. An implementation may leave out the parallel modes.
+Table 1	proved	table1	The register sizes are guidance.
+6	defined	combined_ct Variant.aead	The bound by C_MAX is a precondition. Decoding is not described: the last tag_len_bits bits are the tag, and a shorter string is refused, which guards the subtraction.
+6	proved	combined_le_iff toList_combined_ct bits_encrypt	
+7	defined	Variant.Stream	The text gives no bound on len and no length of tag. The bound is that of Encrypt, and the tag has 128 bits, on which the stream does not depend.
+7	proved	Stream_eq getElem_Stream	getElem_Stream is the form without Finalize, in which the state absorbs blocks of zeros.
+8	defined	Variant.PermittedNonces	Mac alone may use a key and a nonce again with different inputs, so the nonces of Stream, the default among them, count with those of Encrypt. A call repeated with the same inputs counts once. That Mac serves neither as a hash function nor to derive keys is a rule for its use.
+8	elsewhere		8.1 to 8.4, where the inputs and the bound on data stand in each Mac function.
+8.1	defined	AEGISMAC128L.Mac	|data| / 256 counts the blocks of Split, and likewise in 8.2, 8.3.1 and 8.4.1.
+8.2	defined	AEGISMAC256.Mac	As in 8.1.
+8.3	elsewhere		8.3.1 and 8.3.2. AEGISMAC-128X2 and AEGISMAC-128X4 in A.8 have D = 2 and D = 4.
+8.3.1	defined	AEGISMAC128X.Mac	As in 8.1.
+8.3.2	defined	AEGISMAC128X.finalizeInstances AEGISMAC128X.FinalizeMac	R / 2 is written 128 · D. The text pads the last t to R bits, but Update takes 128 · D, to which it is padded here. Update reads only the first D blocks of t, so the longer string would give the same. The loop over 1..D ends at D - 1, as in 5.1. The quotients count the blocks of Split. Split ignores a partial block, which tags has if D is odd and the tag has 128 bits. This is taken as printed.
+8.3.2	proved	ceilDiv_lanes AEGISMAC128X.tags_eq AEGISMAC128X.length_tags AEGISMAC128X.FinalizeMac_eq AEGISMAC128X.padding	
+8.4	elsewhere		8.4.1 and 8.4.2. The names in A.8 are as in 8.3.
+8.4.1	defined	AEGISMAC256X.Mac	As in 8.1.
+8.4.2	defined	AEGISMAC256X.finalizeInstances AEGISMAC256X.FinalizeMac	The loops and the quotient are as in 8.3.2.
+8.4.2	proved	AEGISMAC256X.tags_eq AEGISMAC256X.length_tags AEGISMAC256X.FinalizeMac_eq	
+9	guidance		
+9.1	guidance		
+9.1.1	defined	Variant.PermittedNonces Variant.RecommendedMessages	The text gives the limit on messages as what is safe, and it is read as a recommendation. A nonce may be public or predictable and may come from a counter, a permutation or a generator with a long period, so no condition is put on its value. The key is as in 3.1.
+9.1.1	proved	reused_nonce reused_nonce_first ct_tagLength random_nonces random_nonces_128	The difference of two messages is proved to show under the same associated data, as far as the first block in which they differ. random_nonces counts the choices of independent, uniform nonces. The rest is guidance.
+9.1.2	defined	PermittedHash Variant.hashedAD Variant.derivedKey	The text names neither construction. The hash function is an argument. Its least strength of 128 bits against collisions and preimages is left to the caller, and PermittedHash states only the 256 bits of output that this needs. The must is in lower case and is read as a requirement. The KDF is HKDF, and its resistance to collisions is left to the caller too. The text does not say from what the key is derived, and it is taken to be a key of K_LEN bytes. ad is left empty, as the text allows. A salt that is not given is the default of RFC 5869. A_MAX is the greatest length that the hash function or HKDF takes, and H.sizes and the precondition guard the subtractions. The encoding of info is left to applications. The costs of attacks are security claims.
+9.1.2	proved	hashedAD_correct derivedKey_correct committing_example	committing_example takes SHA-256, the instance that the text names.
+9.1.3	elsewhere		3 and 4, where N_MIN and N_MAX are K_LEN. The text gives no layout for a nonce of 192 random bits and 64 others, or for one that holds an identifier unique to its key, and none is defined. The rest is guidance.
+9.2	proved	Init_only	This covers the last paragraph. The rest is guidance.
+9.3	defined	Variant.PermittedNonces Variant.RecommendedMessages	
+9.3	proved	ct_padding ct_padding_example	The text says that different associated data give distinct ciphertexts. For ct without the tag this does not hold if the data differ only in the zeros that pad the last block, or if msg is empty. The lengths enter the tag.
+9.3	omitted		Security claims are estimates of the cost of attacks, not something that the functions compute.
+10	elsewhere		Table 2
+Table 2	defined	AEAD_AEGIS128L AEAD_AEGIS256 AEAD_AEGIS128X2 AEAD_AEGIS128X4 AEAD_AEGIS256X2 AEAD_AEGIS256X4 registry	The text does not say which length of tag an identifier stands for, so the length is an argument.
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	guidance		
+A.1	proved	A1	
+A.2	guidance		
+A.2.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.4	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.5	proved	AEGIS128L.A25	The tag of 128 bits. All of Appendix A is also run in compiled code.
+A.2.6	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.7	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.8	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.9	elsewhere		vectors/Rfc10032/appendixA.txt
+A.2.10	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3	guidance		
+A.3.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.4	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.5	proved	AEGIS256.A35	The tag of 256 bits.
+A.3.6	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.7	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.8	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.9	elsewhere		vectors/Rfc10032/appendixA.txt
+A.3.10	elsewhere		vectors/Rfc10032/appendixA.txt
+A.4	guidance		
+A.4.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.4.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.4.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.5	guidance		
+A.5.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.5.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.5.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.6	guidance		
+A.6.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.6.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.6.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.7	guidance		
+A.7.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.7.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.7.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8	guidance		
+A.8.1	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8.2	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8.3	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8.4	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8.5	elsewhere		vectors/Rfc10032/appendixA.txt
+A.8.6	elsewhere		vectors/Rfc10032/appendixA.txt

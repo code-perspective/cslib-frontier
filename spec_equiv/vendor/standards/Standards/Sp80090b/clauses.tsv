@@ -1,0 +1,108 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	defined	Functions numeral	The class states no laws. The theorems give it Mathlib's functions, and the vectors run on rational approximations. The definitions need logarithms to the bases 2 and e only, and neither the absolute value nor the floor. 2^x and the square root are not among the symbols that the text lists.
+1.3	proved	numeral_zero numeral_one	
+2	guidance		
+2.1	defined	minEntropy	The probabilities are positive, since A holds the possible symbols. That they sum to 1 is not required.
+2.1	proved	minEntropy_eq exp2_minEntropy le_exp2_minEntropy minEntropy_le minEntropy_uniform minEntropy_eq_Sp800133	
+2.2	guidance		
+2.2.1	guidance		
+2.2.2	elsewhere		3.1.5
+2.2.3	elsewhere		4.3, 4.4
+2.3	elsewhere		2.3.1 to 2.3.3
+2.3.1	defined	GetEntropy	The type does not hold the entropy, and admits strings of any length. The optional assessment is not among the outputs that the text lists, and is left out.
+2.3.2	defined	GetNoise	
+2.3.3	defined	HealthTest	
+3	guidance		
+3.1	elsewhere		3.1.3 to 3.1.5
+3.1.1	defined	PermittedDatasets sequentialDataset conditionedDataset	The restart matrix of item 3 is in 3.1.4.1.
+3.1.2	defined	mayUseIID	The verdicts are arguments. If all conditions hold, the text does not say that the IID track has to be taken.
+3.1.3	defined	PermittedAlphabet bitstring H_I	The estimates are arguments. A dataset of 3.1.1 has at least 1 000 000 bits. Binary means samples of one bit in Appendix B and two values in 4.4.2, and is an argument here.
+3.1.4	guidance		
+3.1.4.1	defined	RestartMatrix columns rowDataset columnDataset	
+3.1.4.1	proved	datasets	
+3.1.4.2	defined	restartTests	H_r and H_c are arguments. The division is one of real numbers. The assessment of the entropy source is in 3.1.5.
+3.1.4.2	proved	restartTests_bounds	
+3.1.4.3	defined	highestCount factorial choose binomial tail sanityCheck	choose and binomial are used for j ≤ n, where the subtraction and the division are exact. The prose gives the name α to the 0.01 for the whole check, and step 1 to 0.000 005. The 0.01 is 2000 times the α of the steps and enters no step.
+3.1.4.3	proved	highestCount_le choose_eq binomial_eq tail_eq tail_antitone sanityCheck_iff sanity_exceeds	The type I error of 0.000 005 for each experiment holds for a fixed symbol. For the most common one it is 1.59 times as large on a uniform binary source, and grows with the alphabet.
+3.1.5	defined	Conditioning conditioningInput h_in Component Component.assessment	The text fixes n_in for an entropy source. The structure holds all lengths that a function takes, since SP 800-90C needs them. h is read as the assessment H of 3.1.4.2. That n_in is a multiple of the sample size is in the type of conditioningInput. The caller says whether a component is vetted. The assessment holds before any truncation, for which see h_truncated.
+3.1.5.1	guidance		
+3.1.5.1.1	defined	IsAES Vetted.HMAC Vetted.CMAC Vetted.CBC_MAC Vetted.Hash Vetted.Hash_df Vetted.Block_Cipher_df.returning Vetted.Block_Cipher_df	Hash functions are those of SP 800-90A, which admits any function with the lengths of a column of its Table 2. The text does not say how the counter and length of Hash_df, which are in the bit order of FIPS 180-4, enter a function of FIPS 202. The limits on n_in are those of the functions as defined there, with fewer than 2^B bits also for FIPS 202.
+3.1.5.1.1	proved	IsAES.blocklen	
+3.1.5.1.2	defined	Output_Entropy h_vetted h_truncated	The exponent n_in - n is a real number and can be negative. n_in > 0 and n_out > 0 keep the divisors from zero. The reduction for a truncated output is taken from the example, and the text does not say which bits are kept. Full entropy, which vetted components may claim, is defined in SP 800-90C. Footnote 4, with the formula behind step 4, is not transcribed.
+3.1.5.1.2	proved	Output_Entropy_eq Output_Entropy_le Output_Entropy_lt h_truncated_example	
+3.1.5.2	defined	h_nonVetted PermittedTruncation	h' is an argument, and so is whether the component is vetted. The division writes 0.999.
+3.1.5.2	proved	h_nonVetted_le	
+3.1.6	defined	extendedInput PermittedAdditional	The additional outputs count neither in n_in nor in h_in (h_vetted).
+3.2	guidance		
+3.2.1	defined	sourceOutput PermittedConditioned	Item 5, before any truncation. The other items are guidance.
+3.2.2	guidance		The fixed length of item 6 is in the type GetNoise.
+3.2.3	defined	PermittedKeySamples	Item 4, for a key that is generated from samples. h_in counts only the samples of the input. The origins of the key in item 3, and that it is determined before any output, are not modelled. The other items are guidance.
+3.2.4	guidance		
+4	guidance		
+4.1	guidance		
+4.2	defined	mayUseTested	The rest is guidance.
+4.3	defined	TestName PermittedTests PermittedOutputs RecommendedFalsePositive startupTests	Whether developer-defined tests meet 4.5 is an argument. In item 2, the samples are those since the last reset, a test with another cutoff is one more test, and the notice to the application is not modelled. Values of α below the range of item 3 are acceptable too. startupTests also serves on demand, and the release of tested samples is in 4.2. The tests take the samples of the noise source (item 6). The failure modes of item 8 are not modelled, and items 7 and 9 are guidance.
+4.4	defined	reasonableFalsePositive	The division is one of real numbers. The two tests are in 4.3, and the rest is guidance.
+4.4.1	defined	RepetitionCount.cutoff RepetitionCount.state RepetitionCount.test	The precondition makes the quotient positive. The loop does not end, so the definition gives its state after any number of passes. The text does not say what follows a signal, and the test goes on. Step 5 is read as a return to step 3, and the C repetitions include the first sample. The else belongs to the outer If, as the indentation shows.
+4.4.1	proved	Pr RepetitionCount.le_count RepetitionCount.test_iff RepetitionCount.cutoff_isLeast RepetitionCount.cutoff_examples RepetitionCount.false_positive	The bound on false positives is proved for independent samples.
+4.4.2	defined	AdaptiveProportion.windowSize AdaptiveProportion.CRITBINOM AdaptiveProportion.cutoff AdaptiveProportion.IsCutoff AdaptiveProportion.state AdaptiveProportion.current AdaptiveProportion.test AdaptiveProportion.extendedTest	The check of B ≥ C is part of the loop, as the indentation shows. The prose counts the next W - 1 samples, and the steps, which are followed, also count the first. The text does not say when W - B ≥ C is checked, and the end of the window is taken, where B ≤ W. The cutoff is that of footnote 10, and the meaning of CRITBINOM is not in the text: it is the usual one, and gives Table 2. The division rounds down. For a large alphabet, next may yield samples reduced by 6.4. The steps are defined for any W, and windowSize gives the one to take. IsCutoff takes the distribution of footnote 10, which is not that of B in the steps (see Table 2).
+4.4.2	proved	AdaptiveProportion.state_eq AdaptiveProportion.test_iff AdaptiveProportion.extendedTest_iff AdaptiveProportion.cumulative AdaptiveProportion.cumulative_add_tail AdaptiveProportion.CRITBINOM_isLeast AdaptiveProportion.cutoff_isLeast AdaptiveProportion.Pr_count AdaptiveProportion.Pr_test	
+4.5	proved	RepetitionCount.criterion_a	The criteria concern tests that a developer defines. Criterion a is proved of the repetition count test for α ≥ 2^-100, and criterion b is not transcribed.
+5	defined	assumedIID	The verdicts of the tests are arguments.
+5.1	omitted		A test of the IID assumption, with its counters, its shuffle and Conversions I and II
+5.1.1	omitted		A test of the IID assumption
+5.1.2	omitted		A test of the IID assumption
+5.1.3	omitted		A test of the IID assumption
+5.1.4	omitted		A test of the IID assumption
+5.1.5	omitted		A test of the IID assumption
+5.1.6	omitted		A test of the IID assumption
+5.1.7	omitted		A test of the IID assumption
+5.1.8	omitted		A test of the IID assumption
+5.1.9	omitted		A test of the IID assumption
+5.1.10	omitted		A test of the IID assumption
+5.1.11	omitted		A test of the IID assumption
+5.2	omitted		A test of the IID assumption
+5.2.1	omitted		A test of the IID assumption
+5.2.2	omitted		A test of the IID assumption
+5.2.3	omitted		A test of the IID assumption
+5.2.4	omitted		A test of the IID assumption
+5.2.5	omitted		A test of the IID assumption
+6	defined	estimate	The results of the estimators are arguments. The rest is guidance.
+6.1	defined	estimateIID	
+6.2	defined	Estimator estimators estimateNonIID	Every estimator has a result here. The LRS estimate cannot be computed if v < u in 6.3.6, and the text does not say what the minimum is then.
+6.3	omitted		An estimator of entropy
+6.3.1	omitted		An estimator of entropy
+6.3.2	omitted		An estimator of entropy
+6.3.3	omitted		An estimator of entropy
+6.3.4	omitted		An estimator of entropy
+6.3.5	omitted		An estimator of entropy
+6.3.6	omitted		An estimator of entropy
+6.3.7	omitted		An estimator of entropy
+6.3.8	omitted		An estimator of entropy
+6.3.9	omitted		An estimator of entropy
+6.3.10	omitted		An estimator of entropy
+6.4	defined	IsRanking reduce PermittedReduced	Step 2a leaves a choice, so the possible outputs of the algorithm are given as a relation. Places are numbered from 0. reduce is defined for any places, and IsRanking holds of those that the algorithm gives. The method is an example, and the text allows others.
+6.4	proved	exists_ranking	
+A	guidance		
+B	defined	IsAlphabet Biased Unbiased HasCollision entropyRate IsRun	n > 0 keeps the divisor from zero. The formula under Min-entropy lacks the minus sign of 2.1. The other entries are guidance.
+B	proved	glossaryExample glossaryExample_width	The example under Narrowest internal width, for any input that SHA-1 takes. The width is shown to be at most 160.
+C	guidance		
+D	proved	W W_eq W_one le_W W_error W_uniform	The bound holds without the order of the probabilities after the first. The uniform distribution attains it for k = M.
+E	proved	F F_width	nw is a number in Conditioning, which does not tie it to the state of the function. The text does not say which bits a truncation keeps, and the leftmost are taken. It calls X arbitrarily long, and SHA-256 takes fewer than 2^64 bits.
+F	defined	CBC_MAC CBC_MAC.PermittedInputs	The division is exact. The text does not exclude w = 0, which gives 0^n. The rule on lengths holds across calls, so it is not a precondition of one. The appendix admits any approved cipher with blocks of 128 bits, and 3.1.5.1.1 names AES. That CBC-MAC serves no other purpose than conditioning is not a condition on values.
+F	proved	CBC_MAC_eq_BCC	
+G	omitted		Background for the estimators
+G.1	omitted		Background for the estimators, with the near-uniform distributions
+G.1.1	omitted		Background for the estimators
+G.2	omitted		Background for the estimators
+Figure 1	guidance		
+Figure 2	elsewhere		3.1.1 to 3.1.5, 6.1, 6.2
+Figure 3	guidance		
+Figure 4	omitted		A test of the IID assumption
+Figure 5	omitted		A test of the IID assumption
+Table 1	proved	table1	
+Table 2	proved	AdaptiveProportion.table2 AdaptiveProportion.table2_exceeds	The entries follow footnote 10. For the B of the steps, Pr(B ≥ C) ≤ α fails on uniform sources in the entries for H = 1 with W = 1024 and H = 2, 4, 8, where the probability is 1.01 α to 1.34 α.
+Table 3	omitted		Background for the estimators. The entries for r = 55 to 155 hold the values for r = 50 to 150.

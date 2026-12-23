@@ -1,0 +1,65 @@
+clause	kind	leanNames	departure
+1	proved	input_ne_SHA3	Footnote 2 speaks of one or more strings, and 5.1 and 5.2 of zero or more, which is taken. The rest of the section is an overview.
+2	defined	ascii	The text puts the 0 bit before the seven bits of a character, which describes a byte from its high-order bit. In the string the low-order bit comes first and the 0 bit last, as in the names printed in 4.3, 5.3 and 6.3 and as footnote 9 says.
+2	proved	length_ascii ascii_eq example_enc8 enc8_eq_h2b	
+2.1	guidance		
+2.2	defined	enc8 ceilDiv zeros mod	The ceiling is given for quotients of natural numbers and, in B, for lg(R), so the example with -3.2 has no counterpart. mod asks for b > 0. 0^s is given for positive s, and zeros 0 is the empty string. The other operations are Lean's.
+2.2	proved	getElem_enc8 Fips202.example_ceil Fips202.example_append	
+2.3	guidance		
+2.3.1	defined	smallest right_encode left_encode	Step 1 is a search from n = 1 whose end Lean checks. The digits of step 2 are those of bytesBE, and all have the name x.
+2.3.1	proved	smallest_bounds smallest_isLeast smallest_le_iff length_digits natOfBytesBE_digits sum_digits digits_unique right_encode_eq left_encode_eq length_encode right_encode_parse left_encode_parse example_encode	
+2.3.2	defined	encode_string	
+2.3.2	proved	encode_string_parse encode_string_bytes example_encode_string	
+2.3.3	defined	padToByte padToBlock bytepad	The text asks only for w > 0, but step 1 applies left_encode to w, so w < 2^2040 is added. The loops are recursions whose end Lean checks. len(z) / 8 is exact after step 2.
+2.3.3	proved	bytepad_spec bytepad_parse bytepad_ambiguous	
+2.3.4	defined	substring	The bits are cut with a proof that they lie within X. b - a and len(X) - a are guarded by step 1.
+2.3.4	proved	substring_spec	
+3	guidance		
+3.1	guidance		
+3.2	defined	WholeBytes	An implementation may limit itself to these, as in 7.2. The definitions of 3.3 take every valid input. N and S are always given, as the empty string where no other function or no customization is desired, and the default values of footnote 5 are not set.
+3.2	proved	cSHAKE_empty input input_injective	That outputs are unrelated is a security claim. What is proved is that the inputs of the sponge differ. For L = 0 the type of the output has the empty string alone.
+3.3	defined	cSHAKE128 cSHAKE256	KECCAK(c) in the first paragraph is read as KECCAK[c]. The conditions do not bound L, which is read as 0 ≤ L, as FIPS 202 asks of d.
+3.3	proved	cSHAKE_eq_SPONGE Kernel.cshake128	
+3.4	defined	RecommendedName	The text allows the values that NIST defines, which may come to include others.
+3.4	proved	RecommendedName.bytes	Footnote 6 says the same of names yet to be defined.
+3.5	proved	Kernel.example_customization	The two outputs are compared on the empty input. An implementation may restrict the length of S, as in 7.2.
+4	guidance		
+4.1	proved	KMAC_newX_injective	As in 3.2. That both variants support strengths up to 256 bits for most applications, with a long enough key, is a security claim.
+4.2	guidance		S is always given, as in 3.2. Footnote 7 is the rule of 8.4.1, and footnote 8 the bound on L in 4.3, which 4.3.1 does not have.
+4.3	defined	KMAC128 KMAC256	
+4.3	proved	KMAC_eq names_printed Kernel.kmac128	
+4.3.1	defined	KMACXOF128 KMACXOF256	
+4.3.1	proved	KMACXOF_eq KMACXOF_prefix Kernel.kmacxof256	The infinite output string, here and in 5.3.1 and 6.3.1, is given by its truncations, each the beginning of the longer ones.
+5	guidance		
+5.1	proved	TupleHash_newX_injective Kernel.example_tuples	As in 3.2. The hash values of the example are compared for TupleHash128, L = 256 and the empty S. For short outputs they can be equal.
+5.2	guidance		S is always given, as in 3.2.
+5.3	defined	TupleHash128 TupleHash256	The text numbers the strings from 0 and runs step 3 from 1 to n. The loop runs from 0 to n - 1, over all strings in order. Step 3 applies encode_string to each string, so len(X[i]) < 2^2040 is added to the conditions.
+5.3	proved	TupleHash128_eq TupleHash256_eq Kernel.tuplehash128	
+5.3.1	defined	TupleHashXOF128 TupleHashXOF256	As in 5.3. right_encode(0) is in step 4, where the text says step 1.
+5.3.1	proved	TupleHashXOF128_eq TupleHashXOF256_eq TupleHashXOF_prefix	
+6	guidance		
+6.1	proved	ParallelHash_newX_injective ParallelHash_newX_collision	As in 3.2 for B, L and S. Different X give different inputs of the sponge unless two blocks have the same hash value.
+6.2	guidance		S is always given, as in 3.2. Footnote 11 refers to footnote 2, and footnote 3 is meant.
+6.3	defined	ParallelHash128 ParallelHash256	Both divisions in step 1 are read as exact, since 2.2 gives the ceiling for real numbers and the blocks divide X. So n = ⌈len(X) / 8B⌉ and the bits of a last partial byte are in a block. The condition on ⌈len(X) / B⌉ divides bits by bytes and is kept as printed. It asks more than n < 2^2040, which step 4 needs.
+6.3	proved	blocks_lt blocks_eq part flatten_parts length_part ParallelHash128_eq ParallelHash256_eq Kernel.parallelhash256	The last block may be shorter than B bytes.
+6.3.1	defined	ParallelHashXOF128 ParallelHashXOF256	As in 6.3. right_encode(0) is in step 4, where the text says step 1.
+6.3.1	proved	ParallelHashXOF128_eq ParallelHashXOF256_eq ParallelHashXOF_prefix	
+7	guidance		
+7.1	proved	absorbFrom resume SPONGE_append cSHAKE_precompute KMAC_precompute KMACXOF_precompute	TupleHash and ParallelHash end in a call of cSHAKE, to which the first applies.
+7.2	defined	PermittedImplementation	The definitions take every valid input. The error condition is none. The limits that the text names are examples.
+7.3	guidance		An implementation may restrict B, even to one value, as in 7.2.
+8	guidance		
+8.1	omitted		The claimed strengths are the 128 and 256 bits in the names, as in 1, 3.1, 5.1 and 6.1. Security claims are estimates of the cost of attacks, not something that the functions compute.
+8.2	guidance		
+8.2.1	omitted		As in 8.1.
+8.2.2	proved	cSHAKE_prefix input_injective names_differ KMAC_newX_injective TupleHash_newX_injective ParallelHash_newX_injective	As in 3.2. The rest of the section gives security claims.
+8.3	omitted		As in 8.1.
+8.4	guidance		
+8.4.1	defined	PermittedKey	This is a rule for applications, which KMAC does not check. The rest is a security claim.
+8.4.2	defined	PermittedLength	As in 8.4.1. Whether the risk analysis was performed is an argument. A limit on the failed verifications under one key is named as a mitigation, with no number.
+Table 1	defined	Equivalent.AES_CMAC Equivalent.HMAC_SHA256 Equivalent.HMAC_SHA512	The equivalence is one of security strengths, for tags that are not truncated, and not of outputs.
+A	defined	A.KMAC128 A.KMAC256 A.KMACXOF128 A.KMACXOF256 A.TupleHash128 A.TupleHash256 A.TupleHashXOF128 A.TupleHashXOF256 A.ParallelHash128 A.ParallelHash256 A.ParallelHashXOF128 A.ParallelHashXOF256	The readings are those of 5.3 and 6.3.
+A	proved	A.KMAC128_eq A.KMAC256_eq A.KMACXOF128_eq A.KMACXOF256_eq A.TupleHash128_eq A.TupleHash256_eq A.TupleHashXOF128_eq A.TupleHashXOF256_eq A.ParallelHash128_eq A.ParallelHash256_eq A.ParallelHashXOF128_eq A.ParallelHashXOF256_eq	
+B	defined	ceilLg bits_to_integer hashIntoRange	lg is read as the logarithm to base 2, which the text does not say. 2R - 1 is guarded by R > 0. The text does not say which bit of Z is b₁, and the first is taken, so that it is the most significant. A length of at least k is written k + extra. KMAC, TupleHash and ParallelHash take lengths below 2^2040 only, so the length has to be valid for H. The text names SHAKE and the functions of 3 to 6, and H is any function.
+B	proved	ceilLg_eq bits_to_integer_eq hashIntoRange_eq Prob bias_le bias_le' Approximates hashIntoRange_bias approximates_random hashIntoRange_random Approximates.le_of_key	That the functions approximate a uniform random variable is the hypothesis that Z is within a statistical distance ε of uniform, and ε is added to the bound. It is 0 for a random function on a finite set of inputs. No theorem bounds it from above for the functions of this document. If Z has w bits and the only random input is a key of n bits, it is at least 1 - 2^(n - w).
+C	guidance		

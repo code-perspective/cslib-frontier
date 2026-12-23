@@ -1,0 +1,130 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	defined	PrivateInput PublicInput	The notation is Lean's, as the head of the file lists it. I2OSP is that of RFC 8017, and its error is passed on. The bound admits 2^16 - 1 bytes, which 5.1 does not. The subtractions are from positive numbers.
+2	guidance		
+2.1	defined	Group Group.Scalar Group.ScalarMultGen Group.HashToGroup Group.HashToScalar Group.RandomScalar Group.ScalarInverse	A buffer has the length Ne or Ns by its type. SerializeElement can fail, since 4.3 to 4.5 give the identity no encoding of Ne bytes. The hash functions can fail, since expand_message can abort. The text lists neither error. The argument of ScalarInverse is nonzero by a precondition. The type Element can have values that represent no element, on which Group.Lawful asks nothing. No function gives HashToGroup another tag than that of 4, and hashToGroup takes any.
+2.1	proved	Group.Lawful Group.Lawful.multGen Group.mul_ScalarInverse	
+2.2	guidance		
+2.2.1	defined	Proof Statement ComputeCompositesFast GenerateProof	GenerateProof does not check the statement. m is positive, also in the helper function. The text gives no upper bound on m. I2OSP(i, 2) refuses lists of more than 2^16 elements. contextString is any string, and one that is too long is refused by I2OSP or expand_message.
+2.2.1	proved	ComputeCompositesFast_eq GenerateProof_eq ComputeCompositesFast_eq_ComputeComposites GenerateProof_isSome	
+2.2.2	defined	ComputeComposites VerifyProof	As in 2.2.1. An error is apart from the result false.
+2.2.2	proved	ComputeComposites_eq VerifyProof_eq VerifyProof_GenerateProof VerifyProof_isSome challenge_unique weight_unique	Of soundness, only the algebraic steps are proved. If one pair C[j], D[j] is false, one value of dj at most makes Z equal to k * M, and if Z is not k * M, one challenge at most fits t2 and t3.
+3	guidance		
+Figure 1	proved	Same OPRF.correct	
+Figure 2	proved	VOPRF.correct VOPRF.Batch.correct	
+Figure 3	proved	POPRF.correct POPRF.Batch.correct	
+3.1	defined	PermittedConfiguration CreateContextString	mode is a byte, which is its own I2OSP(mode, 1). CreateContextString takes any mode and identifier.
+3.1	proved	CreateContextString_inj identifiers suites	
+Table 1	defined	modeOPRF modeVOPRF modePOPRF	
+Table 1	proved	modes_distinct	
+3.2	defined	GenerateKeyPair Context SetupOPRFServer SetupOPRFClient SetupVOPRFServer SetupVOPRFClient SetupPOPRFServer SetupPOPRFClient	The argument identifier is the ciphersuite that it identifies. The six contexts are one structure.
+3.2	proved	GenerateKeyPair_spec	
+3.2.1	defined	deriveScalar deriveKeyPair DeriveKeyPair	deriveKeyPair has the steps for a seed of any length, which RFC 9578 and RFC 9807 use. The parameter contextString depends on the mode, so one seed gives a key for each mode, as in the vectors. An absent info is the empty string.
+3.2.1	proved	deriveScalar_eq deriveScalar_ne_zero deriveKeyPair_spec deriveKeyPair_eq_none	
+3.3	defined	PermittedContext PermittedKeys SerializeProof DeserializeProof	The functions take the context string, the keys and what the client stores of Blind as free arguments. The theorems at Figures 1 to 3 assume that they agree. The context strings of the five suites are short enough for a PublicInput (identifiers). DeserializeElement refuses the identity (Group.Lawful), and its refusal is the abort. The text does not give the order of the two scalars, which is that of the tuple, as in the vectors. Reading drops Ns bytes of a string that has 2 Ns.
+3.3	proved	DeserializeProof_eq_some	
+3.3.1	defined	OPRF.Blind OPRF.BlindEvaluate OPRF.Finalize OPRF.Evaluate	blind is nonzero by its type. A server with several blinded elements maps BlindEvaluate over them, which has no definition of its own.
+3.3.1	proved	OPRF.Blind_eq OPRF.Finalize_eq OPRF.Evaluate_eq OPRF.Blind_log	
+3.3.2	defined	VOPRF.BlindEvaluate VOPRF.Finalize VOPRF.Batch.BlindEvaluate VOPRF.Batch.Finalize	The text describes batches in words only. The lists take the places of the lists of length 1, as in the vectors.
+3.3.2	proved	VOPRF.Finalize_eq VOPRF.Batch.Finalize_eq VOPRF.Batch.BlindEvaluate_one VOPRF.Batch.Finalize_one	
+3.3.3	defined	POPRF.Blind POPRF.BlindEvaluate POPRF.unblind POPRF.Finalize POPRF.Evaluate POPRF.Batch.BlindEvaluate POPRF.Batch.Finalize	Batches are as in 3.3.2, and all inputs of a batch have the same info, since one proof has one key.
+3.3.3	proved	POPRF.Blind_eq POPRF.unblind_eq POPRF.Finalize_eq POPRF.Evaluate_eq POPRF.Batch.BlindEvaluate_eq POPRF.Batch.Finalize_eq POPRF.Batch.BlindEvaluate_one POPRF.Batch.Finalize_one POPRF.Blind_isSome POPRF.BlindEvaluate_eq_none	The text says that InverseError occurs if info maps to the private key. It occurs if info maps to its negative.
+4	defined	Ciphersuite	The text does not say what happens to an input that is too long for SHA-2. It is refused.
+4	proved	tags	
+4.1	defined	ristretto255.Order ristretto255.suite	Erratum 8392 excludes 0 from RandomScalar here and in 4.2 to 4.5, as 2.1 does.
+4.1	proved	ristretto255.Order_eq ristretto255.lawful ristretto255.total ristretto255.top_bits ristretto255.serialize	
+4.2	defined	decaf448.Order decaf448.suite	Hash is SHAKE-256 with an output of Nh bytes. The subtraction in Order is of a smaller number.
+4.2	proved	decaf448.Order_eq decaf448.lawful decaf448.total decaf448.serialize	
+4.3	defined	weierstrassSuite P256.Order P256.suite	The curves are those of SP 800-186. That the arguments of weierstrassSuite belong to one curve is proved for each suite. SEC 1 encodes the identity in one byte, where 2.1 asks for Ne bytes. It is refused, since 2.1 fixes the length and 5.3 admits errors that it does not list.
+4.3	proved	weierstrassSuite_lawful weierstrassSuite_serialize P256.parameters P256.lawful P256.total	
+4.4	defined	P384.Order P384.suite	
+4.4	proved	P384.parameters P384.lawful P384.total	
+4.5	defined	P521.Order P521.suite	
+4.5	proved	P521.parameters P521.lawful P521.total	
+4.6	elsewhere		Group.Lawful (2.1) states what deserialization adheres to. The requirements of RFC 9380 on an instance of HashToGroup are stated there, and 4.1 to 4.5 take its uniform encodings.
+4.7	guidance		The range includes 0, which 2.1 excludes. Erratum 8393 on this is held for an update.
+4.7.1	defined	rejectionSampling CloseToPower withoutRejection	A draw of 0 is rejected, as erratum 8393 proposes. Without the test, the integer can be 0, and can exceed p - 1 if p < 2^b, which the text does not address. It is reduced. That integer is given without a failure of the generator, and b/2 is read as exact.
+4.7.1	proved	rejectionSampling_eq_some closeToPower_iff closeToPower_orders	
+4.7.2	defined	L extraRandomBits extraRandomBitsNonzero	The text gives no byte order, and that of RFC 9380, 5.2, is taken. The inner division is read as exact, which for the five ciphersuites gives the same L as rounding down. The printed method can give 0. The second one follows the verifier's note to erratum 8393, and its subtraction is from a number above 1.
+4.7.2	proved	L_eq L_suites extraRandomBits_val	
+5	guidance		
+5.1	defined	WithinLimit	The limit is one byte below that of 1.2. The functions take the types of 1.2. Hashing a longer input first is left to the application.
+5.1	proved	withinLimit_iff SHA256_limit	
+5.2	guidance		
+5.3	proved	Ciphersuite.Total OPRF.Blind_eq_none OPRF.Evaluate_eq_none POPRF.Evaluate_eq_none OPRF.Finalize_isSome VOPRF.Finalize_isSome POPRF.Finalize_isSome	All errors are none. The list omits DeriveKeyPairError. That some occur with negligible probability is not proved.
+5.4	defined	PrefixFree	The text recommends domain separation and gives this encoding as an example. A fixed info is a fixed argument, and the equivalence with the VOPRF is not stated.
+6	guidance		
+7	guidance		
+7.1	proved	OPRF.Blind_hides	Input secrecy is proved as follows: every blinded element arises from each input by exactly one blind. The other properties rest on the assumptions in 7.2 and are not proved.
+7.2	guidance		
+7.2.1	guidance		
+7.2.2	guidance		
+7.2.3	defined	higherLevel	The text gives the list as examples. The loss of log_2(Q) / 2 bits is an estimate and is not defined.
+7.3	defined	RecommendedInputs	The guidance on constructing info is that of RFC 9380, 3.1.
+7.4	guidance		
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	guidance		Erratum 8720 corrects the name EvaluationElement.
+A.1	guidance		
+A.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.1.1	proved	Kernel.example_A111	
+A.1.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.1.3.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.2	guidance		
+A.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.2.3.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.3	guidance		
+A.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.3.3.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.4	guidance		
+A.4.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.4.3.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.5	guidance		
+A.5.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.1.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.1.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.2.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.2.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.2.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.3	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.3.1	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.3.2	elsewhere		vectors/Rfc9497/appendix.txt
+A.5.3.3	elsewhere		vectors/Rfc9497/appendix.txt

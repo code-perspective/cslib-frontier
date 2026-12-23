@@ -1,0 +1,29 @@
+name = "spec-equiv"
+version = "0.1.0"
+reservoir = false
+packagesDir = "../.lake/packages"
+defaultTargets = ["SpecEquiv"]
+enableArtifactCache = true
+restoreAllArtifacts = true
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "cslib-frontier"
+path = ".."
+
+[[lean_lib]]
+name = "Standards"
+srcDir = "vendor/standards"
+roots = []
+globs = ["Standards.+"]
+allowNonModules = true
+leanOptions = {autoImplicit = false}
+
+[[lean_lib]]
+name = "SpecEquiv"
+roots = []
+globs = ["SpecEquiv.+"]
+allowNonModules = true
+leanOptions = {autoImplicit = false}

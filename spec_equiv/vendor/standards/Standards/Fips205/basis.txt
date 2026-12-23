@@ -1,0 +1,13 @@
+ends Standards.Fips205.gen_len₂.while -- capacity grows
+ends Standards.Fips205.base_2b.while Standards.Fips205.base_2b.for -- bits grows up to b, and out up to out_len
+ends Standards.Fips205.*xmss_node Standards.Fips205.*fors_node -- the height falls
+ends Standards.Fips205.Word.while -- bits grows up to b
+count Standards.Fips205.Word.for -- the number of results
+count Standards.Fips205.toInt Standards.Fips205.toByte -- the length of the string
+count Standards.Fips205.*chain Standards.Fips205.steps -- the number of steps s
+count Standards.Fips205.*wots_* -- the number of chains
+count Standards.Fips205.*xmss_sign Standards.Fips205.*xmss_pkFromSig Standards.Fips205.climb -- the height of a tree
+count Standards.Fips205.*fors_sign Standards.Fips205.*fors_pkFromSig -- the number of trees and their height
+count Standards.Fips205.xmssNode Standards.Fips205.forsNode -- the height of the node
+count Standards.Fips205.candidate -- the layer
+count Standards.Fips205.foldl_climb -- a length or an index that the definition or statement names

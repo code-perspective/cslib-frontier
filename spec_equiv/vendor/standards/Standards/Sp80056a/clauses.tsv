@@ -1,0 +1,225 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+3.1	defined	PermittedStrength	The entry for the targeted security strength. Its lower bound is also that of the entry for support. The order of bits is that of SP 800-56C, 3.1. The other entries explain terms.
+3.2	defined	len T Party Subcategory	len is asked of positive integers only. T takes as many bits as X has if it is short. [1, n - 1] is Interval of SEC 1, and k mod p and GF(p) are mod and GF. The ceiling and the floor occur within ceilDiv, clog2 of SEC 1, division and log2. The category C(ie) of a subcategory is its number i. The forms of the domain parameters and keys are in 5.5.1.1, 5.5.1.2 and 5.6.1.
+3.2	proved	len_le_iff len_eq mod_eq_floor T_eq Kernel.T_examples Subcategory.numbers	
+4	guidance		
+4.1	elsewhere		6, for a non-null identifier. The other requirements are duties of the parties.
+4.2	guidance		
+4.3	elsewhere		SP 800-38F
+5	guidance		
+5.1	elsewhere		FIPS 180-4, FIPS 202 and Table 1 of SP 800-56C
+5.2	defined	MACAlgorithm	The approved algorithms for key confirmation are the rows of Table 5, and the structure admits others.
+5.2.1	defined	MACAlgorithm.Admits MacTag	Step 2 says "bits of MacTagBits". Read as the leftmost MacTagBits bits. The text names no limit on MacData, and that of FIPS 198-1 is kept. The minimum length of MacKey depends on the security strength and is in supports (Table 5).
+5.2.1	proved	MacTag_eq	
+5.2.2	defined	verifyMacTag	
+5.2.2	proved	receive_eq_some_iff	
+5.3	elsewhere		SP 800-90A, SP 800-90B and SP 800-90C. Random bits are arguments, and that their generator supports the targeted strength is left to the caller.
+5.4	defined	Subcategory.requiresNonce RecommendedRandomNonce RecommendedNonce	The other components of a nonce are examples. To contain a string is read as to have it as a substring. The string is the one of RecommendedNonce. That it is new, and that a nonce seldom repeats, is left to the caller.
+5.4	proved	Subcategory.nonce_iff Subcategory.requiresNonce_eq	
+5.5	guidance		That a transaction uses one set of domain parameters is in the types of section 6.
+5.5.1	guidance		
+5.5.1.1	defined	FFC FFC.safe FFC.safeStrength FFC.fips186Strength FFC.strength FFC.selectable FFC.RecommendedClass	SEED and counter enter no computation of this document and are left out. Their use is in FIPS 186-4, Appendix A, which FIPS 186-5 has dropped. Conformance to Table 1 is read as a condition on the two lengths. That p and q are odd primes is part of validity (5.5.2), which every process assumes. p - 1 is taken for p > 0. Above 112 bits, selectable admits safe-prime groups only.
+5.5.1.1	proved	FFC.Valid FFC.Valid.dvd FFC.orderOf_eq_iff FFC.disjoint FFC.safeStrength_eq_some FFC.selectable_iff	
+Table 1	defined	ParameterSizeSet FB FC	The set FA of footnote 16 is no longer approved and is left out.
+5.5.1.2	defined	ECC.PermittedField FR ECC.parameters ECC.strength ECC.selectable	Binary fields are in the polynomial basis. The normal basis (FR = Null) changes the strings of C.2 and the integers of C.3, and SP 800-186 has the conversions. SEED is left out. FR takes any field, and strength refuses all but the curves of Table 24. Fq has odd m only, which leaves out m = 2. The forms of q and FR are read as requirements. That the polynomial is irreducible, that n is a prime, the order of G, and that nh is the order of the curve is part of Sound (5.5.2).
+5.5.1.2	proved	ECC.parameters_injective ECC.strength_eq_some ECC.selectable_iff	
+5.5.2	elsewhere		Method 1 is 5.5.1.1 and 5.5.1.2. Method 2 is in FIPS 186-4 and SP 800-89, for DSA, which this library does not hold. Method 3 rests on a trusted third party.
+5.5.2	proved	FFC.valid_of_approved Sound ECC.sound_of_approved	
+5.5.3	guidance		
+5.6	guidance		
+5.6.1	defined	Returned PermittedGenerator	The condition on the RBG is in step 3 of 5.6.1.1.3 and 5.6.1.1.4, and in step 4 of 5.6.1.2.1 and 5.6.1.2.2. On an error the methods should return invalid values as the key pair. Here none stands for both. The example of invalid ECC values makes d a point too.
+5.6.1.1	defined	FFC.KeyPair	
+5.6.1.1.1	defined	FFC.PermittedPublicKey FFC.safeInputs	The interval is read as a requirement. For p < 2 it is empty, also with truncated subtraction. KeyPair, the primitives and EphemPubKey take any element of GF(p). The limit on the use of key pairs, here and in 5.6.1.1.2, is PermittedPurpose (5.6.3.2).
+5.6.1.1.1	proved	FFC.inputs_pass FFC.KeyPair.Matches FFC.KeyPair.Matches.interval	
+5.6.1.1.2	defined	FFC.fips186Inputs	For the set FC this asks N = 256, while step 2 of the methods admits 224 ≤ N ≤ 256.
+5.6.1.1.2	proved	FFC.inputs_pass	
+5.6.1.1.3	defined	FFC.extraRandomBits	M - 1 > 0 by two_le_M. The maximum strength of step 1 is that of Tables 1, 25 and 26, and other parameters have none. The introduction places the mod function in step 5, and it is in step 6. Step 2 lacks a closing parenthesis, here and in 5.6.1.1.4.
+5.6.1.1.3	proved	FFC.two_le_M FFC.extraRandomBits_eq_some_iff FFC.generated_privateKey count_mod	
+5.6.1.1.4	defined	FFC.testingCandidates.loop FFC.testingCandidates	M ≥ 2 by two_le_M.
+5.6.1.1.4	proved	FFC.testingCandidates_eq_some_iff FFC.testingCandidates_eq_error_iff FFC.generated_privateKey	
+5.6.1.2	defined	ECC.KeyPair	A public key is an affine point. KeyPair and the primitives take any pair of coordinates, and validation (5.6.2.3) puts it on the curve.
+5.6.1.2	proved	ECC.KeyPair.Matches ECC.exists_matches	
+5.6.1.2.1	defined	ECC.extraRandomBits	L is in the type. n - 1 > 0 by two_le_n. dG = Ø is an error, which does not occur.
+5.6.1.2.1	proved	ECC.two_le_n ECC.extraRandomBits_eq_some_iff count_mod ECC.extraRandomBits_fips186	
+5.6.1.2.2	defined	ECC.testingCandidates.loop ECC.testingCandidates	As for 5.6.1.2.1.
+5.6.1.2.2	proved	ECC.testingCandidates_eq_some_iff ECC.testingCandidates_eq_error_iff ECC.testingCandidates_fips186	
+5.6.2	guidance		The text cites Table 2 for the assurances that can be renewed. They are in Table 3.
+5.6.2.1	defined	FFC.PermittedKeyPair ECC.PermittedKeyPair	They follow the routines that they call. Correct generation cannot be read off the values. Parameters that are not of a safe-prime group are taken as of the FIPS 186 type. The conditions on N are those of safeInputs.
+Table 2	guidance		
+Table 3	guidance		
+5.6.2.1.1	guidance		Method b is for static key pairs only, as are method b of 5.6.2.1.2, 5.6.2.1.4 and 5.6.2.1.5 and method c of 5.6.2.1.3.
+5.6.2.1.2	defined	FFC.fips186PrivateKey FFC.safePrivateKey ECC.privateKey	q, M and n are positive. The conditions on N are those of safeInputs. Each test takes any D, and PermittedKeyPair (5.6.2.1) chooses by its class.
+5.6.2.1.2	proved	FFC.generated_privateKey	
+5.6.2.1.3	elsewhere		5.6.2.3.1, 5.6.2.3.3
+5.6.2.1.4	defined	FFC.consistent ECC.consistent	
+5.6.2.1.4	proved	FFC.consistent_iff ECC.consistent_iff	
+5.6.2.1.5	elsewhere		5.6.2.1.4
+5.6.2.2	guidance		
+Table 4	guidance		
+5.6.2.2.1	elsewhere		5.6.2.3.1, 5.6.2.3.3
+5.6.2.2.2	defined	FFC.Method FFC.Method.validate ECC.Method ECC.Method.validate	They follow the routines that they call.
+5.6.2.2.2	proved	FFC.Method.validate_matches ECC.Method.validate_matches	
+5.6.2.2.3	guidance		An alternative method, for a binding authority, is open to FIPS 186-type and approved ECC domain parameters only.
+5.6.2.2.3.1	guidance		
+5.6.2.2.3.2	defined	PermittedStaticPossession	In these schemes party U meets condition 1.
+5.6.2.2.4	defined	PermittedEphemeralPossession	These schemes meet condition 1 and the rest of condition 2, and validate the key first. Distinct is read as distinct from the key received. The keys are given as EphemPubKey (5.9.1).
+5.6.2.3	guidance		That D is valid is left to the caller.
+5.6.2.3.1	defined	FFC.fullValidation	For p < 2 the interval is empty either way. After step 1, y is less than p.
+5.6.2.3.1	proved	FFC.interval_iff FFC.fullValidation_eq_some_iff FFC.KeyPair.Matches.order FFC.pow_eq_one_iff_isSquare	For q = (p - 1) / 2, the Legendre symbol of footnote 22, computed as in SP 800-186, E.3, is the power of step 2.
+5.6.2.3.2	defined	FFC.partialValidation	As for 5.6.2.3.1. That the key is ephemeral is left to the caller. The schemes use the routine through Method, on ephemeral keys only.
+5.6.2.3.2	proved	FFC.partialValidation_eq_some_iff FFC.partialValidation_isSome	
+5.6.2.3.3	defined	ECC.fullValidation	A string of m bits is given as a number below 2^m. Step 3 has mod p on the right side alone. It is read as an equation in GF(p).
+5.6.2.3.3	proved	ECC.fullValidation_eq_some_iff ECC.fullValidation_isSome	
+5.6.2.3.4	defined	ECC.partialValidation	As for 5.6.2.3.3. That the key is ephemeral is left to the caller, as for 5.6.2.3.2.
+5.6.2.3.4	proved	ECC.partialValidation_eq_some_iff ECC.partialValidation_isSome ECC.CDH_eq_none_iff	
+5.6.3	guidance		
+5.6.3.1	guidance		A KeyPair belongs to one D by its type. That the same numbers serve no other D is left to the caller.
+5.6.3.2	defined	Purpose PermittedPurpose	Item 5. Parameters that are not of a safe-prime group are taken as ECC or of the FIPS 186 type. For ephemeral key pairs the limit is in 5.6.1.1.1, 5.6.1.1.2 and 5.6.3.3. The rest is guidance.
+5.6.3.3	defined	PermittedEphemeralKeys	Item 1, for one set of domain parameters. The rest is guidance.
+5.7	defined	Primitive.schemes	The schemes pass the shared secret to KDM.
+5.7	proved	Primitive.mem_schemes	
+5.7.1	guidance		
+5.7.1.1	defined	FFC.byteString FFC.DH	p is positive.
+5.7.1.1	proved	FFC.byteString_eq FFC.DH_eq FFC.DH_matches FFC.DH_ne_none FFC.DH_comm	
+5.7.1.2	defined	ECC.CDH	n - 1 is the bound of the interval, and n is positive.
+5.7.1.2	proved	ECC.CDH_eq ECC.CDH_comm ECC.CDH_ne_none	
+5.7.2	guidance		
+5.7.2.1	defined	FFC.MQV	⌈(log2 q) / 2⌉ is computed as ⌈⌈log2 q⌉ / 2⌉. p is positive.
+5.7.2.1	proved	FFC.w_eq FFC.MQV_comm FFC.MQV_eq_none_iff	
+5.7.2.1.1	defined	FFC.MQV.MQV2	
+5.7.2.1.2	defined	FFC.MQV.MQV1U FFC.MQV.MQV1V	The text says One-Pass MQV for MQV1.
+5.7.2.2	defined	ECC.avf	The input is said to lie in the subgroup of order n. After partial validation (5.6.2.2.2) the schemes pass on points that need not, so this is no precondition here.
+5.7.2.2	proved	ECC.avf_eq	
+5.7.2.3	defined	ECC.MQV	n - 1 is the bound of the interval, and n is positive.
+5.7.2.3	proved	ECC.MQV_eq ECC.MQV_comm ECC.MQV_eq_none_iff	
+5.7.2.3.1	defined	ECC.MQV.full	
+5.7.2.3.2	defined	ECC.MQV.onePassU ECC.MQV.onePassV	
+5.8	guidance		
+5.8.1	defined	KeyDerivation oneStep twoStep	OtherInput is fixed before Z is given. It may hold what either party has sent. KeyDerivation admits any function. That it is approved is left to the caller, and SP 800-56C has further methods in 5.3 and 6.
+5.8.2	defined	RecommendedFixedInfo Counted Counted.bits	The length of Datalen is given in bits. The text does not ask for whole bytes. A counter of 0 bits is admitted and holds null Data only. To use FixedInfo is read as to use a non-null one.
+5.8.2	proved	Item.format Item.bits_injective	
+5.8.2.1	defined	Concatenation.includes	For the format of 5.8.2.1.1, where Concatenation also has the three required subfields non-null. An identifier or nonce is given as the item that represents it. With H = hash one of the two formats should be used. That is left to the caller, and oneStep takes any bit string. The nonces that are required are those of requiresNonce (5.4). An identifier and a nonce that are represented alike count as one item.
+5.8.2.1.1	defined	Item Item.bits Concatenation Concatenation.FixedInfo	Non-null (5.8.2.1) is read of the bit strings. An absent optional subfield has no items. oneStep with Option1 and this format is the function that the note names. The same holds in 5.8.2.1.2.
+5.8.2.1.1	proved	Concatenation.format Concatenation.FixedInfo_injective	
+5.8.2.1.2	defined	ASN1.FixedInfo	The types of the subfields are left to the protocol, and with them the conditions of 5.8.2.1 on their contents. It has to tell the two optional ones apart.
+5.8.2.1.2	proved	ASN1.FixedInfo_injective ASN1.FixedInfo_optional	
+5.8.2.2	elsewhere		SP 800-108, 4. The text cites 5 and 7.4 to 7.6, in the numbering of the edition of 2009.
+5.8.2.3	guidance		
+5.9	guidance		
+5.9.1	defined	Subcategory.unilateral Subcategory.nonce PermittedIdentifiers KC_1_U KC_1_V MacData PermittedEphemData FFC.EphemPubKey ECC.EphemPubKey parse provide receive retain	The text does not name the code of the strings. ASCII is taken, as in NIST's vectors. Each component is given as represented, and that this is unambiguous is left to the caller. The nonce of step 1 is an EphemData. To have an identifier is read as to have a non-null one, as in 4.1 and in SP 800-56B, 5.6.1. The conditions on null values are of the values before they are represented. MacData takes any six bytes, and message_string (5.9.2) has those of each provider. The provider learns of a failure by the notification of 6.1.1.5, 6.2.1.5, 6.2.2.3 and 6.3.3, and that it arrives is left to the protocol. In bilateral confirmation a party keeps KeyData if both receive and retain give it.
+5.9.1	proved	message_strings MacData_string parse_eq receive_eq_some_iff Subcategory.unilateral_iff	
+5.9.2	defined	KC_2_U KC_2_V message_string Subcategory.bilateral	As for 5.9.1.
+5.9.2	proved	message_strings MacData_string Subcategory.bilateral_iff	
+5.9.3	defined	MACAlgorithm.selectable	The search for s ends at μ, which no row exceeds. The bounds on lengths are in Table 5 and 5.2.1. That M is a row of Table 5 is left to the caller. The minimum of 64 bits assumes that the protocol limits the number of retries.
+5.9.3	proved	key_le_block selectable_iff supports_le	The text has the bound of 512 bits less than every block length. It is equal to that of SHA-1, SHA-224 and SHA-256.
+Table 5	defined	HMAC KMAC CMAC AES_128_CMAC AES_192_CMAC AES_256_CMAC	The text gives no customization string for KMAC, so S is an argument. NIST's vectors use "KC". The cell with s ≤ μ ≤ 512 spans the rows of HMAC and KMAC. Bit strings enter SHA-3 and KMAC as in SP 800-56C. 2^B - 8B is positive. The hash functions are the eleven of SP 800-56C, Table 1.
+Table 5	proved	KMAC_supports	
+6	defined	Subcategory.PermittedIdentifier	To have an identifier is read as in 5.9.1. The case without a static key pair is also that of 4.1. The trusted association with the static public key is a duty of the parties.
+6	guidance		The schemes take any D. That it is approved and valid, which each subcategory assumes first, is left to the caller. FFC.strength and ECC.strength are none outside the classes of 5.5.1. The other conditions on values are left to the caller too: that a party's own key pairs are valid, that the other's static public key has passed full validation, that the key-derivation method and the MAC with its lengths are approved, and that both parties order the input to the method alike.
+6	proved	FFC.no_error ECC.no_error	
+Table 6	defined	Subcategory.ephemeral	It stands before 5.9.1, which uses it.
+Table 7	defined	Subcategory.static	As for Table 6.
+Table 8	defined	Primitive Scheme Scheme.classification	It stands before 5.6.2.2.3.2, which uses it. The category is that of the subcategory.
+6.1	guidance		
+6.1.1	guidance		
+Figure 3	guidance		
+6.1.1.1	defined	dhHybrid1	The text names no action for an error in key generation. A key pair is an argument.
+6.1.1.2	defined	fullUnified	
+6.1.1.3	defined	MQV2	
+6.1.1.4	defined	fullMQV	
+6.1.1.5	proved	C2e2s.eq	
+6.1.1.5.1	defined	C2e2s.unilateralU	
+6.1.1.5.2	defined	C2e2s.unilateralV	
+6.1.1.5.3	defined	C2e2s.bilateralV C2e2s.bilateralU	
+6.1.2	guidance		Assumption 1 has "either" with no second alternative. Read as approved. The same holds in 6.2.2 and 6.3.
+6.1.2.1	defined	dhEphem	
+6.1.2.2	defined	ephemeralUnified	
+6.1.2.3	proved	Subcategory.unilateral_iff Subcategory.bilateral_iff	
+6.2	guidance		
+6.2.1	guidance		Assumption 4 asks for the form of NonceV if V provides key confirmation. By 6.2.1.5 the nonce is needed if V receives it. The same holds in 6.3.
+6.2.1.1	defined	dhHybridOneFlow.U dhHybridOneFlow.V	
+6.2.1.2	defined	onePassUnified.U onePassUnified.V	
+6.2.1.3	defined	MQV1.U MQV1.V	
+6.2.1.4	defined	onePassMQV.U onePassMQV.V	Step 2 of party V cites 5.6.2.3.2 or 5.6.2.3.3. Read as the ECC routines, 5.6.2.3.3 or 5.6.2.3.4.
+6.2.1.5	proved	C1e2s.eq	NonceV enters the key derivation within FixedInfo (5.8.2.1). The text names no action for a NonceV that is not received. The same holds in 6.3.3. That it is the string in MacData, and not null, is left to the caller.
+6.2.1.5.1	defined	C1e2s.unilateralU	
+6.2.1.5.2	defined	C1e2s.unilateralV	
+6.2.1.5.3	defined	C1e2s.bilateralV C1e2s.bilateralU	
+6.2.2	guidance		
+6.2.2.1	defined	dhOneFlow.U dhOneFlow.V	
+6.2.2.2	defined	onePassDH.U onePassDH.V	The steps of party V are numbered 1 to 4 and 6.
+6.2.2.3	proved	C1e1s.eq	
+6.2.2.3.1	defined	C1e1s.unilateralV	
+6.3	guidance		
+6.3.1	defined	dhStatic.U dhStatic.V	NonceU enters OtherInput as a part of FixedInfo (6.3, 5.8.2.1). Its place is left to the argument KDM.
+6.3.2	defined	staticUnified.U staticUnified.V	As for 6.3.1.
+6.3.3	proved	C0e2s.eq	The note on party V lacks a word after key confirmation. Read as recipient, as in 6.2.1.5.
+6.3.3.1	defined	C0e2s.unilateralU	
+6.3.3.2	defined	C0e2s.unilateralV	
+6.3.3.3	defined	C0e2s.bilateralV C0e2s.bilateralU	
+7	guidance		
+7.1	guidance		
+7.2	guidance		
+7.3	guidance		
+7.4	guidance		
+7.5	guidance		
+7.6	guidance		
+Table 23	defined	Assurance Subcategory.obtains	N/A is false, as the dash is. In the row of C(1e, 2s) the cell for KC has no **, although by 6.2.1.5 party V needs its nonce to be a recipient. The cell is followed.
+Table 23	proved	Subcategory.obtains_KC	
+8	guidance		By the note, a party that generates an ephemeral key pair (Table 6) cannot reconstruct the keying material.
+9	guidance		
+A	guidance		
+A.1	guidance		The text cites Revision 1 of SP 800-56C, SP 800-108 of 2009 and a draft of SP 800-186. The definitions use the later editions that the library holds.
+A.2	guidance		
+B	defined	RecommendedInput	Among the data is read as a substring of a bit string such as FixedInfo. Non-null identifiers are in 6. The rest is rationale.
+C	guidance		
+C.1	defined	integerToByteString.for integerToByteString byteLength	The divisor is 256, and 256 Jᵢ ≤ Jᵢ₊₁.
+C.1	proved	integerToByteString_eq byteLength_eq	
+C.2	defined	fieldElementToByteString	m ≤ 8n.
+C.2	proved	fieldElementToByteString_eq byteLength_eq	
+C.3	defined	fieldElementToInteger	The sum is that of C.4.
+C.3	proved	fieldElementToInteger_eq	
+C.4	defined	bitStringToInteger	1 ≤ i ≤ n. The rule at the start prints n1 for the last term but one. The binary length of a positive C is len. For C = 0, with n a natural number, it is 0.
+C.4	proved	bitStringToInteger_eq bitStringToInteger_lt bitStringToInteger_binary len_le_iff	
+D	defined	safePrimes supports	Additions in the FIPS 140 Implementation Guidance are not included.
+D	proved	safePrimes_safe strength_safe	
+Table 24	defined	table24	K-233 and B-233 have 128 here and 112 in Table 1 of SP 800-186. The names in TLS and IKE are left out.
+Table 24	proved	table24_sound table24_lengths	
+Table 25	defined	table25	The formula behind the starred values is in another document.
+Table 25	proved	table25_form	
+Table 26	defined	table26	As for Table 25.
+Table 26	proved	table26_form table26_lengths	For four of the groups 5.6.1.1.1 admits private keys shorter than RFC 7919, Appendix A, advises.
+E	guidance		
+Figure 1	guidance		
+Figure 2	guidance		
+Figure 4	guidance		
+Figure 5	guidance		
+Figure 6	guidance		
+Figure 7	guidance		
+Figure 8	guidance		
+Figure 9	guidance		
+Figure 10	guidance		
+Figure 11	guidance		
+Figure 12	guidance		
+Figure 13	guidance		
+Figure 14	guidance		
+Figure 15	guidance		
+Figure 16	guidance		
+Figure 17	guidance		
+Table 9	proved	dhHybrid1.agree	
+Table 10	proved	fullUnified.agree	
+Table 11	proved	MQV2.agree	The two results may both be errors, in the cases of FFC.MQV_eq_none_iff.
+Table 12	proved	fullMQV.agree	The two results may both be errors, in the cases of ECC.MQV_eq_none_iff.
+Table 13	proved	dhEphem.agree	
+Table 14	proved	ephemeralUnified.agree	
+Table 15	proved	dhHybridOneFlow.agree	
+Table 16	proved	onePassUnified.agree	The column of party V prints ECC DH for ECC CDH.
+Table 17	proved	MQV1.agree	As for Table 11.
+Table 18	proved	onePassMQV.agree	As for Table 12.
+Table 19	proved	dhOneFlow.agree	
+Table 20	proved	onePassDH.agree	
+Table 21	proved	dhStatic.agree	
+Table 22	proved	staticUnified.agree	The last row names NonceU alone as input. The steps and Table 21 have Z too.

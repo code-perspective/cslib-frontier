@@ -1,0 +1,75 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	defined	SHAKE256 OCTET OLEN ascii Context dom2 dom4 octets iterate	octet(x) in dom2 and dom4 is read as OCTET(x), and the flag x is given as an octet. ASCII characters fit in 8 bits. The unused bits of a last octet are read as zeros, and their number is not cut off, by le_ceilDiv_mul. [n]X is iterate with an addition law.
+2	proved	example_octets bits_octets octets_bits length_ascii natOfBitsLsb_bitsOfBytesLsb natOfBytesLE_lt natOfBytesLE_append natOfBytesLE_inj testBit_natOfBytesLE nat_bytesLE halves first_append	
+3	defined	EdDSA EdDSA.E Edwards.add EdDSA.RecommendedParameters EdDSA.Pure	p is a prime, not a prime power. The text puts no limit on the input of H and PH, and SHA-512 has one. sizes holds what the types need: n < b is in the text, and L ≤ 2^b follows from items 2 and 10. The other conditions on the parameters are in Valid. The recommendation for H, collision resistance, is not stated, and that for d does not say which curves are acceptable. b - 1 is guarded by n < b. The text gives no bound for the short output of PH in HashEdDSA, which is not stated.
+3	proved	EdDSA.Valid EdDSA.Valid.complete EdDSA.Valid.den_ne EdDSA.L_lt EdDSA.Valid.base onCurve_iff	
+3.1	defined	EdDSA.encInt EdDSA.negative EdDSA.encPoint	The range of S is that of erratum 5968. The order on strings starts at the leftmost bit, with 0 before 1. Erratum 5757, which would take the least significant bit of x, was rejected, and the two agree for the encodings of section 5. encPoint takes any pair, since it does not use the curve.
+3.1	proved	EdDSA.toList_encPoint EdDSA.Valid.encPoint_inj negative_iff_odd val_eq_zero val_neg_mod_two	
+3.2	defined	EdDSA.s EdDSA.A EdDSA.publicKey	
+3.2	proved	EdDSA.testBit_s EdDSA.s_range	Also what items 5 and 6 of section 3 say of the scalar.
+3.3	defined	EdDSA.pureSign EdDSA.Short EdDSA.sign	The text has PH(M) in the formula for S of PureEdDSA, where M is already the result of PH. It is read as M, as in 3.4. pureSign takes the hash of the key in place of the key. drop is guarded by first.
+3.4	defined	EdDSA.parsePoint EdDSA.pureVerify EdDSA.verify	The text does not say how to parse. A string is parsed as the element whose encoding it is. [2^c]R is as in erratum 6348. drop is guarded by first.
+3.4	proved	EdDSA.Valid.parsePoint_eq_some EdDSA.Valid.pureVerify_iff EdDSA.Valid.pureVerify_pureSign EdDSA.Valid.verify_sign	
+4	proved	Ed25519.pure_iff Ed448.pure_iff	The schemes that are not prehashed are PureEdDSA, and so is Ed25519ctx by item 11 of section 3. The collision resistance of PH in HashEdDSA is not stated.
+5	guidance		
+5.1	defined	Ed25519.Scheme Ed25519.SHA512 Ed25519.Scheme.dom2 Ed25519.Short Ed25519.Scheme.RecommendedContext defaultContext	The text allows messages of any size. SHA-512 takes fewer than 2^125 octets, and up to 353 of them are not the message. Short is one bound for the three schemes. SHA-512 is that of FIPS 180-4, which RFC 6234 reproduces. The functions take an empty context for Ed25519ctx, as the text only advises against it. The context is always an argument, and defaultContext is its default. Ed25519 takes none, which stands for an absent or empty one.
+5.1	proved	Rfc7748.birational25519	
+Table 1	defined	Ed25519.p Ed25519.F Ed25519.Scheme.H Ed25519.d Ed25519.B Ed25519.L Ed25519.Scheme.PH Ed25519.Scheme.parameters	H and PH act on octets, and bits are converted as section 2 says. The table puts dom2 into H, so that 3.2 hashes the key with it and 5.1.5 does not: the two give different keys for Ed25519ctx and Ed25519ph. The vectors follow 5.1.5.
+Table 1	proved	bitString Ed25519.table1 Ed25519.valid Ed25519.publicKey_eq_generic Ed25519.sign_eq_generic Ed25519.sign_eq_pureSign Ed25519.verify_eq_generic Ed25519.publicKey_eq_generic_iff Ed25519.publicKey_ne_generic Ed25519.short_generic	
+5.1.1	defined	Ed25519.sqrt GF	The divisions in the exponents are exact. Inversion is that of GF, which gives 0 for 0. mul divides by Z and verify by the denominators of the addition law, which are not zero for points of the curve. The Tonelli-Shanks algorithm is in Sp800186, E.3.
+5.1.1	proved	Ed25519.sqrt_some Ed25519.sqrt_none Ed25519.sqrt_minus_one sqrt_five fermat	
+5.1.2	defined	Ed25519.encode	The bit is copied by OR, as the bit that it replaces is zero. encode takes any pair, as in 3.1.
+5.1.2	proved	natOfBytesLE_eq Ed25519.nat_encode Ed25519.encode_inj Ed25519.encode_eq_generic nat_setTop	
+5.1.3	defined	Ed25519.decode	p - x is written -x. The divisions in the exponents are exact.
+5.1.3	proved	Ed25519.decode_eq_some Ed25519.den_ne Ed25519.candidate decode_iff Ed25519.decode5758 Ed25519.decode5758_eq Ed25519.candidate_5758 Ed25519.candidate_5758_ne	Erratum 5758, which is held, is not applied. Its candidate root is not always (u/v)^((p+3)/8), and it decodes every string in the same way.
+5.1.4	defined	Ed25519.add Ed25519.double Ed25519.mul Extended	The text gives no method for [n]X. mul repeats add, and divides by Z at the end. Erratum 8197 mends a reference. The formulas take any coordinates. The theorems assume Edwards.Represents, which includes that Z is not zero.
+5.1.4	proved	Ed25519.represents_zero Ed25519.represents_add Ed25519.represents_double Ed25519.mul_eq	
+5.1.5	defined	Ed25519.secretScalar Ed25519.publicKey Ed25519.keyGeneration	The last octet of step 2 is read as the last of the lower 32.
+5.1.5	proved	Ed25519.secretScalar_eq_generic	
+5.1.6	defined	Ed25519.sign	SHA-512(dom2(F, C) || x) is written H(x). drop is guarded by first.
+5.1.6	proved	Ed25519.nonce Ed25519.challenge Ed25519.sign_eq Ed25519.L_nsmul Ed25519.verify_sign Ed25519.top_bits Equation.holds_sign	
+5.1.7	defined	Equation Ed25519.verify	Step 3 allows two equations, which accept different sets of signatures, so the equation is an argument. k is not reduced modulo L, as the text does not say so. The range of S is that of erratum 5519. The lengths of the key and the signature are in the types. drop is guarded by first.
+5.1.7	proved	Equation.Holds Equation.multiplied_iff Equation.multiplied_iff_plain Ed25519.verify_iff Ed25519.multiplied_iff_plain Ed25519.multiplied_not_plain	
+5.2	defined	Ed448.Scheme Ed448.Scheme.dom4 defaultContext	The context is as in 5.1. The other base point, of Ed448-Goldilocks, is not in the text.
+Table 2	defined	Ed448.p Ed448.F Ed448.Scheme.H Ed448.d Ed448.B Ed448.L Ed448.Scheme.PH Ed448.Scheme.parameters	As for Table 1. Here 3.2 and 5.2.5 give different keys for both schemes.
+Table 2	proved	Ed448.table2 Ed448.valid Ed448.sign_eq_pureSign Ed448.verify_eq_generic Ed448.publicKey_eq_generic_iff Ed448.publicKey_ne_generic	
+5.2.1	defined	Ed448.sqrt GF	a ^ (p+1)/4 is read as a^((p+1)/4). The division is exact. Inversion is as in 5.1.1.
+5.2.1	proved	Ed448.sqrt_some Ed448.sqrt_none sqrt_three	
+5.2.2	defined	Ed448.encode	As for 5.1.2.
+5.2.2	proved	Ed448.nat_encode Ed448.encode_inj Ed448.encode_eq_generic	
+5.2.3	defined	Ed448.decode	As for 5.1.3.
+5.2.3	proved	Ed448.decode_eq_some Ed448.den_ne Ed448.candidate Ed448.decode5759 Ed448.decode5759_eq Ed448.candidate_5759 Ed448.candidate_5759_ne	As for 5.1.3, with erratum 5759.
+5.2.4	defined	Ed448.Projective Ed448.Projective.ofAffine Ed448.Projective.toAffine Ed448.add Ed448.double Ed448.mul	As for 5.1.4. Represents includes that Z is not zero.
+5.2.4	proved	Ed448.Represents Ed448.Represents.ofAffine Ed448.Represents.toAffine Ed448.represents_zero Ed448.represents_add Ed448.represents_double Ed448.mul_eq	
+5.2.5	defined	Ed448.secretScalar Ed448.publicKey Ed448.keyGeneration	The last octets of step 2 are read as the last of the lower 57.
+5.2.5	proved	Ed448.secretScalar_eq_generic	
+5.2.6	defined	Ed448.sign	SHAKE256(dom4(F, C) || x, 114) is written H(x). drop is guarded by first.
+5.2.6	proved	Ed448.nonce Ed448.challenge Ed448.sign_eq Ed448.L_nsmul Ed448.verify_sign Ed448.top_bits	
+5.2.7	defined	Ed448.verify	As for 5.1.7. Errata 5519 and 6306 name 5.1.7 only, and are applied here too.
+5.2.7	proved	Ed448.verify_iff Ed448.multiplied_iff_plain Ed448.multiplied_not_plain	
+6	omitted		Sample code.
+6	defined	Illustration.extra Illustration.decode Illustration.verify	The code differs from 5.1 in two ways, which are stated here and tested against it. It decodes one string that 5.1.3 refuses, since it compares a square with 0 before reducing it. It checks the plain equation with k reduced modulo L, which is neither equation of 5.1.7. The lengths are in the types, which applies erratum 5930. The number in extra is less than 2^256, and drop is guarded by first.
+6	proved	Illustration.decode_extra Illustration.verify_iff Illustration.multiplied_of_verify Illustration.verify_eq_plain Illustration.verify_differs verdicts	
+7	guidance		
+7.1	proved	Ed25519.vector_Ed25519	All vectors are in vectors/Rfc8032/text.vec. The signatures that erratum 7031, which is held, would add are in code.vec.
+7.2	proved	Ed25519.vector_Ed25519ctx	All vectors are in vectors/Rfc8032/text.vec.
+7.3	proved	Ed25519.vector_Ed25519ph	All vectors are in vectors/Rfc8032/text.vec.
+7.4	proved	Ed448.vector_Ed448	All vectors are in vectors/Rfc8032/text.vec.
+7.5	proved	Ed448.vector_Ed448ph	All vectors are in vectors/Rfc8032/text.vec.
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+8.3	defined	RecommendedContexts Ed25519.Scheme.RecommendedWithContexts	A context that is the same for all messages has no variable elements of them. That the protocol specifies it, and the advice against opportunistic use, have no counterpart.
+8.4	proved	Ed25519.S_unique Ed448.S_unique Equation.S_unique Equation.add_mul	Proved for the part of the claim that is not about computation: A, M and R determine S, and the equations alone determine it only modulo L.
+8.5	defined	Ed25519.Scheme.RecommendedVariant Ed448.Scheme.RecommendedVariant Ed25519.strength Ed448.strength RecommendedScheme	The text gives no strength for Ed25519ctx.
+8.6	proved	Ed25519.prefix_not_point Ed25519.scheme_inj Ed448.scheme_inj context_inj	The rest of the section is about security.
+8.7	guidance		Erratum 6851 mends an acronym.
+8.8	proved	Ed25519.multiplied_of_plain Ed448.multiplied_of_plain Equation.multiplied_of_plain	
+8.9	elsewhere		FIPS 202, A.2, has the property of prefixes. The rest is about security strength.
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	omitted		Sample code. Its results are among the vectors.
+A	proved	Equation.mod	The code checks the multiplied equation with k reduced modulo L, which accepts the same signatures.
+B	omitted		Sample code. The file that it reads is among the vectors.

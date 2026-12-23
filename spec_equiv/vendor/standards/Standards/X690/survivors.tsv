@@ -1,0 +1,9 @@
+if l < 0x80 then some (X.splitAt l.toNat)	9:<	≤	No length octets begin with 0x80, and decode keeps only what encodes to its input.
+if l < 0x80 then some (X.splitAt l.toNat)	11:0x80	0x81	As above.
+let (L, X) := X.splitAt (l - 0x80).toNat	33:-	+	Adding and subtracting 0x80 give the same octet.
+if x < 0x80 then (done ++ [128 * n + x.toNat], 0) else (done, 128 * n + (x - 0x80).toNat)) ([], 0)).1	79:-	+	As above.
+else if identifier < 0xa0 then some (.primitive (.ofNat 31 (identifier - 0x80).toNat) C)	81:-	+	As above.
+| x :: S₁, y :: S₂ => if x = y then greater S₁ S₂ else x > y	59:>	≥	The octets differ in this branch.
+!greater (X ++ .replicate (Y.length - X.length) 0) (Y ++ .replicate (X.length - Y.length) 0)	80:-	+	Further zeros after Y lie beyond the end of the other string.
+!greater (X ++ .replicate (Y.length - X.length) 0) (Y ++ .replicate (X.length - Y.length) 0)	71:X.length - Y.length	X.length	As above.
+!greater (X ++ .replicate (Y.length - X.length) 0) (Y ++ .replicate (X.length - Y.length) 0)	12:X ++ .replicate (Y.length - X.length) 0	X	A zero is greater than no octet, so the padding of X never makes it the greater string.

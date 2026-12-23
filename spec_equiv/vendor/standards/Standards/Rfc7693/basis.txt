@@ -1,0 +1,2 @@
+count Standards.Rfc7693.F -- the number of rounds and of words
+count Standards.Rfc7693.F_eq Standards.Rfc7693.SIGMA_perm Standards.Rfc7693.chain -- a length or an index that the definition or statement names

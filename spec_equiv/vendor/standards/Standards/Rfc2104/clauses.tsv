@@ -1,0 +1,11 @@
+clause	kind	leanNames	departure
+1	defined	HMAC_SHA1	MD5 and RIPEMD-128/160 are not in the library, and HMAC takes them as H. RFC 6151 updates the note on MD5. The text names verification without defining it (see FIPS 198-1, 1).
+2	defined	ipad opad HMAC.short HMAC	The text sets no limit on lengths, and the arguments ask only that H takes its inputs. L ≤ B is not in the text, which needs it, and 0 < L comes with Hash. B - len(K) is guarded. The text takes H to iterate a compression function, and only the premise in 4 asks for that. The least length of K is a recommendation (3), which HMAC does not check. Erratum 4809, which would forbid long keys, is held for a later edition and not applied.
+2	proved	sizes_SHA1 ipad_ne_opad HMAC.short_eq HMAC_append_zeros Kernel.short_key Kernel.long_key	The sizes for MD5 (B = 64, L = 16) and RIPEMD (B = 64) are arguments in the vectors.
+3	defined	RecommendedKey	Longer keys are accepted. The rules on drawing and refreshing keys are guidance.
+3	proved	HMAC_hash	
+4	proved	keyBlock HMAC_precomputed HMAC_SHA256_precomputed	The premise is proved for the functions of FIPS 180-4, under its 5.1.
+5	defined	HMAC_t RecommendedLength HMAC_SHA1_80	The leftmost bit of a byte is read as the most significant (see FIPS 198-1, 5). The lower bounds on t are recommendations, which HMAC_t does not check. Half the length is compared after doubling.
+5	proved	HMAC_t_all	Where t is not given, all bits are output, as by HMAC.
+6	guidance		
+Appendix	omitted		Sample code. Errata 501 and 2794 (held) mend its syntax and layout. Its test vectors are run with MD5 given as a table.

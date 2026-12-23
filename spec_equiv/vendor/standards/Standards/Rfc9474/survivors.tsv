@@ -1,0 +1,5 @@
+| identity, msg, _ => PrepareIdentity msg	24:PrepareIdentity		PrepareIdentity is the identity.
+if blindingError P pk msg (salt i) (r i) then Blind.retried pk msg salt r (i + 1)	79:+	-	Not harmless: a loop without a bound does not end.
+if blindingError P pk msg (salt i) (r i) then Blind.retried pk msg salt r (i + 1)	81:1	0	Not harmless: a loop without a bound does not end.
+if blindingError P pk msg (salt i) (r i) then Blind.retried pk msg salt r (i + 1)	77:i + 1	1	Not harmless: a loop without a bound does not end.
+if blindingError P pk msg (salt i) (r i) then Blind.retried pk msg salt r (i + 1)	5:blindingError P pk msg (salt i) (r i)	True	Not harmless: a loop without a bound does not end.

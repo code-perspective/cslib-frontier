@@ -1,0 +1,35 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	Ciphersuite	The group, the hypotheses on it and len are those of RFC 9382, 3.2. The text sets no limit on lengths, and the arguments ask only that len, Hash, HKDF and HMAC take their inputs. L counts bytes. Of the common choices, SHA256, SHA512 and the uncompressed encoding of SEC 1 are in the suites of Table 1, the compressed one is an argument of weierstrass in RFC 9382, and groups in prime fields have no instance.
+3	proved	longest_keys	
+3.1	elsewhere		A.5, where shareV and confirmV are two messages. The text allows them to be sent as one, and gives no format.
+3.2	defined	scryptParameters minimumLength derive Ciphersuite.PermittedPoints Ciphersuite.L	The PBKDF is an argument with its salt and parameters, which the text leaves open, and its halves are whole bytes. The parameters for Argon2id are in RFC 9106, 4. The text does not say how a half is read as an integer, and it is read as big-endian, like w0 in the transcripts of Appendix C. derive asks for the length with k = 64, which any larger k implies. An unknown identity is the empty string. Other M and N come from other seeds to generate of RFC 9382, and that their logarithms are unknown is not stated. The Verifier takes w0 and L as two arguments, and the theorems take L from w1.
+3.2	proved	minimumLength_P256 derive_eq bias card_derive	
+3.3	defined	Ciphersuite.shareP Ciphersuite.shareV Ciphersuite.proverZ Ciphersuite.proverV Ciphersuite.verifierZ Ciphersuite.verifierV Ciphersuite.Short Ciphersuite.TT Ciphersuite.RecommendedIdentities	The text gives no encoding of w0, and it is that of w in RFC 9382, 3.3, with which Appendix C agrees for the NIST curves. M and N have the encoding of the shares, as in Appendix C. The random x and y are arguments. The checks on received elements are under 6. Short allows for the longest elements and for a length of the context, also if it is omitted. Whether identities are implicit is an argument. An absent identity is the empty string. N = I meets PermittedPoints. So does M = I, although its logarithm is known.
+3.3	proved	short_longest Ciphersuite.TT_inj Ciphersuite.Z_V_eq	
+3.4	defined	Ciphersuite.K_main Ciphersuite.K_confirm Ciphersuite.K_shared Ciphersuite.confirmP Ciphersuite.confirmV RecommendedLengthHMAC PermittedLengthCMAC	The text gives no length for K_shared, and it is that of the digest, as in Appendix C. The sizes of AES keys are those of FIPS 197.
+3.4	proved	Ciphersuite.K_confirm_append	
+4	elsewhere		RFC 9382, 6, for the groups and points. The strings printed here are in vectors/Rfc9382/rfc9383.vec. The text names no encoding for a suite: Appendix C has the uncompressed one of SEC 1, and the Edwards curves are given that of RFC 8032. Suites without a MAC are left out, since 3.4 requires one and nothing says what replaces it.
+Table 1	defined	Fits withHMAC withCMAC P256_SHA256_HKDF_HMAC P256_SHA512_HKDF_HMAC P384_SHA256_HKDF_HMAC P384_SHA512_HKDF_HMAC P521_SHA512_HKDF_HMAC edwards25519_SHA256_HKDF_HMAC edwards448_SHA512_HKDF_HMAC P256_SHA256_HKDF_CMAC P256_SHA512_HKDF_CMAC	The keys of HMAC have the recommended length. The names leave out the hash function of HMAC and the cipher of CMAC.
+Table 1	proved	Ciphersuite.fits table1 table1_lengths table1_complete	
+5	guidance		
+6	defined	not_in_subgroup	The name is from Appendix A, which does not define it. The unit element is in the subgroup, and it is refused because V*h = I. A string that represents no element is refused on receipt, by Group.Receive of RFC 9382.
+6	proved	not_in_subgroup_iff cofactor_smul Ciphersuite.shares_accepted	The text says that h annihilates the elements of small-order subgroups, which is read as those of an order prime to p.
+7	guidance		
+7.1	guidance		
+7.2	guidance		
+A	guidance		
+A.1	defined	A.ProverInit A.ProverFinish	ProverFinish is printed as returning (Y, Z, V), and returns (Z, V), which is what A.5 takes from it. The random x is an argument.
+A.1	proved	A.ProverInit_eq A.ProverFinish_eq	
+A.2	defined	A.VerifierFinish	It is printed as returning (Z, V), and returns (Y, Z, V), which is what A.5 takes from it. The random y is an argument.
+A.2	proved	A.VerifierFinish_eq	
+A.3	defined	A.ComputeTranscript	The text has no return statement, and the result is TT. The context cannot be omitted here and in A.5, as it can in 3.3.
+A.3	proved	A.length_ComputeTranscript A.ComputeTranscript_eq	
+A.4	defined	A.ComputeKeySchedule	The lengths are those of 3.4.
+A.4	proved	A.ComputeKeySchedule_eq	
+A.5	defined	A.Prover A.Verifier	raise is failure, and the comparison is plain inequality.
+A.5	proved	A.Prover_on A.Verifier_on Ciphersuite.Exchange Ciphersuite.complete Ciphersuite.Prover_eq_some Ciphersuite.Verifier_eq_some	
+B	elsewhere		RFC 9382, A
+B	omitted		sample code
+C	elsewhere		vectors/Rfc9383/text.vec

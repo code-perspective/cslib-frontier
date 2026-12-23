@@ -1,0 +1,19 @@
+instance : Syntax uint8 := ⟨fun x => bytesBE (n := 1) x, number 1⟩	37:bytesBE	bytesLE	One byte has one order.
+let info ← EncryptContext Label Context	13:EncryptContext	SignContent	The two structures have the same encoding.
+let supported := defaultExtensions ++ x.capabilities.extensions	19:defaultExtensions ++ x.capabilities.extensions	x.capabilities.extensions ++ defaultExtensions	The order in the list does not matter.
+guard (D ∈ t.resolution C' ∧ D ∈ C'.subtree)	29:∧	∨	Given the next two checks, either condition follows from the other (validLink_place).
+guard (D ∈ t.resolution C' ∧ D ∈ C'.subtree)	9:D ∈ t.resolution C' ∧ D ∈ C'.subtree	D ∈ t.resolution C'	Given the next two checks, either condition follows from the other (validLink_place).
+guard (D ∈ t.resolution C' ∧ D ∈ C'.subtree)	9:D ∈ t.resolution C' ∧ D ∈ C'.subtree	D ∈ C'.subtree	Given the next two checks, either condition follows from the other (validLink_place).
+instance ratchet_tree : Syntax RatchetTree where	9:ratchet_tree	required_capabilities	The name of an instance.
+instance ratchet_tree : Syntax RatchetTree where	9:ratchet_tree	external_pub	The name of an instance.
+instance ratchet_tree : Syntax RatchetTree where	9:ratchet_tree		The name of an instance.
+if _ : ciphertext.length < C.KDF.Nh then ciphertext else first C.KDF.Nh ciphertext	27:<	≤	Both branches agree at KDF.Nh bytes.
+guard (updated ++ removed).Nodup	11:updated ++ removed	removed ++ updated	The order in the list does not matter.
+return list.length = 0 || pathRequired	25:||	^^	An empty list has no proposal that requires a path.
+((Place.subtree .root).filterMap t.encryption_key ++ t.members.map (·.2.signature_key)).Nodup	3:(Place.subtree .root).filterMap t.encryption_key ++ t.members.map (·.2.signature_key)	t.members.map (·.2.signature_key) ++ (Place.subtree .root).filterMap t.encryption_key	Nodup does not depend on the order.
+¬omitsGREASE (x.cipher_suites ++ x.extensions ++ x.proposals ++ x.credentials)	16:x.cipher_suites ++ x.extensions	x.extensions ++ x.cipher_suites	The order in the list does not matter.
+¬omitsGREASE (x.cipher_suites ++ x.extensions ++ x.proposals ++ x.credentials)	35:x.extensions ++ x.proposals	x.proposals ++ x.extensions	The order in the list does not matter.
+¬omitsGREASE (x.cipher_suites ++ x.extensions ++ x.proposals ++ x.credentials)	51:x.proposals ++ x.credentials	x.credentials ++ x.proposals	The order in the list does not matter.
+def RecommendedComplete (omitted : Proposals) (valid : Proposals → Bool) : Bool := ∀ x ∈ omitted, ¬valid (list ++ [x])	106:list ++ [x]	[x] ++ list	The conditions of 12.2 do not depend on the order in the list.
+def RecommendedSignatureLabels (labels : List Bytes) : Bool := (signatureLabels ++ labels).Nodup	64:signatureLabels ++ labels	labels ++ signatureLabels	The order in the list does not matter.
+def RecommendedEncryptionLabels (labels : List Bytes) : Bool := (encryptionLabels ++ labels).Nodup	65:encryptionLabels ++ labels	labels ++ encryptionLabels	The order in the list does not matter.

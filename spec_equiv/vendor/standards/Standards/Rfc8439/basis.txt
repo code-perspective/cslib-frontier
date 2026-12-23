@@ -1,0 +1,4 @@
+count Standards.Rfc8439.setup_original -- a length or an index that the definition or statement names
+count Standards.Rfc8439.blockFunction Standards.Rfc8439.Pseudocode.chacha20_block -- the number of rounds
+count Standards.Rfc8439.blockFunction_eq -- a length or an index that the definition or statement names
+count Standards.Rfc8439.blocks -- the number of blocks

@@ -1,0 +1,2 @@
+| _ => return false	16:false	true	The first check lets only keys for Ed25519 and Ed448 pass.
+if _ : Ed25519.Short M then return Ed25519.verify e .Ed25519 A M signature else return false	91:false	true	No vector is that long. The change makes verify_Ed25519 false.

@@ -1,0 +1,2 @@
+Sp80056a.onePassDH.U KDF crv.D Q ⟨ephemeral, Qe⟩	47:Qe	Q	Party U uses the private part of the ephemeral key pair only.
+return AlgorithmID ++ PartyUInfo ++ PartyVInfo ++ SuppPubInfo ++ SuppPrivInfo	52:SuppPubInfo ++ SuppPrivInfo	SuppPrivInfo ++ SuppPubInfo	SuppPrivInfo is empty.

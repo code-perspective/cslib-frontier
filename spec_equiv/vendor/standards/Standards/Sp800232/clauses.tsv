@@ -1,0 +1,164 @@
+clause	kind	leanNames	departure
+1	defined	Algorithm	
+1	proved	enc_prefix	This covers the statement that encryption is online. The rest is guidance.
+2	guidance		
+Table 1	guidance		
+Table 2	defined	capacity	The width is that of the state, and the rate is at most that. The nonce-respecting setting is that of PermittedNonces (4.3), and the nonce-misuse setting is any other. The other terms are guidance.
+Table 3	elsewhere		3.1, Figure 9 and Table 4, for the parts of the state. The rest names the arguments.
+Table 4	defined	slice assign int64 zeros mod ceilDiv	The upper index j is an integer, so that X_[0:ℓ - 1] is empty for ℓ = 0, and j + 1 - i is cut off at zero, as the text has it for i > j. drop is guarded by j < |X|, and k - i by i ≤ k. The bound on j is asked for i > j too, where the text sets none, and every use meets it. The text uses X_[i:j] on the left of an assignment without defining it, and the other bits are taken to stay. It gives no order of bits for int64, which is taken from A.1, and the vectors agree. int64 takes 0 ≤ x < 2^64, mod a positive y, and the ceiling and floor quotients of natural numbers, the only uses. The other operations are Lean's.
+Table 4	proved	getElem_slice getElem_assign word_int64	
+2.1	proved	parse_append length_padded pad_injective	The bounds 0 and r - 1 are read as bounds on the length of the last block, which is in the type of parse.
+Algorithm 1	defined	parse block	The rate is positive. The division is the floor of the text. X_i is block i. The lengths are in the type.
+Algorithm 2	defined	pad	The rate is positive. The length n of the output is taken from the place of use, and must be the least multiple of r above |X|. first n changes only the type.
+Algorithm 2	proved	toList_pad	
+3	defined	Ascon_p	The text gives no pseudocode. The rounds run from i = 0 to rnd - 1, between the two forms of the state. The modes use 8 and 12 rounds only.
+3	proved	Ascon_p_bijective Ascon_p_last	
+Equation 1	defined	p	The text leaves the constant of the round implicit.
+3.1	defined	State Words	s_(i,j) is S[i][j] for S in Words, with j = 0 the least significant bit (A.1).
+3.1	proved	words_state state_words	
+Equation 2	defined	state	Each word has its least significant bit first, as Appendix A says. 3.1 and Table 4 call that bit the rightmost, which is read of the word written as an integer.
+3.2	proved	const_lt getElem_p_C p_C_involutive	The first 56 bits are read as the most significant ones.
+Equation 3	defined	c	16 - rnd is guarded by rnd ≤ 16.
+Equation 4	defined	p_C	
+Table 5	defined	const	
+Table 5	proved	const_digits	
+Figure 1	guidance		
+3.3	proved	SBOX_bijective p_S_bijective	
+Equation 5	defined	p_S	
+Figure 2	guidance		
+Equation 6	defined	SBOX	
+Equation 7	defined	SBOX	
+Table 6	defined	Table6.SBOX	x₀ is the most significant bit, as the note under the table shows. The reduction modulo 32 changes nothing, since the index has five bits.
+Table 6	proved	Table6.SBOX_eq	
+Figure 3	proved	SBOX_circuit p_S_eq	circuit in Lemmas.lean has the gates of the figure, with the addition of 1 written as complement.
+3.4	defined	p_L	
+3.4	proved	Sigma_iterate p_L_bijective	
+Figure 4	guidance		
+Equation 8	defined	Sigma0	
+Equation 9	defined	Sigma1	
+Equation 10	defined	Sigma2	
+Equation 11	defined	Sigma3	
+Equation 12	defined	Sigma4	
+4	guidance		
+4.1	elsewhere		Equations 13 and 14
+Equation 13	elsewhere		Algorithm 3, whose type has |C| = |P|
+Equation 14	proved	dec_eq_some dec_enc	The text does not define a valid tag. It is the tag that encryption gives.
+4.1.1	defined	rate Ascon_AEAD128.IV Steps.initialization Steps.associatedData Steps.enc Steps.finalization	The hexadecimal value is read as int64 of it, as in A.1. The blocks and divisions are as in Algorithm 3.
+4.1.1	proved	capacity_rate Steps.enc_eq pad_128	
+Figure 5	guidance		
+Algorithm 3	defined	Ascon_AEAD128.enc	The blocks C_i are zero until the loop sets them, and enc_eq shows that each is set. The divisions are the floors of (18) and (23).
+Algorithm 3	proved	enc_eq	
+Equation 15	elsewhere		4.1.1, Steps.initialization
+Equation 16	elsewhere		4.1.1, Steps.initialization
+Equation 17	elsewhere		4.1.1, Steps.initialization
+Equation 18	elsewhere		4.1.1, Steps.associatedData
+Equation 19	elsewhere		4.1.1, Steps.associatedData
+Equation 20	elsewhere		4.1.1, Steps.associatedData
+Equation 21	elsewhere		4.1.1, Steps.associatedData
+Equation 22	elsewhere		4.1.1, Steps.associatedData
+Equation 23	elsewhere		4.1.1, Steps.enc
+Equation 24	elsewhere		4.1.1, Steps.enc
+Equation 25	elsewhere		4.1.1, Steps.enc
+Equation 26	elsewhere		4.1.1, Steps.enc
+Equation 27	elsewhere		4.1.1, Steps.enc
+Equation 28	elsewhere		4.1.1, Steps.enc
+Equation 29	elsewhere		4.1.1, Steps.enc
+Equation 30	elsewhere		4.1.1, Steps.finalization
+Equation 31	elsewhere		4.1.1, Steps.finalization
+Equation 32	elsewhere		4.1.1, Steps.finalization
+4.1.2	defined	Steps.initialization Steps.associatedData Steps.dec Steps.finalization	Steps 1 and 2, which the text calls the same as in 4.1.1, and the computation of the tag are written once. A comma between indices in (45) to (47) is read as a colon. The rest is as in Algorithm 4, for a tag of 128 bits.
+4.1.2	proved	Steps.dec_eq last_block_order	Algorithm 4 has (47) before (46), and the order makes no difference.
+Figure 6	elsewhere		Algorithm 4. The figure shows the additions of (35), (40) and (49) on the last 192 bits of the state only.
+Algorithm 4	defined	Ascon_AEAD128.dec	The text gives decryption for a tag of 128 bits only. Here T has λ bits and is compared with the first λ bits of T′, as the vectors do, and for λ = 128 these are T′ (truncate_128, Steps.dec_eq). The blocks P_i are zero until the loop sets them, and dec_eq shows that each is set. 127 - ℓ is not cut off, since ℓ < 128. The divisions are the floors of (36) and (41).
+Algorithm 4	proved	dec_eq	
+Equation 33	elsewhere		4.1.2, Steps.initialization
+Equation 34	elsewhere		4.1.2, Steps.initialization
+Equation 35	elsewhere		4.1.2, Steps.initialization
+Equation 36	elsewhere		4.1.2, Steps.associatedData
+Equation 37	elsewhere		4.1.2, Steps.associatedData
+Equation 38	elsewhere		4.1.2, Steps.associatedData
+Equation 39	elsewhere		4.1.2, Steps.associatedData
+Equation 40	elsewhere		4.1.2, Steps.associatedData
+Equation 41	elsewhere		4.1.2, Steps.dec
+Equation 42	elsewhere		4.1.2, Steps.dec
+Equation 43	elsewhere		4.1.2, Steps.dec
+Equation 44	elsewhere		4.1.2, Steps.dec
+Equation 45	elsewhere		4.1.2, Steps.dec
+Equation 46	elsewhere		4.1.2, Steps.dec
+Equation 47	elsewhere		4.1.2, Steps.dec
+Equation 48	elsewhere		4.1.2, Steps.dec
+Equation 49	elsewhere		4.1.2, Steps.finalization
+Equation 50	elsewhere		4.1.2, Steps.finalization
+Equation 51	elsewhere		4.1.2, Steps.finalization
+4.2	guidance		
+4.2.1	defined	truncate	The leftmost bits are those with the lowest indices, as T_[0:λ - 1] says.
+4.2.1	proved	truncate_128	
+4.2.2	defined	RecommendedMasking	Whether each property is a concern is an argument.
+4.2.2	proved	masking_collision D_E	This covers the statement on equal outputs. The security strength is a claim.
+Equation 52	defined	E	
+Equation 53	defined	D	For a tag of λ bits, as in Algorithm 4.
+4.3	defined	TagLength PermittedGenerator PermittedKey PermittedNonces PermittedTruncation PermittedTagLengths failureLimit PermittedFailures RecommendedFailures processed PermittedData PermittedUse RecommendedUse	TagLength has the least length of R4, with the greatest of 4.2.1, and it or 64 ≤ λ guards λ - 32. PermittedFailures leaves λ ≤ 128 to TagLength. The other requirements hold across invocations under a key, so they are not preconditions of one call, and the functions take strings of any length. For λ < 64 the relaxed limit of R5 is read as a recommendation, like the limit that it relaxes. Data are counted in bits, since strings need not be whole bytes. processed gives the total of R6, and the input data of R7 are read as the same. The text does not say whether tags count, and they are left out. The rest of R1, which refers to SP 800-133, and R2 are left to the caller. Each encryption algorithm in R3 is read as each encryption. analysed says that the risk analysis was performed in R4, and that it shows the security goal to hold in R5.
+4.4	guidance		
+4.4.1	omitted		As Table 7. The limit of 2^50 blocks is that of R6.
+4.4.2	omitted		As Table 7.
+4.4.3	defined	Table7.Assumed Table8.Assumed	These are conditions of the stated strengths and do not relax R3. The number of repetitions is read as the number of encryptions that use the nonce or the pair, where the word reused could allow one more. The strengths are left out, as in Table 7.
+Table 7	omitted		Security strengths are estimates of the cost of attacks, not something that the functions compute. The limit on repetitions is under 4.4.3.
+Table 8	omitted		As Table 7.
+5	defined	rate	
+5	proved	Ascon_XOF128_prefix	This covers the statement that a shorter output is a prefix of a longer one. The text suggests putting the output length into the customization string and gives no encoding. The rest is guidance.
+5.1	defined	Ascon_Hash256.IV Steps.blocks Steps.absorbing Steps.squeezing Steps.Ascon_Hash256	The value of IV is read as in 4.1.1. The blocks and the division are as in Algorithm 5.
+5.1	proved	capacity_rate Steps.Ascon_Hash256_eq	
+Figure 7	proved	Ascon_Hash256_eq Ascon_XOF128_eq	
+Algorithm 5	defined	Ascon_Hash256	The blocks H_i are zero until a step sets them, and Ascon_Hash256_eq shows that each is set. The division is the floor of Algorithm 1.
+Equation 54	elsewhere		5.1, Steps.Ascon_Hash256
+Equation 55	elsewhere		5.1, Steps.blocks
+Equation 56	elsewhere		5.1, Steps.blocks
+Equation 57	elsewhere		5.1, Steps.absorbing
+Equation 58	elsewhere		5.1, Steps.absorbing
+Equation 59	elsewhere		5.1, Steps.squeezing
+Equation 60	elsewhere		5.1, Steps.squeezing
+Equation 61	elsewhere		5.1, Steps.squeezing
+Equation 62	elsewhere		5.1, Steps.squeezing
+Equation 63	elsewhere		5.1, Steps.squeezing
+5.2	defined	Ascon_XOF128.IV Steps.blocks Steps.absorbing Steps.squeezing Steps.Ascon_XOF128	The steps have h = ⌈L / 64⌉ and squeeze H_0 to H_h, one block more than Algorithm 6 and than the text counts. (74) cuts it off. The rest is as in 5.1.
+5.2	proved	capacity_rate IV_distinct Steps.Ascon_XOF128_eq	
+Algorithm 6	defined	Ascon_XOF128	⌈L / 64⌉ - 1 is not cut off, since L > 0. The rest is as in Algorithm 5.
+Equation 64	elsewhere		5.2, Steps.Ascon_XOF128
+Equation 65	elsewhere		5.2, Steps.blocks
+Equation 66	elsewhere		5.2, Steps.blocks
+Equation 67	elsewhere		5.2, Steps.absorbing
+Equation 68	elsewhere		5.2, Steps.absorbing
+Equation 69	elsewhere		5.2, Steps.squeezing
+Equation 70	elsewhere		5.2, Steps.squeezing
+Equation 71	elsewhere		5.2, Steps.squeezing
+Equation 72	elsewhere		5.2, Steps.squeezing
+Equation 73	elsewhere		5.2, Steps.squeezing
+Equation 74	elsewhere		5.2, Steps.Ascon_XOF128
+5.3	defined	Ascon_CXOF128.IV Steps.blocks Steps.Ascon_CXOF128	The text gives only the blocks that are absorbed. The other steps are those of 5.2.
+5.3	proved	Steps.Ascon_CXOF128_eq customized_injective IV_distinct Ascon_CXOF128_prefix	That different customization strings, or the two XOFs, give distinct outputs is read as a statement on the blocks that are absorbed and on the initial values, since outputs of L bits can agree.
+Equation 75	elsewhere		5.3, Steps.Ascon_CXOF128
+Equation 76	elsewhere		5.3, Steps.blocks
+Equation 77	elsewhere		5.3, Steps.blocks
+Equation 78	elsewhere		5.3, Steps.Ascon_CXOF128
+Figure 8	proved	Ascon_CXOF128_eq	
+Algorithm 7	defined	Ascon_CXOF128	m is ⌊|Z| / 64⌋ + 1, since the blocks of Z are numbered from 1. The rest is as in Algorithm 6.
+5.4	defined	Absorbing Squeezing Ascon_XOF128.Init Ascon_XOF128.Absorb Ascon_XOF128.Squeeze Call PermittedCalls	The text describes the functions without pseudocode. They are defined by the output of Algorithm 6, and Absorb does not take a context of the squeezing phase. PermittedCalls has the restrictions on the order of calls, read for one context. L > 0 is taken from Algorithm 6. The text allows such functions for the other three algorithms and defines none.
+5.4	proved	streaming blocks_append Ascon_CXOF128_prefix	blocks_append shows that a buffer for one partial block suffices.
+5.5	guidance		
+Table 9	omitted		As Table 7.
+6	defined	Role PermittedRole	Approval in this standard is read as a requirement. Ascon-AEAD128, which the text does not name for these roles, has none of them. Testing, and uses of the XOFs and of the permutations that other publications may approve, are guidance.
+A	defined	words	
+Figure 9	proved	getElem_words bytes_state	
+A.1	defined	word	The last element of a bit string is read as the most significant bit, where the text says least of both ends. The value is below 2^64, so ofNat reduces nothing. Bytes and integers are converted by bytesLE and natOfBytesLE.
+A.1	proved	words_bytes	
+Table 10	omitted		Addresses in memory are not modelled. The order of the bytes of a word is under Figure 9.
+Figure 10	proved	figure10	The bit strings of the figure are vectors.
+A.2	proved	pad_integer words_xor domain_separation absorb64 absorb128 key_addition tag_addition	The number of zeros in the padding may be 0, as in Algorithm 2. The addition of the key at the start of initialization is to words that are zero.
+Table 11	proved	table11	
+A.3	proved	Kernel.table12 customization_state	
+Table 12	proved	Kernel.table12	
+B	elsewhere		Equation 79 and Table 13
+Equation 79	defined	initialValue	The text gives no order of bits within a field. With the least significant first, Table 13 gives Table 14.
+Table 13	defined	Table13	
+Table 13	proved	table13 table14	
+Table 14	proved	table14	

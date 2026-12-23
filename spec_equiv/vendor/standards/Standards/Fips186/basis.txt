@@ -1,0 +1,15 @@
+ends Standards.Fips186.inverse.repeat Standards.Fips186.Jacobi -- the modulus falls
+ends Standards.Fips186.perfectSquare.until -- X² - C falls to a quarter
+ends Standards.Fips186.primesUpTo Standards.Fips186.ST_Random_Prime -- the limit or the length falls
+ends Standards.Fips186.Lucas.find -- the sequence reaches 3 C
+ends Standards.Fips186.ST_Random_Prime.short Standards.Fips186.ST_Random_Prime.long Standards.Fips186.Provable_Prime_Construction.search Standards.Fips186.probablePrimeFactor.scan -- the counter rises to the limit that the text sets
+ends Standards.Fips186.secretDeterministic.fill -- temp grows
+count Standards.Fips186.sieve Standards.Fips186.sieveProgression -- the multiples of p up to J
+count Standards.Fips186.Lucas -- the bits of K
+count Standards.Fips186.Lucas.U Standards.Fips186.Lucas.V -- the index of the term
+count Standards.Fips186.EdDSA.s -- the bits that are cleared
+count Standards.Fips186.base Standards.Fips186.probableP Standards.Fips186.probableQ Standards.Fips186.secretDeterministic.while -- the index of a draw, a counter of the text or a length, in a loop without a bound
+count Standards.Fips186.bases Standards.Fips186.EnhancedMillerRabin_eq_some -- the number of strings drawn
+count Standards.Fips186.perfectSquare.note2 Standards.Fips186.perfectSquare.note2_m -- the index of the term
+count Standards.Fips186.primesUpTo_eq -- the limit L
+count Standards.Fips186.Example.rigged -- the bits of the value

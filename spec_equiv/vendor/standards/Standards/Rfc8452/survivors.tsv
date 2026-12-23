@@ -1,0 +1,1 @@
+let (message_authentication_key, message_encryption_key) := derive_keys key_generating_key nonce	62:derive_keys	messageKeys	The two are equal (derive_keys_eq).

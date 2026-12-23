@@ -1,0 +1,4 @@
+count Standards.Rfc10032.Repeat -- the number of evaluations
+count Standards.Rfc10032.Variant.Encrypt Standards.Rfc10032.Variant.Decrypt Standards.Rfc10032.Variant.after -- the number of blocks
+count Standards.Rfc10032.AEGIS*X.Finalize Standards.Rfc10032.AEGISMAC*X.finalizeInstances -- the degree
+count Standards.Rfc10032.AEGIS128L.A25 Standards.Rfc10032.AEGIS128X.Finalize_eq Standards.Rfc10032.AEGIS256.A35 Standards.Rfc10032.AEGIS256X.Finalize_eq Standards.Rfc10032.AEGISMAC128X.tags_eq Standards.Rfc10032.AEGISMAC256X.tags_eq Standards.Rfc10032.C0_C1 Standards.Rfc10032.hex -- a length or an index that the definition or statement names

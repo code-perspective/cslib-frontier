@@ -1,0 +1,2 @@
+count Standards.Sec1.randomNumber Standards.Sec1.selfSign Standards.Sec1.sign -- the index of a draw or a length, in a loop without a bound
+count Standards.Sec1.avoids Standards.Sec1.doubled -- the number of powers that the statement names

@@ -1,0 +1,94 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		
+2	guidance		
+2.1	guidance		
+2.2	guidance		
+2.3	defined	T192 HashFunction HashFunction.hash	Strings are byte strings, with the orders of bits of RFC 8391, 5.1. SHAKE256 has no limit on lengths, and that of SHA-256 is given. The list prints Len, H, D and R for len, h, d and r. It counts p strings in an LM-OTS public key, where RFC 8554 hashes them to the one string K. L is the number of HSS levels here and a layer in footnote 6 and 7.2.1.
+2.3	proved	T192_bits	
+3	guidance		
+3.1	proved	chain_verifies checksum_lt_of_lt footnote2 footnote1	Section 3 explains the constructions of RFC 8554 and RFC 8391, without prefixes up to 3.3. What it asserts is proved of the definitions there. The sizes of x are 8n for the n of the tables (lmots_columns, table9).
+Figure 1	elsewhere		3.1
+Figure 2	elsewhere		3.1
+Figure 3	proved	figure3	
+3.2	elsewhere		Figure 4, RFC 8554, 5.3, and RFC 8391, Algorithms 9 and 13
+Figure 4	proved	figure4	
+3.3	proved	footnote3	The limit for HSS is in the precondition of HSS.generateKeyPair.
+Figure 5	proved	figure5	
+3.4	elsewhere		Figure 6, RFC 8554, 9.1, and RFC 8391, 2.5, 5.1 and Algorithm 7
+Figure 6	proved	figure6	
+4	defined	HashFunction.tables LMOTS.approved LMS.approved Level	That the levels share a hash function is in the type of HSS.generateKeyPair. Algorithm 8 of RFC 8554, as defined there, keeps the parameter sets of each level.
+4	proved	tables_hash tables_eq Level.registered HSS.sign_levels	
+4.1	elsewhere		Tables 1 and 2
+Table 1	defined	Table1	Tables 1 and 3 head the column of p with P.
+Table 1	proved	lmots_columns	Also for Tables 3, 5 and 7.
+Table 2	defined	Table2	
+Table 2	proved	lms_columns	Also for Tables 4, 6 and 8.
+4.2	elsewhere		Tables 3 and 4
+Table 3	defined	Table3	The identifiers are TBD in the text. The rows are those of RFC 9858, which gives them, and ls.
+Table 4	defined	Table4	As for Table 3.
+4.3	elsewhere		Tables 5 and 6
+Table 5	defined	Table5	As for Table 3.
+Table 6	defined	Table6	As for Table 3. The names in Tables 6 and 8 have a space after LMS_.
+4.4	elsewhere		Tables 7 and 8
+Table 7	defined	Table7	As for Table 3.
+Table 8	defined	Table8	As for Table 3.
+5	defined	Family XMSS XMSS.toXMSS XMSSMT XMSSMT.toXMSSMT XMSS.approved XMSSMT.approved HashFunction.xmss	The text gives no lengths for the arguments of PRFkeygen. They are those of its one use, in 6.2 and Algorithm 10', which gives S_XMSS n bytes. The algorithms of 7.2.1 and 8.1 take any parameter set, and the approved ones are those of the two lists.
+5	proved	xmss_columns xmssmt_columns families footnote5 xmss_wots	The columns of Tables 10 to 17.
+Table 9	defined	WOTSP_SHA2_256 WOTSP_SHA2_192 WOTSP_SHAKE256_256 WOTSP_SHAKE256_192 Table9	
+Table 9	proved	table9	
+5.1	defined	SHA2_256	
+5.1	proved	tables_rfc	
+Table 10	defined	XMSS_SHA2_10_256 XMSS_SHA2_16_256 XMSS_SHA2_20_256 Table10	
+Table 11	defined	XMSSMT_SHA2_20_2_256 XMSSMT_SHA2_20_4_256 XMSSMT_SHA2_40_2_256 XMSSMT_SHA2_40_4_256 XMSSMT_SHA2_40_8_256 XMSSMT_SHA2_60_3_256 XMSSMT_SHA2_60_6_256 XMSSMT_SHA2_60_12_256 Table11	
+5.2	defined	SHA2_192	H_msg takes the messages that SHA-256 takes after the 76 bytes that precede them.
+5.2	proved	fits_iff	
+Table 12	defined	XMSS_SHA2_10_192 XMSS_SHA2_16_192 XMSS_SHA2_20_192 Table12	
+Table 13	defined	XMSSMT_SHA2_20_2_192 XMSSMT_SHA2_20_4_192 XMSSMT_SHA2_40_2_192 XMSSMT_SHA2_40_4_192 XMSSMT_SHA2_40_8_192 XMSSMT_SHA2_60_3_192 XMSSMT_SHA2_60_6_192 XMSSMT_SHA2_60_12_192 Table13	
+5.3	defined	SHAKE256_256	
+Table 14	defined	XMSS_SHAKE256_10_256 XMSS_SHAKE256_16_256 XMSS_SHAKE256_20_256 Table14	
+Table 15	defined	XMSSMT_SHAKE256_20_2_256 XMSSMT_SHAKE256_20_4_256 XMSSMT_SHAKE256_40_2_256 XMSSMT_SHAKE256_40_4_256 XMSSMT_SHAKE256_40_8_256 XMSSMT_SHAKE256_60_3_256 XMSSMT_SHAKE256_60_6_256 XMSSMT_SHAKE256_60_12_256 Table15	
+5.4	defined	SHAKE256_192	
+Table 16	defined	XMSS_SHAKE256_10_192 XMSS_SHAKE256_16_192 XMSS_SHAKE256_20_192 Table16	
+Table 17	defined	XMSSMT_SHAKE256_20_2_192 XMSSMT_SHAKE256_20_4_192 XMSSMT_SHAKE256_40_2_192 XMSSMT_SHAKE256_40_4_192 XMSSMT_SHAKE256_40_8_192 XMSSMT_SHAKE256_60_3_192 XMSSMT_SHAKE256_60_6_192 XMSSMT_SHAKE256_60_12_192 Table17	
+6	guidance		
+6.1	defined	Seeds Seeds.expand LMS.generate HSS.generateKeyPair HSS.sign I.strength strength PermittedStrength PermittedSeparate	The text does not give the length of SEED. It is m, as in Appendix A of RFC 8554, and m = n here. C is an argument of the signing algorithms of RFC 8554. That the generators are approved and their outputs independent is a property of the arguments. Separate values are read as distinct ones.
+6.1	proved	HSS.after_generate HSS.after_sign LMS.sound_generate LMS.generate_elements	
+6.2	elsewhere		Algorithm 10' and 8.1, which is the case of footnote 6, and 6.1 for the strength of the generator and for the separate S_XMSS of each key pair.
+6.2	proved	keyGen_one_layer External.next_tree	
+7	proved	example_modules	The rest is guidance, including the option of several public keys, any of which a client accepts. That the top level signs only roots of other trees is up to the external device (7.1, 7.2.2).
+7.1	defined	HSS.External.publicKey HSS.External.signature HSS.External.PermittedKeys	The text points to Algorithms 7 and 8 of RFC 8554 for the formats. They are given for the two levels that section 7 describes. The two functions take any strings. That the trees of the bottom level share their parameter sets is HSS.PermittedLevels of RFC 8554.
+7.1	proved	HSS.External.verify	
+7.2	proved	External.sign_eq External.verify External.verify_string layers_verify layers_exist	That a separate SK_PRF leaves security as it is is not a statement about these definitions. Other ways to draw r are not transcribed.
+7.2.1	elsewhere		Algorithms 10' and 12'
+Algorithm 10'	defined	sk wots_sk Tree PrivateKey address XMSS'_keyGen PermittedTop	L is in the type of the key. The loops are the function that they fill. treeHash gets the address from before the loops, since it clears the words that they set. The private key, which stays in the module, is a result. d - 1 - L is not cut off, h / d is exact and treeHash does not fail. It is a structure, since the text gives no lengths for L, t and idx. The algorithm reads only root and SEED of PK_MT. The condition on its OID is read from PK_MT being the key of the top level of the same instance.
+Algorithm 10'	proved	tree_le loops_address PrivateKey.own keyGen_spec getOID_keyGen	
+Algorithm 12'	defined	Signature PrivateKey.Usable XMSS'_sign	The text does not give the length of idx_sig in Sig. It is ceil(h / 8) bytes, since 7.2.2 makes Sig the beginning of an XMSS^MT signature. The text does not say what happens once the key pairs of tree t are used, so Usable is a precondition, which also guards the subtraction. h / d is exact. For L > 0 the precondition asks for n bytes, and 7.2.2 passes the root of a public key.
+Algorithm 12'	proved	sign_spec	
+7.2.2	defined	getIdx getSig TwoLayers bottom top Modules PrivateKey.skip External.keygen.while External.keygen External.sign RecommendedOrder	Algorithm 12' never skips an index, so skips are an argument, listed by t like the random strings. The text does not say what happens if t leaves its range or the top-level key is used up, and key generation then fails. It has no output, and PK_MT, SigPK and the keys are returned, without the key pairs that were made again. Signing fails if SigPK[t] is not set. The subtractions are not cut off and the divisions are exact. The line for t has a closing parenthesis too many, and two calls print keygen for keyGen.
+7.2.2	proved	Holds Certified External.while_spec External.keygen_spec External.keygen_plain	
+8	guidance		
+8.1	defined	XMSS_keyGen LMS.Conforms XMSS.Conforms XMSSMT.Conforms PermittedIndices PermittedRoots PermittedOrder	The strings are drawn in the order of Algorithm 10. Algorithms 12 and 12' and those of RFC 8554 return the key with the next index. Storing it is left to the caller. The rule on OTS keys holds across signatures, so it is not a precondition of one call. That a module which signs also generates keys, and the rules on hardware, concern implementations. To increment is read as to increase, since footnote 7 allows for skipped indices.
+8.1	proved	XMSS.after_keyGen PrivateKey.Usable.tree LMS.conforms_tables LMS.Conforms.approved	
+8.2	defined	LMS.verify HSS.verify XMSS.verify XMSSMT.verify	The rule of section 4 on hash functions is one for key generation, so a verifier accepts keys that mix them. The text does not name HSS here. M has to fit every approved set, as in XMSS.verify of RFC 8391.
+8.2	proved	LMS.verify_sign HSS.verify_sign verify_iff	
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+9.3	guidance		
+A	elsewhere		The formats of RFC 8554 with the lengths of Tables 3 to 8. The names have n24 and n32 where Tables 4, 6 and 8 have M24 and M32.
+A	proved	lmots_columns lms_columns	
+B	defined	WOTS.extended XMSS.extended XMSSMT.extended	The verifiers of 8.2 take the approved sets only.
+B	proved	identifiers	
+B.1	elsewhere		Table 9, and RFC 8391, A.2 with the registry of B
+B.2	elsewhere		Tables 12, 14 and 16, and RFC 8391, 4.1.7 and 4.1.8. The WOTS+ type of each XMSS type is in HashFunction.xmss (5).
+B.3	elsewhere		Tables 13, 15 and 17, and RFC 8391, 4.1.7 and 4.2.3. Three unions switch on xmss_algorithm_type, read as xmssmt_algorithm_type, and two of them lack the word switch.
+B.3	proved	xdr_lengths	
+C	guidance		
+C.1	guidance		
+C.2	guidance		
+C.3	guidance		
+C.4	guidance		
+C.5	guidance		

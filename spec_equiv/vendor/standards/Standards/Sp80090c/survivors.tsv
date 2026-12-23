@@ -1,0 +1,7 @@
+set {G with toDRBG := G.set sub_DRBG_state_handle (some ⟨working_state_values, s, false⟩)}	84:false	true	The flag matters only to requests for prediction resistance, which no function of the construction makes.
+if h3 : M.unit ∣ len(extra_bits ++ additional_input) then	25:extra_bits ++ additional_input	additional_input ++ extra_bits	The length is the same.
+| some r, some p => r.isSuffixOf p || r.siblings p	37:||	^^	A sibling of a node is neither the node nor an ancestor, so the two cases exclude each other.
+(Instantiate_function Get · ⟨[], by simp⟩ (max requested_instantiation_security_strength 128) false	91:128	127	The function of SP 800-90A raises 127 to 128, and no highest strength lies between them.
+(RBG3_RS_Instantiate (M.limited.seeding (S.request M Method_1)) personalization_string h))	5:RBG3_RS_Instantiate	RBG3_XOR_Instantiate	The two functions are equal, by RBG3_Instantiate_eq.
+| CTR_DRBG {E c P h aes} : Table3.cipher E aes = P.highest_supported_security_strength → Highest (.CTR_DRBG E c P h)	45:aes		The default argument finds the same proof, so the definition is unchanged.
+Table3.cipher E aes = P.highest_supported_security_strength → Highest (.CTR_DRBG_df E c P h)	20:aes		The default argument finds the same proof, so the definition is unchanged.

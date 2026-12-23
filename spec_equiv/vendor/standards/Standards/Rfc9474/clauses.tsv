@@ -1,0 +1,39 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	bytes_to_int int_to_bytes random_integer_uniform bit_len inverse_mod is_coprime slice	The text gives no algorithm for inverse_mod, which returns the inverse in [0, n - 1]. The precondition of slice keeps the bytes within x, and it admits j = i - 1 for the empty string.
+3	proved	bit_len_spec inverse_mod_eq_some inverse_mod_isSome notation_examples	
+4	defined	protocol	The functions take any pk and sk. That they form a key pair is the hypothesis Rfc8017.KeyPair of the theorems.
+4	proved	protocol_eq_some protocol_isSome protocol_correct Blind_hides witness Kernel.coprime	That the server learns nothing is proved as follows: for a valid key, every blinded message arises by exactly one r from each message and salt that Blind accepts. That the client learns nothing of sk is not proved.
+4.1	defined	PrepareIdentity PrepareRandomize Preparation Preparation.Prepare	
+4.2	defined	modulus_len Parameters Blind blindingError Blind.retried	Step 1 passes bit_len(n) as emBits. RSASSA-PSS-VERIFY uses bit_len(n) - 1, and so do the vectors: the printed value gives another encoded_msg in A.1, A.2 and A.3. The definition takes bit_len(n) - 1 (erratum 9089, reported), a subtraction from a positive number. The salt and r are arguments, and the text gives no algorithm for the rejection sampling that typically yields a uniform r. Parameters asks that Hash take the string M' of RFC 8017, 9.1.1. For salt_len = 0 the caller passes the empty string. A new try draws both values anew. The update of the public key after an "invalid input" error is left to the caller.
+4.2	proved	encoded Blind_eq_some Blind_isSome Kernel.printed_emBits	
+4.3	defined	BlindSign	Step 3 uses pk, which the inputs do not list. It is an argument. The errors that RSAVP1 and I2OSP can raise are not listed, and they do not occur for a key pair. The steps do not check the length of blinded_msg.
+4.3	proved	BlindSign_eq_some BlindSign_isSome	
+4.4	defined	Finalize	The steps do not check that z is below n.
+4.4	proved	Finalize_eq_some	
+4.5	defined	Verify Preparation.applicationMessage	Since slice includes its last offset, slice(input_msg, 32, len(input_msg)) ends one byte after the string. The last offset is taken as len(input_msg) - 1. The text is silent on an input_msg of fewer than 32 bytes, which the precondition excludes.
+4.5	proved	applicationMessage_Prepare	
+5	defined	Variant RSABSSA_SHA384_PSS_Randomized RSABSSA_SHA384_PSSZERO_Randomized RSABSSA_SHA384_PSS_Deterministic RSABSSA_SHA384_PSSZERO_Deterministic variants RecommendedVariant PermittedVariant	Variant admits any MGF, since other specifications can add variants. RecommendedVariant and PermittedVariant are read among the four named variants. The first also gives the choice where it is not clear whether signatures must be deterministic. "Only if" is read as a requirement. Whether messages have high entropy is an argument, and 7.3 has the condition on both variants without randomized preparation.
+5	proved	deterministic not_deterministic	With PSSZERO and a prefix, it is the pair of input_msg and sig that is proved to vary. Whether sig alone varies depends on the hash function.
+6	guidance		
+6.1	proved	blinding_error	The text says that the client produces a prime factor. The greatest common divisor of r and n is a proper factor, which is prime if n has two prime factors.
+6.2	defined	PermittedKeys PermittedUses PermittedAlgorithm	Key pairs are told apart by their public keys. The text does not say which parameters make an encoding option, and the names of options and protocols are values of any type.
+6.2	elsewhere		FIPS 186-5 for key generation, and RFC 8017, A.2.3, for the identifier.
+7	guidance		
+7.1	proved	BlindSign_eq_some	The check of the result. RSA blinding, which the text leaves to another document, and a safeguard equivalent to the check are not defined. The rest is guidance.
+7.2	defined	RecommendedMessage	The check is made in addition to Verify. The form is an argument, and the signed message is read as the message of 4.5. The rest is guidance.
+7.3	defined	RecommendedUse	The text names a risk where neither condition holds, which is read as a recommendation. Whether the client has a proof for the key, and whether msg has a part that the signer cannot guess, are arguments.
+7.4	guidance		The salt, msg_prefix and r are arguments that stand for draws from a secure generator. That clients should not provide them concerns the interface of an implementation.
+7.5	defined	PermittedIssuerKey	The check is made in addition to Verify. The keys of the expected issuer and the factors are arguments.
+7.6	guidance		
+7.7	guidance		
+8	guidance		
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc9474/appendix.txt
+A.2	elsewhere		vectors/Rfc9474/appendix.txt
+A.3	elsewhere		vectors/Rfc9474/appendix.txt
+A.4	elsewhere		vectors/Rfc9474/appendix.txt

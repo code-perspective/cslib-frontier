@@ -1,0 +1,6 @@
+else if candidate_pn > expected_pn + pn_hwin ∧ candidate_pn ≥ pn_win then candidate_pn - pn_win	62:≥	>	truncated_pn has pn_nbits bits, so a candidate equal to pn_win is at most expected_pn.
+if _ : packet.length < 16 then false else	25:16	15	A shorter string differs from the tag.
+if _ : packet.length < 16 then false else	9:packet.length < 16	False	A shorter string differs from the tag.
+def confidentialityCCM (packets : Nat) : Bool := packets ^ 2 ≤ 2 ^ 43	61:≤	<	2^43 is not a square.
+def integrityCCM (packets : Nat) : Bool := packets ^ 2 ≤ 2 ^ 43	55:≤	<	2^43 is not a square.
+def higherLimitCCM (size packets : Nat) : Bool := size ≤ 2 ^ 11 ∧ packets ^ 2 ≤ 2 ^ 53	78:≤	<	2^53 is not a square.

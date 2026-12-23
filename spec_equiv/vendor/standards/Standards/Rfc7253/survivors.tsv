@@ -1,0 +1,1 @@
+have := bottom_lt Nonce	20:Nonce		The same fact for every block, which only a proof uses.

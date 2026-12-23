@@ -1,0 +1,67 @@
+clause	kind	leanNames	departure
+1	defined	PermittedTypes	Argon2d and Argon2i may be supported or not. Which type suits which use is guidance, apart from step 3 of 4. The text says that H could be any function with outputs up to 64 bytes, and defines Argon2 for BLAKE2b only.
+1	proved	J_types	The first half of the first pass is the first half of the columns.
+1.1	guidance		
+2	defined	trunc extract LE32 LE64 int32 int64 ZERO ceilDiv mod	extract is given on bytes, its only use. a >>> n is rotr of RFC 7693. No clause uses int64. length(P) is used on the strings of Inputs only, whose range keeps it below 2^32.
+2	proved	toNat_trunc int32_lt int32_LE32 int64_LE64 example_LE	
+3	guidance		
+3.1	defined	Inputs Argon2d Argon2i Argon2id RecommendedSalt RecommendedSalts	K and X are empty if they are not used, as step 1 of 3.2 allows. 2^n - 1 is not cut off at zero. The recommendations on salts are not preconditions of Argon2.
+3.1	proved	longest_inputs	
+3.2	defined	H q Memory Memory.put previous H0 start fillSegment pass C Argon2	ll is the length of A. The text has the length of d, the padded string, which the test vectors refute. H takes 1 ≤ x ≤ 64 and fewer than 2^128 bytes, as BLAKE2b does. m' / p is exact. The memory starts as zeros, and no block is read before it is set. Steps 5 and 6 share their loops, which take the lanes in increasing order and the blocks of a segment from left to right. Step 6 is read as repeated t - 1 times. q - 1 is guarded by q ≥ 8. Erratum 7721 is editorial.
+3.2	proved	sizes H_eq_digest H0_padded_length val_previous getElem_start first_pass pass_any_order C_eq Argon2_eq	
+Figure 1	elsewhere		3.2
+Figure 2	defined	m'	4p is read as 4 * p.
+Figure 2	proved	m'_spec	
+Figure 3	elsewhere		3.2
+Figure 4	elsewhere		3.2
+Figure 5	elsewhere		3.2
+Figure 6	elsewhere		3.2
+Figure 7	elsewhere		3.2
+3.3	elsewhere		Figure 8
+Figure 8	defined	V H'	The last line has X for A. The subtractions are guarded by n ≠ 0 and T > 64. T is below 2^32, as LE32 needs. T ≥ 1 and the limit on LE32(T) || A are those of H.
+Figure 8	proved	getElem_V_zero getElem_V_succ H'_short H'_long	
+3.4	defined	SL column segment	q / SL is exact.
+3.4	proved	segment_eq reference_spec fillSegment_frame Agree.fillSegment fillSegment_comm	Not all other blocks can be referenced, as the rules of 3.4.2 exclude some.
+Figure 9	guidance		
+3.4.1	defined	J	
+3.4.1	proved	J_lt	
+3.4.1.1	elsewhere		Figure 10
+Figure 10	defined	Argon2d.J	For j = 0 the block is B[i][q-1], as in step 6 of 3.2. The text does not say so here.
+3.4.1.2	defined	Argon2i.X Argon2i.J	q/(128*SL) need not be an integer. It is rounded up, and the first q/SL values are kept. Block k of a segment takes value k, also in the first segment, where two values are not used. The text says neither, and the test vectors settle both for q/SL = 2 only. X1 and X2 have four bytes each.
+3.4.1.2	proved	getElem_X	
+Figure 11	defined	Argon2i.Z	l is the current lane, and r, l and sl are counted from 0, as in 3.2 and 3.4.
+3.4.1.3	defined	J	
+3.4.2	defined	lane finished W reference	The text calls W a set and speaks of its last and its zz-th index without giving an order. It is taken in the order of computation, so that later blocks are the more likely, and the test vectors agree. In the first pass fewer than three segments may be finished. In rule 1, B[i][j-1] is excluded also where it lies in the segment before. W is defined for all blocks and lanes, and reference applies it to those that the text allows.
+3.4.2	proved	W_pos W_eq W_nodup reference_eq	
+Figure 12	proved	zz_approximates	The mapping is not defined by itself. It has the value |W| for J_1 = 0, outside [0, |W|), and Figure 13 decides.
+Figure 13	defined	zz	Both quotients are rounded down, where 2 makes / rational. |W| - 1 - y is not cut off at zero for J_1 < 2^32 (zz_add), and J_lt gives that bound.
+Figure 13	proved	zz_add	
+3.5	defined	Register Block registers ofRegisters G	The text does not give the byte order of registers and words. It is little endian, as in RFC 7693, and the test vectors agree. Sixteen bytes fit in a register.
+3.5	proved	registers_ofRegisters ofRegisters_registers	
+Figure 14	elsewhere		Figure 18
+Figure 15	defined	core	Register k is in row k / 8 and column k mod 8. Z 23 is read as Z_23.
+Figure 16	elsewhere		3.5
+3.6	defined	halves	|| joins numbers here, with v_{2i+1} as the more significant half, so that v_{2i} is in the first eight bytes.
+3.6	proved	append_halves halves_append P_bijective P_and_round	
+Figure 17	elsewhere		Figure 18
+Figure 18	defined	P	The outputs are joined as the inputs are split, which the text leaves unsaid.
+Figure 19	defined	GB	Sums and products are those of 64-bit words, and GB returns the four words that it changes.
+Figure 19	proved	toNat_add_mul GB_injective	
+4	defined	suggestedSettings firstRecommended secondRecommended RecommendedChoice	The options do not mention K and X, which stay free. The settings before the list give running times on a processor in place of the number of passes, which are left out. MB is read as 10^6 bytes, and 250 MB is then no whole number of KiB. Steps 5, 6 and 9 to 11 choose by measurement or concern the implementation, so that they have nothing to compute. The lengths that steps 7 and 8 call sufficient, or to which a salt can be reduced, are read as least lengths. Step 8 says this of most applications. Whether side channels are a threat, or the types are not known, and whether space is constrained are arguments.
+4	proved	recommended_sizes	
+5	guidance		
+5.1	elsewhere		vectors/Rfc9106/text.vec
+5.1	proved	H0_Argon2d	
+5.2	elsewhere		vectors/Rfc9106/text.vec
+5.2	proved	H0_Argon2i	
+5.3	elsewhere		vectors/Rfc9106/text.vec
+5.3	proved	H0_Argon2id	
+6	guidance		
+7	guidance		
+7.1	guidance		
+7.2	defined	PermittedPasses	The text gives no unit for the memory, so the number is an argument. The bound is written with powers of two, for a positive number. The rest is security analysis.
+7.3	defined	timeBoundedPasses	The text calls 3 almost optimal, for most sizes of memory. The rest is security analysis.
+7.4	defined	defaultSetting	The first option is suggested for all environments, and is read as giving way to the second where memory is constrained, as in step 2 of 4.
+8	guidance		
+8.1	guidance		
+8.2	guidance		

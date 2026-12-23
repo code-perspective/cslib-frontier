@@ -1,0 +1,5 @@
+count Standards.Fips197.mul -- the degrees of the factors and of the product
+count Standards.Fips197.pow Standards.Fips197.mul_pow_XTIMES -- the exponent
+count Standards.Fips197.switched -- the 256 bytes
+count Standards.Fips197.KEYEXPANSION Standards.Fips197.KEYEXPANSIONEIC -- the words of the key and of the schedule
+count Standards.Fips197.Rcon_eq -- a length or an index that the definition or statement names

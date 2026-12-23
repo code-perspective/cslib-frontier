@@ -1,0 +1,40 @@
+def W (CIPH_K : Block → Block) (S : Semiblocks n) (h : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := by bound) :	75:<	≤	A multiple of 6 is not a power of 2.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 S ⟨i - 1, by bound⟩	23:1	0	The precondition of a local function is weaker, and its arguments are the same.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 S ⟨i - 1, by bound⟩	23:1 ≤ i ∧ i ≤ n	i ≤ n	The precondition of a local function is weaker, and its arguments are the same.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 S ⟨i - 1, by bound⟩	27:i	n	The precondition of a local function is weaker, and its arguments are the same.
+let mut R : Vector Semiblock (n + 1) := .replicate _ (zeros 64)	36:1	2	The additional register is not used.
+for ⟨i, _⟩ in between 2 n do	24:2	1	The loop also sets a register that is not used.
+A := MSB 64 (CIPH_K (A' ++ R'[2])) ^^^ binary t 64	25:A'	A	A still has the value A'.
+for ⟨i, _⟩ in between 2 (n - 1) do	26:2	1	The loop also sets a register that is not used.
+R := R.set i R'[i + 1]	19:R'	R	The entry that is read still has its value in R'.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	23:1	0	The precondition of a local function is weaker, and its arguments are the same.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	23:1 ≤ i ∧ i ≤ n	i ≤ n	The precondition of a local function is weaker, and its arguments are the same.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	27:i	n	The precondition of a local function is weaker, and its arguments are the same.
+def W_inv (CIPH_K_inv : Block → Block) (C : Semiblocks n) (h : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := by bound) :	83:<	≤	A multiple of 6 is not a power of 2.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 C ⟨i - 1, by bound⟩	23:1	0	The precondition of a local function is weaker, and its arguments are the same.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 C ⟨i - 1, by bound⟩	23:1 ≤ i ∧ i ≤ n	i ≤ n	The precondition of a local function is weaker, and its arguments are the same.
+let C (i : Nat) (h : 1 ≤ i ∧ i ≤ n := by omega) : Semiblock := block 64 C ⟨i - 1, by bound⟩	27:i	n	The precondition of a local function is weaker, and its arguments are the same.
+A := MSB 64 (CIPH_K_inv ((A' ^^^ binary t 64) ++ R'[n]))	30:A'	A	A still has the value A'.
+R := R.set 2 (LSB 64 (CIPH_K_inv ((A' ^^^ binary t 64) ++ R'[n])))	62:R'	R	The entry that is read still has its value in R'.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	23:1	0	The precondition of a local function is weaker, and its arguments are the same.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	23:1 ≤ i ∧ i ≤ n	i ≤ n	The precondition of a local function is weaker, and its arguments are the same.
+let S (i : Nat) (h : 1 ≤ i ∧ i ≤ n) : Semiblock := if i = 1 then A else R[i]	27:i	n	The precondition of a local function is weaker, and its arguments are the same.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	17:6	7	The line states a fact for the proofs of bounds.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	22:n - 1	n	The line states a fact for the proofs of bounds.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	24:-	+	The line states a fact for the proofs of bounds.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	26:1	0	The line states a fact for the proofs of bounds.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	29:<	≤	The line states a fact for the proofs of bounds.
+have : 3 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KW_ciphertext at h; omega)	35:64	63	The line states a fact for the proofs of bounds.
+have : 8 ∣ len(P) ∧ 1 ≤ len(P) / 8 ∧ len(P) / 8 < 2 ^ 32 := (by unfold KWP_plaintext at h; omega)	9:8 ∣ len(P) ∧ 1 ≤ len(P) / 8	1 ≤ len(P) / 8	The line states a fact for the proofs of bounds.
+have : 8 ∣ len(P) ∧ 1 ≤ len(P) / 8 ∧ len(P) / 8 < 2 ^ 32 := (by unfold KWP_plaintext at h; omega)	11:∣	≤	The line states a fact for the proofs of bounds.
+have : 8 ∣ len(P) ∧ 1 ≤ len(P) / 8 ∧ len(P) / 8 < 2 ^ 32 := (by unfold KWP_plaintext at h; omega)	26:len(P) / 8	len(P)	The line states a fact for the proofs of bounds.
+have : 8 ∣ len(P) ∧ 1 ≤ len(P) / 8 ∧ len(P) / 8 < 2 ^ 32 := (by unfold KWP_plaintext at h; omega)	33:/	*	The line states a fact for the proofs of bounds.
+have : 8 ∣ len(P) ∧ 1 ≤ len(P) / 8 ∧ len(P) / 8 < 2 ^ 32 := (by unfold KWP_plaintext at h; omega)	35:8	7	The line states a fact for the proofs of bounds.
+if h : len(P) ≤ 64 then (CIPH_K (S.cast (by unfold ceilDiv; omega))).cast (by unfold ceilDiv; omega)	18:64	65	len(P) is a multiple of 8.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	17:6	7	The line states a fact for the proofs of bounds.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	22:n - 1	n	The line states a fact for the proofs of bounds.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	24:-	+	The line states a fact for the proofs of bounds.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	26:1	0	The line states a fact for the proofs of bounds.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	29:<	≤	The line states a fact for the proofs of bounds.
+have : 2 ≤ n ∧ 6 * (n - 1) < 2 ^ 64 := (by unfold KWP_ciphertext at h; omega)	35:64	63	The line states a fact for the proofs of bounds.
+let Plen := int (LSB 32 (MSB 64 S))	23:32	33	The additional bit is the last bit of the constant, which has been checked and is 0.

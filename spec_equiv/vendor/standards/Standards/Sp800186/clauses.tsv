@@ -1,0 +1,216 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		
+2	defined	tr	The trace is computed from h and n, as section 3 does. In the theorems the order of a point is addOrderOf of Mathlib, and the logarithm is the k of existsUnique_log.
+2	proved	card_twist tr_sq_le tr_sq_le_binary existsUnique_log cyclic_of_prime Weierstrass.card_add_card_twist Montgomery.card_add_card_twist	Hasse's bound is shown for the curves of 3.2, 3.3 and H.2, not for every curve.
+2.1	guidance		
+2.1.1	defined	Weierstrass Weierstrass.OnCurve Fq Curve Curve.OnCurve PermittedWeierstrass	The recommended curves are over prime fields. The conditions on q are hypotheses of the theorems.
+2.1.1	proved	Weierstrass.add_coords Weierstrass.Point.equivAffine Curve.Point.equivAffine Curve.Point.val_add	
+2.1.2	defined	Montgomery Montgomery.OnCurve PermittedMontgomery	The right side is multiplied out. The condition on q is a hypothesis of the theorems. PermittedMontgomery is for prime fields.
+2.1.2	proved	Montgomery.add_coords Montgomery.Point.equivAffine	
+2.1.3	defined	Edwards Edwards.OnCurve PermittedEdwards	Squares are told by Euler's criterion. For an odd prime p, a nonzero square a and a non-square d meet all the conditions. An Edwards curve is the case a = 1. PermittedEdwards is for prime fields.
+2.1.3	proved	Edwards.den_ne Edwards.onCurve_add Edwards.Matches.addEquiv Edwards.Matches.map_add	
+2.2	guidance		
+2.2.1	defined	BinaryWeierstrass BinaryWeierstrass.OnCurve PermittedWeierstrass	BinaryWeierstrass is over any field. Fq has odd m only, as the curves of 3.3 do, and so have PermittedWeierstrass, D.1.4, E.4 and F.
+2.2.1	proved	BinaryWeierstrass.Point.equivAffine BinaryWeierstrass.onCurve_iff Curve.Point.equivAffine BinaryWeierstrass.card_add_card_twist	
+3	defined	Domain MontgomeryDomain EdwardsDomain Parameters	Type is the Lean type of the parameters, or the case of Parameters. Seed and c are definitions beside them. Each number is less than the modulus or fits the width in which it is written, and the subtractions are of smaller numbers from larger. The field of a Domain is in the polynomial basis. The conditions on n and G are theorems.
+3.1	guidance		
+3.1.1	defined	PermittedCofactor	The cofactors 1, 2, 4 and 8 are the values h of the curves.
+3.1.1	proved	criteria_iff criteria_prime criteria_binary numbers_eq	
+3.1.2	defined	GF GF2 legacyUse	A legacy curve may process protected information and may not apply protection, and no function takes the kind of use. The strength is about half the length of n, for which the text gives no exact rule.
+3.1.2	proved	GF2.equivAdjoinRoot GF2.card GF2.residue_inv GF2.pow_card	
+Table 1	defined	Table1	A curve stands as the order of its base point, to which 3.1.2 relates the strength. The curves over one of the fields of RFC 7748 share it.
+Table 2	defined	Usage Table2	The alternative representations are not to be used for ECDSA or EdDSA directly.
+3.1.3	defined	GF2 NormalBasis	An element in a normal basis is its bit string, with a0 first. That the field polynomial is irreducible is a hypothesis of the theorems.
+3.1.3	proved	LeastTrinomial LeastPentanomial least163 least233 least283 least409 least571 element least_T	
+3.1.4	guidance		
+3.2	guidance		
+3.2.1	defined	PseudorandomPrime SpecialPrime	The order that is said to be prime or not is read as h n.
+3.2.1	proved	valid_of_twist	The text says that n is not prime for special curves. n is prime, and the order hn of the curve is not.
+3.2.1.1	defined	P192.p P192 P192.Seed P192.c	The values are those of FIPS 186-4, D.1.2.1, to which the text points. Numbers are as in 3.
+3.2.1.1	proved	P192.prime_p P192.prime_n P192.valid P192.primeC_seed	
+3.2.1.2	defined	P224.p P224 P224.Seed P224.c	Numbers are as in 3.
+3.2.1.2	proved	P224.prime_p P224.prime_n P224.prime_n₁ P224.valid P224.twist P224.n₁_eq P224.primeC_seed HasCofactor	n1 has 118 bits, where the footnote has 117.
+3.2.1.3	defined	P256.p P256 P256.Seed P256.c	Numbers are as in 3.
+3.2.1.3	proved	P256.prime_p P256.prime_n P256.prime_n₁ P256.valid P256.twist P256.primeC_seed	
+3.2.1.4	defined	P384.p P384 P384.Seed P384.c	Numbers are as in 3.
+3.2.1.4	proved	P384.prime_p P384.prime_n P384.prime_n₁ P384.valid P384.twist P384.primeC_seed	
+3.2.1.5	defined	P521.p P521 P521.Seed P521.c	Numbers are as in 3.
+3.2.1.5	proved	P521.prime_p P521.prime_n P521.prime_n₁ P521.valid P521.twist P521.primeC_seed	h1 is shown equal to the product that the text gives as a lower bound.
+3.2.1.6	defined	W25519	The prime is that of RFC 7748. Numbers are as in 3.
+3.2.1.6	proved	W25519.valid W25519.twist	
+3.2.1.7	defined	W448	The decimal value of Gx lacks its last digit, 3. The hexadecimal value is on the curve and is taken. Numbers are as in 3.
+3.2.1.7	proved	W448.valid W448.twist	
+3.2.2	guidance		
+3.2.2	proved	curves_eq_rfc7748 points_eq_rfc7748 squares_montgomery numbers_eq	
+3.2.2.1	defined	Curve25519	Gv is as printed, and NIST's potential update, which replaces it with -Gv, is not applied. With -Gv the base points would correspond under B.1. They would no longer correspond under B.2, since 3.2.1.6 keeps the value. -Gv is also odd, where C.2.2.1 asks for an even value, and RFC 7748 with erratum 4730 has Gv. Numbers are as in 3.
+3.2.2.1	proved	MontgomeryDomain.Valid Curve25519.valid Curve25519.twist	
+3.2.2.2	defined	Curve448	Numbers are as in 3.
+3.2.2.2	proved	Curve448.valid Curve448.twist	
+3.2.3	guidance		
+3.2.3	proved	complete_edwards curves_eq_rfc7748 points_eq_rfc7748	The twist of a complete curve is not complete, so its points are counted in the Montgomery model.
+3.2.3.1	defined	Edwards25519	The divisors are nonzero constants. Numbers are as in 3.
+3.2.3.1	proved	EdwardsDomain.Valid Edwards25519.valid Edwards25519.twist	
+3.2.3.2	defined	Edwards448	Numbers are as in 3.
+3.2.3.2	proved	Edwards448.valid Edwards448.twist	
+3.2.3.3	defined	E448	The divisors are nonzero constants. Numbers are as in 3.
+3.2.3.3	proved	E448.valid E448.twist	
+3.3	defined	F233 F233.T F283 F283.T F409 F409.T F571 F571.T RecommendedField PseudorandomBinary KoblitzBinary	f(z) and T are given once for each degree. RecommendedField looks at the field only. The curves to select from are in Table2.
+3.3	proved	modulus163 modulus233 modulus283 modulus409 modulus571 irreducible163 irreducible233 irreducible283 irreducible409 irreducible571	
+3.3	proved	valid_of_binary_twist	
+3.3.1	guidance		
+3.3.1.1	defined	F163 F163.T K163 K163.normalG	The values are those of FIPS 186-4, D.1.3.1, to which the text points. Numbers are as in 3.
+3.3.1.1	proved	K163.prime K163.valid F163.normal_values	
+3.3.1.2	defined	K233 K233.normalG	Numbers are as in 3.
+3.3.1.2	proved	K233.prime K233.valid F233.normal_values	
+3.3.1.3	defined	K283 K283.normalG	Numbers are as in 3.
+3.3.1.3	proved	K283.prime K283.valid F283.normal_values	
+3.3.1.4	defined	K409 K409.normalG	Numbers are as in 3.
+3.3.1.4	proved	K409.prime K409.valid F409.normal_values	
+3.3.1.5	defined	K571 K571.normalG	Numbers are as in 3.
+3.3.1.5	proved	K571.prime K571.valid F571.normal_values	
+3.3.2	guidance		
+3.3.2.1	defined	B163 B163.normalb B163.normalG B163.Seed	As for 3.3.1.1. Numbers are as in 3.
+3.3.2.1	proved	B163.prime B163.valid F163.normal_values	
+3.3.2.2	defined	B233 B233.normalb B233.normalG B233.Seed	Numbers are as in 3.
+3.3.2.2	proved	B233.prime B233.valid F233.normal_values	
+3.3.2.3	defined	B283 B283.normalb B283.normalG B283.Seed	Numbers are as in 3. A stray 0x stands before the last word of Gx.
+3.3.2.3	proved	B283.prime B283.valid F283.normal_values	
+3.3.2.4	defined	B409 B409.normalb B409.normalG B409.Seed	Numbers are as in 3.
+3.3.2.4	proved	B409.prime B409.valid F409.normal_values	
+3.3.2.5	defined	B571 B571.normalb B571.normalG B571.Seed	Numbers are as in 3.
+3.3.2.5	proved	B571.prime B571.valid F571.normal_values	
+A	guidance		
+A.1	guidance		
+A.1.1	defined	Weierstrass.neg Weierstrass.add Weierstrass.mul Curve.neg Curve.add Curve.sub Curve.mul	Doubling shares the formulas of addition, with x2 = x1. 2y1 is a whole divisor. A divisor is nonzero for points on the curve.
+A.1.1	proved	double_weierstrass Weierstrass.add_coords Weierstrass.neg_coords Weierstrass.mul_coords	
+A.1.2	defined	Montgomery.neg Montgomery.add Montgomery.mul	As for A.1.1.
+A.1.2	proved	double_montgomery Montgomery.add_coords Montgomery.neg_coords Montgomery.mul_coords	
+A.1.3	defined	Edwards.neg Edwards.add Edwards.mul	A divisor is nonzero for points on a curve that meets the conditions of 2.1.3.
+A.1.3	proved	double_edwards order_two_edwards Edwards.den_ne Edwards.Point.val_nsmul	
+A.2	guidance		
+A.2.1	defined	BinaryWeierstrass.neg BinaryWeierstrass.add BinaryWeierstrass.mul	Doubling shares the formulas of addition, since x1 + x1 = 0. A divisor is nonzero for points on the curve.
+A.2.1	proved	BinaryWeierstrass.add_coords BinaryWeierstrass.neg_coords BinaryWeierstrass.add_of_ne BinaryWeierstrass.add_self BinaryWeierstrass.double_x	
+B	guidance		
+B.1	defined	edwardsOf montgomeryOf toEdwardsBy toMontgomeryBy montgomeryToEdwards edwardsToMontgomery Curve25519.α Curve25519.toEdwards25519 Edwards25519.toCurve25519 Curve448.α Curve448.toE448 E448.toCurve448 PermittedMapping	The functions do not impose the assumptions. PermittedMapping takes any two curves, and a ≠ d follows for those that the formulas relate. (1+y)/(1-y)x is read as (1+y)/((1-y)x). With the α of the text, which is kept, the base point of Curve25519 goes to the negative of the base point of Edwards25519. RFC 7748 has -α. A divisor is nonzero for the other points if the Edwards curve meets the conditions of 2.1.3. The curve that the general formulas give for Curve448 does not, and its mapping has no meaning at the two points with u = -1.
+B.1	proved	montgomeryOf_edwardsOf edwardsOf_montgomeryOf edwards_montgomery general_mappings edwards25519_curve25519 e448_curve448 toEdwards_base	With the printed α the base point of Curve25519 corresponds to the negative of the base point of Edwards25519.
+B.2	defined	weierstrassOf montgomeryToWeierstrass	3B² and the like are whole divisors. They are nonzero if B is and p > 3. The text gives no formula for the way back, which is the inverse of the isomorphism in montgomery_weierstrass. An image has even order, by even_card_montgomery, so a curve of odd prime order is none.
+B.2	proved	montgomery_weierstrass weierstrassOf_eq toWeierstrass_base montgomeryToWeierstrass_one even_card_montgomery not_isomorphic_minus_three	The isogeny from Curve25519 to a curve with a = -3 is only cited in the text and is not shown.
+B.3	defined	edwardsToWeierstrass	
+B.3	proved	edwards_weierstrass	
+B.4	elsewhere		Rfc7748, 4.2, which the text quotes. The last denominator is u^5 - 2u²v² - 2u³ - 2v² + u there. The text has -2u³v² for its third and fourth terms, which does not give a point of the curve.
+B.4	defined	Edwards448.toE448	α is in B.1 and not in 3.2.2.2, and d is that of Edwards448. The divisors are nonzero on the curve.
+B.4	proved	toE448_den_ne edwards448_e448 toCurve448_toE448 isogeny_base printed_denominator Rfc7748.isogeny448	The degree is not stated. Where the formulas are defined, the mapping to E448, followed by that of B.1, is the mapping to Curve448, and that one followed by the mapping back is multiplication by four.
+C	guidance		
+C.1	defined	criteria PermittedBasePoint MontgomeryDomain.PermittedBasePoint EdwardsDomain.PermittedBasePoint Disc	For a prime n, the points of order n are those that the full validation of D.1 accepts. Criterion 6 imposes nothing. 'Large' has no counterpart. The number of points is an argument. The embedding degree enters through its bound (criteria_iff).
+C.1	proved	criteria_iff isPrime criteria_prime numbers_eq	Criterion 3 is part of each curve's theorem valid. That the embedding degrees are close to n is not shown.
+C.1	proved	criteria_binary	
+C.1.1	guidance		
+C.2	guidance		
+C.2.1	guidance		
+C.2.1.1	guidance		How the curves were chosen. The conditions are PseudorandomPrime, verifyPrime with SHA1, PermittedWeierstrass, criteria and PermittedBasePoint.
+C.2.1.1	proved	verifyPrime_seed criteria_prime	
+C.2.1.2	guidance		
+C.2.1.2	proved	weierstrassOf_eq toWeierstrass_base	The text points to B.1, and the mapping is in B.2.
+C.2.2	guidance		
+C.2.2.1	guidance		How the curve was chosen. The conditions are proved of it one by one, but for the least value of A.
+C.2.2.1	proved	cyclic_montgomery not_isSquare_of_cyclic squares_montgomery parameters_montgomery criteria_twist least_base25519	That A is the least such value is not shown, since it needs the orders of all smaller candidates.
+C.2.2.2	guidance		As for C.2.2.1.
+C.2.2.2	proved	cyclic_montgomery squares_montgomery parameters_montgomery criteria_twist least_base448	That A is the least such value is not shown.
+C.2.3	guidance		
+C.2.3	proved	edwards25519_curve25519 e448_curve448 edwards448_e448 toCurve448_toE448 Rfc7748.isogeny448	The degree is not stated.
+C.2.4	guidance		
+C.2.4.1	guidance		How the curves were chosen, with m from 160 to 600. The conditions are KoblitzBinary, criteria and PermittedBasePoint. f(z) is an irreducible trinomial or pentanomial, as is proved in 3.1.3.
+C.2.4.1	proved	card_koblitz_mod_four Koblitz.curve_eq criteria_binary	The set of degrees in step 2 is not computed.
+C.2.4.2	guidance		How the curves were chosen, for the degrees of the Koblitz curves. The conditions are PseudorandomBinary, verifyBinary with SHA1, criteria and PermittedBasePoint.
+C.2.4.2	proved	verifyBinary_seed criteria_binary	
+C.3	defined	HASH SHA1	The hash function is applied to strings of hdigest bits only. It is any such function, and its approval and security strength have no counterpart.
+C.3.1	defined	expandSeed primeC generatePrime simplestChoice	The seeds are arbitrary strings and are an argument. The inputs l and s are replaced in the process, so they are not arguments. H0 is h0. Step 9 returns to step 1 if no a and b of the chosen form exist, on which the text is silent. The result has the seed and a besides b. l is at least 1 and hdigest v is less than l, so the subtractions are exact. That p is prime is left to the caller, and the choice in step 9 depends on c alone.
+C.3.1	proved	sub_mul_div_le	
+C.3.1	proved	bitStringToInteger_expandSeed primeC_lt Accepts generatePrime_eq_some_iff Accepts.spec accepts_P256	Step 9 admits a = b = 0, which only step 10 can refuse.
+C.3.2	defined	verifyPrime	l is the length of p. p is as in C.3.1.
+C.3.2	proved	verifyPrime_seed Accepts.spec	
+C.3.3	defined	binaryH generateBinary	s is replaced in step 1. The result has the seed and a besides b. hdigest v is at most m - 1. That m is prime is left to the caller, and is criterion 1 of C.1.
+C.3.3	proved	generateBinary_eq_some_iff	
+C.3.4	defined	verifyBinary	The modulus 2^160 of step 4.1 is read as 2^hdigest, and step 5 is done once. m is as in C.3.3.
+C.3.4	proved	verifyBinary_seed	
+D	guidance		
+D.1	guidance		
+D.1.1	guidance		
+D.1.1.1	defined	partialValidation	The coordinates are natural numbers, so the lower bound is in the type.
+D.1.1.1	proved	partialValidation_iff	
+D.1.1.2	defined	fullValidation	n comes with the domain parameters.
+D.1.1.2	proved	fullValidation_iff fullValidation_eq_partial	
+D.1.2	guidance		
+D.1.2.1	defined	partialValidationMontgomery	As for D.1.1.1.
+D.1.2.1	proved	partialValidationMontgomery_iff vals	
+D.1.2.2	defined	fullValidationMontgomery	After step 1 the coordinates are less than p.
+D.1.2.2	proved	fullValidationMontgomery_iff	
+D.1.3	guidance		
+D.1.3.1	defined	partialValidationEdwards	As for D.1.1.1.
+D.1.3.1	proved	partialValidationEdwards_iff	
+D.1.3.2	defined	fullValidationEdwards	After step 1 the coordinates are less than p.
+D.1.3.2	proved	fullValidationEdwards_iff	
+D.1.4	guidance		
+D.1.4.1	defined	partialValidation	The steps are those of D.1.1.1, and FR is the polynomial basis. A polynomial is given as the number of F.1. m is odd, as in 2.2.1.
+D.1.4.1	proved	partialValidation_iff	
+D.1.4.2	defined	fullValidation	The steps are those of D.1.1.2.
+D.1.4.2	proved	fullValidation_iff	
+D.2	defined	Compressed	
+D.2.1	defined	compressPrime decompressPrime	The type of the argument leaves no object for step 3 of decompression. In step 2.4, y is nonzero, so p - y is -y. Compression takes any pair, since no step uses the curve.
+D.2.1	proved	decompressPrime_eq_some_iff decompressPrime_compressPrime val_neg_mod_two	
+D.2.2	defined	compressBinary decompressBinary	The type of the argument leaves no object for step 3 of decompression. The a of step 2.2.3 is α. Division is by a nonzero x. Compression takes any pair, since no step uses the curve. w is computed in its second form.
+D.2.2	proved	decompressBinary_eq_some_iff decompressBinary_compressBinary w_eq	
+E	guidance		
+E.1	defined	binarySqrt	m is at least 1 in a field.
+E.1	proved	binarySqrt_sq eq_binarySqrt	
+E.2	defined	conjugates Tr Hf solveQuadratic	Hf(x) is read as Hf(w). m is odd, so m - 1 is exact. Hf has its meaning for an odd m, with which solveQuadratic calls it.
+E.2	proved	conjugates_eq Tr_eq Hf_eq Tr_eq_zero_or_one solveQuadratic_sound solveQuadratic_eq_none_iff	
+E.3	defined	factorTwos legendre nonResidue sqrt.while sqrt sqrtRatio3Mod4 sqrtRatio5Mod8 selectRoot sqrt.example	The root of 0 is 0: the search of the text finds none, and D.2.1 needs it. z is the least non-residue, found by Euler's criterion. The case s = 1 needs no step of its own. The exponents are exact for the p in question, and i is less than m. In the last paragraph p - x is -x, as x is nonzero there. p is an odd prime in the theorems, and an n that is no residue gives none. The second solution is -x. For v = 0, where u/v has no value, the result is 0 if u is 0 and none otherwise. m is at least 1 in step 5a.
+E.3	proved	factorTwos_spec legendre_eq nonResidue_spec sqrt_sound sqrt_eq_none_iff sqrt_of_three_mod_four candidate3Mod4 candidate5Mod8 sqrtRatio3Mod4_sound sqrtRatio3Mod4_eq_none_iff sqrtRatio5Mod8_sound sqrtRatio5Mod8_eq_none_iff selectRoot_eq_some_iff val_neg_mod_two sqrt.example_eq	
+E.4	defined	inverse	q is at least 2. The formula gives 0 for x = 0, which has no inverse. Blinding is an identity, and is proved.
+E.4	proved	inverse_prime inverse_blinded	
+E.4	proved	inverse_binary	
+F	guidance		
+F.1	defined	fieldElementToInteger Fq.val	The conversion does not use that q is prime. m is odd, as in 2.2.1.
+F.1	proved	fieldElementToInteger_lt integerToFieldElement_fieldElementToInteger	
+F.2	defined	integerToFieldElement	As for F.1. Step 3 has x0 and xi for a0 and ai, and sets x where step 4 outputs a.
+F.2	proved	fieldElementToInteger_integerToFieldElement	
+F.3	defined	integerToBitString	
+F.3	proved	bitStringToInteger_integerToBitString	
+F.4	defined	bitStringToInteger	
+F.4	proved	bitStringToInteger_eq bitStringToInteger_lt integerToBitString_bitStringToInteger	
+G	guidance		
+G.1	defined	word concat	The division cuts off the lower words. concat is applied to words of w bits only.
+G.1	proved	concat_words	
+G.1.1	defined	P224.reduce	
+G.1.1	proved	P224.reduce_eq	
+G.1.2	defined	P256.reduce	
+G.1.2	proved	P256.reduce_eq	
+G.1.3	defined	P384.reduce	
+G.1.3	proved	P384.reduce_eq	
+G.1.4	defined	P521.reduce	
+G.1.4	proved	P521.reduce_eq	
+G.1.5	guidance		The text gives no expression for B.
+G.1.5	proved	limbs25519 limbs25519_range	The ten limbs are read as holding a field element. They reach 2^294 and not p².
+G.1.6	defined	Curve448.reduce	
+G.1.6	proved	Curve448.reduce_eq	
+G.2	defined	Koblitz.curve Koblitz.τ Koblitz.μ Koblitz.sequence Koblitz.s Koblitz.V Koblitz.Round Koblitz.approximate Koblitz.reduce Koblitz.mul.while Koblitz.mul NormalBasis.τ	The n of step 7 is read as k, since it is the scalar in FIPS 186-4, D.4. Steps 11.1.2 to 11.1.4 do nothing for an even r0, where u is 0. The text does not define Round, which here rounds halves up, and the result does not depend on it. The result is kP for P of odd order, and can differ for other points. The printed s1(571) has one digit too many, the 8 after …160995. m is odd and r0 is even after step 11.1, so the halves are exact. The conditions on C and m are with mul, of which approximate and reduce are parts. P is any pair, and is on the curve in the theorems. The curve that the text calls W_a,b is B_a,b. In steps 3 and 4 the second Else belongs to the outer If.
+G.2	proved	Koblitz.s_spec Koblitz.V_spec Koblitz.values Koblitz.V_eq_tr Koblitz.curve_eq Koblitz.frobenius Koblitz.frobenius_frobenius Koblitz.frobenius_iterate Koblitz.while_eq Koblitz.mul_eq Koblitz.mul_eq_of_valid Koblitz.mul_ne NormalBasis.element_square NormalBasis.element_τ	The result is k P for points of odd order, which includes the subgroup of order n, and can differ for other points. s1(571) is given as the recurrence yields it, with 86 digits. The result does not depend on steps 1 to 6, which only make r0 and r1 small. That they do, and the average number of additions, are not proved.
+G.3	guidance		
+G.3.1	defined	NormalBasis.add NormalBasis.square NormalBasis.p NormalBasis.F NormalBasis.formula NormalBasis.LeftShift NormalBasis.mul F163.normalBasis F233.normalBasis F283.normalBasis F409.normalBasis F571.normalBasis	F(0) is not read, and the other entries are all set if the basis exists. Step 2 is the field u of the basis.
+G.3.1	proved	NormalBasis.Exists NormalBasis.period NormalBasis.element_add NormalBasis.element_square NormalBasis.F_spec NormalBasis.element_mul example_F example_add example_mul F163.exists_basis F163.element_mul F233.exists_basis F233.element_mul F283.exists_basis F283.element_mul F409.exists_basis F409.element_mul F571.exists_basis F571.element_mul	The product is proved for every basis with p prime and 2^T of order m. That the conjugates of the period are linearly independent is proved for the five fields only.
+G.3.2	defined	iterates times Γ polynomialToNormal F163.secondToLastRow F233.secondToLastRow F283.secondToLastRow F409.secondToLastRow F571.secondToLastRow	The row for the degree 163 is that of FIPS 186-4, D.9. Numbers are as in 3.
+G.3.2	proved	getElem_iterates Inverse inverse_of_mul F163.inverse F233.inverse F283.inverse F409.inverse F571.inverse	
+G.3.3	defined	Δ normalToPolynomial F163.topRow F233.topRow F283.topRow F409.topRow F571.topRow	The row for the degree 163 is that of FIPS 186-4, D.10. A string of m bits fits m bits. Numbers are as in 3.
+G.3.3	proved	normalToPolynomial_eq F163.inverse F233.inverse F283.inverse F409.inverse F571.inverse	
+H	guidance		
+H.1	omitted		RFC 5639 defines the curves and is not among the documents. Their vectors are run with the parameters as arguments.
+H.1	defined	PermittedBrainpool brainpool	The strength is an argument. The uses are ECDSA and key establishment.
+H.2	defined	secp256k1.p secp256k1 secp256k1.strength	The values are those in SEC 2. Numbers are as in 3. The use is for blockchain applications, which has no counterpart.
+H.2	proved	secp256k1.prime_p secp256k1.prime_n secp256k1.valid	
+I	defined	mod	The floor is Lean's. The text has c = a²/b³, where C.3.1 has c b² = a³.
+I	elsewhere		Fips186, 2.3, for len.
+J	elsewhere		The base point is G, the point at infinity none, the identity none or (0, 1), and the inverse neg. In the theorems the group order is Nat.card, the point order addOrderOf, a square IsSquare and an isomorphism AddEquiv of Mathlib. The twist is in 2. The isogeny of B.4 is stated as a homomorphism of groups that takes base point to base point.

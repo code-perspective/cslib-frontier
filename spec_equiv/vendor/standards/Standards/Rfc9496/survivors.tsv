@@ -1,0 +1,12 @@
+def slice (array : List α) (A B : Nat) (h : A ≤ B ∧ B ≤ array.length := by bound) : Vector α (B - A) :=	44:A	B	The precondition becomes weaker, and no use depends on it.
+def slice (array : List α) (A B : Nat) (h : A ≤ B ∧ B ≤ array.length := by bound) : Vector α (B - A) :=	48:B	A	The precondition becomes weaker, and no use depends on it.
+let mut r := (u * v ^ 3) * (u * v ^ 7) ^ ((p25519 - 5) / 8)	54:5	4	The quotient is the same.
+r := CT_SELECT r_prime (flipped_sign_sqrt || flipped_sign_sqrt_i) r	44:||	^^	Both hold only if u = 0, where r and r_prime are zero.
+if !was_square || IS_NEGATIVE t || y = 0 then failure	34:||	^^	If y = 0 then t = 0, which is not negative.
+let mut r := u * (u * v) ^ ((p448 - 3) / 4)	38:3	2	The quotient is the same.
+def slice (array : List α) (A B : Nat) (h : A ≤ B ∧ B ≤ array.length := by bound) : Vector α (B - A) :=	44:A ≤ B ∧ B ≤ array.length	B ≤ array.length	The precondition becomes weaker, and no use depends on it.
+let mut r := (u * v ^ 3) * (u * v ^ 7) ^ ((p25519 - 5) / 8)	45:p25519 - 5	p25519	The quotient is the same.
+let v := -(D * u1 ^ 2) - u2_sqr	12:(D * u1 ^ 2) - u2_sqr	u2_sqr - (D * u1 ^ 2)	Both terms are negated, in the other order.
+let s := CT_ABS (den_inv * (z - y))	32:z - y	y - z	CT_ABS removes the sign.
+let mut r := u * (u * v) ^ ((p448 - 3) / 4)	31:p448 - 3	p448	The quotient is the same.
+let u1 := (x0 + t0) * (x0 - t0)	27:x0 - t0	t0 - x0	SQRT_RATIO_M1 gives the same root for v and -v, and CT_ABS removes the sign from ratio.

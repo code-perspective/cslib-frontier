@@ -1,0 +1,3 @@
+ends Standards.iterate -- the number of operands is halved
+count Standards.pratt -- a match on the number whose primality is certified, in a recursion on the list
+count Standards.GF.elements Standards.GF.instFintype_theorems -- a length or an index that the definition or statement names

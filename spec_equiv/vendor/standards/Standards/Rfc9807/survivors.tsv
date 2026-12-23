@@ -1,0 +1,35 @@
+DeriveDiffieHellmanKeyPair : (seed : Vector Byte Nseed) → Option (PrivateKey × Vector Byte Npk)	51:Nseed	Nn	Nn = Nseed = 32.
+envelope_nonce : Vector Byte Nn	31:Nn	Nseed	Nn = Nseed = 32.
+(server_identity client_identity : Option Identity) (envelope_nonce : RBG Nn) :	78:Nn	Nseed	Nn = Nseed = 32.
+let seed ← Expand randomized_password (envelope_nonce ++ ascii "PrivateKey") Nseed	79:Nseed	Nn	Nn = Nseed = 32.
+(server_identity client_identity : Option Identity) (envelope_nonce : Nat → RBG Nn) (i : Nat := 0) :	84:Nn	Nseed	Nn = Nseed = 32.
+let seed := do Expand randomized_password ((← envelope_nonce i) ++ ascii "PrivateKey") Nseed	89:Nseed	Nn	Nn = Nseed = 32.
+let seed ← Expand randomized_password (envelope.envelope_nonce ++ ascii "PrivateKey") Nseed	88:Nseed	Nn	Nn = Nseed = 32.
+def RegistrationRecord.encode (x : RegistrationRecord) : Vector Byte (Npk + Nh + (Nn + Nm)) :=	82:Nn	Nseed	Nn = Nseed = 32.
+masking_nonce : Vector Byte Nn	30:Nn	Nseed	Nn = Nseed = 32.
+masked_response : Vector Byte (Npk + Nn + Nm)	39:Nn	Nseed	Nn = Nseed = 32.
+def CredentialResponse.encode (x : CredentialResponse) : Vector Byte (Noe + Nn + (Npk + Nn + Nm)) :=	76:Nn	Nseed	Nn = Nseed = 32.
+def CredentialResponse.encode (x : CredentialResponse) : Vector Byte (Noe + Nn + (Npk + Nn + Nm)) :=	88:Nn	Nseed	Nn = Nseed = 32.
+client_nonce : Vector Byte Nn	29:Nn	Nseed	Nn = Nseed = 32.
+def AuthRequest.encode (x : AuthRequest) : Vector Byte (Nn + Npk) := x.client_nonce ++ x.client_public_keyshare	56:Nn	Nseed	Nn = Nseed = 32.
+def KE1.encode (x : KE1) : Vector Byte (Noe + (Nn + Npk)) := x.credential_request.encode ++ x.auth_request.encode	47:Nn	Nseed	Nn = Nseed = 32.
+server_nonce : Vector Byte Nn	29:Nn	Nseed	Nn = Nseed = 32.
+def AuthResponse.encode (x : AuthResponse) : Vector Byte (Nn + Npk + Nm) :=	58:Nn	Nseed	Nn = Nseed = 32.
+def KE2.encode (x : KE2) : Vector Byte (Noe + Nn + (Npk + Nn + Nm) + (Nn + Npk + Nm)) :=	46:Nn	Nseed	Nn = Nseed = 32.
+def KE2.encode (x : KE2) : Vector Byte (Noe + Nn + (Npk + Nn + Nm) + (Nn + Npk + Nm)) :=	58:Nn	Nseed	Nn = Nseed = 32.
+def KE2.encode (x : KE2) : Vector Byte (Noe + Nn + (Npk + Nn + Nm) + (Nn + Npk + Nm)) :=	70:Nn	Nseed	Nn = Nseed = 32.
+(masking_nonce : RBG Nn) : Option CredentialResponse := do	25:Nn	Nseed	Nn = Nseed = 32.
+return { client_public_key, masking_key := ← masking_key, envelope := ⟨zeroes Nn, zeroes Nm⟩ }	80:Nn	Nseed	Nn = Nseed = 32.
+Expand masking_key (response.masking_nonce ++ ascii "CredentialResponsePad") (Npk + Nn + Nm)	88:Nn	Nseed	Nn = Nseed = 32.
+let envelope := ⟨first Nn (unmasked.toList.drop Npk), first Nm (unmasked.toList.drop (Npk + Nn))⟩	25:Nn	Nseed	Nn = Nseed = 32.
+let envelope := ⟨first Nn (unmasked.toList.drop Npk), first Nm (unmasked.toList.drop (Npk + Nn))⟩	94:Nn	Nseed	Nn = Nseed = 32.
+(credential_response : CredentialResponse) (server_nonce : Vector Byte Nn)	75:Nn	Nseed	Nn = Nseed = 32.
+def AuthClientStart (credential_request : CredentialRequest) (client_nonce : RBG Nn)	81:Nn	Nseed	Nn = Nseed = 32.
+(client_keyshare_seed : RBG Nseed) : Option (KE1 × ClientAkeState) := do	32:Nseed	Nn	Nn = Nseed = 32.
+(server_nonce : RBG Nn) (server_keyshare_seed : RBG Nseed) : Option (AuthResponse × ServerAkeState) := do	24:Nn	Nseed	Nn = Nseed = 32.
+(server_nonce : RBG Nn) (server_keyshare_seed : RBG Nseed) : Option (AuthResponse × ServerAkeState) := do	56:Nseed	Nn	Nn = Nseed = 32.
+def GenerateKE1 (password : PrivateInput) (blind : OPRF.RandomScalar) (client_nonce : RBG Nn)	90:Nn	Nseed	Nn = Nseed = 32.
+(client_keyshare_seed : RBG Nseed) : Option (KE1 × ClientState) := do	32:Nseed	Nn	Nn = Nseed = 32.
+(masking_nonce server_nonce : RBG Nn) (server_keyshare_seed : RBG Nseed) : Option (KE2 × ServerState) := do	38:Nn	Nseed	Nn = Nseed = 32.
+(masking_nonce server_nonce : RBG Nn) (server_keyshare_seed : RBG Nseed) : Option (KE2 × ServerState) := do	70:Nseed	Nn	Nn = Nseed = 32.
+def PermittedNonces (nonces : List (Vector Byte Nn)) : Prop := nonces.Nodup	48:Nn	Nseed	Nn = Nseed = 32.

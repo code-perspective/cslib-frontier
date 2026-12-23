@@ -1,0 +1,14 @@
+# https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-38a-add.pdf sha256 ebd15c9eaa5570d548f540488b9a67da52156eb3d904a4fe885184086aeafa50
+1	
+2	
+CBC-CS1-Encrypt	1 2 3 4 5
+Figure 1	
+CBC-CS1-Decrypt	1 2 3 4 5 6
+Figure 2	
+3	
+CBC-CS2-Encrypt	1 2 3
+CBC-CS2-Decrypt	1 2 3 4
+4	
+CBC-CS3-Encrypt	1 2
+CBC-CS3-Decrypt	1 2
+References	

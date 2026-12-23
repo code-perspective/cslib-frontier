@@ -1,0 +1,97 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	defined	UTF8 UTF8.decode ASCII	A STRING is a Lean String, and UTF-8 is Lean's own. ASCII keeps the low eight bits of a character, and is applied to base64url text, periods and values that Json.ascii? has read.
+1.1	proved	UTF8.decode_eq_some IsASCII ASCII_eq_UTF8 ASCII_inj	
+2	defined	BASE64URL BASE64URL.decode StringOrURI sized JWS_Signing_Input	The text does not say whether nonzero pad bits (RFC 4648, 3.5) are refused. They are, so that the JWS Signing Input of 5.2, step 8, which is encoded again, is the received substring that A.1.2 uses, and RFC 7518, 3.2, can say that its two comparisons have the same result. The character = is refused, as the notes to the rejected erratum 8508 confirm. Collision-Resistant Name is guidance. An Unsecured JWS is in RFC 7518, 3.6.
+2	proved	BASE64URL_safe BASE64URL_eq_empty BASE64URL.decode_eq_some BASE64URL_inj sized_eq_some encodedHeader_eq JWS_Signing_Input_ascii JWS_Signing_Input_inj	
+3	defined	Json Object Object.names Json.string? Json.array? Json.object? Json.octets? Json.ascii? Json.nonEmptyObject?	Reading JSON text is an argument. The rule of section 4 on unique names is applied to every object that is read, since 10.12 turns the SHOULD of RFC 7159 into a MUST. Objects inside values that are ignored are left to the parser. A string cannot hold an unpaired surrogate, which 10.13 allows to refuse.
+3.1	elsewhere		7.1.
+3.2	elsewhere		7.2.1.
+3.3	elsewhere		A.1.1.
+3.3	proved	example_input	
+4	defined	Implementation Implementation.members JOSE_Header mustUnderstand	A JWS with duplicate names in a JOSE Header is rejected. The other option is a parser that returns only the last of them, which is one value of the argument. The steps ignore other parameters unless "crit" lists them, and the Validator is given the whole header. The classes of names are in 4.1, 4.2 and 4.3.
+4.1	defined	registered PermittedTypes	Sections 5.1 and 5.2 read "alg" and "crit" only.
+4.1.1	defined	alg PermittedAlg RecommendedName	A value that is not an ASCII string is refused. Whether it is supported and a key is known is decided by the Validator, and an unsupported value fails for this signature only. alg does not check the syntax of URIs, which is an argument of PermittedAlg. The registry and the notion of a Collision-Resistant Name are arguments.
+4.1.1	proved	string?_eq_some ascii?_eq_some	
+4.1.2	defined	jku	The syntax of URIs is not checked. The resource and its retrieval are left out.
+4.1.3	defined	jwk	The parameters of keys are in RFC 7518, section 6. That the key is public and corresponds to the signing key is left to the Validator.
+4.1.4	defined	kid kid.agrees	
+4.1.5	defined	x5u	As 4.1.2.
+4.1.6	defined	x5c x5c.chain x5c.read	Pad bits are treated as in section 2. The empty array is refused, since a first certificate is required. The validation of the chain (RFC 5280) is left out. Certificates are not parsed. That the first one contains the key and that each later one certifies the previous one is left to the Validator.
+4.1.6	proved	mapM_map mapM_eq_some x5c.chain_eq_some	
+4.1.7	defined	x5t x5t.read	A value of another length than the digest is refused.
+4.1.8	defined	x5t_S256 x5t_S256.read	As 4.1.7.
+4.1.9	defined	shorten mediaType typ	The prefix is matched as written, although media types are case insensitive. drop is used only if the prefix is there. The comparison of media types (RFC 2045) is the application's. The values JOSE and JOSE+JSON stand for the media types of 9.2.1, up to case.
+4.1.9	proved	mediaType_shorten example_typ	
+4.1.10	defined	cty	The prefix is treated as in 4.1.9.
+4.1.11	defined	crit crit.allowed crit.produce crit.process	A value that is not an array of strings is refused. That the parameter occurs only in the protected header is read as one of the constraints whose violation a recipient may, and need not, refuse. A listed name that the specifications define counts as understood. A strict recipient refuses all such violations, and another refuses none.
+4.1.11	proved	crit.process_eq_none Implementation.Understands crit.process_of_produce JWS.header_of_validate	
+4.2	elsewhere		4.1.1.
+4.3	defined	PrivateName	A parenthesis is misplaced, and the sentence is read as in RFC 7516, 4.3.
+5	guidance		
+5.1	defined	encodedHeader Operation computeSignature create	The headers are arguments, and one that breaks a rule for producers is refused: duplicate names, "crit", an empty protected header (7.2.1). The algorithm is chosen by "alg". Step 8 gives the components, which section 7 serializes. The text does not exclude an empty list of operations, whose result 5.2 refuses.
+5.1	proved	computeSignature_eq_some	
+5.2	defined	Validator validateSignature JWS.validate validate PermittedAcceptance	Steps 2 and 3 are outside the repetition of step 9, and each signature has a protected header of its own. They are run for each, and step 6 once. A failure in steps 2 to 5 makes the JWS invalid, as 4, 4.1.11, 10.12 and E say, although the introduction to the steps can be read as invalidating one signature only. A failure in steps 7 and 8, a missing "alg" among them, is recorded for that signature. The Validator decides on the fields that the algorithm needs (step 5) and on the algorithms that the application accepts. If all values have to validate, all positions are required.
+5.2	proved	decode_header validateSignature_eq_some JWS.validate_eq_some Operation.Accepted validate_create	RFC 7518 and RFC 8037 meet the hypothesis (Rfc7518.accepted, Rfc8037.accepted).
+5.3	defined	Object.required Object.optional Object.withDefault	Strings are compared as sequences of code points, after the parser has removed escapes.
+6	defined	PermittedTrust identifying RecommendedIdentification	Erratum 7767 (reported) would delete the exception for keys. The argument used is meant to hold names from identifying, which is not checked. The presence of one of them stands for sufficient information. That validation fails without a key is left to the Validator (RFC 7518, 3.1).
+7	defined	Signature JWS Serialization	The restriction to a single signature or MAC value is the application's.
+7.1	defined	parts JWS.compact JWS.ofCompact	The only number that is converted is the period, as a character.
+7.1	proved	parts_append parts_BASE64URL intercalate_parts parts_pos parts_eq_singleton JWS.ofCompact_eq_some	
+7.2	guidance		
+7.2.1	defined	member nonEmptyObject Signature.members Signature.ofMembers JWS.general JWS.ofGeneral Signature.PermittedHeaders	The result is a JSON value, with the members in the order of the summary. An element of the wrong form, or a member that has to be absent, fails step 1 of 5.2 and makes the JWS invalid. Top-level members of the flattened syntax are ignored as additional members. An element with neither "protected" nor "header" lacks "alg" (5.2). Additional members are ignored and not written.
+7.2.1	proved	JWS.Unique withDefault_object withDefault_eq_some lookup_member mapM_string?_eq_some Signature.lookup_members JWS.ofGeneral_general signature_eq_compact	
+7.2.2	defined	JWS.flattened JWS.ofFlattened	
+7.2.2	proved	JWS.ofFlattened_flattened JWS.Represents members_bind validate_eq	
+8	guidance		TLS serves the retrieval of resources, which is left out.
+9	guidance		
+9.1	guidance		That the usages of a name with several registrations are compatible is not expressed.
+9.1.1	defined	RecommendedShort PermittedCase RecommendedLocations	The compelling reason for a longer name is not expressed. Case is that of ASCII letters. The same name can be registered again (9.1), so it is exempt.
+9.1.2	elsewhere		4.1. The usage location is JWS.
+9.2	guidance		
+9.2.1	defined	Serialization.mediaType	A representation is a string, and its encoding, which should be UTF-8, is left out.
+10	guidance		
+10.1	defined	RecommendedEntropy	The rest is guidance.
+10.2	guidance		
+10.3	guidance		
+10.4	guidance		
+10.5	guidance		
+10.6	elsewhere		RFC 8017, 8.2.2, compares the whole encoding.
+10.7	defined	AlgProtected AlgMatched	The rest is guidance.
+10.8	guidance		
+10.9	guidance		
+10.10	guidance		The message identifier is the application's.
+10.11	guidance		
+10.12	elsewhere		3, 4 and 5.2. The refusal of malformed text and of extra characters is left to the parser.
+10.13	elsewhere		5.3. A String holds every character, so the alternative of refusing some is not needed.
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	guidance		
+A.1	guidance		
+A.1.1	elsewhere		vectors/Rfc7515/appendices.json. The text has BASE64URL(UTF8(JWS Payload)) for BASE64URL(JWS Payload).
+A.1.2	elsewhere		vectors/Rfc7515/appendices.json
+A.2	guidance		
+A.2.1	elsewhere		vectors/Rfc7515/appendices.json
+A.2.2	elsewhere		vectors/Rfc7515/appendices.json
+A.3	guidance		
+A.3.1	elsewhere		vectors/Rfc7515/appendices.json
+A.3.2	elsewhere		vectors/Rfc7515/appendices.json
+A.4	guidance		
+A.4.1	elsewhere		vectors/Rfc7515/appendices.json
+A.4.2	elsewhere		vectors/Rfc7515/appendices.json
+A.5	elsewhere		vectors/Rfc7515/appendices.json
+A.6	guidance		
+A.6.1	elsewhere		vectors/Rfc7515/appendices.json
+A.6.2	elsewhere		vectors/Rfc7515/appendices.json
+A.6.3	elsewhere		vectors/Rfc7515/appendices.json
+A.6.4	elsewhere		vectors/Rfc7515/appendices.json
+A.7	elsewhere		vectors/Rfc7515/appendices.json
+B	elsewhere		vectors/Rfc7515/appendices.json
+C	defined	padding	The rule in words. The modulus is not zero.
+C	omitted		sample code. It accepts padded input and the characters + and /, which section 2 excludes.
+C	proved	padding_BASE64URL example_C	
+D	guidance		The steps are an illustration, and the selection of keys is left to the Validator.
+E	elsewhere		vectors/Rfc7515/appendices.json. The encoded header has example.com where the text has example.invalid.
+F	defined	detachCompact reinsertCompact detachJSON reinsertJSON	The text does not consider an object that still has a payload. The compact form replaces it, and the JSON form gets a duplicate name.
+F	proved	reinsert_detach	

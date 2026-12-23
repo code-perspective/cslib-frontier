@@ -1,0 +1,4 @@
+| pure _ => if h : _ then slh_verify M SIG [] PK h else false	58:false	true	No vector is that long. The change makes Algorithm.of_verify false.
+| hash c => if h : _ then if h' : _ then hash_slh_verify M SIG [] c.preHash PK h h' else false else false	91:false	true	The message with the hash value has at most 77 bytes, which the twelve parameter sets take. For others, the change makes Algorithm.of_verify false.
+| hash c => if h : _ then if h' : _ then hash_slh_verify M SIG [] c.preHash PK h h' else false else false	102:false	true	No vector is that long. The change makes Algorithm.of_verify false.
+let some PK := PublicKeyCheck P.key | return false	47:false	true	The key has 2n bytes by its type, so the check passes.

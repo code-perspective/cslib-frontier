@@ -1,0 +1,78 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+2	defined	RSAFDHVRF_hash ECVRF_hash	VRF_hash is given once for each construction. Key generation is under 4 and 5.5.
+2	proved	RSAFDHVRF_hash_of_verify ECVRF_verify_prove ECVRF.Correct	
+3	guidance		
+3.1	defined	BreaksUniqueness	The name is ours. That no adversary finds such values is a claim of security.
+3.2	defined	BreaksCollisionResistance	As in 3.1.
+3.3	guidance		By 7.1.1 the prohibition falls on the RSA-FDH-VRF.
+3.4	guidance		
+3.5	guidance		
+4	defined	RSAFDHVRF	The keys, k and the primitives are those of RFC 8017, whose KeyPair has the conditions on the keys. The text does not mention a limit on the input of Hash. sizes asks that every proof can be hashed.
+4.1	defined	RSAFDHVRF_prove	The text does not say what follows if MGF1 refuses its input, and then there is no proof. An absent salt is the empty string. k is at least 1, so k - 1 is not cut off. The salt of 4.4 needs n, which the second form of K gives by its factors.
+4.1	proved	RSAFDHVRF_prove_isSome	
+4.2	defined	RSAFDHVRF_proof_to_hash	The note on the origin of pi_string is not a precondition. It is met by the two callers among the definitions, RSAFDHVRF_hash and RSAFDHVRF_verify.
+4.3	defined	RSAFDHVRF_verify	If MGF1 refuses its input, the result is "INVALID". The salt and k - 1 are as in 4.1.
+4.3	proved	RSAFDHVRF_verify_eq_some RSAFDHVRF_verify_iff	
+4.4	defined	MGF_salt RSA_FDH_VRF_SHA256 RSA_FDH_VRF_SHA384 RSA_FDH_VRF_SHA512	The hash functions are those of FIPS 180-4, which RFC 6234 follows.
+4.4	proved	MGF_salt_eq_some MGF_salt_isSome RSA_FDH_VRF_hLen	
+5	defined	Options Options.qLen ECVRF ECVRF.Y ECVRF.PK_string	The text gives point_to_string outputs of ptLen octets, but the encoding that 5.5 names for P-256 writes the point at infinity as one octet, and 5.3 can hash that point. So the output has at most ptLen octets. Likewise string_to_point is said to take ptLen octets, but 5.3 applies it to any PK_string. int_to_string fails on a number that does not fit, as I2OSP does. That F is a field, E a curve and G a group of prime order q is a hypothesis of the theorems. sizes has hLen ≥ cLen, and asks that five points can be hashed. Options.Model also has the meaning of cofactor and B, and that string_to_point gives points on E only. The typical sizes, cLen near qLen/2 and hLen ≥ qLen, are not asked for. The field ECVRF_nonce_generation takes strings of at most ptLen octets, which is what 5.1 passes.
+5	proved	Options.qLen_least Options.Model Options.Model.withSuite Options.Model.G Options.Model.mem_G Options.Model.cofactor_mem_G Options.Model.string_to_int_lt ECVRF.Y_eq int_to_string_one	
+5.1	defined	ECVRF_prove	The text does not say what follows if ECVRF_encode_to_curve fails, if a number does not fit or if Gamma has a shorter string, and then there is no proof. Only the first occurs in the ciphersuites. An absent salt is the empty string.
+5.1	proved	ECVRF_prove_eq ECVRF_prove_eq_none ELL2_prove_isSome P256_TAI_prove_isSome	
+5.2	defined	ECVRF_proof_to_hash	The note on the origin of pi_string is not a precondition. It is met by the two callers among the definitions, ECVRF_hash and ECVRF_verify.
+5.2	proved	ECVRF_proof_to_hash_eq_some ECVRF_hash_of_prove	
+5.3	defined	ECVRF_verify	If ECVRF_encode_to_curve fails, the result is "INVALID". validate_key has no default in the text, so it is always given. The salt of the ciphersuites is read as the input PK_string and not as point_to_string(Y), which differs from it for an uncompressed P-256 key. The two are equal if PK_string has ptLen octets (canonical in Options.Model). An implementation that supports one value of validate_key fixes it. That it must say which is guidance.
+5.3	proved	ECVRF_verify_iff ECVRF_verify_prove	
+5.4	guidance		
+5.4.1	elsewhere		The field ECVRF_encode_to_curve, under 5. That H is in G is part of ECVRF.Correct, under 2.
+5.4.1.1	defined	ECVRF_encode_to_curve_try_and_increment ECVRF_encode_to_curve_try_and_increment.while	The loop ends without a point when int_to_string fails at ctr = 256, so it is a recursion whose end Lean checks. An input that Hash cannot take is refused. That interpret_hash_value_as_a_point gives points on E is a hypothesis of the theorems.
+5.4.1.1	proved	try_and_increment_eq_some Options.Model.try_and_increment_mem_G Options.Model.card_strings P256_half EDWARDS25519_half	The last two count the hash values that are points. The expected number of passes is a statement about a random function.
+5.4.1.2	defined	DST ECVRF_encode_to_curve_h2c_suite	An input that RFC 9380 refuses has no point. That the ID is ASCII, as in RFC 9380, 8.10, and that the curve of the suite is E is not asked for. For the ciphersuites H is shown to be in G (5.5).
+5.4.1.2	proved	DST_eq h2c_suite_isSome	
+5.4.2	elsewhere		The field ECVRF_nonce_generation, under 5
+5.4.2.1	defined	ECVRF_nonce_generation_RFC6979	The argument is x, which RFC 6979 takes in [1, q-1]. The check that k is in that range stays, as the stated output asks. The last argument asks that every input can be hashed.
+5.4.2.1	proved	nonce_generation_RFC6979_eq_some nonce_generation_RFC6979_eq	
+5.4.2.2	defined	ECVRF_nonce_generation_RFC8032	SK is an octet string, and hLen ≥ 64 makes the part of step 2 whole. The text has no step that outputs k. The last argument also asks that both inputs can be hashed.
+5.4.2.2	proved	nonce_generation_RFC8032_eq	
+5.4.3	defined	ECVRF_challenge_generation	The loop is a fold, so that the length of str is known.
+5.4.3	proved	challenge_generation_eq Options.Model.challenge_generation_lt	
+5.4.4	defined	ECVRF_decode_proof	The length of pi_string is in its type, so the three parts are whole.
+5.4.4	proved	Options.Model.decode_proof_eq_some Options.Model.decode_proof_lt	
+5.4.5	defined	ECVRF_validate_key edwards25519.validate_string edwards25519.ECVRF_validate_key	That Y is on E is a hypothesis of the theorems, and 5.3 passes an output of string_to_point. Step 3 of the second algorithm reads y_string, which no step sets. It is read as PK_string. Since point_to_string reduces y, bad_pk[5] and bad_pk[6] matter only if steps 2 to 13 run on a string as received, so these steps are a function of a string. p - bad_y2 and p - 1 are positive.
+5.4.5	proved	Options.Model.validate_key_iff validate_key_Y P256_validate_key bad_y2 small_order card_small_order edwards25519.validate_string_iff edwards25519.validate_key_eq	
+5.5	defined	P256_SHA256 P256_SHA256.interpret_hash_value_as_a_point ECVRF_P256_SHA256_TAI ECVRF_P256_SHA256_SSWU EDWARDS25519_SHA512 EDWARDS25519_SHA512.interpret_hash_value_as_a_point ECVRF_EDWARDS25519_SHA512_TAI ECVRF_EDWARDS25519_SHA512_ELL2	P-256 is that of SP 800-186, whose values RFC 5114, 2.6 prints too, and the hash functions are those of FIPS 180-4. string_to_point for P-256 is all of SEC 1, 2.3.4, so a key may be uncompressed or the point at infinity, which the note in 5.4.5 presumes. RFC 8032, 5.1.2 describes integers of 32 octets and no failure. Its order of octets is used for every length, and a number that does not fit is refused. A string of another length than 32 is no point of edwards25519.
+5.5	proved	P256_SHA256.model ECVRF_P256_SHA256_SSWU.model P256_sizes P256_keys EDWARDS25519_SHA512.model ECVRF_EDWARDS25519_SHA512_ELL2.model EDWARDS25519_sizes EDWARDS25519_keys not_dvd_secretScalar ECVRF_P256_SHA256_TAI.correct ECVRF_P256_SHA256_SSWU.correct ECVRF_EDWARDS25519_SHA512_TAI.correct ECVRF_EDWARDS25519_SHA512_ELL2.correct	
+6	guidance		
+7	guidance		
+7.1	guidance		
+7.1.1	proved	RSAFDHVRF_not_unique Kernel.outputs_ne ECVRF_verify_identity ELL2_unvalidated	An RSA key that does not comply with RFC 8017 and has two outputs for an input, and a key that has one output for all inputs unless it is validated. The rest are claims of security.
+7.1.2	guidance		
+7.1.3	proved	ECVRF_verify_identity ELL2_unvalidated	That the validation is needed. The rest are claims of security.
+7.2	defined	RSAFDHVRF.collisionLevel Options.uniquenessLevel Options.collisionLevel Options.selectiveBound	The names are ours. The factor 8 is applied first, so that the divisions are exact. The levels that are those of a hard problem have no formula.
+7.2	proved	RSAFDHVRF_unique	The unconditional claim. The others are in the random oracle model.
+7.3	defined	fullLevel	The name is ours. The logarithm is rounded down, so the level can be too high by less than one bit. The three options are guidance.
+7.4	guidance		
+7.5	guidance		
+7.6	guidance		
+7.7	proved	factorsThrough_H	
+7.8	proved	RSAFDHVRF_verify_eq_some try_and_increment_eq_some challenge_generation_eq ECVRF_proof_to_hash_eq_some suite_strings DST_eq	The first four show the inputs of MGF1 and Hash. The claim about the nonces rests on a secret.
+7.9	guidance		
+7.10	defined	RecommendedSuiteString RecommendedSuiteStrings	The two constructions share octets, so each is taken by itself.
+7.10	proved	suite_strings	
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	elsewhere		vectors/Rfc9381/appendix.txt
+A.1	elsewhere		vectors/Rfc9381/appendix.txt
+A.2	elsewhere		vectors/Rfc9381/appendix.txt
+A.3	elsewhere		vectors/Rfc9381/appendix.txt
+B	guidance		
+B.1	elsewhere		vectors/Rfc9381/appendix.txt
+B.1	proved	Kernel.example_11	
+B.2	proved	examples_SSWU	The other values are in vectors/Rfc9381/appendix.txt.
+B.3	elsewhere		vectors/Rfc9381/appendix.txt
+B.3	proved	Kernel.example_17	
+B.4	proved	examples_ELL2	The other values are in vectors/Rfc9381/appendix.txt.

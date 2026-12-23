@@ -1,0 +1,176 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		
+1.4	guidance		
+2	defined	PermittedOmissions	The text has no key word for these conditions. That a client sends a Certificate on request is in 4.5.1, and the CertificateVerify in 4.5.2. The group of the server's share is in 4.3.8, and the time at which Application Data may be sent belongs to the state machine.
+Figure 1	defined	PermittedPresence Place.protection	The figure has no key word. The keys for Application Data are in Table 3.
+2.1	elsewhere		4.2.1
+Figure 2	defined	PermittedPresence	The figure has no key word.
+2.2	defined	RecommendedKeyShare PermittedOmissions	The identity and the hash function of an external PSK are arguments (4.3.11).
+Figure 3	elsewhere		2.2 and Figure 1
+2.3	guidance		
+Figure 4	defined	Place.protection	The keys for early data are in Table 3, and the condition for sending EndOfEarlyData is in 4.6.
+3	guidance		
+3.1	defined	Reader	The value of a multi-byte item is natOfBytesBE.
+3.2	guidance		
+3.3	defined	uint8 uint16 uint32 uint64 number	The number always fits, so ofNat reduces nothing. uint24 occurs only as a length field (4).
+3.3	proved	number_eq_some natOfBytesBE_bytesBE bytesBE_ofNat examples	
+3.4	defined	width Opaque Opaque.encode fixed Opaque.read elements vector encodeVector fixedVector	An element that takes no bytes is refused, since the stream would not determine their number. drop follows the check of the length. A ceiling of 0 gets one byte.
+3.4	proved	lt_width fixed_eq_some Opaque.read_eq_some elements_eq_some elements_flatMap	
+3.5	elsewhere		An enumerated is the type of numbers of its width, which is width (3.4) of its largest value, so that unknown values can be read. It has a constant for each value that a definition names.
+3.6	defined	decode	A structure is read field by field. Bytes that are left over are refused, as 4.3 says for extensions. For messages this is a reading of 6.
+3.6	proved	decode_eq_some	
+3.7	defined	constant	Another value is refused. The constants in 4.3.8.2, 5.2 and 7.1 are treated there.
+3.7	proved	constant_eq_some	
+3.8	elsewhere		4
+4	defined	HandshakeType HandshakeType.client_hello HandshakeType.server_hello HandshakeType.new_session_ticket HandshakeType.end_of_early_data HandshakeType.encrypted_extensions HandshakeType.certificate HandshakeType.certificate_request HandshakeType.certificate_verify HandshakeType.finished HandshakeType.key_update HandshakeType.message_hash Handshake Handshake.encode Handshake.read Handshake.select selectedTypes	Handshake.select takes the type and the reader of its structure as arguments. The order of messages belongs to the state machine.
+4	proved	Handshake.read_eq_some	
+4.1	defined	Fits message_hash transcript Transcript_Hash Place sequence MainHandshake MainHandshake.upTo Place.msg_type PermittedPlaces ServerHello.suite	Messages are given encoded. The exception applies if the second message has the type and the Random value of a HelloRetryRequest. The sequence has ClientHello twice, and a range that starts at ClientHello is read as starting at the first. Fits leaves room for the synthetic message also where there is none. Transcript_Hash takes any list, which covers messages that extensions add. The text has no key word for PermittedPlaces.
+4.1	proved	length_transcript message_hash_eq transcript_of_not transcript_append	
+4.2	guidance		
+4.2.1	defined	PermittedSelection PermittedOmissions PermittedOverlap PermittedRetryRequest PermittedCertificateVerify	In PermittedSelection the message is not a HelloRetryRequest. The text has no key word for its conditions, and 9.2 requires the extensions. The mode for a PSK is in 4.3.9, and the choice of a signature algorithm in 4.5.2.
+4.2.2	defined	ProtocolVersion Random ClientHello ClientHello.read ClientHello.nullCompression ClientHello.isTLS13 RecommendedPskSuites PermittedRetry PermittedRenegotiation PermittedChoice PermittedRetryPsks	Only read, for Truncate and the key shares. A legacy_version other than 0x0303 is refused, as this clause and E.5 say, although 4.3.1 has servers that go on with other values. A ClientHello of an earlier version is not read if it has no extensions or fewer than 7 bytes of them. PermittedRetry says which extensions may change, and counts among them every one in the HelloRetryRequest but supported_versions. The new values are in 4.3.2, 4.3.8 and 4.3.11. The generation of random is not stated. Nor is the rule for legacy_session_id, which depends on a cached session and the compatibility mode. isTLS13 counts every listed version, known or not, and the reader has checked legacy_version.
+4.2.3	defined	ServerHello ServerHello.read HelloRetryRequest.random isHelloRetryRequest downgrade12 downgrade11 overwrite notDowngraded PermittedServerHello serverRandom RecommendedRandom ServerHello.suite	Only read. A legacy_version other than 0x0303 is refused, as this clause and E.5 say, although 4.3.1 has clients ignore it. The random bytes are an argument. The value for TLS 1.1 stays, though errata 9042 and 9043 (reported) drop that version from the description of random. The extensions that a ServerHello may include are read as those of Table 1. A ServerHello of an earlier version is not read if that version is below 0x0303 or it has fewer than 6 bytes of extensions. The check of a legacy client in a renegotiation is not stated.
+4.2.3	proved	HelloRetryRequest.random_eq isHelloRetryRequest_iff isHelloRetryRequest_eq notDowngraded_overwrite	
+4.2.4	defined	PermittedServerHello PermittedResponses PermittedAfterRetry RecommendedRetryPsks	The versions are compared as the data of the two extensions. That a HelloRetryRequest has to change the ClientHello and comes at most once belongs to the state machine. The advice to send a minimal set of extensions is not stated.
+4.3	defined	ExtensionType ExtensionType.server_name ExtensionType.status_request ExtensionType.supported_groups ExtensionType.signature_algorithms ExtensionType.use_srtp ExtensionType.heartbeat ExtensionType.application_layer_protocol_negotiation ExtensionType.client_certificate_type ExtensionType.server_certificate_type ExtensionType.padding ExtensionType.compress_certificate ExtensionType.record_size_limit ExtensionType.delegated_credential ExtensionType.supported_ekt_ciphers ExtensionType.pre_shared_key ExtensionType.early_data ExtensionType.supported_versions ExtensionType.cookie ExtensionType.psk_key_exchange_modes ExtensionType.certificate_authorities ExtensionType.oid_filters ExtensionType.post_handshake_auth ExtensionType.signature_algorithms_cert ExtensionType.key_share ExtensionType.transparency_info ExtensionType.external_id_hash ExtensionType.external_session_id ExtensionType.quic_transport_parameters ExtensionType.ticket_request ExtensionType.ech_outer_extensions ExtensionType.encrypted_client_hello Extension Extension.read Has dataOf PermittedResponses PermittedIn distinctTypes Extension.encode PermittedPskPlace	The text names no check by a receiver for repeated types, so the readers accept them, and dataOf takes the first. The extensions that are recognized are those of Table 1. PermittedResponses is for SH, EE, HRR and CT, which carry responses to CH or CR. The extensions in NST are unsolicited.
+Table 1	defined	Carrier table1	
+4.3.1	defined	PermittedVersion SupportedVersions.read selected_version ClientHello.versions PermittedOffer PermittedNegotiation RecommendedVersions PermittedIndication	Which earlier versions a client is prepared to negotiate, and so lists, is not an argument. In PermittedNegotiation an extension that is present has been read. The rule for legacy_version in its absence is in E.2.
+4.3.2	defined	PermittedCookie Cookie.read	The cookies are compared as the data of the two extensions. An initial ClientHello has no cookie, and by 4.2.2 neither has one that follows a HelloRetryRequest without it.
+4.3.3	defined	SignatureScheme rsa_pkcs1 rsa_pss ECDSA_Sig_Value ecdsa rsa_pkcs1_sha256 rsa_pkcs1_sha384 rsa_pkcs1_sha512 ecdsa_secp256r1_sha256 ecdsa_secp384r1_sha384 ecdsa_secp521r1_sha512 rsa_pss_rsae_sha256 rsa_pss_rsae_sha384 rsa_pss_rsae_sha512 ed25519 ed448 rsa_pss_pss_sha256 rsa_pss_pss_sha384 rsa_pss_pss_sha512 rsa_pkcs1_sha1 ecdsa_sha1 PermittedSchemes PermittedAuthentication SignatureSchemeList.read RecommendedScheme PermittedScheme signatureSchemes private_use certificateSchemes PermittedSha1	Messages have fewer than 2^61 bytes, the limit of SHA-256. The text gives no context for Ed448, and the empty one is taken. It names no curve for ecdsa_sha1, which takes any. RFC 4492 spells the type Ecdsa-Sig-Value. The numbers k are an argument, so that deterministic ECDSA (C.3) is the case of its k. The RSAE and PSS schemes differ in the OID of the key in the certificate and in the rules for parameters there, and certificates are not read here. The legacy pairs that are left unallocated are read as the reserved values of B.3.1.3. In the list of a server, each value is a PermittedScheme. The rule for a certificate that begins a certification path is in 4.5.1.2. The rules for TLS 1.2, where an ECDSA scheme takes any advertised curve, are not stated.
+4.3.3	proved	SignatureScheme.Correct rsa_pkcs1_correct rsa_pss_correct ed25519_correct ed448_correct ecdsa_verify_iff ecdsa_correct	
+4.3.4	defined	DistinguishedName CertificateAuthoritiesExtension.read	The names are not decoded. Their use is in 4.5.1.2. That trusted_ca_keys is not used is not stated, since this document does not give its type.
+4.3.5	defined	OIDFilter OIDFilter.read OIDFilterExtension.read PermittedMatch PermittedFilters matchesKeyUsage matchesExtendedKeyUsage anyExtendedKeyUsage PermittedPurposes	The fields of a filter are not decoded, so OIDs are compared as encodings, and the two matching rules take decoded values. The message is in Table 1.
+4.3.6	defined	PermittedPostHandshakeRequest PostHandshakeAuth.read	That servers do not send the extension is in Table 1.
+4.3.7	defined	NamedGroup secp256r1 secp384r1 secp521r1 x25519 x448 ffdhe2048 ffdhe3072 ffdhe4096 ffdhe6144 ffdhe8192 PermittedGroups NamedGroupList.read ffdhe_private_use ecdhe_private_use namedGroups	The subtraction is of constants. What a server sends in the extension, and how a client uses it, is negotiation.
+4.3.7	proved	ffdhe_values	
+4.3.8	defined	KeyShareEntry KeyShareEntry.encode KeyShareEntry.read KeyShareClientHello.read Group Group.receive PermittedClientShares PermittedSelectedGroup PermittedServerShare PermittedReuse KeyShareHelloRetryRequest.read Group.entry Group.receiveEntry PermittedChoice	KeyShareServerHello is one KeyShareEntry. A share of another length is refused, by the general rule in 6. The rule for psk_ke is in 4.3.9. PermittedReuse binds the sender only. The independent generation of shares is not stated. Nor is the advice to select the group before looking at the shares. The text has no key word for the group in PermittedChoice.
+4.3.8	proved	KeyShareEntry.read_eq_some	
+4.3.8.1	defined	parameters ffdhe	The text gives no range for X, and that of SP 800-56A is taken. The check of Y is the one in 5.1 of RFC 7919.
+4.3.8.2	defined	coordinate_length UncompressedPointRepresentation validatePoint ecdhe x25519 x448	The point at infinity has no representation, so step (1) cannot fail. A legacy_form other than 4 is refused (3.7). Of the two procedures, partial validation in SP 800-56A is used. drop is within the fixed length.
+4.3.8.2	proved	coordinate_lengths natOfBytesBE_element UncompressedPointRepresentation_eq validatePoint_eq_some mul_n_eq_none	
+4.3.9	defined	PskKeyExchangeMode PskKeyExchangeMode.psk_ke PskKeyExchangeMode.psk_dhe_ke PermittedMode PermittedPskExtensions PskKeyExchangeModes.read	The presence of key_share indicates the selected mode. That a server does not send the extension is in Table 1. That the client has a share in psk_dhe_ke follows from 4.3.8. The text does not say which tickets are compatible with a mode, so the advice on them is not stated.
+4.3.10	defined	clients_ticket_age PermittedPskExtensions PermittedIdentity EarlyDataIndication.read PermittedEarlyIdentity PermittedRetry PermittedEarlyOffer EarlyParameters PermittedResend PermittedAcceptance RecommendedFreshness Place.protection	The tolerance is an argument, and is read as holding in both directions. The values associated with a PSK, with which a client also protects the early data, are arguments. The absence of an ALPN protocol is compared like a value. The text has no key word for PermittedEarlyOffer. The advice to go on with the handshake after a ticket age outside the tolerance, and not to resend early data at all, is not stated. The rest belongs to the state machine.
+4.3.11	defined	PskIdentity PskIdentity.read OfferedPsks OfferedPsks.read offeredPsks validBinder RecommendedTicketAge PermittedBinders selected_identity PermittedIdentity PermittedMode PermittedEarlyIdentity PermittedPskSuite PermittedPskPlace PermittedBinderValues NewSessionTicket.identity	Only read. The hash function of a PSK, SHA-256 by default for an external one, is an argument, and validBinder takes one function for the PSK and the cipher suite. The text has one binder for each identity and has a server check only that the selected one is present. It has no key word for PermittedBinderValues. The advice on the SNI, on unknown PSKs, on the choice of a cipher suite and on validating a single binder is not stated.
+4.3.11	proved	validBinder_iff exists_binder	
+4.3.11.1	defined	usable obfuscated_ticket_age NewSessionTicket.identity	
+4.3.11.1	proved	clients_ticket_age_obfuscated lt_of_usable	
+4.3.11.2	defined	Truncate PskBinderEntry	Truncate_append shows that the subtraction is not truncated. After a HelloRetryRequest the text names the function for message_hash only. Its length byte is read as that of the negotiated function, and the outer hash as the one of the PSK. A server validates only a binder for which the two are the same (4.3.11).
+4.3.11.2	proved	length_Truncate Truncate_append PskBinderEntry_eq	
+4.3.11.3	omitted		State machine and negotiation.
+4.4	guidance		
+4.4.1	defined	EncryptedExtensions.read PermittedPresence	Only read. The forbidden extensions are in 4.3 and Table 1, and the place of the message is in 4.1.
+4.4.2	defined	PermittedRequestContexts CertificateRequest CertificateRequest.read PermittedRequestExtensions PermittedRequest	Only read. Another specification may allow a request with an external PSK. The condition on post_handshake_auth is in 4.3.6. That a context after the handshake should be unpredictable is not stated.
+4.5	elsewhere		Table 2 and 4.5.1 to 4.5.3
+Table 2	defined	Mode Handshake_Context Base_Key	In post-handshake authentication the sender is the client (4.7.2). N is not defined here, and is read as the generation under which the client sends.
+Table 2	proved	Handshake_Context_append Handshake_Context_omitted	
+4.5.1	defined	PermittedPresence PermittedCertificates CertificateType CertificateType.X509 CertificateType.OpenPGP_RESERVED CertificateType.RawPublicKey CertificateEntry CertificateEntry.read Certificate Certificate.read PermittedCertificate PermittedCertificateType RecommendedChainExtension	Only read. The type X509 is the default argument, for the case that none was negotiated, and an entry of a type with no case is refused. The data of an entry are not read, so the rules for the order of certificates are not stated. The rule for extensions is in 4.3. A client without a suitable certificate sends an empty list.
+4.5.1.1	defined	PermittedRequestExtensions	CertificateStatus is defined in RFC 6066 and is not read. The ban on status_request_v2, whose type this document does not give, is not stated.
+4.5.1.2	defined	PermittedEndEntity RecommendedIssuers PermittedChain PermittedFallback	Certificates are not read, so what these rules need of them is given as arguments, with signature algorithms as code points. A peer accepts SHA-1 if it lists a legacy algorithm (4.3.3). The type is in 4.5.1 and the filters in 4.3.5. That a server should go on with a fallback chain, and a client should send server_name, is not stated.
+4.5.1.3	defined	PermittedCertificate PermittedChainHashes RecommendedChainHashes	The hash functions are given by their identifiers. What is left to the discretion of the server is not stated.
+4.5.2	defined	contextString covered CertificateVerify CertificateVerify.encode CertificateVerify.read CertificateVerify.sign CertificateVerify.verify PermittedAlgorithm PermittedCertificateVerify	The types of the keys say that the algorithm is compatible with them. The schemes with RSASSA-PKCS1-v1_5 are refused by 4.3.3, although 1.2 says that the text requiring PSS is removed. A signature that does not fit the field is refused. The place of the message is in 4.1.
+4.5.2	proved	length_covered covered_example covered_inj CertificateVerify.read_eq_some CertificateVerify.verify_sign	
+4.5.3	defined	finished_key verify_data Finished Finished.verify	The subtraction is in the range of the body, on constants. The keys of the records that follow are in Table 3, and the change to them belongs to the state machine.
+4.5.3	proved	Finished.verify_iff	
+4.6	defined	EndOfEarlyData.read PermittedEndOfEarlyData	The sequence in 4.1 has a place for the message of the client only. Its key is in Table 3.
+4.7	guidance		
+4.7.1	defined	ticketPSK NewSessionTicket NewSessionTicket.read usable PermittedTickets PermittedEarlyData PermittedPskSuite PermittedTicketHello RecommendedServerName earlyDataBytes PermittedEarlyOffer NewSessionTicket.identity	Only read. The age counts from receipt (4.3.11.1), and stands for the time since issuance. The text does not say when the modes are suitable (4.3.9). A client that has an indication may resume with another SNI value, and the check of that value against the certificate is not stated. A server should refuse more early data than PermittedEarlyData allows. That ticket_age_add is drawn afresh for each ticket is not stated. Nor are the time of sending, the handling by clients without resumption, the report of SNI values, and the advice on padding and on the total lifetime.
+4.7.2	defined	PermittedResponse	The computations are in Table 2, and the condition on post_handshake_auth in 4.3.6. That the messages are consecutive belongs to the state machine.
+4.7.3	defined	mayUpdate KeyUpdateRequest KeyUpdateRequest.update_not_requested KeyUpdateRequest.update_requested PermittedRequestUpdate KeyUpdate.read PermittedUpdateReply PermittedUpdateRequests	The epoch is not defined in this document, and is read as the number of key updates. mayUpdate binds the sender only. When the keys change belongs to the state machine, and the keys are in 7.2.
+5	defined	Protectable PermittedFragment PermittedContentType	In protect and deprotect, types that this document does not define pass, since an extension may add them. Which types are expected at which time belongs to the state machine.
+5.1	defined	ContentType ContentType.invalid ContentType.change_cipher_spec ContentType.alert ContentType.handshake ContentType.application_data TLSPlaintext TLSPlaintext.encode TLSPlaintext.read PermittedRecordVersion RecommendedRecordVersion PermittedFragment PermittedUnprotected PermittedInterleaving beforeKeyChange PermittedAlignment	The version is 0x0303 unless another is given. Alignment is read as holding for the end of a message.
+5.1	proved	TLSPlaintext.read_eq_some	
+5.2	defined	SuiteAEAD TLSInnerPlaintext TLSInnerPlaintext.encode TLSCiphertext TLSCiphertext.encode TLSCiphertext.read additional_data protect deprotect	A received opaque_type other than 23 is refused (3.7, 5). The received legacy_record_version goes into the additional data unchecked, as appendix E allows. The type invalid cannot be sent, since it would be taken for padding. SuiteAEAD adds that the algorithm takes a full record and its header, and that HKDF can produce the IV.
+5.2	proved	TLSCiphertext.read_eq_some additional_data_append deprotect_protect deprotect_eq_some eq_protect length_protect	
+5.3	defined	iv_length SuiteAEAD successor nonce PermittedSequenceNumbers	iv_length is at least 8, so the subtraction is not truncated. The sequence number is an argument.
+5.3	proved	iv_length_admissible nonce_inj successor_eq_some	
+5.4	defined	TLSInnerPlaintext.scan Protectable protect deprotect	The limit of 2^14 + 1 octets binds the sender. The text does not tell a receiver to enforce it, and 6.2 has record_overflow for more than 2^14 bytes of content, which is the check made here. Reduced limits are not covered.
+5.4	proved	TLSInnerPlaintext.scan_encode TLSInnerPlaintext.scan_eq_some TLSInnerPlaintext.scan_eq_none	
+5.5	defined	withinLimitGCM	Both sides of the inequality are squared. The margin and the statement on ChaCha20/Poly1305 are quoted from other work. The limit binds the sender, also for early data, and receivers should not enforce it.
+5.5	proved	withinLimitGCM_iff	
+6	defined	AlertLevel AlertLevel.warning AlertLevel.fatal AlertDescription AlertDescription.close_notify AlertDescription.unexpected_message AlertDescription.bad_record_mac AlertDescription.record_overflow AlertDescription.handshake_failure AlertDescription.bad_certificate AlertDescription.unsupported_certificate AlertDescription.certificate_revoked AlertDescription.certificate_expired AlertDescription.certificate_unknown AlertDescription.illegal_parameter AlertDescription.unknown_ca AlertDescription.access_denied AlertDescription.decode_error AlertDescription.decrypt_error AlertDescription.protocol_version AlertDescription.insufficient_security AlertDescription.internal_error AlertDescription.inappropriate_fallback AlertDescription.user_canceled AlertDescription.missing_extension AlertDescription.unsupported_extension AlertDescription.unrecognized_name AlertDescription.bad_certificate_status_response AlertDescription.unknown_psk_identity AlertDescription.certificate_required AlertDescription.general_error AlertDescription.no_application_protocol Alert Alert.encode Alert.read Alert.isError PermittedLevel	In the other definitions an alert is the value none, and a comment names it. PermittedLevel treats unknown alerts like those of 6.2, which considers them fatal. What follows an alert belongs to the state machine.
+6.1	defined	PermittedLevel PermittedClosure	user_canceled may have either level, and is read as followed by close_notify at any later place. The handling of data belongs to the state machine.
+6.2	defined	responseMessages	The check on the responses is in 4.3, and the bounds under record_overflow are in 5.2 and 5.4. The choice among alerts is not stated. The closing of the connection belongs to the state machine.
+7	guidance		
+7.1	defined	HkdfLabel HkdfLabel.encode Label label empty hkdfLabel Secret zero HKDF_Expand_Label context Derive_Secret selectedPSK	Secret has Hash.length bytes, as in every use. Messages "" is the empty list, whose hash is that of the empty string. The note on 12 characters holds for SHA-256. An identity outside the list gives none (4.3.11).
+7.1	proved	HkdfLabel.length_encode HkdfLabel.encode_inj hkdfLabel_inj one_block_iff fits_nil	
+Figure 5	defined	Early_Secret PskKind binder_key client_early_traffic_secret early_exporter_secret Handshake_Secret client_handshake_traffic_secret server_handshake_traffic_secret Main_Secret client_application_traffic_secret_0 server_application_traffic_secret_0 exporter_secret resumption_secret	A secret that is not available is the default argument. ClientHello alone is read as the first one, since early data do not follow a HelloRetryRequest (4.3.10).
+7.2	defined	application_traffic_secret	
+7.3	defined	Sender TrafficSecrets write_key write_iv	key_length is not defined, and is K_LEN of the AEAD algorithm. An alert takes the key of the data that is being sent, if there is one.
+Table 3	defined	DataType TrafficSecrets.secret	
+7.4	guidance		
+7.4.1	defined	ffdhe	The primitive of SP 800-56A, 5.7.1.1, which also refuses z ≤ 1 and z = p - 1.
+7.4.1	proved	Group.Agree Group.Completes ffdhe_agree parameters_valid ffdhe_groups_agree	
+7.4.2	defined	ecdhe x25519 x448	A key pair of SP 800-56A, 5.6.1.2 is an argument. The functions are those of RFC 7748, so the checks for other implementations do not arise.
+7.4.2	proved	Group.Agree Group.Completes ecdhe_agree secp_agree x25519_agree x448_agree	
+7.5	defined	TLS_Exporter	The label has 1 to 249 bytes, as HkdfLabel requires, and key_length is within the limit of HKDF. Secret is an argument, which is exporter_secret unless the application specifies early_exporter_secret. The rules for interfaces, for new uses of exporters and for the format of labels (RFC 5705, 4) are not stated.
+7.5	proved	TLS_Exporter_default	
+8	defined	PermittedReplays RecommendedReplays	A 0-RTT handshake is given by its ClientHello. The rules for clients and applications are not stated.
+8.1	defined	useTicket	The subtraction is of constants.
+8.2	defined	Window recordClientHello validatedSections RecommendedWindow	The window includes both ends. The result of validBinder is an argument. A store with false positives must not choose to abort. The removal of old keys is not stated. The validated sections are read as the input and the value of the selected binder, and the random value is part of the first.
+8.3	defined	clients_ticket_age adjusted_creation_time expected_arrival_time timely	The permitted differences from the clock are arguments, for which the text suggests the order of ten seconds.
+9	guidance		
+9.1	defined	PermittedSupport RecommendedSupport	An application profile standard may specify otherwise. The uses of each signature scheme are not stated.
+9.2	defined	PermittedClientHello PermittedExtensionSupport PermittedSelection PermittedAuthentication PermittedOffer PermittedPskExtensions	The condition on supported_versions is PermittedOffer, which PermittedClientHello leaves to the caller, and the presence of that extension in the messages of a server is in 4.2.3. An application profile standard may specify other extensions. The rules for server_name depend on the application. For signature_algorithms in a CertificateRequest see 4.4.2.
+9.3	defined	PermittedAdvertisement	The GREASE values are in RFC 8701. The readers accept unrecognized values (3.5). The rules for middleboxes are not stated.
+10	guidance		
+11	defined	privateSuite privateExtension privateScheme privateMode reservedForCompatibility markedExtensions markedSchemes	The allocated values are an argument. The suites of Table 5, both PSK modes and the certificate type X509 are marked as well. An extension outside Table 1 was marked as not used. Certificate status types are not read.
+11	proved	privateScheme_iff	
+11.1	guidance		cached_info, whose type this document does not give, may appear in CH and EE.
+12	guidance		
+12.1	guidance		
+12.2	guidance		
+A	omitted		State machine.
+A.1	omitted		State machine.
+A.2	omitted		State machine.
+B	defined	PermittedType PermittedAlert	The appendix repeats the structures, with the same ranges and values, and adds reserved values. Those of signature schemes and groups are in 4.3.3 and 4.3.7. The reserved certificate type is in 4.5.1.
+B.1	elsewhere		5.1 and 5.2
+B.2	defined	reservedAlerts	The rest is in 6.
+B.3	defined	reservedTypes	The rest is in 4.
+B.3.1	elsewhere		4.2.2, 4.2.3, 4.3, 4.3.8, 4.3.8.2 and 4.3.9 to 4.3.11
+B.3.1.1	elsewhere		4.3.1
+B.3.1.2	elsewhere		4.3.2
+B.3.1.3	defined	reservedSchemes	The rest is in 4.3.3.
+B.3.1.4	defined	reservedGroups PermittedGroup	The rest is in 4.3.7.
+B.3.2	elsewhere		4.3.4 to 4.3.6, 4.4.1 and 4.4.2
+B.3.3	elsewhere		4.5.1 to 4.5.3
+B.3.4	elsewhere		4.7.1
+B.3.5	elsewhere		4.6 and 4.7.3
+B.4	defined	SuiteHash AEAD_AES_128_CCM_8 PermittedSuite	SuiteHash is what the structures imply. RFC 6655 says that the lengths are those of AEAD_AES_128_CCM, and C_MAX is taken to be P_MAX + 8. The suites of earlier versions are an argument. The word cannot is read as must not, and the TLS 1.3 suites as those of Table 5.
+Table 4	defined	CipherSuite	
+Table 5	defined	TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256 TLS_AES_128_CCM_SHA256 TLS_AES_128_CCM_8_SHA256 cipherSuites	
+Table 5	proved	cipherSuites_correct	
+C	guidance		
+C.1	guidance		
+C.2	defined	RecommendedKeySizes	The text gives the least sizes as an example, and no greatest sizes.
+C.3	defined	SignatureScheme.signVerified	The definition reads a question, which has no key word. Deterministic ECDSA is a case of 4.3.3, timing is not stated, and the other questions point to clauses of the text.
+C.4	defined	RecommendedTicketUse RecommendedTicketIssue	The advice to applications and on labels is not stated.
+C.5	guidance		
+D	guidance		
+E	defined	TLSCiphertext.fixedVersion RecommendedEarlierVersion	The version in records of TLS 1.3 is in 5.1 and 5.2. The advice on path validation and on interfaces is not stated.
+E.1	omitted		Negotiation of earlier versions: the version for resumption and for 0-RTT data, and the refusal of a version that the client does not support.
+E.2	defined	earlierVersion	As erratum 9040 says, in place of the minimum of legacy_version and TLS 1.2.
+E.3	defined	PermittedEarlyVersion	The version is an argument, since a ServerHello of an earlier version is not read. The advice on a retry and on deployment is not stated.
+E.4	defined	PermittedCompatibility	The record is in 5, and its place belongs to the state machine.
+E.5	defined	PermittedStrength PermittedNegotiatedVersion PermittedLeastVersion RecommendedLeastVersion	The four versions are read as all below 0x0303. The version in Hello messages is in 4.2.2 and 4.2.3. The rules for RC4, for the preferred earlier suites and for the SSL 2.0 CLIENT-HELLO are not stated. Nor is the ban on the Truncated HMAC extension, whose type this document does not give.
+F	guidance		
+F.1	defined	PermittedSelection PermittedRequest	These exclude certificates with an external PSK. An exported value that is a channel binding must be long enough for collision resistance, for which only F.1.1 gives a length.
+F.1.1	defined	RecommendedOutputLength	The text states the length as a condition of collision resistance, with no key word. The alternative, as much as the hash function needs, is not stated. Nor is the advice on chaining HKDF-Extract and on repeated uses of HKDF-Expand.
+F.1.2	guidance		
+F.1.3	guidance		
+F.1.4	guidance		The inner stage is Derive_Secret in TLS_Exporter.
+F.1.5	guidance		
+F.1.6	guidance		
+F.2	guidance		
+F.2.1	guidance		
+F.3	guidance		
+F.4	guidance		
+F.5	guidance		
+F.5.1	guidance		The early exporter should not give keys for encryption from server to client.
+F.6	guidance		
+F.7	guidance		A PSK has one hash function (4.3.11). The advice against sharing it with TLS 1.2 is not stated.
+F.8	guidance		
+F.9	guidance		
+F.10	guidance		

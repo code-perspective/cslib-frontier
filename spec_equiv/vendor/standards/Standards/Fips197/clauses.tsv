@@ -1,0 +1,114 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	guidance		A word is always the array of 4 bytes of 3.5.
+2.2	guidance		
+2.3	guidance		key is listed as an array of Nk words. Algorithm 2 says how it is read.
+3	guidance		
+3.1	elsewhere		Equation 3.4, Equation 5.1
+3.2	defined	byte	
+3.2	proved	getElem_byte byte_example	
+Table 1	proved	table1	The characters are those of Lean's hexadecimal literals.
+3.3	elsewhere		Equation 3.2
+Equation 3.1	guidance		
+Equation 3.2	defined	bytesOfBitsMsb	Also defined for k = 0. Eight bits give a number below 256, so its reduction to a byte changes nothing.
+Equation 3.2	proved	bytesOfBitsMsb_eq_byte	
+Equation 3.3	guidance		
+Equation 3.4	defined	Block	
+Equation 3.5	elsewhere		Equation 3.2
+Table 2	proved	table2	
+3.4	defined	State array	
+Equation 3.6	defined	toState	
+Equation 3.6	proved	toBlock_toState	
+Equation 3.7	defined	toBlock	Indexed by i = r + 4c, so that r = i mod 4 and c is the quotient.
+Equation 3.7	proved	toState_toBlock	
+Figure 1	elsewhere		vectors/Fips197/text.vec
+3.5	defined	Word four setFour	four also reads bytes, for the key. setFour is the assignment in line 21 of Algorithm 5.
+Equation 3.8	defined	columns ofColumns	
+Equation 3.8	proved	columns_ofColumns ofColumns_columns	
+4	proved	Fips197.exists_galoisField polynomial_example	
+Equation 4.1	defined	Poly poly	A polynomial is kept as its coefficients, up to the degree 14 of a product.
+Equation 4.1	proved	polynomial_poly	
+4.1	proved	polynomial_add	
+Equation 4.2	proved	add_example	
+4.2	proved	mul_pow_XTIMES xor_mul mul_xor mul_assoc	
+Equation 4.3	defined	m	The constant 1 fits in 15 bits.
+Equation 4.3	proved	polynomial_m irreducible_m	
+Equation 4.4	defined	mul	The text gives the two steps without an algorithm. They are computed by long multiplication and long division, and polynomial_mul shows that the result is the one of the equation, so the seven bits that are cut off are zero.
+Equation 4.4	proved	Fips197.polynomial_mul	
+Equation 4.5	defined	XTIMES	
+Equation 4.5	proved	XTIMES_eq	
+Equation 4.6	proved	XTIMES_example	
+Equation 4.7	proved	mul_example	
+4.3	elsewhere		Equation 4.8
+Equation 4.8	defined	mulWord	
+Equation 4.9	proved	mulWord_matrix	
+4.4	elsewhere		Equations 4.10 to 4.12
+Equation 4.10	proved	mul_inverse inverse_unique	
+Equation 4.11	defined	pow inverse	
+Equation 4.11	proved	inverse_eq	
+Equation 4.12	proved	inverse_iff	a(x) is taken to have degree below 8, as the extended Euclidean algorithm gives it. The algorithm is in Ref. [5] and is not defined.
+5	defined	INVAES_128 INVAES_192 INVAES_256	The text does not name the inverse permutations.
+5	proved	INVAES_AES AES_INVAES	
+Table 3	defined	Combination	Nb is written 4, as in the rest of the text. The lengths in bits are those of the vectors of 4Nk and 16 bytes.
+Table 3	proved	table3	
+Equation 5.1	defined	AES_128 AES_192 AES_256	
+5.1	defined	Schedule	
+Algorithm 1	defined	CIPHER between	Defined for every Nr. For Nr = 0, Nr - 1 is cut off at 0, and the loop is empty under both readings.
+5.1.1	defined	SBOX SUBBYTES	The intermediate value of step 1, which the text marks with a tilde, is written b'. In the text b' is the output.
+5.1.1	proved	INVSUBBYTES_SUBBYTES	The text also calls the transformation non-linear. This is not stated.
+Equation 5.2	elsewhere		5.1.1, step 1
+Equation 5.3	elsewhere		5.1.1, step 2
+Equation 5.4	proved	SBOX_affine	
+Figure 2	guidance		
+Table 4	proved	SBOX_eq	The table is table4 in Lemmas.lean.
+5.1.2	proved	SHIFTROWS_rotate	
+Equation 5.5	defined	SHIFTROWS	
+Figure 3	guidance		
+5.1.3	elsewhere		Equation 5.6
+Equation 5.6	defined	MIXCOLUMNS	
+Equation 5.7	proved	MIXCOLUMNS_matrix	
+Equation 5.8	proved	get_MIXCOLUMNS	
+Figure 4	guidance		
+5.1.4	elsewhere		Equation 5.9
+Equation 5.9	defined	ADDROUNDKEY	The argument is the round key w[4 ∗ round..4 ∗ round + 3], as the algorithms pass it.
+Figure 5	guidance		
+5.2	proved	get_KEYEXPANSION KEYEXPANSION_cases last_Rcon Rcon_injective	
+Table 5	defined	Rcon	j - 1 is guarded by 1 ≤ j.
+Table 5	proved	Rcon_eq polynomial_Rcon	x^(j - 1) is reduced modulo m(x), which matters for j = 9 and 10. The note under the table is read as: XTIMES of the byte x^(j - 1) gives the byte of Rcon[j + 1].
+Equation 5.10	defined	ROTWORD	
+Equation 5.11	defined	SUBWORD	
+Algorithm 2	defined	KEYEXPANSION	key is an array of 4Nk bytes, since line 4 indexes bytes, although 2.3 and 5 call it an array of words. The while loops are loops over their values of i. w starts as zeros, and get_KEYEXPANSION shows that every word is set before it is read. i - 1 and i - Nk are guarded by Nk ≤ i, and i / Nk is used only where it is exact.
+Algorithm 2	proved	Rcon_index	
+Figure 6	guidance		
+Figure 7	guidance		For l = 42 the last two words drawn, w[52] and w[53], are not in the schedule.
+Figure 8	guidance		For l = 48 the last four words drawn, w[60] to w[63], are not in the schedule.
+5.3	proved	INVCIPHER_CIPHER CIPHER_INVCIPHER	
+Algorithm 3	defined	INVCIPHER	Nr is as in Algorithm 1.
+5.3.1	proved	INVSHIFTROWS_SHIFTROWS SHIFTROWS_INVSHIFTROWS INVSHIFTROWS_rotate	
+Equation 5.12	defined	INVSHIFTROWS	
+Figure 9	guidance		
+5.3.2	defined	switched INVSBOX INVSUBBYTES	The table starts as zeros, and INVSBOX_eq shows its final value.
+5.3.2	proved	INVSBOX_SBOX SBOX_INVSBOX SUBBYTES_INVSUBBYTES	
+Table 6	proved	INVSBOX_eq	The table is table6 in Lemmas.lean.
+5.3.3	proved	INVMIXCOLUMNS_MIXCOLUMNS MIXCOLUMNS_INVMIXCOLUMNS	
+Equation 5.13	defined	INVMIXCOLUMNS	
+Equation 5.14	proved	INVMIXCOLUMNS_matrix	
+Equation 5.15	proved	get_INVMIXCOLUMNS	
+5.3.4	proved	ADDROUNDKEY_ADDROUNDKEY	
+5.3.5	proved	EQINVCIPHER_eq EQINVCIPHER_CIPHER four_KEYEXPANSIONEIC	
+Algorithm 4	defined	EQINVCIPHER	Nr is as in Algorithm 1.
+Algorithm 5	defined	KEYEXPANSIONEIC	As Algorithm 2. In line 21 each word is a column of the state, as in Equation 3.8, both before and after INVMIXCOLUMNS.
+6	guidance		
+6.1	defined	PermittedSupport	Other values in the list are not examined. Those that conform are in Table 3.
+6.2	guidance		
+6.3	guidance		
+6.4	guidance		An equivalent implementation is a function that is equal to one of Equation 5.1 or to its inverse.
+6.5	guidance		Item 8 of the announcement requires that the cipher is used in an approved or recommended mode. This is left to the caller.
+A	guidance		The column of values after the XOR with Rcon is not among the vectors.
+A.1	elsewhere		vectors/Fips197/text.vec
+A.2	elsewhere		vectors/Fips197/text.vec
+A.3	elsewhere		vectors/Fips197/text.vec
+B	proved	appendixB	The intermediate states are in vectors/Fips197/text.vec.
+C	guidance		
+D	guidance		Item 17 names 5.3.2 for INVSHIFTROWS, which is in 5.3.1, item 18 names Fig. 5 for Table 5, and item 19 names [3] where 5.3.5 cites [2].

@@ -1,0 +1,5 @@
+b'[i] ^^ b'[(i + 4) mod 8] ^^ b'[(i + 5) mod 8] ^^ b'[(i + 6) mod 8] ^^ b'[(i + 7) mod 8] ^^ c[i]).reverse	19:+	-	i + 4 and i - 4 are equal modulo 8.
+let mut w : Schedule Nr := .replicate _ (.replicate _ 0x00)	56:0x00	0x1	Every word is set before it is read (get_KEYEXPANSION).
+let mut dw : Schedule Nr := .replicate _ (.replicate _ 0x00)	57:0x00	0x1	Every word is set before it is read (four_KEYEXPANSIONEIC).
+else if Nk > 6 ∧ (i mod Nk).val = 4 then	17:6	7	Nk is 4, 6 or 8.
+let mut table := Vector.replicate 256 0x00	40:0x00	0x1	SBOX is a permutation, so the loop sets every entry.

@@ -1,0 +1,52 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	defined	Word State	The state is a vector. No definition needs the matrix.
+2	guidance		
+2.1	defined	quarterRound	
+2.1	proved	Kernel.fourth_line	
+2.1.1	proved	Kernel.quarter_round	
+2.2	defined	QUARTERROUND	The four indices are taken to be distinct, as in every use. The text does not say so.
+2.2	proved	QUARTERROUND_spec	
+2.2.1	elsewhere		vectors/Rfc8439/text.vec
+2.3	defined	words Partitioned constants setup PermittedNonces columnRound diagonalRound serialize blockFunction	The counter is a number, so its byte order plays no part, as erratum 6569 (held) also says. A number of four bytes is below 2^32 and is not reduced. + on states adds word by word. The blocks of one message share a nonce, so the rule for nonces is read as one for messages. In the partition among senders, which is one way to meet the rule, only the distinctness of the counter's values is stated.
+2.3	proved	blockFunction_eq val_words words_serialize sizes Partitioned.permittedNonces	
+2.3.1	defined	Pseudocode.inner_block Pseudocode.chacha20_block	The words and the vectors are normative where the pseudocode differs from them.
+2.3.1	proved	setup_eq inner_block_eq chacha20_block_eq	
+2.3.2	proved	Kernel.block	All vectors are in vectors/Rfc8439/text.vec.
+2.4	defined	Fits keystream ChaCha20	The text allows any initial counter and a plaintext of any length, and does not say what follows the counter 2^32 - 1. Since the counters are to increase successively, the plaintext has to end before that point, which is a precondition. The initial counter is usually zero or one, which are the values in 2.6 and 2.8.
+2.4	proved	getElem_ChaCha20 ChaCha20_ChaCha20	
+2.4.1	defined	Pseudocode.slice Pseudocode.chacha20_encrypt	+= is concatenation (erratum 5989), and the loop's blocks are concatenated at once. The last block is XORed with as many bytes of the key stream as it has: the text XORs strings of unequal lengths, and its range 0..len % 64 has one byte too many (erratum 7880). len - 1 is guarded by len % 64 ≠ 0, and the divisions are the floors of the text. In slice, the subtraction and drop are guarded by i ≤ j < len(x).
+2.4.1	proved	chacha20_encrypt_eq	
+2.4.2	elsewhere		vectors/Rfc8439/text.vec
+2.5	defined	originalKey clamped P blocks Poly1305 RecommendedKeys	r is the first half of the key and s the second, which only 2.5.1, 2.5.2 and 2.6 say. Blocks are numbers, so the padding with zeros is left out. An empty message has no block. The sum with s is reduced to its 128 least significant bits. drop is guarded by 16i < len. That the pair is unpredictable is not a condition on values. Pairs are compared with r clamped, as 2.6 forms it. r may be constant, since pairs with the same r differ if their s do. The additional key of the article is taken as r, and the encrypted nonce as s.
+2.5	proved	clamp_spec P_prime getElem_blocks length_blocks length_getElem_blocks flatten_blocks Poly1305_eq accumulate_eq_sum	
+2.5	omitted		sample code: poly1305aes_test_clamp
+2.5.1	defined	Pseudocode.clamp Pseudocode.poly1305_mac	The loop is that of erratum 5689. le_bytes_to_num and num_to_16_le_bytes are not defined. They read a little-endian number and write its 128 least significant bits, as in 2.5. The subtractions are guarded by 1 ≤ i, which implies 1 ≤ len.
+2.5.1	proved	clamp_eq poly1305_mac_eq	
+2.5.2	proved	Kernel.poly1305	Erratum 6257 mends a word.
+2.6	defined	PermittedNonces extendNonce protocolNonce RecommendedConstants oneTimeKey	The constant number is given as four bytes, since the text does not state its byte order. It is usually zero. Poly1305 does the clamping, and the MAC of a protocol is Poly1305 under oneTimeKey. The integrity key has 256 bits by its type. That it serves the MAC alone outside 2.8, and that the nonce is not generated at random, are not conditions on values.
+2.6	proved	r_s_oneTimeKey	
+2.6.1	defined	Pseudocode.poly1305_key_gen	
+2.6.1	proved	poly1305_key_gen_eq	
+2.6.2	elsewhere		vectors/Rfc8439/text.vec. The state after 20 rounds is the state after the final addition.
+2.7	guidance		That Poly1305 prohibits using a key twice is RecommendedKeys, which 2.5 states with should.
+2.8	defined	P_MAX A_MAX C_MAX padding macMessage encrypt decrypt originalBlock AEAD_CHACHA20_POLY1305 concatenated	The lengths, called arbitrary at first, are limited by the parameters. Decryption gives no plaintext if the tags differ, which the text leaves to RFC 5116. In the form of RFC 5116, the last 16 octets of C are the tag, and a shorter C is refused, which guards the subtractions and drop. The other subtraction is in A_MAX. Concatenation alone is not injective, which 3.3 of RFC 5116 asks for, and the text leaves the structure to the application. Of the design in note 1, only the block function is defined, with the low word of the counter in word 12 and the nonce in words 14 and 15, which the note implies. Note 2 has 2^64 bytes, and the length field holds at most 2^64 - 1. The rule for nonces is in 4.
+2.8	proved	padding_spec decrypt_eq_some decrypt_isSome setup_original sizes concatenated_not_injective	
+2.8.1	defined	Pseudocode.pad16 Pseudocode.chacha20_aead_encrypt	The lengths of iv and constant are not given, and add up to 12 bytes. num_to_8_le_bytes is not defined, and is the 64-bit little-endian integer of 2.8. 16 - len % 16 is positive.
+2.8.1	proved	pad16_eq chacha20_aead_encrypt_eq	
+2.8.2	proved	Kernel.aead	All vectors are in vectors/Rfc8439/text.vec. Erratum 6989, which would restore four bits of r that clamping clears, was rejected.
+3	proved	setup_next product_lt	product_lt covers the bound of the text and that of erratum 6025. The rest is guidance.
+4	defined	PermittedNonces PermittedTruncation	Not acceptable is read as a requirement. Counters, LFSRs and counters encrypted with 64-bit blocks are named as acceptable sources of nonces, and are not defined.
+4	proved	repeated_nonce repeated_nonce_AEAD product_lt	The product is always below 2^255, where the text has it sometimes above 2^256. The type of the tag in decrypt excludes truncation. The rest is guidance.
+5	defined	registry	
+6	guidance		
+6.1	guidance		
+6.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc8439/text.vec
+A.2	elsewhere		vectors/Rfc8439/text.vec
+A.3	proved	tag_of_r_zero	All vectors are in vectors/Rfc8439/text.vec.
+A.4	elsewhere		vectors/Rfc8439/text.vec
+A.5	elsewhere		vectors/Rfc8439/text.vec. The state after 20 rounds is the state after the final addition.
+B	guidance		
+Table 1	omitted		Measurements of speed.

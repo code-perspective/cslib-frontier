@@ -1,0 +1,4 @@
+Order := Order	11:Order	l	ristretto255.Order_eq: l of RFC 9496 is the same number.
+DeserializeScalar buf := GF.ofNat? Order (natOfBytesLE buf)	37:Order	l	ristretto255.Order_eq: l of RFC 9496 is the same number.
+x_coords := x_coords ++ [x]	16:x_coords ++ [x]	[x] ++ x_coords	derive_interpolating_value_eq: the value does not depend on the order of L.
+abbrev CloseToPower (p b : Nat) : Prop := ((p : Int) - 2 ^ b) ^ 2 < 2 ^ b	43:(p : Int) - 2 ^ b	2 ^ b - (p : Int)	The difference is squared.

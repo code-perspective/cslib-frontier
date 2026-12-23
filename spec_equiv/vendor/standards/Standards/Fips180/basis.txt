@@ -1,0 +1,3 @@
+count Standards.Fips180.SHA*.hashComputation Standards.Fips180.Alternate.hashComputation -- the number of blocks
+count Standards.Fips180.SHA*.processBlock Standards.Fips180.Alternate.processBlock Standards.Fips180.SHA*.schedule -- the number of rounds
+ends Standards.Fips180.SHA512_t.decimal -- the number is divided by 10

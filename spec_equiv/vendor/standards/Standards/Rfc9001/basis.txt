@@ -1,0 +1,2 @@
+count Standards.Rfc9001.keyPhase Standards.Rfc9001.secret -- the number of key updates
+count Standards.Rfc9001.maskPacketNumber -- the bytes of the Packet Number field

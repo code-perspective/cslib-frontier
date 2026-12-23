@@ -1,0 +1,282 @@
+clause	kind	leanNames	departure
+1	defined	split readBitString readSubidentifiers readOID read Value.decode Syntax ofValue encode decode Value.equal equalAll	The text says that the rules also serve for decoding, and gives no procedure. The readers may accept too much, since decode keeps a value only if its encoding is the input, and so their subtractions, take and splitAt need no guards. Syntax maps an ASN.1 type to values, in place of the notation of X.680.
+1	proved	Value.decode_iff decode_iff split_length Value.equal_iff equalAll_iff	
+2	guidance		
+2.1	guidance		
+2.2	guidance		
+3	guidance		
+3.1	proved	Value.encode_inj encode_inj	The term is taken to cover DER as well, by 7.4.
+3.2	guidance		The contents may also be empty, as 8.10.2 allows.
+3.3	guidance		
+3.4	defined	Value	Values of the types that are omitted below, and tags of the classes application and private, are left out. No key format names them, but a field whose type is left open may hold them, see 8.15.
+3.5	guidance		
+3.6	guidance		
+3.7	guidance		
+3.8	guidance		
+3.9	guidance		
+3.10	guidance		
+3.11	guidance		
+3.12	guidance		
+3.13	guidance		
+3.14	defined	removeTrailingZeros	
+4	guidance		
+5	guidance		
+6	guidance		
+6.1	guidance		
+6.2	guidance		Bit 8 is msb, and bit n is bit n - 1 of a BitVec 8.
+6.3	defined	greater	Equality is that of lists.
+6.3	proved	greater_iff	
+7	guidance		
+7.1	guidance		
+7.2	guidance		
+7.3	omitted		An option of BER that clause 10 or 11 removes.
+7.4	proved	Value.decode_iff decode_iff	An encoding is a function of the value, and decode refuses every other string. For what a value leaves open, see 8.15 and 8.23.4.
+8	guidance		
+8.1	guidance		
+8.1.1	guidance		
+8.1.1.1	defined	encoding	There are no end-of-contents octets, by 10.1.
+8.1.1.2	elsewhere		8.1.1.1.
+8.1.1.3	guidance		
+Figure 1	guidance		
+Figure 2	omitted		An option of BER that clause 10 or 11 removes.
+8.1.1.4	defined	SizedOctetString	A constraint restricts the values and leaves their encodings as they are. Extensions of a type are listed with its other components in its instance of Syntax.
+8.1.1.5	guidance		
+8.1.2	guidance		
+8.1.2.1	defined	Value.identifier	The numbers of the universal tags are in X.680, Table 1. See 8.1.2.2.
+8.1.2.2	defined	Value.identifier	The number is below 31 and fits its five bits.
+8.1.2.2	proved	Value.identifier_eq	
+Table 1	proved	Value.identifier_eq	The classes universal and context-specific only.
+8.1.2.3	guidance		
+Figure 3	guidance		
+8.1.2.4	omitted		No key format has a tag above 30.
+8.1.2.4.1	omitted		No key format has a tag above 30.
+8.1.2.4.2	omitted		No key format has a tag above 30.
+8.1.2.4.3	omitted		No key format has a tag above 30.
+Figure 4	omitted		No key format has a tag above 30. Erratum 1 of September 2021 replaces this figure and nothing else.
+8.1.2.5	proved	Value.identifier_eq	
+8.1.2.6	elsewhere		8.13.
+8.1.2.7	elsewhere		8.15.
+8.1.3	guidance		
+8.1.3.1	guidance		
+8.1.3.2	omitted		An option of BER that clause 10 or 11 removes.
+8.1.3.3	proved	IsLength lengthOctets_eq_some	
+8.1.3.4	defined	lengthOctets	The length is at most 127 and fits its seven bits.
+8.1.3.4	proved	IsLength lengthOctets_eq_some	
+8.1.3.5	defined	unsigned lengthOctets	Item c allows at most 126 subsequent octets, so contents of 256^126 octets or more have no encoding. ofNat keeps the last octet of the number, and the division gives the others.
+8.1.3.5	proved	IsLength lengthOctets_eq_some lengthOctets_isSome length_unsigned_le eq_unsigned	
+8.1.3.6	omitted		An option of BER that clause 10 or 11 removes.
+8.1.3.6.1	omitted		An option of BER that clause 10 or 11 removes.
+8.1.3.6.2	omitted		An option of BER that clause 10 or 11 removes.
+8.1.4	defined	Value.contents	
+8.1.5	omitted		An option of BER that clause 10 or 11 removes.
+8.2	guidance		
+8.2.1	defined	Value.contents	
+8.2.1	proved	Value.identifier_eq	
+8.2.2	defined	Value.contents	TRUE may be any non-zero octet here, and 11.1 narrows it to FF.
+8.3	guidance		
+8.3.1	proved	Value.identifier_eq twosComplement_eq_iff	
+8.3.2	proved	FirstNineBitsDiffer twosComplement_eq_iff length_twosComplement_le	
+8.3.3	defined	twosComplement	ofInt keeps the last octet of the number, and the division, which rounds down, gives the others.
+8.3.3	proved	twosComplement_eq_iff signed_cons	
+8.4	omitted		No key format uses this type.
+8.5	omitted		No key format uses this type.
+8.5.1	omitted		No key format uses this type.
+8.5.2	omitted		No key format uses this type.
+8.5.3	omitted		No key format uses this type.
+8.5.4	omitted		No key format uses this type.
+8.5.5	omitted		No key format uses this type.
+8.5.6	omitted		No key format uses this type.
+8.5.7	omitted		No key format uses this type.
+8.5.7.1	omitted		No key format uses this type.
+8.5.7.2	omitted		No key format uses this type.
+8.5.7.3	omitted		No key format uses this type.
+8.5.7.4	omitted		No key format uses this type.
+8.5.7.5	omitted		No key format uses this type.
+8.5.8	omitted		No key format uses this type.
+8.5.9	omitted		No key format uses this type.
+8.6	guidance		
+8.6.1	proved	Value.identifier_eq	Primitive, by 10.2.
+8.6.2	defined	bitStringContents	The number of unused bits is below 8 and fits its octet.
+8.6.2	proved	bitStringContents_eq_iff	
+8.6.2.1	proved	bitStringContents_eq_iff	
+8.6.2.2	proved	bitStringContents_eq_iff	
+8.6.2.3	proved	bitStringContents_nil	
+8.6.2.4	omitted		An option of BER that clause 10 or 11 removes.
+8.6.3	omitted		An option of BER that clause 10 or 11 removes.
+8.6.4	omitted		An option of BER that clause 10 or 11 removes.
+8.6.4.1	omitted		An option of BER that clause 10 or 11 removes.
+8.6.4.2	proved	examples	The primitive form, with the examples of other clauses.
+8.7	guidance		
+8.7.1	proved	Value.identifier_eq	Primitive, by 10.2.
+8.7.2	defined	Value.contents	
+8.7.3	omitted		An option of BER that clause 10 or 11 removes.
+8.7.3.1	omitted		An option of BER that clause 10 or 11 removes.
+8.7.3.2	omitted		An option of BER that clause 10 or 11 removes.
+8.8	guidance		
+8.8.1	proved	Value.identifier_eq	
+8.8.2	defined	Value.contents	
+8.9	guidance		
+8.9.1	proved	Value.identifier_eq	
+8.9.2	defined	Value.contents encodeAll	Each type lists its components in its instance of Syntax.
+8.9.2	proved	encodeAll_eq_some	
+8.9.3	elsewhere		The instance of Syntax lists an optional component if it is present. For defaults, see 11.5.
+8.10	guidance		
+8.10.1	proved	Value.identifier_eq	
+8.10.2	defined	Value.contents	The instance of Syntax for a type restricts the components to the listed type.
+8.10.3	defined	encodeAll	
+8.10.3	proved	encodeAll_eq_some	
+8.11	guidance		
+8.11.1	proved	Value.identifier_eq	
+8.11.2	defined	Value.contents	SET and SET OF share a tag, so a value keeps the order in which it was encoded, and the type restricts it.
+8.11.3	elsewhere		As 8.9.3.
+8.12	guidance		
+8.12.1	proved	Value.identifier_eq	
+8.12.2	defined	Value.contents	
+8.12.3	elsewhere		11.6 fixes the order.
+8.13	elsewhere		A choice type maps each alternative to the value of the chosen type in its instance of Syntax.
+8.14	guidance		
+8.14.1	omitted		No key format has an encoding prefix, and such a prefix leaves the encoding as it is.
+8.14.2	elsewhere		8.14.3 and 8.14.4.
+8.14.3	defined	Value.tagged	
+8.14.3	proved	Value.contents_tagged	
+8.14.4	defined	Value.implicit Value.retag	A base without contents octets has no encoding, and implicit leaves it so.
+8.14.4	proved	Value.implicit_spec Value.retag_eq Value.implicit_of_retag	
+8.15	defined	OpenType	The rules that depend on the type (10.3, 11.2.2, 11.5, 11.6) are not checked inside a value whose type is left open, and neither are the contents of a primitive encoding under an implicit tag there. Such a value is refused if it holds, at any depth, a type or tag that 3.4 leaves out.
+8.16	omitted		No key format uses this type.
+8.16.1	omitted		No key format uses this type.
+8.16.2	omitted		No key format uses this type.
+8.17	omitted		No key format uses this type.
+8.17.1	omitted		No key format uses this type.
+8.17.2	omitted		No key format uses this type.
+8.18	omitted		No key format uses this type.
+8.18.1	omitted		No key format uses this type.
+8.18.2	omitted		No key format uses this type.
+8.18.3	omitted		No key format uses this type.
+8.18.4	omitted		No key format uses this type.
+Table 2	omitted		No key format uses this type.
+8.18.5	omitted		No key format uses this type.
+8.18.6	omitted		No key format uses this type.
+8.18.7	omitted		No key format uses this type.
+8.18.8	omitted		No key format uses this type.
+8.18.9	omitted		No key format uses this type.
+8.18.10	omitted		No key format uses this type.
+8.18.11	omitted		No key format uses this type.
+8.19	defined	OID	
+8.19.1	proved	Value.identifier_eq	
+8.19.2	defined	subidentifier oidContents	The remainder gives the last seven bits, and the division the others.
+8.19.2	proved	groups subidentifier_eq_iff	
+8.19.3	defined	oidContents	A list of fewer than two components has no encoding.
+8.19.4	defined	oidContents	The ranges of X and Y stand in a note. They are taken as conditions, since the encoding is ambiguous without them.
+8.19.5	defined	oidContents	
+8.20	omitted		No key format uses this type.
+8.20.1	omitted		No key format uses this type.
+8.20.2	omitted		No key format uses this type.
+8.20.3	omitted		No key format uses this type.
+8.20.4	omitted		No key format uses this type.
+8.20.5	omitted		No key format uses this type.
+8.21	omitted		No key format uses this type.
+8.21.1	omitted		No key format uses this type.
+8.21.2	omitted		No key format uses this type.
+8.22	omitted		No key format uses this type.
+8.22.1	omitted		No key format uses this type.
+8.22.2	omitted		No key format uses this type.
+8.23	guidance		
+8.23.1	guidance		
+8.23.2	guidance		
+8.23.3	defined	StringTag Value.identifier Value.contents	The numbers are in X.680 (July 2002), Table 6.
+8.23.4	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.5	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.5.1	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.5.2	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+Table 3	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.5.3	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.5.4	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.6	omitted		An option of BER that clause 10 or 11 removes.
+8.23.7	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.8	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.9	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.23.10	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+8.24	omitted		No key format uses this type.
+8.24.1	omitted		No key format uses this type.
+8.24.2	omitted		No key format uses this type.
+8.25	defined	StringTag	UTCTime and GeneralizedTime, with the numbers 23 and 24 from X.680. The object descriptor is left out.
+8.26	omitted		No key format uses this type.
+8.26.1	omitted		No key format uses this type.
+8.26.1.1	omitted		No key format uses this type.
+8.26.1.2	omitted		No key format uses this type.
+8.26.2	omitted		No key format uses this type.
+8.26.2.1	omitted		No key format uses this type.
+8.26.2.2	omitted		No key format uses this type.
+8.26.3	omitted		No key format uses this type.
+8.26.3.1	omitted		No key format uses this type.
+8.26.3.2	omitted		No key format uses this type.
+8.26.4	omitted		No key format uses this type.
+8.26.4.1	omitted		No key format uses this type.
+8.26.4.2	omitted		No key format uses this type.
+8.26.5	omitted		No key format uses this type.
+8.26.5.1	omitted		No key format uses this type.
+8.26.5.2	omitted		No key format uses this type.
+9	omitted		CER, which no key format uses.
+9.1	omitted		CER, which no key format uses.
+9.2	omitted		CER, which no key format uses.
+9.3	omitted		CER, which no key format uses.
+10	defined	Value.encode	
+10.1	proved	lengthOctets_eq_some	
+10.2	proved	Value.identifier_eq	
+10.3	omitted		No key format has a SET type. See 8.11.2.
+11	guidance		
+11.1	defined	Value.contents	
+11.2	guidance		
+11.2.1	proved	bitStringContents_eq_iff	
+11.2.2	defined	NamedBits removeTrailingZeros NamedBits.syntax	X.680 also allows values with unnamed bits set. These are refused. No key format puts a size constraint on such a type (note 1).
+11.2.2	proved	removeTrailingZeros_eq_iff NamedBits.encode_zeros	
+11.3	omitted		No key format uses this type.
+11.3.1	omitted		No key format uses this type.
+11.3.2	omitted		No key format uses this type.
+11.3.2.1	omitted		No key format uses this type.
+11.3.2.2	omitted		No key format uses this type.
+11.3.2.3	omitted		No key format uses this type.
+11.3.2.4	omitted		No key format uses this type.
+11.3.2.5	omitted		No key format uses this type.
+11.3.2.6	omitted		No key format uses this type.
+11.4	omitted		Character strings and times occur only in names, attributes and validity periods, which the key formats leave open. They are kept as octets, and these are not checked.
+11.5	defined	withDefault orDefault	For components with an explicit tag. A type with another such component leaves it out in its instance of Syntax.
+11.5	proved	withDefault_eq_nil orDefault_three	
+11.6	defined	ordered SetOf SetOf.syntax	The text does not say which comparison is meant, and that of 6.3 is taken. Equal components may repeat. One of the two subtractions gives the padding and the other gives 0.
+11.6	proved	ordered_iff SetOf.existsUnique_perm	The padding never decides, since no encoding begins with another.
+11.7	guidance		
+11.7.1	defined	PermittedGeneralizedTime	take and drop split the string, and PermittedSeconds checks the length. The forms of dates and times are in X.680, and only the number of digits is taken from the forms shown here. decode does not make these checks.
+11.7.2	defined	PermittedSeconds	drop is taken after the check of the length.
+11.7.3	defined	PermittedFraction	
+11.7.4	defined	PermittedFraction	
+11.7.5	defined	PermittedSeconds	drop is taken after the check of the length.
+11.8	guidance		
+11.8.1	defined	PermittedUTCTime	As for 11.7.1.
+11.8.2	defined	PermittedSeconds	drop is taken after the check of the length.
+11.8.3	defined	PermittedSeconds	drop is taken after the check of the length.
+11.8.4	elsewhere		vectors/X690/text.vec
+11.8.5	elsewhere		vectors/X690/text.vec
+11.9	omitted		No key format uses this type.
+11.9.1	omitted		No key format uses this type.
+11.9.2	omitted		No key format uses this type.
+12	guidance		
+12.1	proved	Value.prefix_free	
+12.2	omitted		Names of transfer syntaxes, which no key format carries.
+12.3	omitted		Names of transfer syntaxes, which no key format carries.
+12.4	omitted		Names of transfer syntaxes, which no key format carries.
+12.5	omitted		Names of transfer syntaxes, which no key format carries.
+12.6	omitted		Names of transfer syntaxes, which no key format carries.
+A	omitted		An example of BER with tags of the class application.
+A.1	omitted		An example of BER with tags of the class application.
+A.2	omitted		An example of BER with tags of the class application.
+A.3	omitted		An example of BER with tags of the class application.
+B	omitted		Names of transfer syntaxes, which no key format carries.
+C	omitted		No key format uses this type.
+C.1	omitted		No key format uses this type.
+Figure C.1	omitted		No key format uses this type.
+C.2	omitted		No key format uses this type.
+C.3	omitted		No key format uses this type.
+C.4	omitted		No key format uses this type.
+C.5	omitted		No key format uses this type.
+C.6	omitted		No key format uses this type.
+C.7	omitted		No key format uses this type.

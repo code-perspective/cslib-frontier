@@ -1,0 +1,5 @@
+count Standards.Sp800186.iterates Standards.Sp800186.times Standards.Sp800186.Koblitz.sequence Standards.Sp800186.NormalBasis.F Standards.Sp800186.NormalBasis.mul -- the degree of the field, or an index
+ends Standards.Sp800186.factorTwos Standards.Sp800186.nonResidue Standards.Sp800186.sqrt.while Standards.Sp800186.Koblitz.mul.while -- the number is halved, the residues run out, the order falls, the norm falls
+count Standards.Sp800186.conjugates Standards.Sp800186.sqrt.example -- a length or an index that the definition or statement names
+count Standards.Jac.mulAux -- the bits of the scalar, in a check whose soundness is proved
+count Standards.Sp800186.Koblitz.frobenius_iterate Standards.Sp800186.bitStringToInteger_expandSeed Standards.Sp800186.concat_words Standards.Sp800186.conjugates_eq Standards.Sp800186.getElem_iterates -- a length or an index that the statement names

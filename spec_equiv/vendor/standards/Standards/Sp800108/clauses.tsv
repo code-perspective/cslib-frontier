@@ -1,0 +1,36 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	Family	The text sets no limit on the input of a PRF. max is the limit of the MAC, and a MAC without one gives a family for every max. The KDFs ask that the PRF takes their inputs, and that of the first pass also where L = 0. 2^B - 8B is positive by sizes. The approved PRFs are HMAC, CMAC and KMAC (4 and 4.4), and the modes of iteration take any family.
+4	defined	HMAC CMAC Counter Counter.binary optionalLength optional Fixed Field Order printed Field.data Order.input Order.fixed	The MACs are not truncated, on which the text is silent. Nor does it say in which bit order HMAC takes strings, which is an argument. NIST's vectors for HMAC with SHA-3 have the most significant bit of each byte first, as HMAC_hash of SP 800-56C. KMAC is a PRF in 4.4 only, since the text gives no L and S for the other modes. [L]2 is an argument, because its encoding is agreed outside the document, and nothing ties it to L. The order of the bits of [i]2 is an argument too. It can be any one-to-one encoding, and the most significant bits come first unless it is given. An indicator other than 0x00 (footnote 2) enters with Label or Context. Feedback and double-pipeline mode admit n > 2^r - 1 and a counter that repeats, although i is said to be in [1, 2^r - 1]. Footnote 13 of SP 800-56C also bounds n by 2^32 - 1 alone. The text does not say how the counter repeats, and [i]2 is read as i mod 2^r. One order serves all modes: counter mode has an empty value, and a mode without a counter an empty counter. A smaller bound on n is left to the caller. So are the length of IV, whether the fields have identical lengths where 0x00 is omitted (footnote 2), and that KIN is a cryptographic key in the sense of D.
+4	proved	Order.length_input input_printed fixed_printed CounterMode.input_inj Counter.binary_add	
+4.1	defined	CounterMode.for CounterMode.KDF CounterMode.guarded	The input of step 4a is in the order o. The guard is given for the printed order, as in the text, and K(0) enters at the end of L₂. L = 0 gives the empty string. 2^r - 1 is not cut off, since 2^r ≥ 1.
+4.1	proved	CounterMode.KDF_eq CounterMode.guarded_eq	
+Figure 1	elsewhere		4.1
+4.2	defined	FeedbackMode.Fits FeedbackMode.for FeedbackMode.KDF FeedbackMode.guarded	The input of step 4a is in the order o, and the IV of the guard has the fixed fields in that order.
+4.2	proved	FeedbackMode.K_zero FeedbackMode.K_succ FeedbackMode.KDF_eq FeedbackMode.guarded_printed FeedbackMode.eq_CounterMode	
+Figure 2	elsewhere		4.2. The update of February 2024 corrects this figure and the list in C, and changes no computation.
+4.3	defined	DoublePipelineMode.for DoublePipelineMode.KDF	The input of step 5b is in the order o, and A(0) has the fixed fields in that order. The guard is the choice of a counter.
+4.3	proved	DoublePipelineMode.A_zero DoublePipelineMode.A_succ DoublePipelineMode.A_eq_FeedbackMode DoublePipelineMode.KDF_eq	
+Figure 3	elsewhere		4.3
+4.4	defined	Variant Variant.KMAC KMAC.KDF KMAC.Label_KDF KMAC.Label_KDF4X	The bound 2^1040 - 1 is as printed, where SP 800-185 has 2^2040 - 1. An omitted Label is empty. Notation 1 of section 4 has all other input data as X, and 4.4 is followed, where X is Context and S is Label. Strings pass to KMAC unchanged, so that they are in the bit order of SP 800-185. The limits on KIN and Label are those of KMAC. Variant does not have KMACXOF128 and KMACXOF256, which the text excludes.
+4.4	proved	KMAC.KDF_isSome	
+Figure 4	elsewhere		4.4
+5	defined	PermittedHierarchy	A key is its value. KDKs holds every key from which another is derived, and which from which is not recorded.
+Figure 5	guidance		
+6	guidance		
+6.1	guidance		
+6.2	defined	RecommendedKeyLength Variant.maxStrength	
+6.2	proved	HMAC_long HMAC_short	The length of a key for CMAC is in the type. A key for HMAC has fewer than 2^B bits, the limit of the hash function, where the text says essentially any length.
+6.3	defined	PermittedSegments	A segment [a : b], with a < b, has the bits a to b - 1. PermittedSegments does not ask a < b. How keying material is cut into keys is otherwise left to the application. That it is not recommended as a key stream is guidance.
+6.3	proved	sum_lengths_le PermittedSegments.sum_le example_keys	
+6.4	elsewhere		4, for the counter and the order. That the encodings of Label, Context and L are one-to-one, and the whole unambiguous, is left to the caller.
+6.5	defined	PermittedExecutions	Item 1 is in 6.3. The input data strings are read as the assembled fixed data of 4.1 to 4.3, as in the example and in SP 800-56C, 5.3. The KDF of 4.4 does not assemble its inputs, and that they differ is left to the caller. That the compromise of some keys does not weaken the others is a property of security and is not defined.
+6.5	proved	CounterMode.fixed_inj	
+6.6	defined	RecommendedContext RecommendedOrder	The list has the identities that every deriving entity knows. An identity is read as included if it stands in Context as a substring. The other information to bind is guidance.
+6.7	elsewhere		4.1 to 4.3, B. The preference for HMAC and KMAC has exceptions that are given by example only, and the choice of the PRF and of a guard for CMAC is left to the caller.
+A	guidance		
+B	proved	two_blocks forced forced_by_context₂ forced_by_context₁ AES INVAES AES_INVAES forced_AES	Stated for any block cipher with an inverse and any t. X[0 : 128 - t] and X[128 - t : 128] are the parts of a concatenation. The probability of finding context1 or context2 is not treated. That C1 = R ⊕ M2 suffices is proved, and that it is necessary is not. The text does not say which subkey K′ is. It is K1, since the last block is complete.
+C	proved	example_ceil	The symbols are in 3 and 4.
+D	guidance		
+E	guidance		

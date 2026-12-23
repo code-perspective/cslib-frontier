@@ -1,0 +1,2 @@
+ends Standards.X690.unsigned Standards.X690.subidentifier Standards.X690.twosComplement -- the number is divided
+ends Standards.X690.read -- the string gets shorter

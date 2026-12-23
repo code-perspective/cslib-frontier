@@ -1,0 +1,6 @@
+let mut Y := Vector.replicate (2 * r) (.replicate 64 0)	33:2	3	The further blocks are never read.
+let mut Y := Vector.replicate (2 * r) (.replicate 64 0)	55:0	1	Every block is set before it is read.
+let mut V := Vector.replicate N (.replicate (128 * r) 0)	56:0	1	Every element is set before it is read.
+have : 0 < p * (128 * r) ∧ p * (128 * r) ≤ (2 ^ 32 - 1) * 32 :=	18:128	129	The line states a fact for later bounds, and the changed one is equivalent.
+have : 0 < p * (128 * r) ∧ p * (128 * r) ≤ (2 ^ 32 - 1) * 32 :=	18:128	127	As above.
+have : 0 < p * (128 * r) ∧ p * (128 * r) ≤ (2 ^ 32 - 1) * 32 :=	18:128 * r	r	As above.

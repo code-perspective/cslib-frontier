@@ -1,0 +1,40 @@
+clause	kind	leanNames	departure
+1	guidance		The limits on the uses of derived keying material are duties of the parties. The definitions return it whole.
+2	defined	hybrid	T is read as a byte string, since 3.1 has a shared secret be one.
+3	guidance		
+3.1	defined	bits regroup regrouped	The text does not say how its bit strings enter SHA-3 and KMAC. Bytes stay bytes. A string that ends within a byte is read as in NIST's vectors for SHA-3 and KMAC. The segments of keying material are in SP 800-108, 6.3.
+3.1	proved	examples_bits length_regroup regroup_bits regroup_regroup regrouped_bits	
+3.2	elsewhere		3.1 for the example, 4.1, 5.1
+4	guidance		
+4.1	defined	Auxiliary HMAC.default_salt KMAC.default_salt effective S Option1 Option2 Option3 OneStep.for OneStep.KDM	salt is a parameter of H, and L of the type. Step 4 adds the lengths of the three strings. max_H_inputBits can be 0, and then step 4 refuses. With H_outputBits = L, a positive H_outputBits excludes L = 0 before step 1. In Option 2 the limit on max_H_inputBits is that of FIPS 198-1, and 2^B - 8B is positive by room. salt has fewer than 2^B bits, which for SHA-3 is a limit of HMAC as transcribed there and not of this text. H_outputBits < 2^2040 is a condition of KMAC. The choices of H are Option1, Option2 and Option3, and Auxiliary admits others.
+4.1	proved	regroup_S default_salt_bits salt_bits OneStep.KDM_eq OneStep.KDM_eq_CounterMode Option3_H	salt_bits is the arithmetic only.
+4.2	elsewhere		Tables 1 to 3
+Table 1	defined	ApprovedHash SHA_1 SHA_224 SHA_256 SHA_512_224 SHA_512_256 SHA_384 SHA_512 SHA3_224 SHA3_256 SHA3_384 SHA3_512 ApprovedHash.supports	Lengths of blocks and outputs are in bytes. The approved functions are the eleven rows, and the structure admits others.
+Table 1	proved	blocks_SHA3 onBytes_SHA2 onBytes_SHA3	
+Table 2	defined	HMAC_hash	For SHA-3 the table has no bound, but FIPS 198-1 limits the text to fewer than 2^B - 8B bits, which is kept. The note under the table says both that salt is at most one block and that a longer one is hashed. Read as 4.1 has it: a longer salt is allowed.
+Table 2	proved	ApprovedHash.room bounds_HMAC Sp800108.HMAC_short Sp800108.HMAC_long	
+Table 3	defined	KMAC.RecommendedSalt KMAC.supports	The choices of H_outputBits are in 4.1, and the length of the encoded salt is in SP 800-185, 2.3.3.
+Table 3	proved	encoded_salt	The notes count 4 bytes of length encoding. There are 5, since bytepad adds two and encode_string three, so that the suggested 164 and 132 bytes fill more than one block, and 163 and 131 bytes fill one.
+5	guidance		KDK goes to the key-expansion step alone and is no output, here and in 5.3.
+Figure 1	elsewhere		5.1
+5.1	defined	Extraction Mode Mode.IV Expansion Expansion.PermittedFixedInfo KDF TwoStep.KDM	The text names no error of MAC, and none of KDF but a large L. An input that is too long for the MAC or the PRF is read as one. That L is positive is in the type, since no step checks it. Input 2a points to column 4 of Table 1 for the lengths of blocks, which are in column 2. A null salt is excluded by the type, since 5.1, unlike 4.1, does not replace it. For HMAC, salt has fewer than 2^B bits, also with SHA-3, as in 4.1. The KDFs are those of SP 800-108 Revision 1, where the text cites the edition of 2009. The KDF of its 4.4 is not a choice, since the PRF is HMAC or CMAC. The choices of MAC are Extraction.HMAC and the three rows of Table 5, and Extraction admits others. The list in input 2d is read as a requirement, and a field as incorporated in Context if it stands there as a substring, which an empty one does. KDF does not check PermittedFixedInfo, since SP 800-56A, 5.8.2.2, allows fields to be omitted.
+5.1	proved	MAC_HMAC_isSome Expansion.Fits Mode.most KDF_isSome TwoStep.KDM_eq_HKDF TwoStep.KDM_eq_HKDF_SHA256 default_salt_HKDF printed_not_after TwoStep.KDM_isSome_feedback TwoStep.KDM_case1	Two-step derivation is HKDF for HMAC, feedback mode, an empty IV and a counter of 8 bits after the fixed data, on whole bytes and up to 255 blocks. HKDF also takes an empty salt and L = 0, and it refuses more than 255 blocks.
+5.2	elsewhere		Tables 4 and 5
+Table 4	defined	Extraction.HMAC	As for Table 2.
+Table 4	proved	length_KDK	
+Table 5	defined	Extraction.CMAC AES_128_CMAC AES_192_CMAC AES_256_CMAC CMAC.supports	CMAC takes inputs of any length. max is the limit that a PRF has in SP 800-108, 3, and a refusal on its account is not in the text.
+Table 5	proved	KDF_CMAC_max exists_max	
+5.3	defined	Outputs Multiple.for Multiple.KDM	m ≥ 2 and distinct values of FixedInfo are a precondition, since no step checks them. The values of FixedInfo are distinct as assembled strings, which is what SP 800-108 asks in 6.5, item 2 (7.5 in the edition of 2009). The choices of MAC are as in 5.1.
+5.3	proved	Multiple.KDM_eq	
+Figure 2	elsewhere		5.3
+6	elsewhere		SP 800-135. Section 7 applies to its hash functions and MACs too, unless it makes an exception.
+7	elsewhere		Tables 1 to 5, which add the lower bound of 112 bits. The bound of 256 bits in the note is in SP 800-56A, 3.1. That H or the MAC supports the targeted strength is left to the caller.
+8	guidance		
+8.1	elsewhere		FIPS 180-4
+8.2	elsewhere		4.1 and Tables 4 and 5, for the default salts
+8.3	elsewhere		Tables 4 and 5
+8.4	guidance		
+A	guidance		
+A.1	guidance		
+A.2	guidance		
+A.3	proved	OneStep.KDM_hybrid	

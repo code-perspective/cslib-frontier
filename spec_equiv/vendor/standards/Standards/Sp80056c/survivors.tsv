@@ -1,0 +1,4 @@
+sizes : 8 * L ∈ [160, 224, 256, 384, 512] ∧ L ≤ B ∧ 64 ≤ B ∧ ∀ m ∈ limit, 2 ^ B - 1 ≤ m := by decide	46:L	B	L ≤ B follows from L ≤ 64 ≤ B.
+sizes : 8 * L ∈ [160, 224, 256, 384, 512] ∧ L ≤ B ∧ 64 ≤ B ∧ ∀ m ∈ limit, 2 ^ B - 1 ≤ m := by decide	48:≤	<	Excludes only L = B = 64, which no row of Table 1 has.
+sizes : 8 * L ∈ [160, 224, 256, 384, 512] ∧ L ≤ B ∧ 64 ≤ B ∧ ∀ m ∈ limit, 2 ^ B - 1 ≤ m := by decide	50:B	L	L ≤ B follows from L ≤ 64 ≤ B.
+sizes : 8 * L ∈ [160, 224, 256, 384, 512] ∧ L ≤ B ∧ 64 ≤ B ∧ ∀ m ∈ limit, 2 ^ B - 1 ≤ m := by decide	54:64	63	Admits only B = 63, which no row of Table 1 has.

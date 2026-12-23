@@ -1,0 +1,9 @@
+count Standards.Fips203.ForExample -- the ten entries of A
+count Standards.Fips203.BitsToBytes Standards.Fips203.BytesToBits -- the length ℓ
+count Standards.Fips203.ByteEncode -- the 256 entries and their d bits
+count Standards.Fips203.MultiplyNTTs -- the 128 pairs of coefficients
+count Standards.Fips203.K_PKE.KeyGen Standards.Fips203.K_PKE.Encrypt Standards.Fips203.expand -- the dimension k
+count Standards.Fips203.NTT Standards.Fips203.NTTinv -- the seven lengths, and the blocks and entries of each
+count Standards.Fips203.zetas_eq Standards.Fips203.gammas_eq -- the 128 entries
+count Standards.Fips203.accepted -- the number of iterations, which the statements quantify
+count Standards.Fips203.bounded -- the limit of Appendix B, for which bounded_eq holds whatever it is

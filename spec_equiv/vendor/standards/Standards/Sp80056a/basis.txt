@@ -1,0 +1,2 @@
+count Standards.Sp80056a.integerToByteString.for -- the number of bytes
+count Standards.Sp80056a.ECC.testingCandidates.loop Standards.Sp80056a.FFC.testingCandidates.loop -- the index of a draw or a length, in a loop without a bound

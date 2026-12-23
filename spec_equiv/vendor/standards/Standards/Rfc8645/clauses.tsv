@@ -1,0 +1,71 @@
+clause	kind	leanNames	departure
+1	defined	RecommendedMessages	The should is in lower case and is read as a recommendation. All messages have the length m, as the text assumes. The rest is guidance.
+Figure 1	elsewhere		1
+2	guidance		
+3	defined	V Inc ones Cipher Octets chain int binary MSB LSB zeros ceilDiv Sp80038d.inc	Vec_s takes a number below 2^s and Int_s gives one. E is any function of a key and a block, and only the decryption of CBC needs more. The ceiling is given for quotients of natural numbers, the only use, and floor is not used. chain is not in the text. In 6, the assumptions on n and k are part of BlockSize and KeySize. The division into blocks is Blocks of SP 800-38A, which has no empty message.
+3	proved	Int_Vec getElem_chain int_LSB_counter last_section	
+4	proved	stream_short CTR_ACPKM_Encrypt_eq_CTR GCM_ACPKM_Encrypt_eq_GCM	Short messages are not affected, for GCM with n = 128 and c = 32. With external re-keying, a message longer than L is outside RecommendedMessages with q = 1, and its division into fragments is left to the protocol. The choice of a mechanism by the traits of a protocol is not a condition on values. The rest is guidance.
+5	proved	lifetimes	The limit q * m ≤ L is in 1. The other numbers of the example are in vectors/Rfc8645/text.vec, and the rest is guidance.
+Figure 2	guidance		
+Figure 3	guidance		
+5.1	defined	RecommendedFrame total Explicit implicit	The should is in lower case and is read as a recommendation, and i - 1 is guarded by 1 ≤ i. M j is M^{i,j}. L / m_max is read as rounded down. That the explicit approach needs messages that are not lost or reordered is not a condition on values. Dynamic key changes are guidance.
+5.1	proved	Explicit.unique total_implicit_le	
+5.2	guidance		
+Figure 4	defined	PermittedSize	The maximum message size is read as a requirement. The rest is guidance.
+5.2.1	defined	ExtParallelC	The text gives no limit on t. R ≤ 2^n is asked, so that Vec_n(R - 1) exists. K^i is term i of segments t k of the result.
+5.2.1	proved	ExtParallelC_MSB	
+5.2.2	defined	Expandable HKDF_Expand ExtParallelH	HKDF-Expand takes octets, so t * k bits are t * k / 8 octets, as in A.1.1, and the label is a string of octets. The limits are those of RFC 5869, which the text does not mention: K has at least HashLen octets, t * k / 8 is at most 255 HashLen, and the inputs of the hash function are within its limit. The divisions are exact. K^i is as in 5.2.1.
+5.2.2	proved	ExtParallelH_MSB	
+5.2.3	defined	product ExtKeyTree RecommendedDerivation	KDF j is any function of a key and a number, and KDF in the example any function of a key, a label and a number. The keys of all levels have one type. Each Wj is positive, and an empty product is 1. Also defined for h = 0. The should is in lower case and is read as a recommendation, and i - 1 is guarded by 1 ≤ i.
+5.2.3	proved	ExtKeyTree_range ExtKeyTree_example ExtKeyTree_level	
+Figure 5	defined	node	ceil(w/Wi) in the text is read as ceil(w/Wj). The other appropriate input data is w, as in the formula for K^i. Defined for every w.
+Figure 5	proved	ExtKeyTree_eq_node	
+5.3	guidance		
+Figure 6	defined	PermittedSize	As Figure 4.
+5.3.1	defined	J ExtSerialC.next ExtSerialC	2J ≤ 2^n is asked, so that Vec_n(2J - 1) exists. K^i does not depend on t, which is not an argument.
+5.3.1	proved	ExtSerialC_succ	
+5.3.2	defined	ExtSerialH	As 5.2.2, and t is as in 5.3.1. The labels are said to be from V*, and are taken to be octets.
+5.3.2	proved	ExtSerialH_succ	
+5.4	defined	withEntropy	As 5.2.2.
+6	defined	RecommendedSection	The should is in lower case and is read as a recommendation. The maximum possible value is read as the largest positive multiple of n with q * N ≤ L1.
+6	proved	total_firstSection_le	The numbers of the example are in vectors/Rfc8645/text.vec, and the rest is guidance.
+Figure 7	guidance		
+Figure 8	guidance		
+6.1	defined	firstSection Explicit implicit	q_i is read as q, and L / N as rounded down. Lost and reordered messages are as in 5.1. firstSection is defined for every N.
+6.1	proved	Explicit.unique total_firstSection_le	
+6.2	guidance		
+6.2.1	defined	J D Ds ACPKM	The allowed n and k are those of 6.2.2. The section size N is positive and divisible by n in every mode. It is fixed within a protocol, like T* in 6.3.1, and is an argument of each call. The modes work block by block, and the division into sections is a theorem about them.
+6.2.1	proved	J_mul_le section_index section_eq section_of_bit getElem_stream keys_spec getElem_D Ds_different D_highest CTR_ACPKM_no_collision GCM_ACPKM_no_collision zeros_ne_D	
+Figure 9	proved	le_l_max	The maximum message size is a precondition of each mode.
+6.2.2	defined	BlockSize KeySize CTR.Counter CTR_ACPKM.m_max CTR_ACPKM.Valid CTR_ACPKM_Encrypt CTR_ACPKM_Decrypt PermittedNonces	3 / 4 n is read as 3n / 4. The empty plaintext is allowed, and has no blocks. The subtractions are guarded by 32 ≤ c < n. The rule for ICN holds across messages under a key, so it is not a precondition of one call.
+6.2.2	proved	CTR_ACPKM_Encrypt_eq CTR_ACPKM_Decrypt_Encrypt stream_short stream_eq_CTR CTR_ACPKM_Encrypt_eq_CTR	
+6.2.3	defined	GCM.BlockSize GCM.Counter GCM_ACPKM.m_max GCM_ACPKM.Valid f mul GHASH GCM_ACPKM.GCTR GCM_ACPKM_Encrypt GCM_ACPKM_Decrypt PermittedNonces	The order of bits in * is given only as analogous to GCM, and is that of SP 800-38D. The example confirms it for n = 128, and nothing does for n = 256. The text gives no range for t and no limit on A: t ≤ n and |A| < 2^(n/2) are what MSB_t and Vec_{n/2} need. With t = 0, decryption refuses nothing. K_j in GCTR is K^j. Y holds the latest Y_i. n is even, m is an exact quotient, c ≥ 32, and u and v are not cut off at zero, since n ceil(x / n) ≥ x.
+6.2.3	proved	whole_blocks modulus_low irreducible_f polynomial_value_mul exists_galoisField mul_eq GHASH_eq GCM_ACPKM.GCTR_eq GCM_ACPKM_Encrypt_eq GCM_ACPKM_Decrypt_eq_some GCM_ACPKM_Decrypt_eq_none GCM_ACPKM_Encrypt_eq_GCM	The agreement with GCM is for n = 128 and c = 32, its only sizes.
+6.3	guidance		
+6.3.1	defined	Frequency material ACPKM_Master.Valid ACPKM_Master	The length of the nonce makes c = n / 2, as in A.2.2. 6.2.2 wants a multiple of 8, so n is a multiple of 16, which the text does not say. n / 2 is exact and at least 32.
+6.3.1	proved	material_le material_iff segments_ACPKM_Master getElem_stream	
+Figure 10	proved	master_index master_le_l_max	As Figure 9.
+6.3.2	defined	CTR_ACPKM_Master.m_max CTR_ACPKM_Master.Valid CTR_ACPKM_Master_Encrypt CTR_ACPKM_Master_Decrypt PermittedNonces	The quotient in m_max is rounded down, which makes the bound the same as the limit of 6.3.1 on k * l. Both steps of decryption have the number 1. n is a multiple of 16, as in 6.3.1. The rest is as in 6.2.2.
+6.3.2	proved	CTR_ACPKM_Master_Encrypt_eq CTR_ACPKM_Master_Decrypt_Encrypt CTR_ACPKM_Master_Encrypt_eq_CTR counters_distinct CTR_ACPKM_Master_distinct	
+6.3.3	defined	GCM_ACPKM_Master.m_max GCM_ACPKM_Master.Valid GCM_ACPKM_Master.GHASH GCM_ACPKM_Master.GCTR GCM_ACPKM_Master_Encrypt GCM_ACPKM_Master_Decrypt PermittedNonces	* is that of 6.2.3. GCTR asks for the limit of 6.3.1. The rest is as in 6.2.3 and 6.3.2.
+6.3.3	proved	le_material GCM_ACPKM_Master.GCTR_eq ACPKM_Master_one GCM_ACPKM_Master_Encrypt_eq GCM_ACPKM_Master_Decrypt_eq_some GCM_ACPKM_Master_Decrypt_eq_none GCM_ACPKM_Master.GHASH_eq GCM_ACPKM_Master_distinct GCM_ACPKM_Master_Encrypt_eq_GCM	As in 6.2.3.
+6.3.4	defined	CBC_ACPKM_Master.m_max CBC_ACPKM_Master.Valid CBC_ACPKM_Master_Encrypt CBC_ACPKM_Master_Decrypt	Messages are sequences of blocks. Other data must be padded to whole blocks, by a method that is out of scope. That IV is unpredictable is not a condition on values. D is any function, and the theorem on decryption assumes that it inverts E. n and m_max are as in 6.3.2, and j - 1 is guarded by 1 ≤ j.
+6.3.4	proved	le_ceilDiv CBC_ACPKM_Master_Encrypt_spec CBC_ACPKM_Master_Decrypt_Encrypt Kernel.inverse CBC_ACPKM_Master_Encrypt_eq_CBC	
+6.3.5	defined	CFB_ACPKM_Master.m_max CFB_ACPKM_Master.Valid CFB_ACPKM_Master_Encrypt CFB_ACPKM_Master_Decrypt	The message is not empty, since step 5 needs P_b and K^l. The text does not say so. n and m_max are as in 6.3.2, and the subtractions are guarded by 1 ≤ j and 1 ≤ b. IV is as in 6.3.4.
+6.3.5	proved	Blocks_index ceilDiv_pos CFB_ACPKM_Master_Encrypt_spec CFB_ACPKM_Master_Decrypt_Encrypt CFB_ACPKM_Master_Encrypt_eq_CFB	The agreement with CFB is for complete blocks, since SP 800-38A has no incomplete segment.
+6.3.6	defined	OMAC.BlockSize OMAC_ACPKM_Master.m_max OMAC_ACPKM_Master.Valid R₂₅₆ R Generate_Subkey OMAC_ACPKM_Master Sp80038b.R₆₄ Sp80038b.R₁₂₈ Sp80038b.shiftLeft	R_256 begins with 245 zeros. The text has 145, which makes 156 bits. << is not defined, and is that of CMAC. The message is not empty, since steps 5 to 7 need M_b and K^l. The text does not say so. m_max is as in 6.3.2, and the subtractions are guarded by 1 ≤ b and r < n.
+6.3.6	proved	Generate_Subkey_eq_SUBK R₂₅₆_eq OMAC_ACPKM_Master_eq OMAC_ACPKM_Master_eq_chain OMAC_ACPKM_Master_eq_CMAC Kernel.subkey	
+7	defined	joint PermittedNonces	The lengths are as in 5.3.2 and 6.2.3. q is positive, and t is as in 5.3.1. The text allows any mechanism of 5 with any of 6, and gives steps for this pair only.
+7	proved	joint_frame	
+8	guidance		
+9	guidance		
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	guidance		
+A.1	guidance		
+A.1.1	elsewhere		vectors/Rfc8645/text.vec. The keys for AES-256 are those of the counters 1, 2, … and not 0, 1, …, so they are tested with an offset of one block.
+A.1.2	elsewhere		vectors/Rfc8645/text.vec. For AES-256 the state is not updated: the values after K*_2 repeat K^1 and K*_2, and are not used.
+A.2	proved	Kernel.parameters	
+A.2.1	proved	Kernel.acpkm Kernel.ghash	All vectors are in vectors/Rfc8645/text.vec. The ICN of CTR-ACPKM is printed with 256 bits, and the first 64 are used.
+A.2.2	elsewhere		vectors/Rfc8645/text.vec. The ICN of CTR-ACPKM-Master is printed with 128 bits, and the first 64 are used. The example titled GCM-ACPKM-Master with AES-256 has AES-192. The last input block of OMAC includes SK, which its label leaves out.

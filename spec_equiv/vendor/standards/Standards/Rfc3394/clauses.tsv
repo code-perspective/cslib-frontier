@@ -1,0 +1,27 @@
+clause	kind	leanNames	departure
+1	defined	KEK	The three sizes are those of Combination, which every algorithm takes.
+2	defined	Block64 keyBlocks	The number n of blocks is in the types, and 2 ≤ n is a precondition of the algorithms, not of keyBlocks. The text imposes no upper bound on n, and the algorithms ask for 6n < 2^64, so that t fits in 64 bits. The remark on key data of at most 64 bits defines no algorithm (see RFC 5649, 4.1).
+2.1	defined	AES AES_1	MSB(j, W) and LSB(j, W) are in Modes.lean. The registers are numbered from 1 and written R[t][i], as erratum 6942 says.
+2.1	proved	AES_1_AES AES_AES_1	
+2.2	guidance		
+2.2.1	defined	wrap Indexed.wrap	A0 is A[0], as erratum 5777 says. The text does not say how t is written as 64 bits. It is read as a binary number with the most significant bit first, which the vectors of 4 confirm. In step 3, t has its last value s, as the note on the rejected erratum 3361 confirms. A and R hold the latest values. The registers start as zeros, and wrap_eq shows that no such value is read. The subtractions are guarded by 1 ≤ i and 2 ≤ n.
+2.2.1	proved	wrap_eq Indexed.wrap_eq	
+2.2.2	defined	unwrapRegisters unwrap Indexed.unwrap	As 2.2.1. Steps 1 and 2 are a definition of their own, since RFC 5649 uses them. The loops from s to 1, 5 to 0 and n to 1 count down. The outputs {P0, P1, K, Pn} of the second description are read as {P1, …, Pn}.
+2.2.2	proved	unwrapRegisters_eq Indexed.unwrap_eq unwrap_eq_some	
+2.2.3	elsewhere		2.2.1 and 2.2.2, where IV is an argument. An appropriate initial value is read as one that equals the expected value.
+2.2.3.1	defined	defaultIV	The constant fits in 64 bits. It is given to 2.2.1 and 2.2.2 as IV, so that any other A[0] is an error. Erratum 3671 mends a sentence.
+2.2.3.1	proved	card_unwrap	The chance of 2^-64 is read as the share of all ciphertexts that are accepted.
+2.2.3.2	elsewhere		RFC 5649, 3, which defines an alternative initial value and its test. Here IV is an argument, and unwrapRegisters gives A[0] for any other test. The rest is guidance.
+3	defined	aes id_aes128_wrap id_aes192_wrap id_aes256_wrap sizesOfKEK	Each identifier names the algorithms of 2.2.1 and 2.2.2 with defaultIV as IV.
+4	guidance		
+4.1	proved	example_4_1	The unwrap and the single steps are in vectors/Rfc3394/text.vec.
+4.2	elsewhere		vectors/Rfc3394/text.vec. The number of step 1 is printed at the end of the heading.
+4.3	elsewhere		vectors/Rfc3394/text.vec
+4.4	elsewhere		vectors/Rfc3394/text.vec
+4.5	elsewhere		vectors/Rfc3394/text.vec. The value of A after step 17 of the wrap is printed once with 17 digits, and is read as 39128CE5E435F3B1, as in step 18.
+4.6	elsewhere		vectors/Rfc3394/text.vec
+5	elsewhere		2.2.3.1, which has the same statement. The rest is guidance.
+6	guidance		
+7	guidance		
+8	guidance		
+9	guidance		

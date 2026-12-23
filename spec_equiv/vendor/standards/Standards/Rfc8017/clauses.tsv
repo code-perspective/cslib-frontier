@@ -1,0 +1,89 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+2	defined	Positive octets Congruent lambda modBits k	The text does not define the length of a number. It is read as the number of digits in base 2 or 256, for n > 0. LCM of a list is Nat.lcm folded over it. lambda takes the list of factors, and r_i - 1 is cut off only for a factor 0, which Factors excludes. The non-recursive CRT of the note is not specified here.
+2	proved	congruent_iff congruent_one lambda_dvd_iff modBits_spec k_spec toList_octets xor_cancel	
+3	defined	KeyPair	The text does not say what makes two keys a pair. It is read as the validity of both, for one list of factors.
+3	proved	KeyPair.n_eq PublicKey.Valid.exists_key witness exists_inverse witness_schemes	Every valid public key has private keys in both forms.
+3.1	defined	PublicKey Factors PublicKey.Valid	The factors are an argument. n - 1 is safe, since n > 0.
+3.1	proved	Factors.prime Factors.coprime Factors.three_le Factors.perm Factors.lambda_eq modEq_prod PublicKey.Valid.odd	
+3.2	defined	Triplet SecondForm SecondForm.u SecondForm.factors SecondForm.r SecondForm.d SecondForm.t SecondForm.R PrivateKey PrivateKey.n PrivateKey.Valid	The second representation does not hold n, which later clauses use, and n is read as the product of the factors. That r has the prime factors of n is part of PublicKey.Valid, and KeyPair asks for both. The text bounds dP and dQ but not d_i, and so does the definition. Note 1 writes R_1 for p, which is R_2. The subtractions are from indices with bounds and from positive integers.
+3.2	proved	exponent_eq RSADP_congr mem_between	
+4	proved	OS2IP_cons	
+4.1	defined	I2OSP	
+4.1	proved	I2OSP_eq_some I2OSP_eq_none getElem_I2OSP I2OSP_k	
+4.2	defined	OS2IP	
+4.2	proved	OS2IP_eq OS2IP_cons OS2IP_lt OS2IP_inj OS2IP_zero_lt	
+5	guidance		
+5.1	proved	RSADP_RSAEP RSADP_eq_some pow_modEq	
+5.1.1	defined	RSAEP	The representative is a natural number, so step 1 checks the upper bound only. This and all later operations are also defined for keys that are not valid.
+5.1.1	proved	RSAEP_eq RSAEP_lt RSAEP_I2OSP	
+5.1.2	defined	RSADP	mod applies to the whole product. i - 1 is safe, since i ≥ 3.
+5.1.2	proved	RSADP_first garner SecondForm.Residues RSADP_second RSADP_single_loop RSADP_lt RSADP_I2OSP	
+5.2	proved	RSASP1_eq RSAVP1_eq	
+5.2.1	defined	RSASP1	As for 5.1.2.
+5.2.2	defined	RSAVP1	
+6	defined	Scheme RecommendedSchemes	The text calls the use of a key pair in one scheme good practice, and does not recommend the joint use in the two schemes of PKCS #1 v1.5 for new applications. The first covers the second. The rest is guidance.
+7	defined	PermittedEncryptionSchemes	RSAES-PKCS1-v1_5 is included for existing applications only. The rest is guidance.
+7.1	defined	choice RSAES_OAEP_params.RecommendedUses	The choice is given in the syntax of A.2.1. Functions are compared by their object identifiers, since B.1 allows two forms of the parameters of a hash function.
+7.1	proved	RSAES_OAEP_correct	Claims of security are not transcribed, here or elsewhere.
+7.1.1	defined	RSAES_OAEP_ENCRYPT	Step 1b compares integers, so it refuses every message if k < 2hLen + 2, and guards the later subtractions. The text does not say what follows if the generator fails or MGF refuses, and the result is then an error. 7.1 leaves labels other than the empty one outside its scope, and the steps take any.
+7.1.1	proved	RSAES_OAEP_ENCRYPT_isSome isSome_bind SHA1_limit lHash example_oaep	
+7.1.2	defined	RSAES_OAEP_DECRYPT	k ≥ 2hLen + 2 is both asked of the input and checked in step 1c, and only the check is kept. It guards the subtractions and the cuts. In step 3g, PS is all the zero octets that follow lHash'. A refusal of MGF is an error.
+7.1.2	proved	RSAES_OAEP_DECRYPT_eq_some dropWhile_zero length_decrypted	
+7.2	proved	RSAES_PKCS1_V1_5_correct	Erratum 7405 corrects a name. The recommendations on a random key as M, on independent draws of PS, on long messages under low exponents and on countermeasures are guidance.
+7.2.1	defined	RSAES_PKCS1_V1_5_ENCRYPT	The text does not say how nonzero octets are drawn, so PS is an argument without zero octets. Step 1 compares integers and guards the subtraction. A failure of the generator is an error.
+7.2.1	proved	RSAES_PKCS1_V1_5_ENCRYPT_isSome length_PS	
+7.2.2	defined	RSAES_PKCS1_V1_5_DECRYPT	Step 2b names the key (n, d), and is read with the input K in either form. In step 3, PS ends at the first zero octet. Step 1 guards the cut.
+7.2.2	proved	RSAES_PKCS1_V1_5_DECRYPT_eq_some span_nonzero length_decrypted example_decrypt	
+8	defined	PermittedSignatureScheme	RSASSA-PKCS1-v1_5 is included for existing applications only. The rest is guidance.
+8.1	proved	RSASSA_PSS_correct	The salt is an argument, so a fixed value or a sequence number can take its place, as the text allows.
+8.1.1	defined	RSASSA_PSS_SIGN	The options are those of 9.1.1. modBits - 1 is safe, since modBits ≥ 1. Erratum 5235 moves a semicolon.
+8.1.1	proved	RSASSA_PSS_SIGN_isSome emLen_eq	
+8.1.2	defined	RSASSA_PSS_VERIFY	As for 8.1.1.
+8.1.2	proved	RSASSA_PSS_VERIFY_iff example_pss	
+8.2	proved	RSASSA_PKCS1_V1_5_correct	
+8.2.1	defined	RSASSA_PKCS1_V1_5_SIGN	
+8.2.1	proved	RSASSA_PKCS1_V1_5_SIGN_isSome	
+8.2.2	defined	RSASSA_PKCS1_V1_5_VERIFY	
+8.2.2	proved	RSASSA_PKCS1_V1_5_VERIFY_iff RSASSA_PKCS1_V1_5_VERIFY_eq_none example_verify	The decoding operation of the note is not specified here. FIPS 186-5, 5.4 (h), has one. Step 2c is never refused.
+9	proved	EMSA_PSS_VERIFY_iff	
+9.1	defined	RSASSA_PSS_params.RecommendedUses typicalSaltLengths	As for 7.1, in the syntax of A.2.3, which speaks of all fields but saltLength.
+9.1	proved	EMSA_PSS_ENCODE_trailer EMSA_PSS_ENCODE_lt EMSA_PSS_congr	Note 1 calls the first bit of the encoded message 0. That holds of the representative in modBits bits. If 8 divides emBits, the first bit of EM is not fixed.
+9.1.1	defined	clearLeft EMSA_PSS_ENCODE	The text does not say that Hash must take M', and the last argument asks for it. Step 3 refuses the salts that this leaves out, unless emLen + 6 reaches the limit of Hash. emBits ≥ 8hLen + 8sLen + 9 is asked of the input and checked in step 3, which guards the subtractions. A failure of the generator and a refusal of MGF are errors. For sLen = 0 nothing is drawn, and the caller passes the empty string. clearLeft is applied to fewer than 8 bits.
+9.1.1	proved	emLen_lt_iff EMSA_PSS_ENCODE_lt EMSA_PSS_ENCODE_isSome getMsbD_clearLeft byte_ext clearLeft_eq_iff clearLeft_xor clearLeft_small	
+9.1.2	defined	EMSA_PSS_VERIFY	As for 9.1.1, where a refusal of MGF gives "inconsistent". Position j is index j - 1.
+9.1.2	proved	EMSA_PSS_VERIFY_iff split_at getElem_of_split ite_false dite_false	
+9.2	defined	EMSA_PKCS1_v1_5_ENCODE	The identifier of the hash function is an argument, and is not restricted to the set in A.2.4, so that other documents can add to it. RSASSA_PKCS1_v1_5.options pairs the members of that set with their functions. A DigestInfo without an encoding is an error. Step 3 guards the subtraction. The BER decoding of note 2 is not specified and left out.
+9.2	proved	EMSA_PKCS1_v1_5_ENCODE_eq_some encode_DigestInfo encode_prefixes prefixes_lengths EMSA_PKCS1_v1_5_ENCODE_isSome	
+10	guidance		
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	guidance		The text prescribes DER for DigestInfo alone. Each type is given by its ASN.1 values, and X690.encode and X690.decode are DER for all of them.
+A.1	defined	rsaEncryption rsaEncryption.identifier Positive.syntax	An INTEGER that is not positive is no component of a key, by 3.1 and 3.2.
+A.1	proved	Positive.lawful	
+A.1.1	defined	RSAPublicKey	
+A.1.1	proved	RSAPublicKey.lawful	
+A.1.2	defined	OtherPrimeInfo RSAPrivateKey RSAPrivateKey.version RSAPrivateKey.syntax RSAPrivateKey.publicKey RSAPrivateKey.firstForm RSAPrivateKey.secondForm RSAPrivateKey.Valid	The ASN.1 constraint allows version 1 without otherPrimeInfos, and the prose, which is followed, does not. The subtractions are from positive integers. Version and OtherPrimeInfos are parts of RSAPrivateKey.
+A.1.2	proved	OtherPrimeInfo.lawful RSAPrivateKey.lawful RSAPrivateKey.Valid.keyPair	
+A.2	defined	PKCS1Algorithms	The extension markers of this and the other sets admit nothing here. The parameters must also meet the prose, so a negative saltLength is refused. The types RSAES-AlgorithmIdentifier and RSASSA-AlgorithmIdentifier are this test.
+A.2.1	defined	OAEP_PSSDigestAlgorithms HashAlgorithm sha1 MaskGenAlgorithm mgf1SHA1 id_pSpecified PSourceAlgorithm emptyString pSpecifiedEmpty id_RSAES_OAEP RSAES_OAEP_params RSAES_OAEP_params.syntax RSAES_OAEP_params.options rSAES_OAEP_Default_Identifier	A type that restricts AlgorithmIdentifier to a set is a function that gives the meaning of its members. PKCS1MGFAlgorithms and PKCS1PSourceAlgorithms have one member each, which the function names. id-sha1 without parameters is not the default value sha1, so DER encodes it.
+A.2.1	proved	RSAES_OAEP_params.lawful options_default	
+A.2.2	elsewhere		A.1
+A.2.3	defined	id_RSASSA_PSS trailerFieldBC RSASSA_PSS_params RSASSA_PSS_params.syntax RSASSA_PSS_params.options rSASSA_PSS_Default_Identifier RSASSA_PSS_params.RecommendedMGF	The prose gives saltLength the default hLen and the syntax gives it 20, which agree for SHA-1 alone among the functions of A.2.1. The syntax is followed. A negative saltLength is refused. Erratum 5111 changes a word. The two hash functions are compared by their object identifiers. Other mask generation functions are outside the set, and 8.1 calls the match unnecessary where substitution is prevented by other means.
+A.2.3	proved	RSASSA_PSS_params.lawful options_default	
+A.2.4	defined	DigestInfo DigestInfo.syntax md2WithRSAEncryption md5WithRSAEncryption sha1WithRSAEncryption sha224WithRSAEncryption sha256WithRSAEncryption sha384WithRSAEncryption sha512WithRSAEncryption sha512_224WithRSAEncryption sha512_256WithRSAEncryption PKCS1_v1_5DigestAlgorithms DigestAlgorithm DigestInfo.PermittedAlgorithm RSASSA_PKCS1_v1_5.options	The fourth row of the table is for SHA-224, as erratum 5154 says. MD2 and MD5 are arguments of options. The constraint on digestAlgorithm is the separate test DigestAlgorithm, and PermittedAlgorithm adds the exception in B.1.
+A.2.4	proved	DigestInfo.lawful DigestAlgorithm_null	
+B	guidance		
+B.1	defined	id_md2 id_md5 id_sha1 id_sha224 id_sha256 id_sha384 id_sha512 id_sha512_224 id_sha512_256 RecommendedDigest RecommendedParameters RecommendedHashLength	The text first requires NULL parameters for all nine identifiers and then lets the SHA functions omit them. The second rule is followed, as in C. RecommendedParameters does not concern DigestInfo, where 9.2 has NULL. Errata 5576 and 5577 are editorial. The functions recommended for RSAES-OAEP and EMSA-PSS are those of OAEP_PSSDigestAlgorithms. The first paragraph gives the list of RecommendedDigest for EMSA-PKCS1-v1_5, and the last gives it for every new application. It leaves out SHA-1, MD2 and MD5, which are for compatibility only, the last two to be removed, and MD4, which is not recommended and has no identifier here. The block size in Hash is not used. L / 2 ≥ B is doubled, and “twice” for the seed of RSAES-OAEP is read as at least twice.
+B.1	omitted		MD2 and MD5 are withdrawn, and only their identifiers are defined.
+B.2	defined	MGF	The type does not keep a refusal from depending on more than the lengths. MGF1 is the one function that 7.1 and 9.1 suggest.
+B.2.1	defined	MGF1.T MGF1 id_mgf1	The text does not say what follows if Hash cannot take mgfSeed || C. That is a restriction on the length of the input, as B.2 allows, also if maskLen = 0. It is a refusal and no precondition, since the schemes apply MGF to strings that they compute.
+B.2.1	proved	MGF1.octet MGF1.T_eq MGF1_eq_some MGF1_isSome MGF.Takes MGF1_takes	
+C	defined	pkcs_1 AlgorithmIdentifier AlgorithmIdentifier.syntax	The module repeats the definitions of A and B. The parameters are any ASN.1 value. The identifier of the module is left out.
+C	proved	AlgorithmIdentifier.lawful encode_module	
+D	guidance		
+E	guidance		
+Figure 1	elsewhere		7.1.1, step 2
+Figure 2	elsewhere		9.1.1

@@ -1,0 +1,6 @@
+if h : L ≤ output'.length then first L output' else squeeze r L hr (KP state) output'	11:≤	<	One more block is squeezed and cut off.
+let D := Vector.ofFn fun x : Fin 5 => C[(x + 4) mod 5] ^^^ ROL64 C[(x + 1) mod 5] 1	35:5	6	D has a sixth element that nothing reads.
+(state : Vector Byte 200) (h : offset ≤ input.length := by bound) : Vector Byte 200 :=	42:≤	<	The input ends with the separation byte, so every call has offset < |input|.
+if _ : outputByteLen > r then	23:>	≥	One more call of KP follows, and no byte of its result is used.
+| 128, L => if 256 ≤ 8 * L then some 2 else none	17:256	255	8L is a multiple of 8.
+| 256, L => if 512 ≤ 8 * L then some 5 else none	17:512	511	As above.

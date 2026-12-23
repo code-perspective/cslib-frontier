@@ -1,0 +1,23 @@
+clause	kind	leanNames	departure
+1	proved	Generate_Subkey_eq AES_CMAC_eq truncate_eq Verify_MAC_eq Verify_MAC.truncated_eq	AES-CMAC is CMAC of SP 800-38B with AES-128.
+2	guidance		
+2.1	defined	shiftLeft Rfc4493.MSB AES_128 truncate PermittedMacLengths zeros ceilDiv	x << 1 and MSB(x) are given for strings of whole octets, the only use. A truncated MAC is a string of t bits. The default length, 128 bits, is that of the result of AES_CMAC. The text requires no least t, and t = 0 is admitted.
+2.1	proved	string_examples bits_shiftLeft bits_MSB	The other examples are vectors.
+2.2	elsewhere		Figure 2.3. By AES_CMAC_eq, the two cases are those of SP 800-38B, 6.2.
+Figure 2.1	guidance		
+2.3	elsewhere		Figure 2.2
+Figure 2.2	defined	const_Zero const_Rb Generate_Subkey	
+2.4	defined	padding RecommendedLength	128 - 8r - 1 is not cut off, since r < 16. first changes only the type of a string of 8r bits.
+2.4	proved	padding_eq	
+Figure 2.3	defined	const_Bsize AES_CMAC	len is the length in the type of M, and 16 is const_Bsize. n₀ is n before step 3. M_n is what follows n - 1 complete blocks, which M has, and it is empty for len = 0, where the range i = 1..ceil(len/const_Bsize) has no M_1. first 16 changes only the type of a complete M_n. The subtractions are guarded by 1 ≤ n and 1 ≤ i. No step uses r. The truncation that the text after the figure allows in step 7 is the separate function truncate.
+2.5	elsewhere		Figure 2.4
+Figure 2.4	defined	Verify_MAC Verify_MAC.truncated	T' may have any length. The figure has no MAC length among its inputs. In Verify_MAC, T* is the whole MAC, as in Figure 2.3. In Verify_MAC.truncated it has the t bits that were specified in advance, as 2.1 requires, and t is not taken from T'. With t = 0 the empty T' is VALID for every message.
+Figure 2.4	proved	Verify_MAC_eq Verify_MAC.truncated_eq	
+3	guidance		
+4	elsewhere		vectors/Rfc4493/text.vec
+4	proved	example1 example3	
+5	guidance		
+6	guidance		
+6.1	guidance		
+6.2	guidance		
+A	omitted		Sample code. Its results are those of section 4.

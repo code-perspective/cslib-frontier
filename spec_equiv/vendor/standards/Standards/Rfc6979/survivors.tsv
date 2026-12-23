@@ -1,0 +1,4 @@
+if h : qlen q < blen then first (qlen q) b	18:<	≤	For equal lengths both branches keep the string as it is.
+let (V, T) := fill H (qlen q) K V []	24:qlen	rlen	The length of T is a multiple of 8, so it reaches qlen and rlen together.
+match _e : HMAC_DRBG_Generate_algorithm H reseed_interval W (qlen q) [] with	63:qlen	rlen	The generator makes the same blocks, and bits2int keeps the first qlen bits.
+(h : 8 * H.B + H.outlen + 8 + 2 * rlen q < 2 ^ H.B := by bound) : Option (Range q) :=	30:8	9	Both sides of the unchanged condition are multiples of 8, since B ≥ 64, so the two conditions are equivalent.

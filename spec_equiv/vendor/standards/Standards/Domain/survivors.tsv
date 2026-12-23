@@ -1,0 +1,25 @@
+| some (x, y) => y ^ 2 + x * y = x ^ 3 + B.a * x ^ 2 + B.b	25:+	-	Addition and subtraction are the same in characteristic 2.
+| some (x, y) => y ^ 2 + x * y = x ^ 3 + B.a * x ^ 2 + B.b	41:+	-	Addition and subtraction are the same in characteristic 2.
+| some (x, y) => y ^ 2 + x * y = x ^ 3 + B.a * x ^ 2 + B.b	55:+	-	Addition and subtraction are the same in characteristic 2.
+| some (x, y) => some (x, x + y)	30:+	-	Addition and subtraction are the same in characteristic 2.
+if x₁ = x₂ ∧ y₂ = x₁ + y₁ then none else	22:x₁	x₂	x₁ = x₂ at this place.
+if x₁ = x₂ ∧ y₂ = x₁ + y₁ then none else	25:+	-	Addition and subtraction are the same in characteristic 2.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	31:x₁	x₂	x₁ = x₂ at this place.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	34:+	-	Addition and subtraction are the same in characteristic 2.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	36:y₁	y₂	At this place the two points are equal, if they are on the curve.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	41:x₁	x₂	x₁ = x₂ at this place.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	53:+	-	Addition and subtraction are the same in characteristic 2.
+let l := if x₁ = x₂ then x₁ + y₁ / x₁ else (y₂ + y₁) / (x₂ + x₁)	65:+	-	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	21:+	-	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	25:+	-	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	31:-	+	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	36:-	+	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	27:B.a - x₁	x₁ - B.a	Addition and subtraction are the same in characteristic 2.
+let x := l ^ 2 + l + B.a - x₁ - x₂	33:x₁ - x₂	x₂ - x₁	Addition and subtraction are the same in characteristic 2.
+some (x, l * (x₁ + x) - x - y₁)	23:+	-	Addition and subtraction are the same in characteristic 2.
+some (x, l * (x₁ + x) - x - y₁)	28:-	+	Addition and subtraction are the same in characteristic 2.
+some (x, l * (x₁ + x) - x - y₁)	32:-	+	Addition and subtraction are the same in characteristic 2.
+some (x, l * (x₁ + x) - x - y₁)	30:x - y₁	y₁ - x	Addition and subtraction are the same in characteristic 2.
+| binary m r _ => GF2 m r	26:r	m	The two types have the same values, and no operation in this file takes the polynomial from this place.
+| binary _ r _, n => GF2.ofNat? r n	34:r	n	The two types have the same values, and no operation in this file takes the polynomial from this place.
+abbrev binaryWeierstrass {m r odd} (E : Curve (.binary m r odd)) : BinaryWeierstrass (GF2 m r) := ⟨E.a, E.b⟩	92:r	m	The two types have the same values, and no operation in this file takes the polynomial from this place.

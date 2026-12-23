@@ -1,0 +1,68 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+Figure 1	guidance		
+2.1	guidance		
+2.2	defined	encode encode_str field field16	encode is I2OSP of RFC 9180. All fields in the figures are whole bytes, most significant first, and drop follows a check of the length.
+2.2	proved	length_encode_str field_eq_some field16_eq_some encode_eq	
+3	guidance		The choice among supported configurations is left to the Client. Selects in 4.3 has the condition on it.
+3.1	defined	SymmetricAlgorithms.encode SymmetricAlgorithms.decode KeyConfig.encode KeyConfig.decode PermittedLength PermittedConfig	Decoding is not described. It refuses a length that is outside the range of Figure 2, is not a multiple of 4 or is not that of the remaining bytes. The division is in the type of an index. The public key is checked when it is used. The identifiers are any 16-bit values, since their registries are open. A repeated pair is not refused.
+3.1	proved	KeyConfig.decode_eq_some	
+Figure 2	defined	SymmetricAlgorithms KeyConfig	
+3.2	defined	prefixed unprefixed encodeKeys decodeKeys ohttp_keys	The text does not say whether a KEM that the Client does not know is an encoding error. Its configuration is passed over, since 3 lets a Client select from those it supports, unless it is too short to hold a KEM ID. A configuration can be longer than its prefix can say, so the length is a precondition. drop follows a check of the length.
+3.2	proved	unprefixed_eq_some decodeKeys_encodeKeys decodeKeys_some decodeKeys_error KeyConfig.length_encode KeyConfig.too_long	
+4	defined	ohttp_req ohttp_res	
+4.1	elsewhere		Figure 4 and 4.3.
+Figure 3	omitted		The binary HTTP message of RFC 9292 is any string of bytes.
+Figure 4	defined	EncapsulatedRequest	parse reads the fields, and encapsulateRequest writes them.
+4.2	elsewhere		Figure 6 and 4.4.
+Figure 5	omitted		The binary HTTP message of RFC 9292 is any string of bytes.
+Figure 6	defined	nonceLength	The response is given in bytes, which 4.4 joins and splits.
+4.3	defined	parse Admits Retained Selects encapsulateRequest Pseudocode.encapsulateRequest	The limits of the KDF are preconditions. The Client deserializes pkR, which can fail. With the export-only AEAD of RFC 9180, Seal fails. It retains enc and sctxt for 4.4.
+4.3	defined	Combination Combination.suite Key decapsulateRequest Pseudocode.decapsulateRequest	An identifier has one key, as in 3.1. Nenc is that of the key with the identifier key_id, and 1a makes it that of kem_id. Step 3 lists the arguments of SetupBaseR in another order than RFC 9180 and the pseudocode. The pseudocode leaves out 1a and 1b, and is given the ciphersuite and skR. The gateway retains enc beside rctxt.
+4.3	proved	parse_eq_some encapsulateRequest_eq decapsulateRequest_eq_some length_encapsulateRequest Retained.Matches decapsulate_encapsulateRequest	
+4.4	defined	derive encapsulateResponse Pseudocode.encapsulateResponse decapsulateResponse	Nk is the length of the key and Nn that of the nonce, which step 1 names in the other order. key and nonce in steps 4 and 5 are aead_key and aead_nonce. The label is the info input of Expand, as Appendix A shows, and not that of LabeledExpand.
+4.4	proved	encapsulateResponse_eq decapsulate_encapsulateResponse admits exchange	
+4.5	elsewhere		4 and 4.6.
+4.6	defined	Strings bhttp dns RecommendedStrings	With the strings of 4.3 and 4.4. Media types of future specifications are not stated.
+5	guidance		The rules here and in 5.1 and 5.2 are on fields, content and status codes of HTTP, which are not transcribed.
+5.1	guidance		
+5.2	guidance		
+5.3	defined	ohttp_key	
+Figure 7	guidance		
+6	guidance		The rules on the use of HTTPS here and in 6.3 and 6.10 are on HTTP, which is not transcribed.
+6.1	guidance		encapsulateRequest creates a context for each request. That the random inputs differ is in 9.2.3 of RFC 9180.
+6.2	guidance		
+6.2.1	guidance		
+6.2.2	guidance		
+6.2.3	guidance		
+6.3	guidance		
+6.4	defined	unprocessableContent RecommendedStrings	That the keys are valid for no other protocol with the same label is a rule on their use elsewhere. The condition on the response string is from 4.6.
+6.4	proved	info encapsulateRequest_info decapsulateRequest_info info_inj	Only that the info strings differ.
+6.5	defined	rejectable	The ban on a retry without a signal is not stated, since the signals are those of HTTP/2 and HTTP/3.
+6.5	proved	salt derive_salt salt_inj	Only that the salts differ.
+6.5.1	defined	rejectable	The rejection is optional. The window and the Date field depend on a clock and on HTTP, so the comparison is an argument, false if the field is absent. The advice to send the field is not stated.
+6.5.2	defined	date	A retry is a new call of encapsulateRequest. That there is at most one is a rule on the state of a Client. The rules on the Date field and on caching are on HTTP.
+Figure 8	guidance		
+Figure 9	guidance		
+6.6	guidance		
+6.7	guidance		
+6.8	guidance		
+6.9	guidance		
+6.10	guidance		
+7	guidance		
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+8.3	guidance		
+9	guidance		
+9.1	defined	ohttp_keys	Only the name.
+9.2	defined	ohttp_req	Only the name.
+9.3	defined	ohttp_res	Only the name.
+9.4	defined	ProblemType date	
+9.5	defined	ohttp_key	
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	elsewhere		vectors/Rfc9458/text.vec. The request has 80 bytes, where Content-Length is 78. The response has 35 bytes, where Content-Length is 38, as erratum 7781 reports.
+A	proved	lengths Kernel.decoded Kernel.extracted	

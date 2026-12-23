@@ -1,0 +1,3 @@
+ends Standards.Rfc9458.unprefixed -- each step removes at least two bytes
+count Standards.Rfc9458.KeyConfig.decode -- the number of pairs of identifiers
+count Standards.Rfc9458.decapsulateRequest* Standards.Rfc9458.exchange -- a search in the list of combinations

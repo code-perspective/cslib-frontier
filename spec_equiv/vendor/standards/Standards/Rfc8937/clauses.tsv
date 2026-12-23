@@ -1,0 +1,17 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	defined	Wrapper Bounded Wrapper.G' Wrapper.HKDF	Sig is a function, so it is deterministic, and a signature with its own entropy source is Sig at a fixed output of that source. That the signature is not used or exposed elsewhere is left to the caller. tag1 is of the type of messages that Sig takes. Extract is given only for the lengths M and L that G' uses. L' may change with tag2, and n - L' is taken in the integers. The text sets no limits for H and Expand, and the arguments ask that they take their inputs. It does not say what happens if G fails, and the failure is passed on, nor that H is the hash function of HKDF, and two are admitted. L is fixed for each Wrapper, as the text recommends.
+3	proved	G'_cached HKDF_takes G'_first	
+4	defined	Use Apart RecommendedTag1 Nonces RecommendedTimer	The text fixes no encoding of either tag. It points to section 5 for an example of tag1, which is not there. That both tags never collide with another owner of the key is read of the pair, since the recommended counters may start at one value. What tag1 contains is guidance, and the aims of that choice are stated. It is constant in Wrapper.concatenated of section 6.
+4	proved	Nonces_counter Nonces_append Nonces_timer	
+5	defined	TLS.G'	L is the output length of HKDF's hash function. The requirement on n is kept, as section 6 recalls it.
+5	proved	TLS.G'_eq	
+6	defined	Invocation Invocation.uses Wrapper.concatenated	The text does not say how n is divided, so the lengths are arguments. Each invocation has its own G(L) and tag2.
+6	proved	length_concatenated exists_invocations	
+7	guidance		
+8	defined	RecommendedKey	The recommendation on the key is in lower case, and a key generated for the purpose is read as one not used otherwise. Sig does not take G. That a source of its own is reliable and independent of G, also for the signature of the protocol, is left to the caller. What tag1 contains is as in section 4. The rest is guidance.
+9	guidance		The text has G(n) where section 3 has G(L).
+10	guidance		
+10.1	guidance		
+10.2	guidance		

@@ -1,0 +1,51 @@
+# https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-38F.pdf sha256 b8b1052755448e5ff3913ea09dc9b5ae47a97886752525a0cccfa024fb072fa8
+1	
+2	
+3	
+3.1	
+3.2	
+4	
+4.1	
+4.2	
+4.3	
+4.4	
+4.5	
+5	
+5.1	
+5.2	
+5.3	
+5.3.1	
+5.3.2	
+5.4	
+6	
+6.1	
+6.2	
+6.3	
+7	
+7.1	
+7.2	
+8	
+A	
+A.1	
+A.2	
+A.3	
+A.4	
+A.5	
+B	
+B.1	
+B.2	
+Table 1	
+Figure 1	
+Figure 2	
+Figure 3	
+Algorithm 1	1 1a 1b 1c 1d 2 2a 2b 2c 3 3a 3b 3c
+Algorithm 2	1 1a 1b 1c 1d 2 2a 2b 2c 3 3a 3b 3c
+Algorithm 3	1 2 3
+Algorithm 4	1 2 3 4
+Algorithm 5	1 2 3 4 5
+Algorithm 6	1 2 3 4 5 6 7 8 9
+Algorithm 7	1 1a 1b 1c 1d 2 2a 2b 2c 3 3a 3b 3c
+Algorithm 8	1 1a 1b 1c 1d 2 2a 2b 2c 3 3a 3b 3c
+Algorithm 9	1 2 3
+Algorithm 10	1 2 3 4 5
+Equation 1	

@@ -1,0 +1,22 @@
+clause	kind	leanNames	departure
+1	defined	RecommendedExponent	The example says "more than" twice the strength. The table of 8 has exactly twice as its least size, which is followed. The sizes of groups for AES keys are estimates from other sources, which the text does not adopt.
+1	proved	SafePrime SafeGroup SafePrime.eq SafePrime.orderOf_eq powTwo_modEq safeGroup_two Constants.abs_sum_sub_le Constants.arccot_bound Constants.pi_bound Constants.e_bound Constants.floor_eq Constants.floor_pi Constants.floor_e Certificate.force_eq Certificate.double_sound Certificate.add_sound Certificate.loop_sound Certificate.mul_sound Certificate.step_sound Certificate.check_sound	What 2 to 7 rest on: the digits of π, certificates of primality and safe primes.
+2	defined	Group MODP1536	Each literal has the width of its line.
+2	proved	MODP1536.formula MODP1536.q_prime MODP1536.safe	The brackets are read as the floor, as in RFC 7919. The generator generates the subgroup of order (p - 1) / 2 (erratum 7244, rejected).
+3	defined	MODP2048	As for 2.
+3	proved	MODP2048.formula MODP2048.q_prime MODP2048.safe	
+4	defined	MODP3072	As for 2.
+4	proved	MODP3072.formula MODP3072.q_prime MODP3072.safe	
+5	defined	MODP4096	As for 2.
+5	proved	MODP4096.formula MODP4096.q_prime MODP4096.safe	
+6	defined	MODP6144	As for 2.
+6	proved	MODP6144.formula MODP6144.q_prime MODP6144.safe	
+7	defined	MODP8192	As for 2.
+7	proved	MODP8192.formula MODP8192.q_prime MODP8192.safe	
+8	defined	Estimate estimates	A dash after an exponent size is read as "or more".
+8	proved	exponent_eq	
+9	elsewhere		2 to 7. Groups 1 to 4 are defined in RFC 2409.
+10	guidance		
+11	guidance		
+12	guidance		
+13	guidance		

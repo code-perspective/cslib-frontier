@@ -1,0 +1,1 @@
+def salt {n : Nat} (purpose : Bits := []) (rv : RBG n) (_h : 128 ≤ 8 * n := by bound) : Option Bits := do	61:128	127	No multiple of 8 lies between the two.

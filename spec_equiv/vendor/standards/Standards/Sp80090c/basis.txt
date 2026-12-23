@@ -1,0 +1,2 @@
+count Standards.Sp80090c.Get_conditioned_input.for Standards.Sp80090c.passes -- the number of passes
+ends Standards.Sp80090c.Get_conditioned_full_entropy_input.while Standards.Sp80090c.RBG3_RS_Generate.while Standards.Sp80090c.B5.input Standards.Sp80090c.B6.while -- the counter grows towards n

@@ -1,0 +1,108 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		The list says that it quotes later sections, but RS3 lacks the condition of 3.1 that the parameter set does not specify the element, and RS11 has MacKey where C.1 has KC_Key. It leaves out the requirement of 4.6.1 to use an approved key combiner. It names RS6, RS7, RS8, RS10 and RS11 as those on key confirmation, which by their content are RS7 to RS11.
+2	guidance		
+2.1	guidance		
+Figure 1	elsewhere		Definition 2
+2.2	defined	KeyAgreement.run	The text does not give the order of the two keys. That of the key pair of Alice comes first. Both runs have one parameter set.
+2.2	proved	KeyAgreement.correct	
+Definition 1	defined	KEM	The data are of any types, which may depend on the parameter set. Each algorithm can fail or never end, which 3.3 and FIPS 203 need and the definition does not say. Efficiency is not expressed.
+Definition 2	defined	correctness	The experiment is defined. The text gives no security parameter in which a probability could be negligible, so theorems take K = K′ for the given randomness as their hypothesis.
+Definition 2	proved	KEM.Matches KEM.Correct correct_iff	
+Equation 1	elsewhere		Definition 2
+Equation 2	elsewhere		Definition 2
+Equation 3	elsewhere		Definition 2
+Equation 4	elsewhere		Definition 1
+Equation 5	elsewhere		Definition 1
+Example 1	defined	DoNotUse	
+Example 1	proved	DoNotUse.correct DoNotUse.insecure	
+Example 2	defined	PKE KEMfromPKE	The text does not name the randomness of PKE.Encrypt. It is a second part of s.
+Example 2	proved	KEMfromPKE.matches_iff	
+2.3	elsewhere		Figures 2 and 3
+Figure 2	defined	IND_CPA	K₁ and b are arguments, and b = 1 is true. K₁ has the type of K₀, and where that leaves the length open, it is a property of the argument. The adversary is any function, with its randomness inside.
+Definition 3	omitted		Informal, as the text says: it bounds a probability over bounded adversaries without a security parameter.
+Figure 3	defined	IND_CCA	As for Figure 2. The text says that the adversary cannot submit c, and the oracle fails on it. The figure writes the oracle without the argument p.
+Figure 3	proved	IND_CCA_passive IND_CCA_refused	
+Definition 4	omitted		As for Definition 3.
+3	guidance		
+3.1	defined	PermittedElements RecommendedParameterSet	The elements are those that the parameter set does not specify. The strengths are arguments. The reference to Appendix D is to Appendix C. The other requirements are on approval, validation and modules.
+3.2	proved	ECDH_KEM.checked ML_KEM.checked	The checks on inputs are in the documents that specify the schemes. The rest is guidance.
+3.3	defined	Result Result.ofOption	
+4	guidance		
+4.1	elsewhere		Figure 4. That each encapsulation to a static key has new randomness is a property of the arguments.
+Equation 6	elsewhere		Figure 4
+Equation 7	elsewhere		Figure 4
+Equation 8	elsewhere		Figure 4. The argument p is missing here and in steps 3 and 4 of the figure.
+Figure 4	defined	Figure4.run	The turns are the algorithms of Π.
+Figure 4	proved	Figure4.run_eq	
+4.2	defined	PermittedEphemeral	The rule holds across executions, so it is not a precondition of one call. The other conditions are guidance. Of the strength of the parameter set and of the symmetric algorithms they say only that it is appropriate, and the bound is in 3.1. The reference to 4.2 for the destruction of keys is read as 3.2.
+4.3	defined	truncate parse strength	The text does not say which bits truncation keeps or where segments lie. They are taken from the left without gaps, as in 4.4.2. The drop is within K by the precondition. The key-derivation methods are in SP 800-108, 56C and 133. K is their key-derivation key, or Z in SP 800-56C. The text speaks of keys shorter than K, and the length of K itself is also permitted.
+4.3	proved	parse_spec le_strength	
+4.4	defined	KC_Step_Label.next	It stands after the labels of 4.4.1.
+4.4	proved	MAC_Data_label	The rest is guidance, or a claim of security.
+4.4.1	defined	KC_Step_Label KC_Step_Label.string MAC_Data Eph_D MAC_Data.byRole PermittedMAC	The text does not name the character code, which is read as ASCII. Bytes become bits as in SP 800-56C. Extra data that is omitted is the empty string. The MAC algorithm reaches a strength if Table 1 supports that or a higher one, which is at most μ in each row.
+4.4.1	proved	KC_Step_Label.string_eq	
+4.4.2	defined	split PermittedKC_Key	The drop is within X by its type. A key is its value, and its destruction is not expressed.
+4.4.2	proved	split_spec agree_Sp80056a	
+4.4.3	defined	BitString Figure5.MAC_Data₂	The text concatenates ek and c without naming their encoding, which is an argument. The additional round needs the keys that step 6 destroys, or new ones, and the text does not say which. Its tag is made and verified as in C.1.
+4.4.3	proved	Figure5.MAC_Data₂_ne	
+Figure 5	defined	Figure5.Bob Figure5.Alice Figure5.run	The figure writes the result of Encaps as (c, K), against Definition 1. It has Bob send IDB, which step 3 of 4.4.3 leaves out.
+Figure 5	proved	Figure5.correct Figure5.run_correct Figure5.confirmed	
+4.5	defined	Sym	Sym.KeyGen is not used. Encryption may be randomized.
+Figure 6	defined	Figure6.Bob₁ Figure6.Alice Figure6.Bob₂ Figure6.run	(c, K) as in Figure 5. Cert.Gen is any function, with its randomness inside. Step 2 of 4.5 writes the arguments of Encaps as (ek, p). Step 0 of 4.5 is an assumption. The acknowledgment of step 4 is not in the figure and is left out.
+Figure 6	proved	Figure6.correct Figure6.published	
+4.6	guidance		
+4.6.1	defined	Composite.Choice Composite.EK Composite.DK Composite.CT Composite.KeyGen Composite.Encaps Composite.Decaps Composite.kem	The text takes x‖y apart without saying how, so it is the pair (x, y). Decaps needs ek, which Definition 1 does not pass, so the decapsulation key of the KEM is dk with ek. KeyCombine is any function, and the choice of an approved one (4.6.2) is left to the caller. Schemes with more or other components are not specified.
+4.6.1	proved	Composite.correct str_pair_injective	
+Equation 9	elsewhere		4.6.1
+Equation 10	elsewhere		4.6.1
+4.6.2	elsewhere		Equations 11 to 15, and SP 800-133, 6.3
+4.6.2	defined	concatenated	The function meets the recommendation by its form. That every key for a method of SP 800-133 comes from an approved scheme is a property of the arguments.
+4.6.2	proved	str_pair_ambiguous encode_injective	
+Equation 11	elsewhere		SP 800-56C, 4.1 and 5.1
+Equation 12	elsewhere		SP 800-56C, 4.1
+Equation 13	elsewhere		SP 800-56C, 5.1
+Equation 14	defined	combine	The text says that SP 800-56C allows Z = (S₁, S₂), where that has the concatenation only. That KDM is a method of SP 800-56C, and that one secret comes from an approved scheme, are properties of the arguments. Further inputs, such as keys and ciphertexts, enter with FixedInfo, which is inside KDM.
+Equation 14	proved	combine_hybrid combine_twoStep	
+Equation 15	defined	KeyCombine Composite.Choice.hashed	The text calls this a case of Equation 14 with one-step derivation, which hashes a counter before Z. It is one if encode puts the counter 0x00000001 first.
+Equation 15	proved	KeyCombine_eq	
+4.6.3	defined	RecommendedSeparators	The text does not say how domain_sep is formed. To identify uniquely is read as to differ between schemes.
+4.6.3	proved	KeyCombine_input	The combiner is Equation 15 with a hash function of the SHA-3 family. That it preserves IND-CCA is a claim of security.
+Equation 16	defined	Composite.Choice.keysOnly	KDF also has the parameter set.
+Equation 16	proved	KEM.padded KEM.padded_correct keysOnly_not_CCA	
+5	guidance		
+5.1	guidance		
+5.1.1	defined	ECDH.Random ECDH.generate ECDH_KEM	The parameter sets are the rows of Table 24, to which 5.5.1.2 of SP 800-56A points. The text leaves open the key-derivation method with its inputs and the method of validation, which are arguments, and the method of key generation. Public keys are points in numbers. Of the ways to be assured that the static key is valid, Encaps takes full validation (5.6.2.2.1), as 3.2 asks. The KEMs from three other schemes of SP 800-56A are named and not specified.
+5.1.1	proved	ECDH_KEM.correct ECDH_KEM.succeeds	
+5.1.2	defined	RSASVE.Format RSASVE.generate RSASVE_KEM	Since e is a parameter, the generator is of the family with a fixed exponent (6.3.1). The format of the private key, the targeted strength s and the key-derivation method, which holds any nonce, are arguments. Encaps does not validate ek, since the tests are in SP 800-89, and keys are not compared with the parameter set. Real numbers are as in SP 800-56B. The KEM from RSA-OAEP is named and not specified.
+5.1.2	proved	RSASVE_KEM.correct RSASVE_KEM.witness RSASVE_KEM.KAS1	
+5.1.3	defined	ML_KEM	Encaps and Decaps fail on keys that do not pass the checks of FIPS 203, 7.2 and 7.3.
+5.1.3	proved	ML_KEM.correct ML_KEM.witness	
+5.2	proved	witness	
+5.2.1	defined	KD_PKE	Ξ takes the keys of Π, and holds any step of key derivation. Key transport has m random here. 2.2 speaks of replacing m with the shared secret key of Π.
+5.2.1	proved	Sym.Correct KD_PKE.correct	
+Figure 7	defined	Figure7.run	The turns are the algorithms of KD-PKE.
+Figure 7	proved	Figure7.run_eq	
+5.2.2	defined	Certificates	p is an argument, the parameter set that the certificate names. The identity of the owner is inside Cert.
+Figure 8	defined	Figure8.Bob₁ Figure8.Alice Figure8.Bob₂ Figure8.run	The shared secret key is both the MAC key and the result, which 4.4.2 does not allow for KC_Key. The text calls the step simplified.
+Figure 8	proved	Figure8.correct Figure8.checked	
+5.2.3	defined	Signatures Figure9.Transcript	The transcript is a tuple, whose encoding belongs to Σ. It has the five items that the text says it includes, and no others. Σ.KeyGen is not used.
+Figure 9	defined	Figure9.Bob Figure9.Alice Figure9.run	Alice takes vkB from the certificate.
+Figure 9	proved	Figure9.correct Figure9.run_correct Figure9.checked	
+5.2.4	elsewhere		Figure 10
+Figure 10	defined	Figure10.Alice₁ Figure10.Bob Figure10.Alice₂ Figure10.run	H is any function. 5.2.4 calls it a KDF, and its step 5 a hash function. p, which Alice sends, is an argument of both parties.
+Figure 10	proved	Figure10.correct Figure10.checked	
+5.2.5	elsewhere		Figure 11. The reference to 5.2.3 for H is to 5.2.4.
+Figure 11	defined	Figure11.Bob₁ Figure11.Alice₁ Figure11.Bob₂ Figure11.Alice₂ Figure11.run	Step 2 sends p, and the figure does not.
+Figure 11	proved	Figure11.correct Figure11.checked	
+A	guidance		
+B	guidance		
+C	guidance		
+C.1	defined	Tagging Tagging.MacTag Tagging.Ver	Tagging takes any MAC algorithm, and the choice of an approved one (Table 1) is left to the caller. HMAC is that of FIPS 198-1, where the text cites a draft of SP 800-224. A GMAC output may be cut to any length from 64 bits, of which SP 800-38D, 5.2.1.2, permits only some. The least length of KC_Key for HMAC and KMAC is in supports, and MacTag does not check it. Reference 36, for SP 800-38B, has the title and year of the addendum to SP 800-38A.
+C.1	proved	Tagging.Ver_iff Tagging.MacTag_eq Kernel.tag	
+Table 1	defined	MACAlgorithm HMAC.hashes HMAC KMAC CIPH CMAC AES_128_CMAC AES_192_CMAC AES_256_CMAC GMAC AES_128_GMAC AES_192_GMAC AES_256_GMAC	The cell s ≤ μ ≤ 512 spans the rows for HMAC and KMAC. The text gives neither the customization string of KMAC nor the IV of GMAC, which are arguments. Bits enter SHA-3 and KMAC as in SP 800-56C. 2^2040 - 1 is not cut off.
+Table 1	proved	MACAlgorithm.Row table1_HMAC table1_KMAC table1_AES	
+C.2	defined	RecommendedNonce RecommendedNonce.feasible	The length that 4.4.1 requires is in Eph_D. The other components of a nonce, and its negligible chance of repeating, are guidance.
+D	guidance		Item 3 names a must statement in 4.1 on checking the consistency of a key pair, which neither 4.1 nor the list in 1.3 has.

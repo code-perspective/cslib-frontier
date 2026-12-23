@@ -1,0 +1,2 @@
+count Standards.Certificate.loop Standards.powTwo -- the number of bits of the exponent
+count Standards.Certificate.force -- a case on a number, which makes the kernel evaluate it

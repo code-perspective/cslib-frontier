@@ -1,0 +1,148 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	defined	HashFunction HashFunction.hashlen HashFunction.bytes HashFunction.reverseOctets HashFunction.ofFips202	hashlen is a multiple of 8, as for every approved function. The text does not say how a bit string of FIPS 202 is read by B.2.1. It is read as octets and then from the most significant bit of each, as NIST's vectors have it. The limit of 2^B bits is that of FIPS 180-4, and for FIPS 202 it has no source and no practical effect. Divisions round down on purpose. A process is equivalent to a definition if it is equal to it as a function.
+2.1	proved	HashFunction.getElem_reverseOctets HashFunction.reverseOctets_reverseOctets HashFunction.reverseOctets_bitsOfBytesMsb HashFunction.bytes_ofFips202 modularReduction_bias	
+2.2	guidance		
+2.3	defined	len ceilLog2 Interval SHA1 SHA224 SHA256 SHA384 SHA512 SHA512_224 SHA512_256 SHA3_224 SHA3_256 SHA3_384 SHA3_512	The inequality that defines len(a) has no solution for a = 0, and B.2.1 gives the length 0. a - 1 and n - 1 are cut off at zero, where the logarithm is undefined and the interval is empty. Which functions are approved, for which use and with which security strength, is set outside this text. A congruence is an equation between remainders. The text defines [n]X for n > 1 only. [1]X is X and [0]X is the identity, as 6.4 and 7.6 to 7.8 need.
+2.3	proved	lt_two_pow_len ceilLog2_le_len len_eq_succ len_eq_zero ceilLog2_eq ceilLog2_eq_len ceilLog2_two_pow SHA1_bytes SHA2_bytes	
+3	guidance		
+3.1	guidance		
+3.2	guidance		The optional check is the verifier applied to the new signature.
+3.3	guidance		
+4	omitted		The text no longer specifies DSA. It leaves the verification of earlier signatures to FIPS 186-4.
+5	elsewhere		RFC 8017
+5.1	defined	validLength KeyPair Suits RecommendedCALength greatestStrength PermittedStrengths RecommendedHash	The bound on the output length of the hash function is a precondition of the methods that hash. Security strengths are arguments, since SP 800-57 sets them. The form of the private key for the Chinese Remainder Theorem is that of SP 800-56B, and in 5.4 the second form of RFC 8017.
+5.1	proved	keyPair_iff KeyPair.len_eq KeyPair.rfc8017 KeyPair.witness	
+5.2	guidance		
+5.3	guidance		
+5.4	defined	RSASSA_PSS_SIGN recoveredDB actualSaltLength RSASSA_PSS_VERIFY expectedLength extractRightmost extractAfterPadding recoveredHash PermittedPrivateKey PermittedPublicKey RecommendedSeparator	Item (a) names B.3 for key generation, which is in A.1. Items (a), (d) and (e) are in KeyPair, the XOFs of item (b) under 6.4, and the salt of item (f) is an argument. No step checks the keys. PermittedPrivateKey counts the factors of the second form, and that they are prime is in KeyPair. The signer of RSASSA-PKCS1-v1_5 is that of RFC 8017. Messages are octet strings, as in RFC 8017. In item (g) the verifier has an expected sLen, as in RFC 8017, and one that takes sLen from DB passes actualSaltLength. Item (h) belongs to a decoding operation that neither document specifies. The padding is read as 00 01 FF … FF 00, of any length (from 2048 bits on it has more than the eight octets of RFC 8017), and the algorithm identifier is compared with its NULL parameters. Neither document gives identifiers for SHA-3, so the identifier is an argument. Subtractions are guarded by the conditions before them, and modBits is positive. Item (c) keeps the members of XOFs from RSASSA-PKCS1-v1_5, whose signer and verifier in RFC 8017 take any hash function.
+5.4	proved	actualSaltLength_of_verify RSASSA_PSS_VERIFY_iff RSASSA_PSS_VERIFY_iff_sign recoveredHash_eq_some extractRightmost_eq_some extractAfterPadding_eq_some expectedLength_eq recoveredHash_afterPadding recoveredHash_rightmost	The first way of item (h) does not read the padding.
+5.4.1	defined	MGF_SHAKE128 MGF_SHAKE256 maskFunctions	The signer and the verifier take any mask generation function. The text does not say which hash function MGF1 uses.
+5.4.1	proved	MGF_SHAKE	
+6	proved	ECDSA.verify_signDeterministic	
+6.1	defined	Domain ECDSA.PermittedBasePoint	The curves are those of SP 800-186. The basis is polynomial and the model is that of Weierstrass, and the optional seed is no part of Domain. No step checks these conditions. The prime n among the inputs of A.3.1 and A.3.2 is that of the domain parameters.
+6.1	proved	Example.valid Example.small_valid	
+6.1.1	defined	ECDSA.PermittedLength ECDSA.PermittedField ECDSA.RecommendedCALength ECDSA.RecommendedHash ECDSA.PermittedHash	The assessed strength of a length is the least one in Table 1. The strengths that are compared with that of the hash function are arguments. A.2.1, A.2.2, A.3.1 and A.3.2 check the length of n, and A.3.3, 6.4.1 and 6.4.2 do not. Fq has binary fields of odd degree only, and that the reduction polynomial is irreducible is a hypothesis of the theorems.
+6.1.1	elsewhere		Table 1, and the truncation in 6.4.1 and 6.4.2. A weaker hash function “shall not be used” here and “ordinarily should not be used” in 6.4, and no step compares the strengths.
+6.1.2	guidance		
+6.2	defined	ECDSA.ValidPair	The relation is that of step 5 in A.2.1 and A.2.2. The rest concerns key management.
+6.2.1	elsewhere		A.2
+6.2.2	elsewhere		6.1 and 6.1.1 for the conditions on domain parameters, whose validity item 1 and 6.4.2 ask to be assured. The methods of assurance are in SP 800-89. Items 2 and 3 are duties of key management.
+6.3	elsewhere		B.1, 6.4.1, A.3. That k is generated anew for each signature is not a property of the numbers.
+6.3.1	elsewhere		A.3.1, A.3.2
+6.3.2	elsewhere		A.3.3
+6.3.2	proved	ECDSA.signDeterministic_eq ECDSA.signDeterministic_Rfc6979 Example.toy Example.small Example.deterministic	
+6.4	defined	SHAKE128 SHAKE256 XOFs greatestStrength PermittedStrengths ECDSA.RecommendedHash	“The leftmost n bits” is read as len(n) bits, as in 6.1.1. The steps of 6.4.1 and 6.4.2 keep ⌈log2(n)⌉ bits and are followed, which is the same number for an odd prime n. Security strengths are arguments, as in 5.1. The algorithms take any HashFunction.
+6.4	proved	ECDSA.verify_iff ECDSA.verify_sign	
+6.4.1	defined	ECDSA.sign.e ECDSA.sign.pair ECDSA.sign.repeat ECDSA.sign ECDSA.signDeterministic ECDSA.PermittedHash	The text does not say what follows a failure of A.3.1 or A.3.2, and 6.3 lets k be computed beforehand, so the numbers that they return are arguments. If k has no inverse or R is the point at infinity the result is failure, and neither occurs for valid parameters. r and s are reduced modulo n and not zero, so they lie in the interval.
+6.4.1	proved	ECDSA.e_eq ECDSA.e_two ECDSA.rfc6979 ECDSA.sign.pair_eq ECDSA.sign.repeat_eq ECDSA.hash_bytes ECDSA.sign_eq_Rfc6979 ECDSA.sign_eq_Sec1 Example.random	The signer and the verifier can derive different e if n is a power of two and hashlen is len(n).
+6.4.2	defined	ECDSA.verify.e ECDSA.verify ECDSA.RecommendedKey	The second item of step 3 is printed as a. Q is a point with coordinates in the field. The text points to D.1 of SP 800-186, which has a partial and a full validation, and the full one is taken. s is positive after step 1, and it has an inverse if n is prime.
+6.4.2	proved	ECDSA.verify.e_eq ECDSA.verify.e_eq_Sec1 ECDSA.verify_eq_Sec1	
+6.5	guidance		
+7	guidance		
+7.1	defined	EdDSA EdDSA.p EdDSA.D EdDSA.c EdDSA.SHA512 EdDSA.SHAKE256 EdDSA.Point EdDSA.requested_security_strength	The output lengths of SHAKE256 are multiples of 8. The strengths are approximate here, and A.2.3 gives the same numbers.
+7.1	proved	EdDSA.parameters EdDSA.dvd_s Sp800186.Edwards25519.valid Sp800186.Edwards448.valid	
+7.2	defined	EdDSA.encode	The bit is copied by an inclusive or, since the place holds zero. The lengths are positive.
+7.2	proved	EdDSA.encode_Ed25519 EdDSA.encode_Ed448	
+7.3	defined	EdDSA.root EdDSA.decode EdDSA.TonelliShanks.root	The routines a) and b) and the choice of the root are those of SP 800-186, E.3, which prints the same but for one sign: the second case of b) has two minus signs before u here, and one is read. The most significant bit of step 1 is bit b - 1. d is the coefficient of the curve here, and the private key elsewhere. b is positive.
+7.3	proved	EdDSA.decode_Ed25519 EdDSA.decode_Ed448 EdDSA.decode_eq_some Rfc8032.Ed25519.den_ne Rfc8032.Ed448.den_ne Rfc8032.Ed25519.candidate Rfc8032.Ed448.candidate EdDSA.TonelliShanks.select_root	
+7.4	defined	EdDSA.octets EdDSA.b	
+7.5	elsewhere		6.2.2, and 7.1 for the validity of the two sets of domain parameters
+7.6	defined	EdDSA.hdigest2 EdDSA.encodeInteger EdDSA.Short EdDSA.sign EdDSA.ValidPair	M is a bit string among the inputs and an octet string in step 4, and is taken as an octet string, since nothing orders the bits of a partial octet. S is encoded in b bits. dom4 is that of RFC 8032. Ed25519 ignores the context. The drop has b bits left. A valid pair is one that A.2.3 outputs.
+7.6	proved	EdDSA.hdigest2_Ed25519 EdDSA.hdigest2_Ed448 EdDSA.sign_Ed25519 EdDSA.sign_Ed448	
+7.7	defined	EdDSA.holds EdDSA.verify EdDSA.ValidKey	The strings have the lengths of 7.4. The text does not say what makes Q valid. It is read as the full validation of SP 800-186, D.1.3.2, as for 6.4.2. No step checks Q beyond its decoding. Step 1 names no outcome for t ≥ n, and it is read as a failed decoding. R in step 2 is the octet string, and in step 3 the point.
+7.7	proved	EdDSA.verify_Ed25519 EdDSA.verify_Ed448 EdDSA.verify_sign EdDSA.multiplied_of_plain	
+7.8	elsewhere		7.8.1, 7.8.2
+7.8.1	defined	EdDSA.prehash EdDSA.signPrehash EdDSA.ValidPair	No step derives the s of step 6, and it is derived as in step 4 of 7.6. dom2 and dom4 are those of RFC 8032. M is an octet string, as in 7.6.
+7.8.1	proved	EdDSA.signPrehash_Ed25519 EdDSA.signPrehash_Ed448	
+7.8.2	defined	EdDSA.verifyPrehash EdDSA.ValidKey	As for 7.7.
+7.8.2	proved	EdDSA.verifyPrehash_Ed25519 EdDSA.verifyPrehash_Ed448 EdDSA.verify_sign EdDSA.multiplied_of_plain	
+7.8.3	guidance		
+A	defined	PermittedGenerator	Both strengths are arguments, since SP 800-57 and SP 800-90A set them.
+A.1	guidance		
+A.1.1	defined	InRange validExponent close criteria privateExponent Auxiliary Auxiliary.PermittedProvable Auxiliary.PermittedProbable	Primality is in KeyPair, under 5.1. That values are random and chosen in a given order is not a property of the numbers. The subtractions do not reach below zero for nlen ≥ 2048 and p, q in range. The text gives no procedure that repeats the choice of p and q when d is small. B.1 finds d whenever nlen is valid and criteria 1 and 2 hold. A sum of lengths is “less than a value” in the prose, and the table, which is followed, has ≤. The methods take any HashFunction.
+A.1.1	proved	PrimeCriteria PrimeCriteria.len_mul PrimeCriteria.inverse_eq PrimeCriteria.privateExponent_eq_some PrimeCriteria.privateExponent_eq_none PrimeCriteria.keyPair inRange_iff Conditions	
+A.1.2	elsewhere		A.1.2.1, A.1.2.2. The seed has twice the security strength in bits here and in the introductions of A.1.4 and A.1.5, and at least that in the steps, which are followed.
+A.1.2.1	defined	getSeed PermittedGenerator	The text treats no failure of the DRBG here or in A.1.3 to A.1.6. The zeros that go with FAILURE, here and in A.1.2.2 to A.1.6, B.6, B.9 and B.10, are not kept.
+A.1.2.1	proved	getSeed_eq_some	
+A.1.2.2	defined	provableQ provablePrimes	len(seed) is the length of the string. Step 1 does not refuse an odd nlen, for which nlen/2 is no length, so evenness is a precondition, here and in A.1.3 to A.1.6.
+A.1.2.2	proved	provableSteps provable_eq provablePrimes_success Example.rigged Example.Succeeds Example.provableMethods	
+A.1.3	defined	Residue adjust Candidate Candidates probableP probableQ probablePrimes PermittedGenerator Testing.PermittedIterations	The strings are arguments, which covers steps 4.2.1 and 5.2.1. No step compares p or q with 2^(nlen/2) - 1, which step 4.3 or 5.3 can exceed by up to 6 with a residue. p - 1 is at least zero after step 4.4, and nlen is even. The security_strength of step 3 is as in A.1.6.
+A.1.3	proved	adjust_isLeast adjust_bound adjust_leaves candidate First probableP_eq_some probableQ_eq_some candidate_spec probableP_leaves_range probablePrimes_eq_some probablePrimes_success Example.lenient Example.start Example.search Example.probableMethods	
+A.1.4	defined	provableWithProvable	As for A.1.2.2.
+A.1.4	proved	provable_eq provableWithProvable_success Example.provableMethods	
+A.1.5	defined	probableWithProvable.q probableWithProvable PermittedGenerator	Each return to step 6 has its own numbers X.
+A.1.5	proved	Probable probableWithProvable_success Example.probableMethods	
+A.1.6	defined	OddOfLength firstPrime Search Search.prime probableWithProbable.q probableWithProbable PermittedGenerator Testing.PermittedIterations	The search in steps 4.2 and 5.2 has no limit, so a prime can be longer than its starting point, and two primes longer than B.9 allows. The security_strength of step 3 enters no value. It bounds the generator of steps 4.1 and 5.1 and of B.9, so it is an argument of PermittedGenerator alone.
+A.1.6	proved	firstPrime_eq_some firstPrime_length firstPrime_longer Example.longer probableWithProbable.q_success probableWithProbable_success Example.probableMethods	
+A.2	defined	Returned ECDSA.ValidPair	The invalid values that go with an ERROR indication are not kept.
+A.2.1	defined	keyPairExtraBits PermittedOutputSize RecommendedOutputSize PermittedGenerator	The introduction names step 6 for the reduction, which is in step 4. The process does not compare the output size with Table A.2, since for the curves of SP 800-186 A.4.1 refuses every size below the required one. The table sets no size for other primes. The divisor 2^t is positive.
+A.2.1	proved	keyPairExtraBits_eq_some keyPairExtraBits_eq_none TableA2_sizes	
+A.2.2	defined	keyPairRejection PermittedGenerator	The subtraction is in the type of d only.
+A.2.2	proved	keyPairRejection_eq_some	
+A.2.3	defined	EdDSA.H EdDSA.s EdDSA.publicKey EdDSA.keyPair EdDSA.requested_security_strength PermittedGenerator	The bits h_i are numbered from the least significant bit of each octet, also for SHA-512, which is the numbering under which the two descriptions in step 3 give the values of RFC 8032. b is at least 256. The text treats no failure of the DRBG, and a failure gives none.
+A.2.3	proved	EdDSA.testBit_s_Ed25519 EdDSA.testBit_s_Ed448 EdDSA.s_Ed25519 EdDSA.s_Ed448 EdDSA.publicKey_Ed25519 EdDSA.publicKey_Ed448 EdDSA.keyPair_Ed25519 EdDSA.keyPair_Ed448	
+A.3	elsewhere		A.3.1, A.3.2, 6.1.1 for n, and B.1 for inverse, which 6.4.1 applies to k < n only. Other approved methods are set outside this text, and the signer takes k from any method.
+A.3.1	defined	secretExtraBits PermittedGenerator	Step 1 names no outcome of its check, and it is read as FAILURE. FAILURE and ERROR are both none. The divisor 2^t is positive.
+A.3.1	proved	secretExtraBits_eq_some	
+A.3.2	defined	secretRejection PermittedGenerator	As for A.3.1. The outputs do not list the ERROR of step 3.
+A.3.2	proved	secretRejection_eq_some	
+A.3.3	defined	secretDeterministic.fill secretDeterministic.while secretDeterministic	Step 1.1 gives no length L, and it is that of B.2.4. len(temp) is the length of the string. The text does not say whether an XOF may serve, and HMAC would take its rate as the block. HMAC is that of RFC 2104, which equals that of FIPS 198-1 on octets. Step 5 is not reached, since step 4.4 returns first. H has the length of the function that HMAC uses, and signDeterministic computes it with that function. Step 4.4 does not look at r, as footnote 16 says. The form with HMAC_DRBG is that of RFC 6979, 3.3.
+A.3.3	proved	secretDeterministic.fill_eq secretDeterministic.while_eq secretDeterministic_eq_generate secretDeterministic_eq Rfc6979.kOfHash_eq_kOfDRBG	
+A.4	guidance		
+A.4.1	defined	modularReduction	The inputs ask for n < 2^l, and step 1 lets n = 2^l pass. n - 1 is positive. ε is a rational number. The introductions here and in A.4.2 speak of [0, n - 1], and the steps are followed.
+A.4.1	proved	ρ modularReduction_eq_some bias modularReduction_bias	
+A.4.2	defined	discard	n - 2 is at least zero after step 2. The introduction allows n = N, which step 2 refuses.
+A.4.2	proved	discard_eq_some randomNumber_eq	
+B	guidance		The text names C.8 for the sieve, which is in B.8, and A.2.1 and A.2.2 for the secret k, which is in A.3.1 and A.3.2.
+B.1	defined	inverse.repeat inverse	j is positive, and j × quotient is at most i.
+B.1	proved	inverse_eq_none inverse_eq_some inverse_range	
+B.2	guidance		
+B.2.1	defined	bitStringToInteger	The smallest n with C < 2^n is taken among the natural numbers, since every integer n serves for C = 0.
+B.2.1	proved	bitStringToInteger_eq bitStringToInteger_lt len_least bitString_eq_Sp800186 bits2int_eq	
+B.2.2	defined	integerToBitString	
+B.2.2	proved	integerToBitString_eq_iff len_least bitString_eq_Sp800186	
+B.2.3	defined	integerToOctetString	
+B.2.3	proved	integerToOctetString_eq_iff integerToOctetString_eq_I2OSP integerToOctetString_eq_int2octets	
+B.2.4	defined	octetLength bitStringToOctetString	The text does not give L, and it is read as ⌈len(N) / 8⌉, as in RFC 6979. Step 3 leaves C = N unreduced, as printed. The subtraction is guarded by its condition.
+B.2.4	proved	lt_pow_octetLength octetLength_least value_bitStringToOctetString bitStringToOctetString_eq_iff bitStringToOctetString_example	
+B.3	defined	Test Testing Testing.test minimumIterations Testing.PermittedIterations Testing.RecommendedLucas	The procedures take the tests as arguments, one for each use, and the text asks for a Testing.test with PermittedIterations. The length of p and q names the row of Table B.1, and the error probability the column. For other values the least number is that of C.1, among the theorems. An even number is COMPOSITE, and no procedure tests one. The Lucas test is an option here, and C.2 recommends it.
+B.3	proved	Testing.test_eq Testing.test_prime Testing.test_even	The primes that can be refused are 2 and, with the Lucas test, 5 and 11.
+B.3.1	defined	Bases base MillerRabin.round MillerRabin Testing.PermittedIterations	w is odd, so w - 1 is at least zero. a - 1 is cut off only for w = 1, where a does not exist. For w = 1 and w = 3 no b passes step 4.2.
+B.3.1	proved	factorTwos_largest base_eq_some MillerRabin.round_iff MillerRabin.round_prime MillerRabin.round_2047 bases MillerRabin_eq_true MillerRabin_eq_false MillerRabin_prime never_ends rabin_bound rabin_bound_nine rabin_bound_fifteen MillerRabin.card_round_le	Rabin's bound, which Appendix C uses, is proved for one round.
+B.3.2	defined	Status EnhancedMillerRabin.round EnhancedMillerRabin Testing.PermittedIterations	As for B.3.1.
+B.3.2	proved	factorTwos_largest base_eq_some EnhancedMillerRabin.verdict EnhancedMillerRabin.round_iff EnhancedMillerRabin.round_eq_verdict EnhancedMillerRabin.round_factor EnhancedMillerRabin.round_notPrimePower EnhancedMillerRabin.round_examples EnhancedMillerRabin_eq_some EnhancedMillerRabin_agrees EnhancedMillerRabin_factor EnhancedMillerRabin_notPrimePower never_ends	
+B.3.3	defined	Lucas.sequence Lucas.find Lucas.half Lucas.half' Lucas	“Any D in the sequence” is read as any D before the one that is found. The primes 5 and 11 meet themselves in the sequence and are called COMPOSITE. 1 - D is a multiple of 4, the halved numbers are even, and m is positive. Step 1 takes the least X₀, and B.4 gives the same result for each. Lucas halves in the first way, and the two ways agree for odd C.
+B.3.3	proved	Lucas.half_eq_iff Lucas.half_eq_half' Lucas.U Lucas.V Lucas.succ_index Lucas.two_mul_index Lucas.sequence_eq_iff Lucas.gcd_eq_one Lucas.find_eq_some Lucas.find_eq_none Lucas.find_of_isSquare Lucas_iff Lucas_prime Lucas_pseudoprime	The condition on the GCD, and step 1 for C > 1, do not change the result.
+B.4	defined	perfectSquare.next perfectSquare.until perfectSquare.m perfectSquare	The division in step 5.2 is exact, as the notes take it. X₀ is an integer, and its lower bound is doubled. The counter i names the terms only. X is positive. No X₀ exists for C = 0.
+B.4	proved	perfectSquare_iff perfectSquare.start perfectSquare.note1 perfectSquare.note2 perfectSquare.note2_m perfectSquare.note3 perfectSquare.note3_equality	The inequality Sqrt(C) < X_i in note 3 can be an equality, and the conclusion stands.
+B.5	defined	Jacobi	The inputs allow any n, but steps 1 and 5 need an odd positive one. The steps of the example are numbered as if step 1 were missing.
+B.5	proved	factorTwos_eq Jacobi_eq Jacobi_example	
+B.6	defined	Takes Hash iterations hashSum Prime ST_Random_Prime.short ST_Random_Prime.long ST_Random_Prime	The text adds integers to seeds and does not say what happens beyond their length. The sum is reduced modulo 2^seedlen, as in A.1.1.2 of FIPS 186-4. The comment after step 7 has the next steps set prime to the least odd integer from c on. Step 7 has made c odd already, and step 13 draws a new c. length is at least 2, and c is greater than 3. Step 10 is trial division, which decides primality for these c.
+B.6	proved	pocklington iterations_eq hashSum_eq ST_Random_Prime.candidate ST_Random_Prime_success Example.provable	
+B.7	defined	primesUpTo trialDivision trialDivision.RecommendedInput	The procedure declares 0 and 1 prime, and B.6 gives it odd numbers from 3 on. √L + 1 is at most L for L ≥ 2.
+B.7	proved	primesUpTo_eq mem_primesUpTo trialDivision_iff prime_iff_of_table trialDivision_zero_one	The table may hold other numbers, and the GCD may stand for the division.
+B.8	defined	sieve sieveProgression sieve.PermittedBase sieveProgression.PermittedDifference sieve.TypicalLimit	Entries are counted from 0. A marked number is composite only if it is not itself in the factor base. A prime that divides h marks nothing. S is less than p, which is positive. The procedures take any list as the base. That h is large has no number. Sieving in pieces, or 2 and 3 first, gives the same array.
+B.8	proved	getElem_sieve getElem_sieveProgression not_prime_of_sieve sieve_marks_base	
+B.9	defined	Scan probablePrimeFactor.scan Start Starts probablePrimeFactor.search probablePrimeFactor probablePrimeFactor.PermittedInputs PermittedGenerator Testing.PermittedIterations	No step checks the conditions on r₁ and r₂. The logarithm in them is rounded up, which admits the same integers, and nlen is even. security_strength is as in A.1.6. The numbers are reduced before B.1 inverts them, since it asks for z < a. The inverses and the element of step 4.1 exist for odd primes. Y is positive. The procedures of A.1 check e and that nlen ≥ 2048.
+B.9	proved	Accepts Rejects probablePrimeFactor.inverses probablePrimeFactor.crt probablePrimeFactor.Fits probablePrimeFactor.step4 probablePrimeFactor.step4_1 probablePrimeFactor.step probablePrimeFactor.scan_success probablePrimeFactor.scan_failure probablePrimeFactor.success probablePrimeFactor.failure probablePrimeFactor.permittedInputs_iff Example.probable	
+B.10	defined	floorRoot Provable_Prime_Construction.search Provable_Prime_Construction.auxiliary Provable_Prime_Construction.construct Provable_Prime_Construction.acceptable Provable_Prime_Construction Provable_Prime_Construction.PermittedLengths Provable_Prime_Construction.RecommendedLengths	The inputs name B.3.1 and Table B.1 for the acceptable L, which are in A.1.1 and Table A.1. The empty brackets in steps 13 and 16 are read as √2, as in C.10 of FIPS 186-4. A length N is acceptable if it is 1 or exceeds the minimum, with the sum for provable primes. For p₂ = 1, y is 1. t p₂ is at least y, p is greater than 3, and L is positive. The recommended bound is doubled and its logarithm rounded up, which admits the same integers.
+B.10	proved	floorRoot_eq floorRoot_lt_iff le_floorRoot_iff Provable_Prime_Construction.floorRoot_lt Provable_Prime_Construction.exists_y Provable_Prime_Construction.acceptable_bound Provable_Prime_Construction.candidate Provable_Prime_Construction.Output Provable_Prime_Construction.construct_success Provable_Prime_Construction_success recommended_provable Provable_Prime_Construction.recommendedLengths_iff candidates_fit Example.provable Example.provableMethods	The recommended bound admits the sums 495 and 1006, where Table A.1 has 494 and 1005.
+C	guidance		
+C.1	proved	errorBound admitted errorBound_le_four_pow ceil_mem_admitted admitted_fifty TableB1_eq	The algorithm computes with real numbers, so it is stated among the theorems, as the least t admitted. Formula (2) depends on M too. That it bounds the probability is quoted from the literature and not proved.
+C.2	defined	Testing.RecommendedLucas RecommendedPrimeLength TypicalError	The numbers of rounds are those of C.1. The appendix is informative. The security strength is an argument. The rest is rationale.
+D	guidance		
+E	guidance		The curves that remain, their base points and the deprecation of binary curves are in SP 800-186. The item on the two most significant bits of p and q names B.3.1 for steps that are in A.1.3.
+Figure 1	guidance		
+Figure 2	guidance		
+Figure 3	guidance		
+Figure 4	guidance		
+Table 1	defined	Table1	The least strengths. That a strength is approximately len(n)/2 has no bound.
+Table 1	proved	Table1_spec	
+Table A.1	defined	Lengths TableA1 Lengths.Probable Lengths.Provable	The first row also serves below 2048, where the procedures fail first. Footnotes 10 to 14 lower the sum by 3. Footnotes 11 to 14 speak of all the bounds, and their methods use the column for probable primes only.
+Table A.1	proved	TableA1_probable_eq TableA1_residue footnote9_probable TableA1_provable_eq TableA1_bounds	At 3072 bits footnote 9 admits the sum 1519, where the table and B.9 have 1518.
+Table A.2	defined	TableA2	p255 and p448 are read as the primes of SP 800-186, 3.2.1.6 and 3.2.1.7.
+Table A.2	proved	Takes64 TableA2_sizes	With the 252 bits of the row for p255, A.4.1 returns INVALID for every string, and 253 bits suffice.
+Table B.1	defined	TableB1 TableB1.Covers	PermittedIterations does not include this condition.
+Table B.1	proved	TableB1_eq TableB1_auxiliary	The entries are those that C.1 gives, with k = 141, 171 and 201 for the auxiliary primes.

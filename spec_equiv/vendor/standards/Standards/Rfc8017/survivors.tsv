@@ -1,0 +1,18 @@
+r.length ≥ 2 ∧ r.Nodup ∧ (∀ rᵢ ∈ r, IsPrime rᵢ ∧ rᵢ % 2 = 1) ∧ n = r.prod	51:rᵢ	n	A product is odd exactly if all its factors are.
+Factors P.n r ∧ 3 ≤ P.e.val ∧ P.e.val ≤ P.n - 1 ∧ Nat.gcd P.e (lambda r) = 1	18:3	2	e is odd by the last condition (PublicKey.Valid.odd).
+Factors P.n r ∧ 3 ≤ P.e.val ∧ P.e.val ≤ P.n - 1 ∧ Nat.gcd P.e (lambda r) = 1	40:≤	<	e is odd and n - 1 is even (PublicKey.Valid.odd).
+Factors P.n r ∧ 3 ≤ P.e.val ∧ P.e.val ≤ P.n - 1 ∧ Nat.gcd P.e (lambda r) = 1	48:1	2	e is odd and n - 1 is even (PublicKey.Valid.odd).
+K.qInv.val < K.p ∧ K.q * K.qInv ≡ 1 modulo K.p ∧	15:<	≤	qInv = p fails the congruence, since dP < p makes p > 1.
+if hk : k < 2 * hLen + 2 then none else	25:2	1	For k = 2hLen + 1, DB has no room for the octet 0x01, and step 3g refuses.
+if h : C.length ≠ k ∨ k < 11 then none else	28:11	10	For k = 10, PS has fewer than 8 octets, and step 3 refuses.
+∀ i ∈ between 3 S.u, S.d i = d % (S.r i - 1) ∧ (S.t i).val < S.r i ∧ S.R i * S.t i ≡ 1 modulo S.r i	61:<	≤	t_i = r_i fails the congruence, since r_i is prime.
+| first n d => n = P.n ∧ d.val < n ∧ P.e * d ≡ 1 modulo lambda r	35:n	P.n	The first condition says that they are equal.
+let some EM := I2OSP m (k P.n) | return false	42:false	true	The step is never refused, since m < n < 256^k (RSASSA_PKCS1_V1_5_VERIFY_eq_none).
+S.dP = d % (S.p - 1) ∧ S.dQ = d % (S.q - 1) ∧ S.qInv.val < S.p ∧ S.q * S.qInv ≡ 1 modulo S.p ∧	59:<	≤	qInv = p fails the congruence, since p is prime.
+let c ← RSAEP P m	10:RSAEP	RSAVP1	RSAEP and RSAVP1 are the same function (5.2.2).
+let some m := RSAVP1 P s | false	16:RSAVP1	RSAEP	RSAEP and RSAVP1 are the same function (5.2.2).
+let some m := RSAVP1 P s | return false	16:RSAVP1	RSAEP	RSAEP and RSAVP1 are the same function (5.2.2).
+let s ← RSASP1 K m	10:RSASP1	RSADP	RSADP and RSASP1 are the same function (5.2.1).
+def RSAES_PKCS1_V1_5_ENCRYPT (P : PublicKey) (M : Bytes) (PS : RBG (k P.n - M.length - 3))	76:M.length - 3	3 - M.length	The order of two subtractions does not matter.
+let salt := octets sLen (DB.toList.drop (emLen - hLen - 1 - sLen))	51:hLen - 1	1 - hLen	The order of two subtractions does not matter.
+let salt := octets sLen (DB.toList.drop (emLen - hLen - 1 - sLen))	58:1 - sLen	sLen - 1	The order of two subtractions does not matter.

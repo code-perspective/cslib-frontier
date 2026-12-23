@@ -1,0 +1,99 @@
+clause	kind	leanNames	departure
+1	guidance		
+Figure 1	defined	SHA1.bytes SHA224.bytes SHA256.bytes SHA384.bytes SHA512.bytes SHA512_224.bytes SHA512_256.bytes	The sizes are given in bytes, as parts of the functions on bytes. In bits they are in the types of the functions of section 6. The text fixes the order of bits in a byte only by its examples.
+2	guidance		
+2.1	defined	PermittedWordSize	The entry is read as a requirement. Word and the operations on words take any w, which each algorithm fixes as in 3.2. The other terms are guidance.
+2.2	guidance		
+2.2.1	guidance		
+2.2.2	proved	bitsMsb_shiftLeft bitsMsb_shiftRight	The symbols are Lean's operations on BitVec, and ROTL, ROTR and SHR are defined under 3.2.
+3	guidance		
+3.1	defined	Word word Block	word reduces modulo 2^w, which changes nothing, as toNat_word shows. Hex digits are Lean's.
+3.1	proved	bitsMsb_word word_bitsMsb toNat_word bitsMsb_pair	
+3.2	defined	SHR ROTR ROTL	x << w - n is read as x << (w - n), and w - n is guarded by n < w. Addition is that of BitVec. The mod of Basic extends that of item 2 to all integers U. The text says five algorithms and names seven.
+3.2	proved	toNat_add ROTR_eq_rotateRight ROTL_eq_rotateLeft ROTL_eq_ROTR ROTR_eq_ROTL	Item 6 writes ≈, which is read as equality, and is proved for n > 0. For n = 0 it names a rotation by w, which items 4 and 5 do not define.
+4	guidance		
+4.1	proved	Ch_eq_or Maj_eq_or	
+4.1.1	elsewhere		Equation 4.1
+Equation 4.1	defined	Ch Parity Maj SHA1.f	
+4.1.2	elsewhere		Equations 4.2 to 4.7
+Equation 4.2	defined	Ch	One definition serves both sizes of word.
+Equation 4.3	defined	Maj	One definition serves both sizes of word.
+Equation 4.4	defined	SHA256.Sigma0	
+Equation 4.5	defined	SHA256.Sigma1	
+Equation 4.6	defined	SHA256.σ0	
+Equation 4.7	defined	SHA256.σ1	
+4.1.3	elsewhere		Equations 4.8 to 4.13
+Equation 4.8	defined	Ch	One definition serves both sizes of word.
+Equation 4.9	defined	Maj	One definition serves both sizes of word.
+Equation 4.10	defined	SHA512.Sigma0	
+Equation 4.11	defined	SHA512.Sigma1	
+Equation 4.12	defined	SHA512.σ0	
+Equation 4.13	defined	SHA512.σ1	
+4.2	guidance		
+4.2.1	elsewhere		Equation 4.14
+Equation 4.14	defined	SHA1.K	
+Equation 4.14	proved	SHA1.K_eq	
+4.2.2	defined	SHA256.K	
+4.2.2	proved	SHA256.K_eq root_prime	
+4.2.3	defined	SHA512.K	
+4.2.3	proved	SHA512.K_eq	
+5	guidance		
+5.1	proved	SHA1.hashComputation_append SHA256.hashComputation_append SHA512.hashComputation_append SHA1_resumes SHA224_resumes SHA256_resumes SHA384_resumes SHA512_resumes SHA512_224_resumes SHA512_256_resumes	
+5.1.1	defined	pad512	k is computed, and pad512_least shows that it is the smallest solution.
+5.1.1	proved	pad512_least length_pad512	
+5.1.2	defined	pad1024	k is computed, and pad1024_least shows that it is the smallest solution.
+5.1.2	proved	pad1024_least length_pad1024	
+5.2	guidance		
+5.2.1	defined	parse512	Bits after the last whole block are ignored, and a padded message has none.
+5.2.1	proved	getElem_bitsMsb_parse512	
+5.2.2	defined	parse1024	Bits after the last whole block are ignored, and a padded message has none.
+5.2.2	proved	getElem_bitsMsb_parse1024	
+5.3	guidance		
+5.3.1	defined	SHA1.H0	
+5.3.2	defined	SHA224.H0	
+5.3.2	proved	SHA224.H0_eq	
+5.3.3	defined	SHA256.H0	
+5.3.3	proved	SHA256.H0_eq	
+5.3.4	defined	SHA384.H0	
+5.3.4	proved	SHA384.H0_eq	
+5.3.5	defined	SHA512.H0	
+5.3.5	proved	SHA512.H0_eq	
+5.3.6	defined	Truncation SHA512_t.decimal SHA512_t.name SHA512_t.H0 SHA512_t SHA512_t.PermittedLength	t is written in decimal, as in the example, and the division drops its last digit. decimal and name take any t, and H0 calls them in the range. The characters are below 128, so none is reduced. The loop over i is a map. The digest is read as eight words, that is, H^(0) is the final hash value. SHA-512/t keeps the leftmost t bits, as 6.6 and 6.7 do. The number of blocks is exact, by length_pad1024. The functions take every t in the range, of which the text approves two, and this is read as a requirement. It says that SP 800-107 may specify others. That the initial hash values are distinct is tested for all t.
+5.3.6	proved	SHA512_t.name_eq SHA512_t.length_name	
+5.3.6.1	defined	SHA512_224.H0	
+5.3.6.1	proved	SHA512_224.H0_eq	
+5.3.6.2	defined	SHA512_256.H0	
+5.3.6.2	proved	SHA512_256.H0_eq	
+6	elsewhere		6.1.3, 6.3 and 6.5 to 6.7, which prove what it says.
+6.1	elsewhere		6.1.1 and 6.1.2. The limit on the length and the sizes are in the types.
+6.1.1	defined	SHA1	The number of blocks is exact, by length_pad512.
+6.1.1	proved	SHA1_abc	
+6.1.2	defined	SHA1.schedule SHA1.processBlock SHA1.hashComputation	The subtractions in step 1 are guarded by t > 15. schedule gives any number of words, and is called with that of the text. The body of the loop over i is a function of its own. The loop takes any N, and a padded message has N ≥ 1.
+6.1.2	proved	SHA1.getElem_schedule	
+6.1.3	defined	Alternate.MASK Alternate.masked Alternate.processBlock Alternate.hashComputation Alternate.SHA1	Step 1 copies the block at once. N is as in 6.1.2. t, s and MASK are numbers, and s + 13 < 2^32. The number of blocks is exact, by length_pad512. The text cites step (2) of 6.1.2 for step 1, and 6.1.1 for the addition in 6.1.2.
+6.1.3	proved	Alternate.processBlock_eq Alternate.SHA1_eq	
+6.2	elsewhere		6.2.1 and 6.2.2, as for 6.1.
+6.2.1	defined	SHA256	The number of blocks is exact, by length_pad512.
+6.2.1	proved	SHA256_abc	
+6.2.2	defined	SHA256.schedule SHA256.processBlock SHA256.hashComputation	As for 6.1.2.
+6.2.2	proved	SHA256.getElem_schedule	
+6.3	defined	SHA224	The number of blocks is exact, by length_pad512.
+6.3	proved	SHA224_eq	
+6.4	elsewhere		6.4.1 and 6.4.2, as for 6.1.
+6.4.1	defined	SHA512	The number of blocks is exact, by length_pad1024.
+6.4.2	defined	SHA512.schedule SHA512.processBlock SHA512.hashComputation SHA512.digest	As for 6.1.2.
+6.4.2	proved	SHA512.getElem_schedule	
+6.5	defined	SHA384	The number of blocks is exact, by length_pad1024.
+6.5	proved	SHA384_eq	
+6.6	defined	SHA512_224	The number of blocks is exact, by length_pad1024.
+6.6	proved	SHA512_224_eq	
+6.7	defined	SHA512_256	The number of blocks is exact, by length_pad1024.
+6.7	proved	SHA512_256_eq	
+7	defined	truncatedDigest	The choice of the length is left to SP 800-107.
+A	guidance		
+A.1	guidance		The text says five algorithms and names seven.
+A.2	guidance		
+A.3	guidance		
+B	guidance		
+C	guidance		FIPS 140-4 in item 1 is read as FIPS 180-4.
+Erratum	elsewhere		Equation 4.1, where t goes up to 79.

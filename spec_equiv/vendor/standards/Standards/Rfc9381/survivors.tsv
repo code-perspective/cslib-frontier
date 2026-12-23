@@ -1,0 +1,5 @@
+(_h : k K.n < 2 ^ 32 := by bound) : Option (Vector Byte (k K.n)) := do	16:<	≤	A weaker precondition, which no step uses.
+(_h : k K.n < 2 ^ 32 := by bound) : Option (Vector Byte (k K.n)) := do	18:2	3	A weaker precondition, which no step uses.
+(_h : k K.n < 2 ^ 32 := by bound) : Option (Vector Byte (k K.n)) := do	22:32	33	A weaker precondition, which no step uses.
+let H := H.map fun H : S.Point => if S.cofactor > 1 then S.cofactor * H else H	54:>	≥	1 * H is H.
+let H := H.map fun H : S.Point => if S.cofactor > 1 then S.cofactor * H else H	56:1	0	1 * H is H.

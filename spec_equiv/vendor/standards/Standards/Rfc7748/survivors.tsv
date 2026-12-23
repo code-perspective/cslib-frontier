@@ -1,0 +1,13 @@
+def p448 : Nat := 2 ^ 448 - 2 ^ 224 - 1	28:2 ^ 224 - 1	1 - 2 ^ 224	Both numbers are subtracted, in the other order.
+| (x, y) => (y ^ 2 / x ^ 2, (2 - x ^ 2 - y ^ 2) * y / x ^ 3)	35:x ^ 2 - y ^ 2	y ^ 2 - x ^ 2	Both squares are subtracted, in the other order.
+z_3 := x_1 * (DA - CB) ^ 2	18:DA - CB	CB - DA	The difference is squared.
+let k := k.set 31 (k[31] &&& 0x7f)	31:0x7f	0x3f	The next line sets that bit.
+let mut x_2 : GF p := 1	24:1	2	(2 : 0) is the same projective point as (1 : 0).
+(ladder 255 a24_25519 (decodeScalar25519 k) (decodeUCoordinate25519 u)).bytesLE 32	10:255	256	The scalar has no such bit, and a leading zero leaves the projective points unchanged.
+(ladder 448 a24_448 (decodeScalar448 k) (decodeUCoordinate448 u)).bytesLE 56	10:448	449	The scalar has no such bit, and a leading zero leaves the projective points unchanged.
+def Requirement2 (p order : Nat) : Prop := ∀ k : Nat, 0 < k → p ^ k % order = 1 → order < 100 * k + 1	100:1	0	A prime order is not 100 k.
+def Requirement2 (p order : Nat) : Prop := ∀ k : Nat, 0 < k → p ^ k % order = 1 → order < 100 * k + 1	96:k + 1	k	A prime order is not 100 k.
+∀ s D : Int, trace p n ^ 2 - 4 * p = s ^ 2 * D → D % 4 ≤ 1 → 2 ^ 100 < D.natAbs	71:<	≤	If D is ±2^100, then D / 4 is admitted too and is below the bound.
+A.val > 2 ∧ 4 ∣ A.val - 2 ∧ HasCofactor (curveOrder A) h ∧ HasCofactor (twistOrder A) h'	10:2	3	3 - 2 is not divisible by 4.
+A.val > 2 ∧ 4 ∣ A.val - 2 ∧ HasCofactor (curveOrder A) h ∧ HasCofactor (twistOrder A) h'	24:-	+	A - 2 and A + 2 are congruent modulo 4.
+def NonCanonical448 (u : Nat) : Prop := 2 ^ 448 - 2 ^ 224 - 1 ≤ u ∧ u ≤ 2 ^ 448 - 1	50:2 ^ 224 - 1	1 - 2 ^ 224	Both numbers are subtracted, in the other order.

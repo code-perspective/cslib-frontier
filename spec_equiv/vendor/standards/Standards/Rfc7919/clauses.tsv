@@ -1,0 +1,49 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+2	defined	groups named isFFDHE sendable PermittedCodepoint	
+2	proved	isFFDHE_iff codepoints ones safe	
+3	defined	RecommendedSuites Outcome Outcome.alert client supported_groups PermittedOffer	The extension is one list for ECDHE and FFDHE groups. Where no offered group matches, the client goes on if its policy and 3.1 allow it. The steps are for a client that offered an FFDHE group and cipher suite, and client is also defined where it offered no group. They are advice, except for the check of dh_Ys, and are taken as followed. The order of the list is in 6.1.
+3	proved	client_eq_continue_iff	
+3.1	defined	allowedSize advisedSize RecommendedRetry	|dh_p| is read as the length of the number without leading zeros. The subtractions are of constants.
+4	defined	selectable onClientHello onClientKeyExchange RecommendedSelection PermittedParameters PermittedSuite	"The client's offered groups" is read as its FFDHE groups, as in the first sentence. Erratum 4908, held for an update, would drop the type of the alert in onClientHello, and the published text is followed. The advice on strength is left out, since the text does not say how a group compares with a public key.
+4	proved	selectable_iff onClientHello_eq_continue_iff not_selectable onClientKeyExchange_eq_continue_iff	
+5	proved	orderOf_of_validate	
+5.1	defined	validate	For p = 0 the range is empty either way.
+5.1	proved	validate_iff orderOf_of_validate	
+5.2	defined	traditional short	short holds the integers of exactly m bits, for each m from the least length on. The example's range [2^274, 2^275] has those for m = 275, and 2^275, which is one for m = 276. The text gives no greatest m. m ≥ 225 for the groups of Appendix A. The least length is advice in A.1 to A.5, and a precondition of short.
+5.2	proved	short_traditional short_example	
+5.3	guidance		
+6	guidance		
+6.1	defined	preferred	The server's SHOULD is taken as followed. A group for which no cipher suite was offered is passed over, by 4. Both lists are in the client's order of preference. The text shows a contradiction by an example only, so the advice to clients is not stated.
+6.1	proved	preferred_eq_some preferred_examples	The text prints secp384p1.
+7	defined	isPrivateUse supported_groups isEllipticCurve dtlsOK	
+7	proved	codepoints	
+8	guidance		
+8.1	guidance		
+8.2	defined	RecommendedFutureSize	The text quotes this size from another source.
+8.3	guidance		
+8.4	guidance		
+8.5	guidance		
+8.6	guidance		
+8.7	guidance		The retry without FFDHE cipher suites is that of 3.1.
+8.8	guidance		
+8.9	guidance		The advice and the ban on False Start depend on the client's own classification of groups.
+9	guidance		
+9.1	defined	RecommendedSupport	The named groups are read as those of this document, and the threshold is compared with the estimated strength. The advice on the registry is not stated.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	defined	Group PermittedModulus	A prime is at least 2, so the subtraction is not truncated, and the division is exact if (p - 1) / 2 is prime too.
+A	proved	safe permittedModulus_iff q_eq derivation	The formula is that of erratum 7579. That each X is the lowest is tested (vectors/Rfc7919/outside/lowest.py), not proved.
+A.1	defined	ffdhe2048	Each literal has the width of its line.
+A.1	proved	ffdhe2048.formula ffdhe2048.q_prime ffdhe2048.safe	
+A.2	defined	ffdhe3072	As for A.1.
+A.2	proved	ffdhe3072.formula ffdhe3072.q_prime ffdhe3072.safe	
+A.3	defined	ffdhe4096	As for A.1.
+A.3	proved	ffdhe4096.formula ffdhe4096.q_prime ffdhe4096.safe	
+A.4	defined	ffdhe6144	As for A.1.
+A.4	proved	ffdhe6144.formula ffdhe6144.q_prime ffdhe6144.safe	
+A.5	defined	ffdhe8192	As for A.1.
+A.5	proved	ffdhe8192.formula ffdhe8192.q_prime ffdhe8192.safe	

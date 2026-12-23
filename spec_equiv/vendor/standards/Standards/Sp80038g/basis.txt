@@ -1,0 +1,2 @@
+count Standards.Sp80038g.REVB Standards.Sp80038g.STR -- the number of bytes or numerals
+ends Standards.Sp80038g.FF3.floorLog -- the quotient falls

@@ -1,0 +1,29 @@
+clause	kind	leanNames	departure
+1	guidance		RFC 9864 deprecates the value "EdDSA" in favour of one value for each variant, and is not covered.
+1.1	guidance		
+2	defined	Crv Crv.name Crv.size Crv.Octets Public Private Public.toJWK Private.toJWK readPublic Public.ofJWK Private.ofJWK Public.canonical Public.thumbprint	A key of another length is refused. The hash input has the form of RFC 7638, section 3, which A.3 shows.
+2	proved	Public.ofJWK_toJWK Private.ofJWK_toJWK lexicographic	
+3	guidance		
+3.1	elsewhere		2, 3.1.1 and 3.1.2.
+3.1	proved	subtypes	
+3.1.1	defined	noContext sign	The public key is named as an input, and RFC 8032 derives it from the private key. Signing is refused if the two differ. The text does not mention the context of Ed448, which is empty by default.
+3.1.2	defined	validate	A signature of another length is invalid.
+3.1.2	proved	validate_sign short_of_validate accepted	
+3.2	defined	ECDH base encryptKey decryptKey	
+3.2	proved	recovers	
+3.2.1	defined	ephemeralPublic Z producer recipient RecommendedEpk	The receiver's side is given in A.6 and A.7 only. The check for the all-zero value (RFC 7748, section 6) is not mentioned here. Section 4 applies the security considerations of RFC 7748, and the check is an option. That "epk" has the subtype of the receiver's key is not stated either. The minimum parameters are those of section 2.
+3.2.1	proved	Private.Valid Private.Valid.witness agree Z_eq	
+4	defined	RecommendedKeyLength Crv.strength	The check of the subtype is in 3.1 and 3.2. Erratum 5329 (reported) recommends the public keys in "apu" and "apv". The strengths are approximate. Binding the key through the header or the data is the application's.
+5	defined	publicParameters privateParameters requirements	The names are those of 2, 3.1 and 3.2. The usage location of "EdDSA" is "alg".
+6	guidance		
+6.1	guidance		
+6.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc8037/appendix.json
+A.2	elsewhere		vectors/Rfc8037/appendix.json
+A.3	elsewhere		vectors/Rfc8037/appendix.json
+A.3	proved	example_thumbprint example_canonical	
+A.4	elsewhere		vectors/Rfc8037/appendix.json
+A.5	elsewhere		vectors/Rfc8037/appendix.json. The message is printed with Signing for signing.
+A.6	elsewhere		vectors/Rfc8037/appendix.json
+A.7	elsewhere		vectors/Rfc8037/appendix.json

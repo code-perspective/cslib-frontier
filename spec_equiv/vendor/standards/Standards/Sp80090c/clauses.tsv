@@ -1,0 +1,223 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+2	guidance		
+2.1	defined	PermittedOutput FullEntropy	The largest ε is taken. That truncation keeps full entropy holds for ε = 0, and is not proved. The division is one of real numbers. The bound on an adversary is not transcribed. The strength that an application may target is in 2.4.2.
+2.2	defined	Construction.strength	Integers are natural numbers, where the text has 32 bits. The counters ctr and sum differ only on requests of about 2^32 bits. The rest is Table 1 and guidance.
+2.3	defined	Method Method.counts Method.PermittedSources	
+2.4	guidance		
+2.4.1	defined	RecommendedInputs	An implementation takes a string that is not empty if the greatest length reaches the unit, which is 1 or 8 bits. The use of a personalization string, which 2.8.1.1, 2.8.3.1, 4, 6.4.1.1 and 6.5.1.1 recommend again, is RecommendedUse in SP 800-90A. The rest is guidance.
+2.4.2	defined	Design.reseed_bits least_seed PermittedFromRBG RandomnessSource.RecommendedFresh PermittedFromEntropySource PredictionResistant	The strength that an application may require of an RBG1, RBG2 or RBGC construction is PermittedPurposes in SP 800-90A. The glossary recommends the sources of fresh entropy, and prediction resistance requires them, where 7.1.2.1 and 7.2.3.1 grant it to a root for every initial source. The division is as in 2.6. Periodic reseeding is recommended with no period. The rest is guidance.
+2.5	guidance		The requirements on the design of the boundary, on the entry of input through the functions of 2.8, and on other applications that share a primitive are left to the implementation.
+2.6	defined	Output entropy Design.seed_bits Extractable Use Use.Permitted	Items 2, 4 to 8 and 11, whose least amounts are in 2.4.2. The independence of item 1, which item 2 of 3.1 requires, rests on security boundaries and is not stated. The fixed length of item 4 is a hypothesis of entropy_one_source, and not in the type Output. The division is exact for the strengths of SP 800-90A. Item 10 has two kinds of failure and names no status, and the two flags of SP 800-90A are used. The limit of 2^64 bits in item 3 is PermittedOutput of 2.1: no step counts them, and the limits of SP 800-90A admit 2^67. Item 11 asks that the DRBG that provides seed material supports s, where 6 and 7.2.1.1 let an RBG3 construction support every strength, which is followed. For a root whose initial source is an RBG, the bits of 7.3.2, item 1, are followed, where item 11 has min-entropy. Item 16 is in 4.1.2. Items 12 to 15 and 17 are assumptions on the design, its boundaries and the claims of SP 800-90A, and are not stated.
+2.6	proved	entropy_eq entropy_one_source fullEntropy_conditioned seed_bits_exact	Items 9 and 11 are proved of the estimate in SP 800-90B, 3.1.5.1.2, for outputs of at least 128 bits.
+2.7	defined	RecommendedCapability	Item 3. Item 2 holds of a Call, which returns its bits when it is complete. Item 1 and the last paragraph are left to the implementation and the caller.
+2.8	defined	Call Design Design.Hash_DRBG Design.HMAC_DRBG Design.CTR_DRBG Design.CTR_DRBG_df	
+2.8	proved	bind_apply	
+2.8.1	elsewhere		2.8.1.1 to 2.8.1.4
+2.8.1.1	defined	DRBG_Instantiate	By the notes to readers, the nonce is Null and prediction resistance is neither flagged nor requested. The strengths are 128, 192 and 256 (2.1, and footnote 23 in 5.2.1), so a lower request is served at 128, as in step 4 of 4.2.1, where SP 800-90A has 112. The bits in place of the nonce are added by Design.seeding.
+2.8.1.1	proved	Instantiate_strength	
+2.8.1.2	defined	DRBG_Generate	ss_key and ss_of_each_key are Security_strength_of_output in SP 800-90A.
+2.8.1.3	defined	DRBG_Reseed	
+2.8.1.4	defined	atSource Request accept Get_randomness_source_input Design.seeding Design.reseeding	SP 800-90A Revision 1 names the call Get_entropy_input and passes limits on the length. The text does not say what happens to seed material outside them, and ERROR_FLAG is returned. The least amounts of 2.4.2 are not checked here.
+2.8.2	defined	EntropySources	The process is an argument. Its type holds that the string is as long as its entropy and has a length that the conditioning function takes (footnote 12). The use of entropy_source_ID is in 3.1.
+2.8.3	elsewhere		2.8.3.1, 2.8.3.2
+2.8.3.1	defined	Instantiate_RBG3_DRBG_request	The error indication is read as ERROR_FLAG. The instantiate functions have a requested strength here and in B.5.1, but not in 6.4.1.1 and 6.5.1.1. The highest strength that the first paragraph requires is in 6.3. Figure 11 names the functions RBG3(XOR)_DRBG_Instantiate and RBG3(RS)_DRBG_Instantiate, and Figure 12 names the request RBG3_Instantiate_request.
+2.8.3.2	elsewhere		6.4.1.2, 6.5.1.2. The request has a requested strength here only, and no function uses it.
+3	guidance		
+3.1	defined	provided mayContinue PermittedAccess PermittedResumption	Items 1 and 3 to 5. Item 4a excludes a failed non-physical source only after a termination. Item 4b is read as asking for all sources to be corrected, where 8.1.2.1 asks for one, which is mayContinue. The order of access, the reports and the handling of output from a failed source are left to the implementation.
+3.1	proved	provided_length	
+3.2	elsewhere		3.2.1.2, 3.2.1.3. The procedures take any conditioning function, and that it is vetted is left to the caller.
+3.2.1	elsewhere		SP 800-90B, 3.1.5.1.1. The text has no heading for this clause.
+3.2.1.1	defined	PermittedPlaces	The lengths of the keys are in 3.2.1.2 and in the types of SP 800-90B. A bit of output is known by its place, so that a portion counts, and equal values in different places do not. The condition also gives fresh entropy and fresh randomness in the glossary.
+3.2.1.2	defined	HMAC	Items 1 and 3 are Vetted.Hash and Vetted.Hash_df of SP 800-90B. HMAC is taken from FIPS 198-1, where the text cites SP 800-224. Table 2 is read as bounding the functions of item 2, which have keys, and items 1 and 3 take every approved function.
+3.2.1.3	defined	PermittedWithCBC_MAC Block_cipher_df	Items 1 and 2 are Vetted.CMAC and Vetted.CBC_MAC of SP 800-90B. Item 3 returns a block, where Table 1 of SP 800-90B returns the length of the key. The cipher is AES, since 3.2 asks for a vetted function. A reseed within DRBG_Generate takes the additional input of the request, which then counts as that of a reseed.
+3.2.1.3	proved	Block_cipher_df_eq	
+3.2.2	guidance		
+3.2.2.1	defined	Get_conditioned_input.for Get_conditioned_input	Step 2 needs n > 0. The notes speak of an updated value of v, which is read as i.
+3.2.2.1	proved	conditioned_input_eq for_succ conditioned_amounts	The text treats the blocks as holding all n bits. The estimate of SP 800-90B is below w for each block (Output_Entropy_lt), by about one bit if w = output_len and the input is long.
+3.2.2.2	defined	Get_conditioned_full_entropy_input.while Get_conditioned_full_entropy_input	The subtraction is in the measure.
+3.2.2.2	proved	full_entropy_input_eq	
+4	defined	RBG1.strength	References in this section to 4.2.1, 4.2.2, 4.3 and 4.3.2 are one section off. The rest is guidance.
+4.1	elsewhere		4.1.1, 4.1.2
+4.1.1	defined	fromDRBG fromRBG3 RBG1.Instantiate	Items 1 and 2 differ in the number of bits, which is Design.seed_bits. One additional_input is named for both requests. Items 1b and 2b say that the request executes DRBG_Generate and cite 2.8.3.1. The RBG3 generate function is executed, as in 2.8.3.2 and the footnotes. The requests to a root cite 7.2.1.2, where footnote 17 has 7.2.3 and 7.2.2.
+4.1.1	proved	fromDRBG_strength	
+4.1.2	defined	RBG1.Generate	The text names no status for the end of the seedlife, and ERROR_FLAG is returned. Terminating the construction is read as erasing the sub-DRBGs too, since they are part of it (2.6, item 16).
+4.1.2	proved	RBG1.Generate_seedlife RBG1.terminated	
+4.2	defined	RBG1	Items 1 and 3 are in 4.2.1, item 2 is PermittedOutput of 2.1, item 4 is the row of RBG1 in Table 1, and the number in item 5 is below k.
+4.2.1	defined	Instantiate_sub_DRBG	The text gives no status if DRBG₁ has no internal state, and ERROR_FLAG is returned. Step 8 takes the lowest empty handle, as in SP 800-90A. The request has the handle of DRBG₁ as an input, and the function has not.
+4.2.1	proved	Instantiate_sub_DRBG_ok	
+4.2.2	elsewhere		4.1.2
+4.3	elsewhere		4.3.1, 4.3.2
+4.3.1	defined	PermittedStrength Initial Provider RBG1.PermittedSource RBG1.terminate	Item 1 is read with Table 3, which 6.1 gives for RBG3 and B.7.1.1 follows for a root. It has no cipher with blocks of 64 bits, which Design admits and PermittedStrength does not. It bounds the ciphers only: its hash functions have the highest strength, and the strengths of the others are left to SP 800-57 and not transcribed. Reseeded includes the support for reseed requests in item 14, and is the argument reseed of fromDRBG. Terminating is read as in 4.1.2.
+4.3.1	elsewhere		4.1.1, 4.1.2. For items 3 to 5, the type RBG1 has no randomness source. Items 12 and 16 are in 3.2.1.1. The check of the stored state in item 9 is left to the implementation. Validation in items 2 and 14, the separate device of item 6 and the secure channel of item 19 are not stated.
+4.3.2	elsewhere		4.1.2, 4.2.1. The seed material of items 5 and 6 does not leave Instantiate_sub_DRBG. Items 12 and 14 are as items 9 and 13 of 4.3.1. Item 15 is left to the caller, since a Request does not show its origin, and Provider has no case for a sub-DRBG. In item 8, s is read as the strength after step 4 of 4.2.1, where the text has the requested one.
+5	guidance		
+5.1	defined	Sources	Item 2 admits physical sources alone, and items 9 and 10 of 5.3 are followed. Where no conditioning is performed, C takes every length and is not called. That kinds is not empty is in Method.PermittedSources.
+5.2	defined	RBG2	The state records neither the sources nor the method, and the caller passes the same to each request.
+5.2.1	defined	Access Request_entropy fromEntropySources Sources.full_entropy Sources.request RBG2.Instantiate_request	The items are numbered 1 and 3. In item 1a the outputs may be longer than the request, and the leftmost bits are taken, as 2.1 allows. With Method 1 these could come from a non-physical source, so item 1a is read with the condition of 6.4.1.2 that none is in use. What else meets the requirements of SP 800-90A is not stated. For n = 0, which does not arise, the loop of 3.2.2.1 is empty.
+5.2.1	proved	entropy_full leftmost_uncounted	
+5.2.2	defined	RBG2.Generate_request	The optional reseed request and the generate request after it are the sequence in fromDRBG, or two requests joined by the arrow.
+5.2.3	defined	Design.limited RBG2.Reseed_request	Item 2 is 5.2.1 with Design.reseed_bits. Without a reseed capability, Generate_function_without_reseed of SP 800-90A applies. The reseed after 2^17 bits happens within DRBG_Generate, as at the end of a seedlife, and takes the additional input. The text has it before the function is executed, and item 6 of 5.3 before output is generated.
+5.2.3	proved	limited_Generate RBG2.Generate_due	
+5.3	defined	PermittedReseedSources	Item 5, which asks for health also of sources that Method 1 does not count.
+5.3	elsewhere		5.2.1, 5.2.3, 4.3.1 for item 1, 2.6 for items 3 and 12, 2.3 for items 9 and 10, and 3.2.1.1 for item 11
+6	guidance		
+6.1	defined	RBG3.PermittedResumption	Repair and testing are read as in 3.1, item 4a. The fallback strength is the instantiated one, which Design.Highest fixes, and after an undetected failure Construction.strength applies with RBG2(P). The rest is guidance.
+6.2	guidance		
+6.3	defined	Design.Highest RecommendedStrength	Item 4. Items 1, 5, 6 and 8 are in the requests of 6.4.1 and 6.5.1, and in Method.PermittedSources. Item 2 is in 6.1, without the DRBGs that it admits from the web site, item 7 in 3.2.1.1, item 9 in 2.6 and 3.1, and the method of item 8 also in B.1.
+6.3	proved	Design.Highest.fresh	
+6.4	proved	xor_bijective	
+6.4.1	defined	XOR.Instantiate_request XOR.RBG3_Generate_request	The text cites 6.4.1.3 for reseeding, which is in 6.4.1.4.
+6.4.1.1	defined	RBG3_XOR_Instantiate	
+6.4.1.2	defined	RBG3_XOR_Generate	Request_entropy is an argument, which 6.4.1 takes from 5.2.1.
+6.4.1.3	defined	PermittedAdditionalInput	A request without additional input has the Null string. The requests here pass their input on. The rest is 5.2.2 with Method 1.
+6.4.1.4	elsewhere		5.2.3 with Method 1, and 6.4.1.3 for the additional input
+6.4.2	elsewhere		6.4.1, where the state is that of RBG2, and 3.2.1.1 for item 2
+6.5	elsewhere		6.5.1.2
+6.5.1	defined	RS.Instantiate_request	The record of the new handle is cleared, as in B.6.1.
+6.5.1.1	defined	RBG3_RS_Instantiate	
+6.5.1.1	proved	RBG3_Instantiate_eq	
+6.5.1.2	defined	Reseeding Reseeding.bits Reseeding.Get Reseeding.reseed RBG3_RS_Generate.while RBG3_RS_Generate	Step 3.1 names only Get_entropy_bitstring, but 6.5 and 6.5.2 allow conditioning to full entropy, so the request is an argument, which 6.5.2 supplies. As written, the first pass gives additional_input to both 3.1 and 3.2. If extra_bits has a length that the DRBG does not take, ERROR_FLAG is returned. The subtraction is in the measure. Requests are atomic and sequential, as a Call is.
+6.5.1.2	proved	RBG3_RS_Generate_eq fresh_entropy reseed_ok Generate_after_Reseed Method_A_eq	
+6.5.1.3	defined	RS RS.atDRBG RS.RBG3_Generate_request RS.DRBG_Generate_request	The record is named as in B.6, and is kept for each handle. It is set before the generation, so that it also holds after a failure, where B.6.2 sets it on SUCCESS only. The text does not say whether the reseed takes additional_input, and step 3.1 of 6.5.1.2 is followed. The requests take any design and choices. The construction has Design.limited, as in 6.5.1, and Sources.reseeding.
+6.5.1.3	proved	recorded direct_reseeds	
+6.5.1.4	elsewhere		Cases 1 and 3 are DRBG_Reseed with Reseeding.Get, and case 2 is Reseeding.reseed. Case 3 says CTR_DRBG for CTR_DRBG without a derivation function, and names the amounts in the order B, A. Case 1 cites 5.2.3, which has s bits, and B.6.4 has s + 64 with Method A. The additional input is in 6.4.1.3.
+6.5.2	defined	Sources.reseeding	Item 1, which holds in addition to item 6 of 6.3 and so excludes Get_conditioned_input. Without a derivation function, CTR_DRBG does not read access, which can be set to meet the hypothesis. Method_B stands for the same sources without the condition on lengths, and the type does not tie the two. Item 2 holds of a Call. Item 3 is in 6.5.1.3. Item 4 cites 6.4.1.4, which is read as 6.5.1.4.
+7	guidance		
+7.1	guidance		
+7.1.1	defined	Node Node.parent Node.siblings	Footnote 36 names DRBG₃ and 7.1.2.2 names RBGC₂ for the sibling in Fig. 30, which is the fourth. The ban on loops is on seed material, and additional input is unrestricted.
+7.1.1	proved	no_seed_loop	
+7.1.2	elsewhere		7.1.2.1, 7.1.2.2
+7.1.2.1	defined	Initial.RecommendedReseed	This clause recommends the capability to be reseeded, and the others its use, which includes it. The sources for reseeding are in 7.1.2.2. Prediction resistance here and in 7.1.2.2 is in Table 1.
+7.1.2.2	defined	mayReseed PermittedReseed	Condition 2 is checked by DRBG_Generate (fromDRBG_strength). Condition 1 has nothing to compute, and whether the parent is available is an argument. Periodic reseeding is as in 2.4.2.
+7.1.2.2	proved	mayReseed_parent PermittedReseed_available mayReseed_depth	
+7.2	elsewhere		7.2.1 to 7.2.3
+7.2.1	elsewhere		2.8.1.1
+7.2.1.1	defined	Initial.PermittedStrength	The valid strengths are those of 2.1, and the bound of the design is in DRBG_Instantiate. The rest is 7.2.1.1.1 and 7.2.1.1.2.
+7.2.1.1.1	elsewhere		4.1.1: fromDRBG, with reseed set if the source handles such requests, and fromRBG3. The recommendation to reseed is Initial.RecommendedReseed of 7.1.2.1.
+7.2.1.1.2	defined	Sources.asFullEntropy	The request is that of 5.2.1. The limit of 2^17 bits is not among the requirements of 7.3, and is not applied to the root.
+7.2.1.2	elsewhere		4.1.1: fromDRBG without reseed
+7.2.2	defined	PermittedRequest	An alternative source serves for reseeding only, by 7.1.2.2. The rest is 2.8.1.2.
+7.2.3	defined	RBGC.Reseed_request	The error indication is read as ERROR_FLAG. Without the capability, Generate_function_without_reseed of SP 800-90A applies. The rest is 2.8.1.3.
+7.2.3.1	elsewhere		7.2.1.1 with Design.reseed_bits. The text cites items 1 and 2 of 7.2.1.1.2, which has none, and items 1 and 3 of 5.2.1 are taken.
+7.2.3.2	defined	Request.beyond	The state of a child holds that of its parent as the state of its source. The definition reaches further ancestors and the initial source. A sibling of the parent is reached by fromDRBG with its handle if it is an instantiation of the same DRBG, and is otherwise not held.
+7.2.3.2.1	elsewhere		4.1.1: fromDRBG without reseed
+7.2.3.2.2	defined	PermittedInitial	The condition of the permission is read as necessary, and available includes the conditions of 7.1.2.2. That clause and item 12 of 7.3.1 are wider, and PermittedReseed follows them. The rest is 7.2.3.1. The cited items ask for 3s/2 bits, and s bits are taken as in 7.2.3.1. The recommendation to reseed is as in 7.2.1.1.1.
+7.3	elsewhere		7.3.1 to 7.3.3
+7.3.1	elsewhere		4.3.1 for item 1, 7.1.2.2 for items 12 and 16, 2.4.2 and 7.2.1.1 for item 14, and 3.2.1.1 for item 15. The termination in item 5 is Uninstantiate_function of SP 800-90A. The new instantiation in item 9 is left to the caller. In item 12, generation without a reseed is DRBG_Generate until one is required. Items 3 and 4 are checks of DRBG_Generate. Items 2, 6 to 8, 10, 11 and 13 concern validation and the platform, and are not stated.
+7.3.2	elsewhere		2.4.2, 2.6, 4.1.1, 7.2.1.1.2, 7.1.2.1 for item 3, Initial of 4.3.1 for item 4, and 7.2.1.1 for item 6
+7.3.3	elsewhere		7.1.1 and 7.2.2 for item 1, and 4.1.1 for item 3. Item 2 concerns the platform and is not stated.
+8	guidance		
+8.1	guidance		
+8.1.1	defined	PermittedTesting	
+8.1.2	guidance		
+8.1.2.1	elsewhere		3.1. That a source can provide sufficient entropy is read as part of its health, and provided refuses otherwise.
+8.1.2.2	elsewhere		SP 800-90A, 11.4.2. Finding, repairing and testing come before Guarded.intervene, and are left to the caller.
+8.2	guidance		The fallback strength of footnote 39 is in 6.1. The source of an RBG1 construction here and in A.1.4 admits any full-entropy source for the root, where 4.1.1 and 4.3.1 ask for a physical one, which is followed. The text cites 4.4, read as 4.3, and a note in 7.1.2.2, which has none.
+A	guidance		
+A.1	guidance		
+A.1.1	guidance		
+A.1.2	guidance		
+A.1.3	guidance		
+A.1.4	elsewhere		2.6, 2.8.1.2
+A.2	proved	Method_B_eq	
+A.3	guidance		
+A.3.1	defined	Node.Compliant	A subtree is placed by the node of its source. That it cannot reach the initial source is a property of its module, and mayReseed follows 7.1.2.2. The text on Fig. 39 says that the subtree depends only on DRBG₅, with DRBG₁ in parentheses, which is read as the source of DRBG₅.
+A.3.2	defined	PermittedFork	With several new processes, the condition is read from its purpose, that no two share a state. The rest is guidance.
+A.3.3	guidance		
+A.3.4	elsewhere		Figure 45. The parent counts as not available after the move to another processor, as in 7.1.2.2.
+B	proved	amounts amounts_taken	The examples are instances of sections 4 to 7, and the numbers of bits that they print are checked. The text takes all entropy sources to be physical, and B.4 also has a non-physical one. B.5 has Hash_DRBG, whose amounts are those of HMAC_DRBG, for which they are checked.
+B.1	defined	RecommendedSharing PermittedMethod	The number of instantiations in parentheses follows if the other handles are distinct. The rest is guidance.
+B.2	guidance		
+B.2.1	elsewhere		4.1.1. Step 3 cites requirement 17 of 4.4.1, which is in 4.3.1.
+B.2.2	elsewhere		4.1.2
+B.3	guidance		
+B.3.1	guidance		
+B.3.1.1	elsewhere		4.2.1, which step 2 cites as 4.3.1. Here and in B.3.1.2 the request has no handle of DRBG₁.
+B.3.1.2	elsewhere		4.2.1
+B.3.2	elsewhere		4.1.2
+B.4	guidance		
+B.4.1	elsewhere		5.2.1, whose item 3 the example cites as item 2.
+B.4.2	elsewhere		2.8.1.2, which returns exactly the number of bits that the example gives as the least.
+B.4.3	elsewhere		5.2.3
+B.5	guidance		
+B.5.1	elsewhere		6.4.1.1. Step 1 names HMAC_DRBG for Hash_DRBG.
+B.5.2	guidance		
+B.5.2.1	proved	B5.Generate_eq	
+B.5.2.2	proved	B5.input B5.input_eq	
+B.5.3	elsewhere		2.8.1.3
+B.6	guidance		
+B.6.1	elsewhere		6.5.1. The example clears the record also if step 2.1 fails, when there is no handle. The example writes the 384 bits as s + 128, which equals 3s/2 only for s = 256.
+B.6.2	proved	B6.while B6.RBG3_RS_Generate B6.Generate_eq	Step 2.3.3 has a single 256, which is read as the number of bits, with the strength fixed at 256.
+B.6.3	proved	B6.DRBG_Generate B6.direct_eq	The example checks the request before it reseeds, which differs only if the request is refused. The example tests reseed_counter before the generate algorithm, and here steps 8 and 9 of SP 800-90A, 9.3.1, reach the same reseed.
+B.6.4	elsewhere		6.5.1.2, Method A. The example cites step 3.1 in 6.5.1.4, where 6.5.1.2 is meant.
+B.7	guidance		
+B.7.1	guidance		
+B.7.1.1	elsewhere		5.2.1
+B.7.1.2	elsewhere		4.1.1
+B.7.2	elsewhere		2.8.1.2
+B.7.3	guidance		
+B.7.3.1	elsewhere		5.2.3
+B.7.3.2	elsewhere		4.1.1
+C	guidance		
+C.1	guidance		
+C.2	elsewhere		SP 800-90A, 5
+D	elsewhere		2.4.2 and 3.2.1.1 for fresh entropy, fresh randomness and prediction resistance, and Table 1 for the constructions. Full entropy and the strengths are in 2.1, ancestors, siblings and alternative sources in 7.1.1 and 7.1.2.2, and min-entropy, biased and unbiased in SP 800-90B. The two conditions of fresh entropy and of fresh randomness are joined by or, and both are required. The entry on trees gives other DRBGs no source outside the tree, and 7.1.2.2 admits the initial source for reseeding. The rest is guidance.
+Figure 1	guidance		
+Figure 2	guidance		
+Figure 3	guidance		The figure names the call of 2.8.1.4 Generate_randomness-source_input.
+Figure 4	guidance		
+Figure 5	guidance		
+Figure 6	guidance		
+Figure 7	guidance		
+Figure 8	guidance		
+Figure 9	guidance		
+Figure 10	guidance		
+Figure 11	guidance		
+Figure 12	guidance		
+Figure 13	guidance		
+Figure 14	guidance		
+Figure 15	guidance		
+Figure 16	guidance		
+Figure 17	guidance		
+Figure 18	guidance		
+Figure 19	guidance		
+Figure 20	guidance		
+Figure 21	guidance		
+Figure 22	guidance		
+Figure 23	guidance		
+Figure 24	guidance		
+Figure 25	guidance		
+Figure 26	guidance		The figure tests sum ≥ n after each pass, so for n = 0 it makes one pass, where step 3 of 6.5.1.2 makes none. Step 3 is followed.
+Figure 27	guidance		
+Figure 28	guidance		
+Figure 29	guidance		
+Figure 30	proved	figure30	
+Figure 31	guidance		
+Figure 32	guidance		
+Figure 33	guidance		
+Figure 34	guidance		
+Figure 35	guidance		
+Figure 36	guidance		
+Figure 37	guidance		
+Figure 38	guidance		
+Figure 39	elsewhere		7.1.1: no_seed_loop. The caption names DRBG₄ as the source of the subtree, where the figure and A.3.1 have DRBG₁.
+Figure 40	elsewhere		A.3.1
+Figure 41	guidance		
+Figure 42	guidance		
+Figure 43	guidance		
+Figure 44	guidance		
+Figure 45	proved	figure45	DRBG₃, which the figure has as the child of DRBG₂, is left out.
+Figure 46	guidance		
+Figure 47	guidance		
+Figure 48	guidance		
+Figure 49	guidance		
+Figure 50	guidance		
+Figure 51	guidance		
+Figure 52	guidance		
+Table 1	defined	Construction Entry Capabilities Table1 RandomnessSource Table1.PermittedSource	A full-entropy source may owe it to external conditioning (7.1.2.1). Column 6 is narrowed by RBG1.PermittedSource and Node.parent, and names the kind of entropy source that must be present, to which 2.3 adds others.
+Table 2	elsewhere		3.2.1.2, where a hash function is known by the length of its output. ApprovedHash admits the SHA-3 functions here and in Tables 3 and 4, for which SP 800-90A Revision 1 has no column and no seedlen.
+Table 3	defined	Table3.hash Table3.cipher	A hash function is known by the length of its output, so SHA-512/256, which is in Table 2 but not here, is given 256.
+Table 4	proved	table4	

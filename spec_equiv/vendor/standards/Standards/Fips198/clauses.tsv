@@ -1,0 +1,16 @@
+clause	kind	leanNames	departure
+1	defined	verify	The steps are in item 3 of the announcement. n is the λ of 5, and n = 8L gives the whole MAC. The text requires an approved hash function. H is an argument (2.3), and this is left to the caller, as is the advice of item 8 that the key serves no other purpose. So are the approved key generation and key management that item 9 requires, and the secrecy of the key in item 12.
+2	guidance		
+2.1	guidance		
+2.2	guidance		
+2.3	defined	HashFunction BitOrder ipad opad	That H takes fewer than 2^B bits is read from the limit on the length of text. The text does not say how a byte becomes bits, so the order is an argument.
+2.3	proved	limit_Fips180	The arithmetic only.
+3	elsewhere		Table 1, step 2. The sentence here leaves out the zeros that step 2 appends. The security strength of K is left to SP 800-107.
+4	proved	HMAC_eq HMAC_eq_Rfc2104 HMAC_Msb HMAC_Lsb Agrees agrees_Msb agrees_Lsb agrees_Fips180 agrees_Fips202	With these, the vectors that the kernel evaluates for RFC 2104 hold here too.
+Table 1	defined	K0 HMAC	Also defined for keys that end within a byte. The zeros of step 2 are bytes. L ≤ B and the limits on K and on the string of step 8 are not in the text, which needs them. B - L and 8B - len(K) are guarded. 2^B - 8B is cut off at zero for 0 < B < 6, and then no text is allowed.
+Figure 1	elsewhere		Table 1
+5	defined	truncate	Leftmost is read as first in the string that H outputs. The whole output is allowed too. The choice of λ is left to SP 800-107.
+5	proved	truncate_Msb truncate_Lsb getElem_truncate_Lsb truncate_Lsb_ne	For FIPS 202 and a length that ends within a byte, this reading and that of RFC 2104, section 5, keep different bits.
+6	proved	HMAC_precomputed	The premise is proved for the functions of FIPS 180-4, under its 5.1. K in the blocks that are saved is read as K0, and their protection as secret keys is left to the caller. The text takes H to be iterative, and only this premise asks for that. The object identifiers are not in the text.
+A	guidance		
+B	guidance		

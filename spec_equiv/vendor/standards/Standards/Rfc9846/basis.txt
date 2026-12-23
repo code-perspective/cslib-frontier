@@ -1,0 +1,6 @@
+ends Standards.Rfc9846.elements -- the string gets shorter
+count Standards.Rfc9846.application_traffic_secret -- the number of key updates
+count Standards.Rfc9846.PermittedSequenceNumbers -- the number of records
+count Standards.Rfc9846.PermittedInterleaving -- an index into the given records
+search Standards.Rfc9846.ClientHello.isTLS13 -- a test of each element of a given list
+search Standards.Rfc9846.matchesKeyUsage -- a test of each named bit

@@ -1,0 +1,4 @@
+size a := let _ := a.parameters; 32 + 32 * k * (bitlen (q - 1) - d)	60:-	+	The numbers from q - 2 to q + 1 all have 23 bits.
+size a := let _ := a.parameters; 32 + 32 * k * (bitlen (q - 1) - d)	62:1	2	As above.
+size a := let _ := a.parameters; 32 + 32 * k * (bitlen (q - 1) - d)	62:1	0	As above.
+size a := let _ := a.parameters; 32 + 32 * k * (bitlen (q - 1) - d)	58:q - 1	q	As above.

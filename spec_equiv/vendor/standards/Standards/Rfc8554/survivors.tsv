@@ -1,0 +1,29 @@
+def u8str (X : Nat) (h : X < 2 ^ 8 := by bound) : Vector Byte 1 := bytesBE (.ofNatLT X h)	67:bytesBE	bytesLE	One byte has one order.
+valid : n = hash.L ∧ 22 + n + limit ≤ hash.max ∧ w ∈ [1, 2, 4, 8] ∧ p = B.p n w ∧ ls = B.ls n w ∧ p ≤ 2 ^ 15	102:≤	<	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+valid : n = hash.L ∧ 22 + n + limit ≤ hash.max ∧ w ∈ [1, 2, 4, 8] ∧ p = B.p n w ∧ ls = B.ls n w ∧ p ≤ 2 ^ 15	108:15	14	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+if _ : signature.length < 4 then none else	26:<	≤	A later check of the length refuses the same strings.
+if _ : signature.length < 4 then none else	28:4	5	A later check of the length refuses the same strings.
+if _ : publicKey.length < 4 then return INVALID else	26:<	≤	A later check of the length refuses the same strings.
+if _ : publicKey.length < 4 then return INVALID else	28:4	5	A later check of the length refuses the same strings.
+valid : m = hash.L ∧ limit ≤ hash.max ∧ m ≤ 2 ^ 15 ∧ h < 32	29:≤	<	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+valid : m = hash.L ∧ limit ≤ hash.max ∧ m ≤ 2 ^ 15 ∧ h < 32	44:≤	<	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+valid : m = hash.L ∧ limit ≤ hash.max ∧ m ≤ 2 ^ 15 ∧ h < 32	50:15	14	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+valid : m = hash.L ∧ limit ≤ hash.max ∧ m ≤ 2 ^ 15 ∧ h < 32	59:32	31	The class of parameter sets shrinks and keeps every row. The text gives no exact bound.
+if _ : signature.length < 8 then none else	26:<	≤	A later check of the length refuses the same strings.
+if _ : signature.length < 8 then none else	28:8	9	A later check of the length refuses the same strings.
+if _ : publicKey.length < 8 then return INVALID else	26:<	≤	A later check of the length refuses the same strings.
+if _ : publicKey.length < 8 then return INVALID else	28:8	9	A later check of the length refuses the same strings.
+if _ : S.length < 8 then none else	18:<	≤	A later check of the length refuses the same strings.
+if _ : S.length < 8 then none else	20:8	9	A later check of the length refuses the same strings.
+if _ : S.length < 4 then none else	18:<	≤	A later check of the length refuses the same strings.
+if _ : S.length < 4 then none else	20:4	5	A later check of the length refuses the same strings.
+if _ : pub.length < 4 ∨ S.length < 4 then return INVALID else	20:<	≤	A later check of the length refuses the same strings.
+if _ : pub.length < 4 ∨ S.length < 4 then return INVALID else	22:4	5	A later check of the length refuses the same strings.
+if _ : pub.length < 4 ∨ S.length < 4 then return INVALID else	35:<	≤	A later check of the length refuses the same strings.
+if _ : pub.length < 4 ∨ S.length < 4 then return INVALID else	37:4	5	A later check of the length refuses the same strings.
+(hr : r < 2 ^ 32) : Option (Vector Byte m × List (Vector Byte m)) :=	12:<	≤	The loop lowers r before it encodes it, so the wider precondition suffices.
+(hr : r < 2 ^ 32) : Option (Vector Byte m × List (Vector Byte m)) :=	18:32	33	The loop lowers r before it encodes it, so the wider precondition suffices.
+let r := (r - 1) / 2	18:1	0	The number is odd.
+let r := (r - 1) / 2	14:r - 1	r	The number is odd.
+let j := (j - 1) / 2	18:1	0	The number is odd.
+let j := (j - 1) / 2	14:j - 1	j	The number is odd.

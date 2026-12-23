@@ -1,0 +1,26 @@
+return ⟨← constant 2 0x0303, ← fixed 32, ← Opaque.read _ _, ← vector (fixed 2) 2 (2 ^ 16 - 2), ← Opaque.read _ _,	81:2	1	A vector of pairs has an even length.
+return ⟨← constant 2 0x0303, ← fixed 32, ← Opaque.read _ _, ← vector (fixed 2) 2 (2 ^ 16 - 2), ← Opaque.read _ _,	93:2	1	A vector of pairs has an even length.
+return ⟨← vector PskIdentity.read 7 (2 ^ 16 - 1), ← vector (Opaque.read 32 255) 33 (2 ^ 16 - 1)⟩	36:7	6	An identity takes at least 7 bytes.
+return ⟨← vector PskIdentity.read 7 (2 ^ 16 - 1), ← vector (Opaque.read 32 255) 33 (2 ^ 16 - 1)⟩	82:33	32	A binder takes at least 33 bytes.
+(h : Fits Hash (Handshake_Context ++ [Certificate]) := by bound) : Bool :=	20:Handshake_Context ++ [Certificate]	[Certificate] ++ Handshake_Context	Fits depends on the total length only.
+(h : Fits Hash (Handshake_Context ++ Certificate.toList ++ CertificateVerify.toList) := by bound) :	20:Handshake_Context ++ Certificate.toList	Certificate.toList ++ Handshake_Context	Fits depends on the total length only.
+def withinLimitGCM (records : Nat) : Bool := records ^ 2 ≤ 2 ^ 49	57:≤	<	2^49 is not a square.
+(h : Fits Hash (Handshake_Context ++ Certificate.toList ++ CertificateVerify.toList) := by bound) :	41:Certificate.toList ++ CertificateVerify.toList	CertificateVerify.toList ++ Certificate.toList	Fits depends on the total length only.
+(h : Fits Hash (Handshake_Context ++ Certificate.toList ++ CertificateVerify.toList) := by bound) : Bool :=	20:Handshake_Context ++ Certificate.toList	Certificate.toList ++ Handshake_Context	Fits depends on the total length only.
+(h : Fits Hash (Handshake_Context ++ Certificate.toList ++ CertificateVerify.toList) := by bound) : Bool :=	41:Certificate.toList ++ CertificateVerify.toList	CertificateVerify.toList ++ Certificate.toList	Fits depends on the total length only.
+(ClientHello : Bytes) (selected_identity : uint16) (h : Fits Hash (earlier ++ [ClientHello]) := by bound) : Bool :=	71:earlier ++ [ClientHello]	[ClientHello] ++ earlier	Fits depends on the total length only.
+[(0x0000, 0x0000), (0x0001, 0x0016), (0x001A, 0x001C), (0xFF01, 0xFF02)]	12:0x0000	0x1	The next range starts at 1.
+[(0x0000, 0x0000), (0x0001, 0x0016), (0x001A, 0x001C), (0xFF01, 0xFF02)]	22:0x0001	0x0	The range before it has 0.
+(main.toList ++ postHandshake).Nodup ∧ ∀ x ∈ main, x.val.length = 0	3:main.toList ++ postHandshake	postHandshake ++ main.toList	Distinctness does not depend on the order.
+def SupportedVersions.read : Reader (List ProtocolVersion) := vector (number 2) 2 254	80:2	1	A vector of pairs has an even length.
+def SupportedVersions.read : Reader (List ProtocolVersion) := vector (number 2) 2 254	82:254	255	A vector of pairs has an even length.
+def SignatureSchemeList.read : Reader (List uint16) := vector (number 2) 2 (2 ^ 16 - 2)	73:2	1	A vector of pairs has an even length.
+def SignatureSchemeList.read : Reader (List uint16) := vector (number 2) 2 (2 ^ 16 - 2)	85:2	1	A vector of pairs has an even length.
+def NamedGroupList.read : Reader (List NamedGroup) := vector (number 2) 2 (2 ^ 16 - 1)	72:2	1	A vector of pairs has an even length.
+def NamedGroupList.read : Reader (List NamedGroup) := vector (number 2) 2 (2 ^ 16 - 1)	84:1	2	A vector of pairs has an even length.
+def RecommendedOutputLength (Length : Nat) : Prop := 256 ≤ 8 * Length	53:256	255	8 * Length is a multiple of 8.
+def Certificate.read (certificate_type : CertificateType := .X509) : Reader Certificate := do	61:X509	RawPublicKey	Both types are read in the same way.
+(x >>> 8 ≤ 6 ∨ x &&& 0xFF ≤ 3) ∧ x ∉ allocated	23:0xFF	0xfe	The lowest bit does not decide whether a byte is at most 3.
+(retry.map (·.extension_type)).filter (· ≠ .supported_versions) ++ [.early_data, .pre_shared_key, .padding]	4:(retry.map (·.extension_type)).filter (· ≠ .supported_versions) ++ [.early_data, .pre_shared_key, .padding]	[.early_data, .pre_shared_key, .padding] ++ (retry.map (·.extension_type)).filter (· ≠ .supported_versions)	Membership does not depend on the order.
+else if version < 0x0303 then overwrite random downgrade11	18:<	≤	The case before it has 0x0303.
+def CertificateAuthoritiesExtension.read : Reader (List DistinguishedName) := vector (Opaque.read _ _) 3 (2 ^ 16 - 1)	103:3	2	A name takes at least 3 bytes.

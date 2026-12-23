@@ -1,0 +1,6 @@
+count Standards.Rfc8645.chain Standards.Rfc8645.counter Standards.Rfc8645.keys -- the number of blocks, sections or frames
+count Standards.Rfc8645.node Standards.Rfc8645.ExtKeyTree_level -- the level in the tree
+count Standards.Rfc8645.mul -- the bits of a block
+count Standards.Rfc8645.getElem_chain -- a length or an index that the definition or statement names
+count Standards.Rfc8645.OMAC_ACPKM_Master_eq -- a length or an index that the definition or statement names
+count Standards.Rfc8645.CBC_ACPKM_Master_Encrypt Standards.Rfc8645.CFB_ACPKM_Master_Encrypt -- the number of blocks

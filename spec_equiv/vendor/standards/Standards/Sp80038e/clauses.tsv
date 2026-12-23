@@ -1,0 +1,11 @@
+clause	kind	leanNames	departure
+1	guidance		The draft revision of this document is not transcribed.
+2	guidance		
+3	omitted		XTS-AES is approved by reference to IEEE Std 1619-2007, which defines it and is not transcribed.
+3	defined	PossibleLength	A sequence of complete blocks is read as having at least one, as the text says where a partial block follows.
+3	proved	PossibleLength_iff	
+4	defined	PermittedUnitLengths PossibleProcedures PermittedLength PermittedSupport KeySize variants	The length is in bits, since a data unit may end in a partial block, and 2^20 complete blocks followed by a partial one are read as exceeding the limit. An AES block has 128 bits (section 3). The procedures and the other requirements for conformance are in IEEE Std 1619-2007. The restrictions that an implementation may choose are guidance.
+4	proved	PermittedLength_iff KeySize_iff	
+5	defined	alternative retrieve	The data unit has the form of SP 800-38A, 5.2, with n = m + 1, and m - 1 is guarded by 1 ≤ m. The plaintext has the same form, with the same m and u. How C_(m-1) and C_m are derived is in IEEE Std 1619-2007. The physical locations are otherwise left open.
+5	proved	getElem_alternative retrieve_alternative	
+A	guidance		

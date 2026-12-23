@@ -1,0 +1,7 @@
+count Standards.Rfc9861.A.KP Standards.Rfc9861.A.theta Standards.Rfc9861.A.rhoPi Standards.Rfc9861.A.chi -- the bounds of the loops in A.1
+count Standards.Rfc9861.TurboSHAKE Standards.Rfc9861.KT Standards.Rfc9861.chain -- the number of blocks or chunks
+ends Standards.Rfc9861.squeeze Standards.Rfc9861.A.squeeze -- the output grows
+ends Standards.Rfc9861.A.absorb Standards.Rfc9861.A.hop -- the offset grows
+ends Standards.Rfc9861.smallest -- n is below 256^n
+ends Standards.Rfc9861.Pseudocode.digits -- the number is divided by 256
+count Standards.Rfc9861.flatten_chunk Standards.Rfc9861.finalNode_injective -- the number of chunks

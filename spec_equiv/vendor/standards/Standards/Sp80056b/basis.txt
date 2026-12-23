@@ -1,0 +1,5 @@
+count Standards.Sp80056b.MGF.T -- the number of digests
+count Standards.Sp80056a.integerToByteString.for -- the number of bytes
+count Standards.Sp80056b.RSASVE.GENERATE.loop Standards.Sp80056b.rsakpg1.repeat Standards.Sp80056b.rsakpg2.repeat -- the index of a draw, in a loop without a bound
+count Standards.Sp80056b.RSA_OAEP.DECRYPT -- a match on the byte 01, in no loop
+count Standards.Sp80056b.probabilistic_findSome -- the 100 iterations

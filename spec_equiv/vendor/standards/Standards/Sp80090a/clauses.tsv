@@ -1,0 +1,193 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	elsewhere		The exclusive or is that of Basic, min-entropy is in SP 800-90B, 2.1, the security strengths are in 8.4, and bias is as in the theorems on skew of A.5.1 and A.5.2. An equivalent process is an equal function. The other terms have nothing to compute.
+5	defined	leftmost rightmost select byte	The text does not say where select starts to count, and step 11 of 10.3.2 shows that the leftmost bit is bit 1. The precondition guards the subtractions and the cut. len is that of Modes, and the ceiling, mod and 0^x are those of Basic.
+5	proved	symbols	
+6	guidance		
+7	elsewhere		Figure 1 and 8.6.5. Several sources are one Source, and the approved mechanisms are those of section 10.
+7.1	defined	PermittedSourceStrength	The entropy is in 8.6.3. The rest is guidance.
+7.2	defined	RecommendedUse RecommendedPersonalization	The use and the uniqueness of the strings, where a string that is not used is Null. An empty string, which 8.7.1 admits, counts as not used. The rest is guidance.
+7.3	elsewhere		8.3
+7.4	defined	MechanismFunction	The names of the functions, which are in 9.1 to 9.4 and 11.3.1.
+8	guidance		
+8.1	defined	PermittedFunctions	That instantiation comes before output is in 8.6.9.
+8.2	defined	PermittedSeed	A seed is given as a string.
+8.3	defined	InternalState	Each handle has its own state in DRBG, and no function copies the state of one handle to another. The strength is any number in the type, and one of 8.4 after 9.1 (Table 1). The protection of the state is as in 8.6.6, and its secrecy is guidance.
+8.3	proved	Instantiate_others Reseed_others Generate_others Generate_without_reseed_others Uninstantiate_others	
+8.4	defined	strengths Security_strength_of_output PermittedPurposes	A concatenation of outputs is bounded by the instantiated strength, which Security_strength_of_output at the total length does not exceed.
+8.5	defined	PermittedBoundary	The paragraph before Figure 4. The security of the channel is as in 8.6.6. The rest is guidance.
+8.6	guidance		
+8.6.1	defined	PermittedNonceUse	An empty nonce counts as not used. The construction is in the instantiate algorithms of section 10. They admit an empty nonce, which 9.1 needs if the nonce comes with the entropy input, and the condition is then on that part of the entropy input. CTR_DRBG ignores the nonce. The min_length of each mechanism of section 10 keeps the entropy input from being empty. The use of a personalization string is in 7.2.
+8.6.2	elsewhere		The reseed algorithms of section 10
+8.6.3	defined	PermittedEntropy	The amount of entropy is an argument.
+8.6.3	proved	Instantiate_ok Reseed_ok	The calls ask the source for the security strength of the instantiation.
+8.6.4	proved	seedlen_ge	
+8.6.5	defined	RandomnessSource	The kinds of source. Conformance to SP 800-90B and SP 800-90C is left to those documents.
+8.6.6	defined	PermittedProtection	The example. The rest is guidance.
+8.6.7	defined	PermittedNonceEntropy PermittedNonces PermittedJointEntropy	Item b, the alternative to item a, bounds an expected rate of repetition and is not transcribed. Unique to the module is read as distinct from the other nonces there. The paragraph on case 1 has no shall, and its bound is that of 8.6.3 with item a. The call that obtains the nonce with the entropy input is in 9.1. Items 1 to 4 are components that a nonce may have, among others, and the list is not transcribed. The rest is guidance.
+8.6.8	proved	Hash_DRBG_seedlife HMAC_DRBG_seedlife CTR_DRBG_seedlife CTR_DRBG_df_seedlife	
+8.6.9	elsewhere		8.2, which excludes also a repetition that is not intentional. That an instantiation does not reseed itself is a condition on the source.
+8.6.9	proved	unseeded	The last sentence.
+8.6.10	defined	PermittedSeparation	This excludes also a repetition that is not intentional.
+8.7	guidance		
+8.7.1	defined	PermittedSecret	The use of a personalization string is in 7.2.
+8.7.2	elsewhere		8.7.1
+8.8	defined	PermittedSource	The amount of entropy is in 8.6.3. The recommendation to request prediction resistance as often as is practical has no bound to state. The rest is guidance.
+9	defined	Flag Input Source Limits Mechanism DRBG.obtain DRBG.set	The source is an argument, and its type holds the bounds on the length but not the entropy. Four parts are not in the text, which needs them: unit, since Block_Cipher_df takes whole bytes and no step checks that; max_nonce_length, since the nonce has no limit; reseed_interval ≥ 1 and fresh, without which step 9.3 of 9.3.1 can repeat for ever. Handles are numbered from 0, as in Appendix B. When a source returns which flag is left to the source, and footnote 4 is PermittedSource of 8.8.
+9	proved	Instantiate_error Reseed_error Generate_error Generate_without_reseed_error unseeded	
+9.1	defined	Instantiate_function withNonce Instantiate_function_without_handle	Step 6 names prediction_resistance_request, which is not an input, and prediction_resistance_flag is passed. The nonce of step 8 is an argument, and the text gives no status for a nonce that fails its checks. withNonce adds half the security strength, the least that the text allows, and goes with an empty nonce, whose length the text leaves open. Step 10 leaves the choice open, and the lowest empty handle is taken. An implementation that omits an input is the function at a fixed argument. That the application provides neither the nonce nor, here and in 9.2, the entropy input is left to the caller. Without a state handle there is room for one state, and the other functions take the handle 0.
+9.1	proved	lowest_exists Instantiate_eq Instantiate_ok	
+9.2	defined	Reseed_function	The note on state_handle names step 6 and means 7, and the note on additional_input names steps 2 and 5 and means 3 and 6. The strength of the source is in 7.1, and footnote 5 is PermittedSource of 8.8. The seedlife is counted in requests, as in section 10, and not in outputs. That reseeding is recommended, and the events that may trigger it, are guidance.
+9.2	proved	reseeded Reseed_ok	
+9.3	elsewhere		9.3.1
+9.3.1	defined	Generate_function Generate_function.check Generate_function.reseed Generate_function.from7	Steps 7 to 11 are a recursion that ends because of Mechanism.fresh.
+9.3.1	proved	Generate_function.not_twice Generate_eq Generate_always	
+9.3.1 without reseeding	defined	Generate_function_without_reseed	The indication of step 9.2 has no name in the text and is kept apart from the error flags. With step 7 removed, a request for prediction resistance that passes step 5 is not served, so such an implementation must not support it.
+9.3.1 without reseeding	proved	Generate_without_reseed	
+9.3.2	proved	Generate_seedlife	
+9.3.3	proved	Generate_prediction_resistance	
+9.4	defined	Uninstantiate_function	Step 1 says invalid where 9.2 and 9.3.1 say invalid or unused, so an unused state is erased again with SUCCESS.
+9.4	proved	Uninstantiate_others	
+10	defined	whileShorter	The six loops of this form in section 10 and the three in Appendix B share one definition. The subtraction is in the measure.
+10	proved	whileShorter_eq	
+10.1	defined	PermittedHighest	The text states the maximum without a shall, and leaves the strength of the primitive to SP 800-107 and SP 800-57, so it is an argument. The other values are in Table 2.
+10.1.1	defined	Hash_DRBG PermittedPrimitive	The limit of 2^63 bits on the nonce keeps the seed material within what the hash functions take.
+10.1.1	proved	Hash_DRBG_domain	
+10.1.1.1	defined	Hash_DRBG.State	
+10.1.1.2	defined	Hash_DRBG_Instantiate_algorithm	The unused security_strength is left out here and in 10.1.2.3, 10.2.1.3.1 and 10.2.1.3.2. The preconditions of 10.1 are the limits of the hash function. The status of Hash_df is dropped by the text.
+10.1.1.3	defined	Hash_DRBG_Reseed_algorithm	
+10.1.1.4	defined	Hash_DRBG_Generate_algorithm	Sums of strings are read with the conversions of A.1 and A.2. H' is the text's H. In all generate algorithms, none is the indication that a reseed is required.
+Hashgen	defined	Hashgen Hashgen.for	The heading has requested_number_of_bits for requested_no_of_bits.
+Hashgen	proved	Hashgen_eq	
+10.1.2	defined	HMAC_DRBG	As in 10.1.1.
+10.1.2	proved	HMAC_DRBG_domain	
+10.1.2.1	defined	HMAC_DRBG.State	
+10.1.2.2	defined	HMAC HMAC_DRBG_Update	The bits of ipad and opad are in the order of FIPS 180-4.
+10.1.2.3	defined	HMAC_DRBG_Instantiate_algorithm	
+10.1.2.4	defined	HMAC_DRBG_Reseed_algorithm	
+10.1.2.5	defined	HMAC_DRBG_Generate_algorithm	
+10.1.2.5	proved	HMAC_DRBG_Generate_eq	
+10.2	elsewhere		Table 3, and 10.1 for the highest strength
+10.2.1	defined	CTR_DRBG CTR_DRBG_df PermittedDerivation	Table 3 allows 2^35 bits for each input, but L in 10.3.2 has 32 bits and counts the bytes of their concatenation, so CTR_DRBG_df also limits the sums. It asks whole bytes of each input, where 10.3.2 needs them of the concatenation only. In CTR_DRBG the entropy input has exactly seedlen bits. It must have full entropy, but the calls in 9.1 and 9.2 ask for security_strength bits only, as Table 3 does, so this is a condition on the source. The security requirements of the application are read as a strength, which is in 10.1.1.
+10.2.1	proved	increment_eq_inc stream_eq_CTR	
+10.2.1.1	defined	CTR_DRBG.State	
+10.2.1.2	defined	increment CTR_DRBG_Update	ctr_len ≤ blocklen guards the subtraction.
+10.2.1.2	proved	CTR_DRBG_Update_eq	
+10.2.1.3	elsewhere		10.2.1.3.1, 10.2.1.3.2
+10.2.1.3.1	defined	padded CTR_DRBG_Instantiate_algorithm	The condition of step 2 guards the subtraction. The comment on step 1 names step 3 of 9.1, and means 6.
+10.2.1.3.1	proved	padded_eq	
+10.2.1.3.2	defined	df CTR_DRBG_Instantiate_algorithm_df	The text drops the status of df, which is SUCCESS since seedlen ≤ 512. That a nonce is required is in 8.6.1.
+10.2.1.4	elsewhere		10.2.1.4.1, 10.2.1.4.2
+10.2.1.4.1	defined	CTR_DRBG_Reseed_algorithm	The comment on step 1 names step 2 of 9.2, and means 3.
+10.2.1.4.2	defined	CTR_DRBG_Reseed_algorithm_df	
+10.2.1.5	elsewhere		10.2.1.5.1, 10.2.1.5.2
+10.2.1.5.1	defined	CTR_DRBG_Generate_algorithm	Here and in 10.2.1.5.2, the text names 9.3.3 and means 9.3.1.
+10.2.1.5.1	proved	CTR_DRBG_Generate_eq	
+10.2.1.5.2	defined	CTR_DRBG_Generate_algorithm_df	Both branches of step 4.1 have a step 4.1.2.
+10.2.1.5.2	proved	df_variants	
+10.3	guidance		
+10.3.1	defined	Hash_df Hash_df.for PermittedMaximum	The output lists ERROR_FLAG, but no step returns it, so the limit of 255 × outlen is a precondition. The counter is a byte and wraps only after its last use.
+10.3.1	proved	Hash_df_eq Kernel.Hash_df_SHA1	
+10.3.2	defined	Block_Cipher_df Block_Cipher_df.pad	That the input has whole bytes and fewer than 2^32 of them is a precondition, without which step 5 need not end and L does not fit. The text does not say what N is if the number of bits is not a multiple of 8, which is excluded, so both divisions are exact. i stays below 4, by Block_Cipher_df_eq, and blocklen ≥ 64 guards the subtraction. The steps write number_of_bits_to_return for the input no_of_bits_to_return. The constant of step 8 is printed with an ellipsis and is read as the bytes 0 to 31.
+10.3.2	proved	pad_eq Block_Cipher_df_eq_none Block_Cipher_df_eq	
+10.3.3	defined	BCC AES AES_128 AES_192 AES_256	The division is exact. TDEA is left out with SP 800-67, and so are the parity bits that 10.2.1 adds to its keys. The text names steps 4 and 8.1 of 10.3.2, and means 5 and 9.1.
+10.3.3	proved	BCC_eq BCC_eq_CBC AES_injective Block_Encrypt_eq_ECB	
+11	defined	PermittedEntropyInput	The last sentence. The rest is guidance.
+11.1	guidance		
+11.2	defined	PermittedValidation	That a test shows the state zeroized is left to the implementation, and Uninstantiate_others of 9.4 shows that the function empties it. The rest is guidance.
+11.3	defined	PermittedHealthTests	The exceptions are the health test function and, by 11.3.5, the uninstantiate function. Guarded.known_answer_test of 11.3.1 returns no bits. That the calculated output is not output otherwise, and that all output is inhibited during a test, is left to the caller.
+11.3.1	defined	Guarded.known_answer_test	The error indicator has no name in the text, and CATASTROPHIC_ERROR_FLAG is returned. When the tests are conducted is left to the caller.
+11.3.1	proved	known_answer_test_eq	
+11.3.2	defined	PermittedInstantiateTests RecommendedOnDemand	That the flag is used is read as set in some test. The choice of representative values here and in 11.3.3 and 11.3.4 is left to the implementation. That the entropy input is not used again is in 11, which excludes also a repetition that is not intentional.
+11.3.3	defined	PermittedRequestTests	That the parameter is tested is read as set in some test. The output is as in 11.3, and testing on demand is in 11.3.2. The recommendation to test at reasonable intervals has no bound to state.
+11.3.4	elsewhere		11.3.2, 11.3.3. Reseed_function takes the strength from the internal state. Support for the reseed function is read as support by the implementation.
+11.3.5	elsewhere		11.3
+11.4	elsewhere		9, 11.4.2. Flag tells the class of an error and not its type, which the text recommends to indicate.
+11.4.1	elsewhere		11.4.2
+11.4.2	defined	Guarded Guarded.perform Guarded.intervene	The error indicator is as in 11.3.1. That the DRBG is instantiated again is read as the erasure of all internal states.
+11.4.2	proved	perform_error_state perform_catastrophic intervene_empty unseeded	
+A	elsewhere		A.1 to A.5
+A.1	defined	Bitstring_to_integer binary_length	The binary length is read as a natural number, so that 0 has one.
+A.1	proved	Bitstring_to_integer_eq binary_length_isLeast	
+A.2	defined	Integer_to_bitstring bitsMod	n is an argument. Step 1 has b₁ = 0 or 1, and means bᵢ.
+A.2	proved	Integer_to_bitstring_iff	
+A.3	defined	Integer_to_byte_string	
+A.3	proved	Integer_to_byte_string_iff	
+A.4	defined	Byte_string_to_integer	
+A.4	proved	Byte_string_to_integer_eq	
+A.5	defined	shifted	The text announces four techniques and has three. If b < a, there is no argument. Property iii is not stated. For uniform bits it follows among the t numbers of A.5.2 from complex_discard_no_skew, and between calls it rests on the generator.
+A.5	proved	shifted_bijective	
+A.5.1	defined	simple_discard	The number of bits needed to represent r - 1 is read as its binary length, which is 0 for r = 1. b₀ is the least significant bit, unlike in A.1. The text does not say what happens if the generator fails, and the failure is passed on. The loop is a partial fixed point, and r > 0 guards the subtraction. The recommendation for a ratio close to 0.5 has no bound to state.
+A.5.1	proved	First simple_discard_eq_some numbered simple_discard_no_skew ratio	
+A.5.2	defined	complex_discard	As in A.5.1. The sequence of step 3 is computed by divisions that round down. The recommended t depends on a ratio close to 1, which has no bound to state.
+A.5.2	proved	complex_discard_eq_some complex_discard_no_skew complex_discard_one ratio ratio_examples	The examples print r^t/m for r^t/2^m.
+A.5.3	defined	simple_modular	As in A.5.1.
+A.5.3	proved	skew_le	The text gives no bound, and the theorem supplies one.
+B	defined	Find_state_space	The lowest empty state is taken, as in 9.1. The handle -1 and the empty state are as Invalid and none in section 9. A state of B.2 holds the flag false and one of B.3 and B.4 the flag true, where the text has none.
+B.1	defined	B1.M	Here and in B.2, Get_entropy_input has the four arguments of section 9, with min_length equal to min_entropy, and in B.2 with the request false.
+B.1	proved	B1.fits	
+B.1.1	defined	B1.Hash_DRBG_Instantiate_function	Step 4 is read as step 6 of 9.1 is. The counter wraps, as the comment on step 6 asks. Here and in B.3.2, it is returned for the next call.
+B.1.1	proved	B1.Instantiate_eq	
+B.1.2	defined	B1.Hash_DRBG_Reseed_function	
+B.1.2	proved	B1.reseeded B1.Reseed_eq	The example does not check the request against the flag, and agrees with 9.2 where that check passes.
+B.1.3	defined	B1.Hash_DRBG_Generate_function B1.Hash_DRBG_Generate_function.for B1.Hash_DRBG_Generate_function.from7	The flag of step 2.5 is not used, although B.1.1 says that it is. The steps under 6.3 are numbered 7.3.1 to 7.3.3. Step 1 writes state for internal_state.
+B.1.3	proved	B1.for_eq B1.from7_eq B1.Generate_eq	The example lacks steps 5 and 9.2 of 9.3.1, and agrees with it where they make no difference.
+B.2	defined	B2.M	The value of seedlen is not used. The description of the state writes C for Key. The minimum entropy is in B.2.1.
+B.2	proved	B2.fits	
+B.2.1	defined	B2.HMAC_DRBG_Instantiate_function	Every strength is even, so the division is exact. Step 3 also writes requested_security_strength for the input.
+B.2.1	proved	B2.Instantiate_eq	
+B.2.1 algorithm	defined	B2.HMAC_DRBG_Instantiate_algorithm	outlen is 256, so the division is exact.
+B.2.1 algorithm	proved	B2.Instantiate_algorithm_eq	
+B.2.2	defined	B2.HMAC_DRBG_Generate_function	Step 5 has requested_number_of_bits for requested_no_of_bits.
+B.2.2	proved	B2.Generate_eq	Step 6 does not uninstantiate.
+B.2.2 algorithm	defined	B2.HMAC_DRBG_Generate_algorithm	Steps 3 and 4 have requested_no_of_bits for the input requested_number_of_bits.
+B.2.2 algorithm	proved	B2.Generate_algorithm_eq	Step 1 has ≥ where 10.1.2.5 has >, so the algorithm is that of 10.1.2.5 for a reseed interval of 9 999.
+B.3	defined	B3.AES_ECB_Encrypt B3.M	As in 10.2.1, all strings have whole bytes. The type of the nonce admits fewer than 32 bits, and step 6 of B.3.2 gives 32.
+B.3	proved	B3.M_eq B3.Fits B3.fits B3.always	
+B.3.1	defined	B3.CTR_DRBG_Update	
+B.3.1	proved	B3.Update_eq	
+B.3.2	defined	B3.incremented B3.CTR_DRBG_Instantiate_function	Step 4 names prediction_resistance_request, which is not an input, and B.3 says that every call obtains prediction resistance. The counter wraps, as in B.1.1.
+B.3.2	proved	B3.Instantiate_eq	
+B.3.2 algorithm	defined	B3.CTR_DRBG_Instantiate_algorithm B3.CTR_DRBG_Instantiate_algorithm.from3	Block_Cipher_df(X, 256) is df, here and below. The least length of the entropy input is in B3.M.
+B.3.2 algorithm	proved	B3.M_eq	
+B.3.3	defined	B3.CTR_DRBG_Reseed_function	The text has no step 5. Step 7 passes reseed_counter, which step 2 does not get and the algorithm does not read. Step 4 passes the request on, so that every call obtains prediction resistance, as B.3 says, is a condition on the source.
+B.3.3	proved	B3.reseeded B3.Reseed_eq	
+B.3.3 algorithm	defined	B3.CTR_DRBG_Reseed_algorithm B3.CTR_DRBG_Reseed_algorithm.from3	
+B.3.3 algorithm	proved	B3.M_eq	
+B.3.4	defined	B3.CTR_DRBG_Generate_function B3.CTR_DRBG_Generate_function.reseed B3.CTR_DRBG_Generate_function.from7	Step 7 names prediction_resistance_flag, which the example does not keep. The request is read, as in 9.3.1, since with a flag that is always set steps 6 and 9 would have no effect. The recursion is as in 9.3.1. Step 8 has requested_number_of_bits for requested_no_of_bits.
+B.3.4	proved	B3.CTR_DRBG_Generate_function.not_twice B3.Generate_eq	The example lacks step 9.2 of 9.3.1, and agrees with it for a source that gives prediction resistance in every call.
+B.3.4 algorithm	defined	B3.derived B3.CTR_DRBG_Generate_algorithm	
+B.3.4 algorithm	proved	B3.M_eq	
+B.4	defined	B4.M	The text keeps the lengths of the entropy input from B.3, but the exclusive or needs 256 bits, as Table 3 requires.
+B.4	proved	B4.M_eq B3.fits	
+B.4.1	elsewhere		B.3.1
+B.4.2	defined	B4.padded B4.CTR_DRBG_Instantiate_algorithm B4.null	The function is that of B.3.2 for B4.M and B4.null. The condition guards the subtraction.
+B.4.3	defined	B4.CTR_DRBG_Reseed_algorithm	The function is that of B.3.3 for B4.M.
+B.4.4	elsewhere		The function of B.3.4 for B4.M, and its algorithm with B4.padded
+C	guidance		
+C.1	elsewhere		Hashgen, and Table 2 for the constraints
+C.2	elsewhere		10.1.2.5, and Table 2 for the constraints
+C.3	proved	update_blocks counters_distinct blocks_distinct repeated repeated_near repeated_le repeated_reached estimates	2^64 bits in requests of 2^13 bits are 2^51 requests, at which an ideal source repeats a block with a chance of at least 0.49. The text has 2^45, from which its estimate 2^-6 follows. It also says that the limits hold across reseeds, but Table 3 and the reseed counter bound the requests between two reseeds only. The chances are those of a repeated block from an ideal source. The rest is guidance.
+C.4	guidance		
+D	guidance		
+E	guidance		Item 12 of 2015 says that 10.2 allows either derivation function, but 10.2.1 names only that of 10.3.2.
+Figure 1	defined	DRBG	The figure shows one internal state and the entropy input, not its source. Its tests and error state are in 11.3.1 and 11.4.2.
+Figure 2	guidance		
+Figure 3	guidance		
+Figure 4	guidance		
+Figure 5	elsewhere		8.6.1
+Figure 6	elsewhere		8.6.2
+Figure 7	guidance		
+Figure 8	elsewhere		10.1.1.4 and Hashgen. The figure adds to V a counter that starts from 1, but step 2 of Hashgen hashes V itself first, and the steps are followed.
+Figure 9	elsewhere		10.1.2.5
+Figure 10	elsewhere		10.1.2.2
+Figure 11	elsewhere		10.2.1.2
+Figure 12	elsewhere		10.2.1.5.1, 10.2.1.5.2, whose steps are followed. The figure differs from the steps in two places. It pads an additional input shorter than seedlen and derives only from a longer one, where the steps go by whether a derivation function is used. Its last update takes 0, where step 6 takes additional_input.
+Table 1	proved	table1 table1_reached	
+Table 2	defined	ApprovedHash ApprovedHash.outlen SHA1 SHA224 SHA512_224 SHA256 SHA512_256 SHA384 SHA512 Table2	The security strengths are left to SP 800-57, so the highest is a choice in Limits, which only PermittedHighest of 10.1 bounds. B.1, B.2 and Table 3 of SP 800-90C give some of the values. Any function with the lengths of a column and blocks of at least 64 bytes is admitted. min_length is in Hash_DRBG and HMAC_DRBG. Here and in Table 3 with a derivation function, a max_length below min_length leaves the source only an error. The maxima are upper limits, as 8.6.8 and 9 say.
+Table 2	proved	ApprovedHash.sizes	
+Table 3	defined	BlockCipher BlockCipher.seedlen CounterLength Table3	The security strengths are as in Table 2, and outlen is read as blocklen. Any cipher with the lengths of a column is admitted. ctr_len ≥ 4 guards the subtraction. min_length is in CTR_DRBG and CTR_DRBG_df.
+Table 3	proved	BlockCipher.sizes	
+Table C-1	elsewhere		Tables 2 and 3, for the constraints. The costs are guidance.

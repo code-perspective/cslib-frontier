@@ -1,0 +1,6 @@
+count Standards.Rfc8452.mul -- the numbers of coefficients
+count Standards.Rfc8452.POLYVAL_bytes -- the number of blocks
+count Standards.Rfc8452.Pseudocode.encrypt Standards.Rfc8452.Pseudocode.decrypt -- the lengths of the nonce and the tag
+count Standards.Rfc8452.counter -- the index of the block
+ends Standards.Rfc8452.Pseudocode.AES_CTR.loop -- the input gets shorter
+ends Standards.Rfc8452.Pseudocode.right_pad_to_multiple_of_16_bytes -- a multiple of 16 comes nearer

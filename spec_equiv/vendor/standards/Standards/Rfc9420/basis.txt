@@ -1,0 +1,7 @@
+count Standards.Rfc9420.Place Standards.Rfc9420.Tree Standards.Rfc9420.Place.leaves Standards.Rfc9420.Place.subtree Standards.Rfc9420.RatchetTree.freeLeaf.leftmost Standards.Rfc9420.Tree.blank Standards.Rfc9420.Tree.ofNodes Standards.Rfc9420.Tree.resolution Standards.Rfc9420.Tree.truncateAll Standards.Rfc9420.treeHash Standards.Rfc9420.verifyParentHashes Standards.Rfc9420.verifyParentNodes Standards.Rfc9420.Example.tree -- the level of a node or the depth of the tree
+count Standards.Rfc9420.createCommit Standards.Rfc9420.processCommit Standards.Rfc9420.processWelcome Standards.Rfc9420.validLink Standards.Rfc9420.Welcome.decrypt -- a comparison of nodes or strings, or an index into a list
+count Standards.Rfc9420.ReadVarint -- the number of bytes of the integer
+count Standards.Rfc9420.path_secret Standards.Rfc9420.updateDirectPath Standards.Rfc9420.commonPathSecret Standards.Rfc9420.decryptPathSecrets_eq -- the number of a node in the filtered direct path
+count Standards.Rfc9420.ratchet_secret Standards.Rfc9420.PermittedSequence Standards.Rfc9420.consumed -- the generation
+count Standards.Rfc9420.Place.index_leaves Standards.Rfc9420.Place.position_subtree Standards.Rfc9420.Place.position_subtree_root -- the indices and positions that the statement lists
+search Standards.Rfc9420.omitsGREASE -- a test of each element of a given list

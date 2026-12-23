@@ -1,0 +1,98 @@
+def P192.p : Nat := 2 ^ 192 - 2 ^ 64 - 1	30:2 ^ 64 - 1	1 - 2 ^ 64	The order of two subtractions does not matter.
+def P384.p : Nat := 2 ^ 384 - 2 ^ 128 - 2 ^ 96 + 2 ^ 32 - 1	30:2 ^ 128 - 2 ^ 96	2 ^ 96 - 2 ^ 128	The order of two subtractions does not matter.
+abbrev F571 : Fq := .binary 571 (2 ^ 10 + 2 ^ 5 + 2 ^ 2 + 1)	52:^	*	2 ^ 2 = 2 * 2.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	10:0	1	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	13:1	2	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	13:1	0	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	16:∨	∧	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	23:0	1	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	27:1	2	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	27:1	0	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	5:P = (0, 1) ∨ P = (0, -1)	P = (0, 1)	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	5:P = (0, 1) ∨ P = (0, -1)	P = (0, -1)	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+if P = (0, 1) ∨ P = (0, -1) then (0, 1) else	5:P = (0, 1) ∨ P = (0, -1)	False	The formula gives (0, 1) at both points, with nonzero divisors, and the other point is not on the curve.
+def binarySqrt (x : GF2 m r) : GF2 m r := x ^ 2 ^ (m - 1)	37:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def binarySqrt (x : GF2 m r) : GF2 m r := x ^ 2 ^ (m - 1)	37:r	x	The two types have the same values, and the operations take the polynomial from another place.
+def conjugates (w : GF2 m r) : List (GF2 m r) := (List.range (m - 1)).scanl (fun x _ => x ^ 2) w	26:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def Tr (w : GF2 m r) : GF2 m r := (conjugates w).foldl (· + ·) 0	29:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def Tr (w : GF2 m r) : GF2 m r := (conjugates w).foldl (· + ·) 0	58:+	-	Addition and subtraction are the same in characteristic 2.
+def Hf (w : GF2 m r) : GF2 m r := (conjugates w).zipIdx.foldl (fun s (x, i) => if i % 2 = 0 then s + x else s) 0	99:+	-	Addition and subtraction are the same in characteristic 2.
+def legendre (a : GF p) : GF p := a ^ ((p - 1) / 2)	44:1	0	The division rounds down to the same number.
+def legendre (a : GF p) : GF p := a ^ ((p - 1) / 2)	40:p - 1	p	The division rounds down to the same number.
+def nonResidue (p : Nat) [NeZero p] (z : Nat := 2) : Option (GF p) :=	48:2	1	1 is a residue.
+let b := c ^ 2 ^ (m - i - 1)	28:i - 1	1 - i	The order of two subtractions does not matter.
+if n ^ q = 1 then return n ^ ((q + 1) / 2)	13:1	0	The search ends at once with the same root.
+if n ^ q = 1 then return n ^ ((q + 1) / 2)	37:1	2	The division rounds down to the same number.
+if n ^ q = 1 then return n ^ ((q + 1) / 2)	5:n ^ q = 1	False	The search ends at once with the same root.
+sqrt.while (x := n ^ ((q + 1) / 2)) (t := n ^ q) (m := s) (c := z ^ q)	29:1	2	The division rounds down to the same number.
+let x := u ^ 3 * v * (u ^ 5 * v ^ 3) ^ ((p - 3) / 4)	47:3	2	The division rounds down to the same number.
+let x := u ^ 3 * v * (u ^ 5 * v ^ 3) ^ ((p - 3) / 4)	43:p - 3	p	The division rounds down to the same number.
+let x := u * v ^ 3 * (u * v ^ 7) ^ ((p - 5) / 8)	43:5	4	The division rounds down to the same number.
+let x := u * v ^ 3 * (u * v ^ 7) ^ ((p - 5) / 8)	39:p - 5	p	The division rounds down to the same number.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	48:-	+	The division rounds down to the same number.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	50:1	0	The division rounds down to the same number.
+else if v * x ^ 2 = -u then some (x * 2 ^ ((p - 1) / 4))	46:p - 1	p	The division rounds down to the same number.
+∀ k ∈ between 1 (2 ^ 10 - 1), GF.ofNat n q ^ k.val ≠ 1	16:1	2	If q = 1 modulo n, then so is q².
+(choose : (c : GF p) → Option {E : Curve (.prime p) // c * E.b ^ 2 = E.a ^ 3})	63:E.b	E.a	The loop does not end in time, and generatePrime_eq_some_iff fails.
+(choose : (c : GF p) → Option {E : Curve (.prime p) // c * E.b ^ 2 = E.a ^ 3})	63:E.b	c	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	85:+	-	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	87:1	0	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	14:4 * c	4	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	83:i + 1	i	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	83:i + 1	1	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if c = 0 ∨ (4 * c + 27) mod p = 0 then generatePrime HASH seeds choose suitable (i + 1) else	5:c = 0 ∨ (4 * c + 27) mod p = 0	True	The loop does not end in time, and generatePrime_eq_some_iff fails.
+match choose (.ofNat p c) with	25:c	p	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| none => generatePrime HASH seeds choose suitable (i + 1)	56:+	-	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| none => generatePrime HASH seeds choose suitable (i + 1)	58:1	0	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| none => generatePrime HASH seeds choose suitable (i + 1)	54:i + 1	i	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| none => generatePrime HASH seeds choose suitable (i + 1)	54:i + 1	1	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| some E => if suitable E then some (s, E) else generatePrime HASH seeds choose suitable (i + 1)	94:+	-	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| some E => if suitable E then some (s, E) else generatePrime HASH seeds choose suitable (i + 1)	96:1	0	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| some E => if suitable E then some (s, E) else generatePrime HASH seeds choose suitable (i + 1)	92:i + 1	i	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| some E => if suitable E then some (s, E) else generatePrime HASH seeds choose suitable (i + 1)	92:i + 1	1	The loop does not end in time, and generatePrime_eq_some_iff fails.
+| some E => if suitable E then some (s, E) else generatePrime HASH seeds choose suitable (i + 1)	17:suitable E	False	The loop does not end in time, and generatePrime_eq_some_iff fails.
+if suitable a b then some (s, a, b) else generateBinary HASH seeds choose suitable (i + 1)	88:+	-	The loop does not end in time, and generateBinary_eq_some_iff fails.
+if suitable a b then some (s, a, b) else generateBinary HASH seeds choose suitable (i + 1)	90:1	0	The loop does not end in time, and generateBinary_eq_some_iff fails.
+if suitable a b then some (s, a, b) else generateBinary HASH seeds choose suitable (i + 1)	86:i + 1	1	The loop does not end in time, and generateBinary_eq_some_iff fails.
+if suitable a b then some (s, a, b) else generateBinary HASH seeds choose suitable (i + 1)	5:suitable a b	False	The loop does not end in time, and generateBinary_eq_some_iff fails.
+def compressBinary : Option (GF2 m r × GF2 m r) → Compressed (GF2 m r)	68:r	m	The two types have the same values, and the operations take the polynomial from another place.
+if x = 0 then some (x, 0) else	7:x = 0	False	y / 0 is 0 in GF2, so the step repeats that convention.
+Option (Option (GF2 m r × GF2 m r)) := do	26:r	m	The two types have the same values, and the operations take the polynomial from another place.
+Option (Option (GF2 m r × GF2 m r)) := do	36:r	m	The two types have the same values, and the operations take the polynomial from another place.
+let w := x + B.a + B.b / x ^ 2	13:+	-	Addition and subtraction are the same in characteristic 2.
+let w := x + B.a + B.b / x ^ 2	19:+	-	Addition and subtraction are the same in characteristic 2.
+if t ≠ α.val mod 2 then α := α + 1	33:+	-	Addition and subtraction are the same in characteristic 2.
+(T + S₁ + S₂ - D₁ - D₂) mod P224.p	17:D₁ - D₂	D₂ - D₁	The order of two subtractions does not matter.
+(T + 2 * S₁ + 2 * S₂ + S₃ + S₄ - D₁ - D₂ - D₃ - D₄) mod P256.p	35:D₁ - D₂	D₂ - D₁	The order of two subtractions does not matter.
+(T + 2 * S₁ + 2 * S₂ + S₃ + S₄ - D₁ - D₂ - D₃ - D₄) mod P256.p	40:D₂ - D₃	D₃ - D₂	The order of two subtractions does not matter.
+(T + 2 * S₁ + 2 * S₂ + S₃ + S₄ - D₁ - D₂ - D₃ - D₄) mod P256.p	45:D₃ - D₄	D₄ - D₃	The order of two subtractions does not matter.
+(T + 2 * S₁ + S₂ + S₃ + S₄ + S₅ + S₆ - D₁ - D₂ - D₃) mod P384.p	41:D₁ - D₂	D₂ - D₁	The order of two subtractions does not matter.
+(T + 2 * S₁ + S₂ + S₃ + S₄ + S₅ + S₆ - D₁ - D₂ - D₃) mod P384.p	46:D₂ - D₃	D₃ - D₂	The order of two subtractions does not matter.
+def τ : Option (GF2 m r × GF2 m r) → Option (GF2 m r × GF2 m r)	51:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def τ : Option (GF2 m r × GF2 m r) → Option (GF2 m r × GF2 m r)	61:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def μ (a : Fin 2) : Int := (-1) ^ (1 - a.val)	37:-	+	The exponent has the same parity.
+let k' := (k / 2 ^ (a.val - C + (m - 9) / 2 : Int) : Rat).floor	39:9	8	The division rounds down to the same number.
+let l' := Round ((g' + j') / 2 ^ ((m + 5) / 2))	41:5	6	The division rounds down to the same number.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	51:r	C	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	51:r	a	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	51:r	k	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	51:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	61:r	C	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	61:r	a	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	61:r	k	The two types have the same values, and the operations take the polynomial from another place.
+def mul (a : Fin 2) (C k : Nat) (P : Option (GF2 m r × GF2 m r)) (_h : 5 < C ∧ m % 2 = 1 := by bound) :	61:r	m	The two types have the same values, and the operations take the polynomial from another place.
+Option (GF2 m r × GF2 m r) :=	28:r	m	The two types have the same values, and the operations take the polynomial from another place.
+let (r₀, r₁) := reduce a m C k	29:C	a	The result does not depend on C.
+let (r₀, r₁) := reduce a m C k	29:C	m	The result does not depend on C.
+let mut F : Vector (Fin m) B.p := .replicate _ 0	49:0	1	F(0) is not read, and the other entries are set.
+(between 1 (B.p - 2)).foldl (fun c ⟨k, _⟩ => c ^^ (u[F[k + 1]] && v[F[B.p - k]])) 0	72:B.p - k	k	F(p - k) = F(k), since -1 is a power of u for an even T.
+def polynomialToNormal (Γ : Vector (Vector Bool m) m) (α : GF2 m r) : Vector Bool m := times (bitsMsb α) Γ	65:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def normalToPolynomial (r : BitVec m) (Δ : Vector (Vector Bool m) m) (n : Vector Bool m) : GF2 m r :=	97:r	m	The two types have the same values, and the operations take the polynomial from another place.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	35:2 ^ 32 - 2 ^ 9	2 ^ 9 - 2 ^ 32	The order of two subtractions does not matter.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	44:2 ^ 9 - 2 ^ 8	2 ^ 8 - 2 ^ 9	The order of two subtractions does not matter.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	52:2 ^ 8 - 2 ^ 7	2 ^ 7 - 2 ^ 8	The order of two subtractions does not matter.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	60:2 ^ 7 - 2 ^ 6	2 ^ 6 - 2 ^ 7	The order of two subtractions does not matter.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	68:2 ^ 6 - 2 ^ 4	2 ^ 4 - 2 ^ 6	The order of two subtractions does not matter.
+def secp256k1.p : Nat := 2 ^ 256 - 2 ^ 32 - 2 ^ 9 - 2 ^ 8 - 2 ^ 7 - 2 ^ 6 - 2 ^ 4 - 1	76:2 ^ 4 - 1	1 - 2 ^ 4	The order of two subtractions does not matter.
+for i in between 1 (m - 1) do	26:1	0	An i equal to m gives the result m as well.
+for i in between 1 (m - 1) do	22:m - 1	m	An i equal to m gives the result m as well.

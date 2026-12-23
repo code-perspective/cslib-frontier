@@ -1,0 +1,46 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	defined	SHA256_192	
+2.1	proved	SHA256_192_abc SHA256_192_eq	
+2.2	defined	SHAKE256_256	The text does not say how bytes become bits. The order is that of FIPS 202, B.1. SHAKE256 has no limit on lengths, so the limit is an argument. The rows of the tables take that of SHA-256, to which RFC 8554 is held (4.1).
+2.2	proved	SHAKE256_eq	
+2.3	defined	SHAKE256_192	As for 2.2.
+2.3	proved	SHAKE256_eq	
+3	defined	table1	
+Table 1	defined	LMOTS_SHA256_N24_W1 LMOTS_SHA256_N24_W2 LMOTS_SHA256_N24_W4 LMOTS_SHA256_N24_W8 LMOTS_SHAKE_N32_W1 LMOTS_SHAKE_N32_W2 LMOTS_SHAKE_N32_W4 LMOTS_SHAKE_N32_W8 LMOTS_SHAKE_N24_W1 LMOTS_SHAKE_N24_W2 LMOTS_SHAKE_N24_W4 LMOTS_SHAKE_N24_W8 Table1	
+4	defined	table2	
+Table 2	defined	LMS_SHA256_M24_H5 LMS_SHA256_M24_H10 LMS_SHA256_M24_H15 LMS_SHA256_M24_H20 LMS_SHA256_M24_H25 LMS_SHAKE_M32_H5 LMS_SHAKE_M32_H10 LMS_SHAKE_M32_H15 LMS_SHAKE_M32_H20 LMS_SHAKE_M32_H25 LMS_SHAKE_M24_H5 LMS_SHAKE_M24_H10 LMS_SHAKE_M24_H15 LMS_SHAKE_M24_H20 LMS_SHAKE_M24_H25 Table2	
+5	elsewhere		The algorithms of RFC 8554 with table1 and table2. The text does not forbid an LMS set and an LM-OTS set with different hash functions, and the definitions accept such pairs, as RFC 8554 does (5.1).
+5	proved	registered	
+6	guidance		The four hash functions are those of 2.1 to 2.3 and of RFC 8554. SP 800-208, 2.3, lists them.
+7	proved	Table3	The reduction of 35 to 40 % is proved for the rows of Table 3.
+Table 3	proved	sizes Table3	
+8	guidance		
+8.1	guidance		
+9	elsewhere		The identifiers are in the rows of Tables 1 and 2.
+9	proved	unassigned	
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	guidance		In A.1 to A.3 the column of characters differs from the bytes of the message (erratum 8896, reported), and the signatures are valid for the bytes. The comments in A.2 and A.3 write N for M in the names of LMS parameter sets.
+A.1	elsewhere		vectors/Rfc9858/text.vec, text-long.vec
+Figure 1	elsewhere		A.1
+Figure 2	elsewhere		A.1
+Figure 3	elsewhere		A.1
+Figure 4	elsewhere		A.1
+A.2	elsewhere		vectors/Rfc9858/text.vec, text-long.vec
+Figure 5	elsewhere		A.2
+Figure 6	elsewhere		A.2
+Figure 7	elsewhere		A.2
+Figure 8	elsewhere		A.2
+A.3	elsewhere		vectors/Rfc9858/text.vec, text-long.vec. The hash function is SHAKE256/256, as erratum 8749 says.
+Figure 9	elsewhere		A.3
+Figure 10	elsewhere		A.3
+Figure 11	elsewhere		A.3
+Figure 12	elsewhere		A.3
+A.4	elsewhere		vectors/Rfc9858/text.vec, text-long.vec, text-tall.vec. The signature is verified, and from the private key the one-time signature and path[0] to path[11] are computed. The whole tree of height 20 is not.
+Figure 13	elsewhere		A.4
+Figure 14	elsewhere		A.4
+Figure 15	elsewhere		A.4
+Figure 16	elsewhere		A.4

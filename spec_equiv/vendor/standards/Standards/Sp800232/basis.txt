@@ -1,0 +1,6 @@
+count Standards.Sp800232.Ascon_p -- the number of rounds
+count Standards.Sp800232.Ascon_AEAD128.enc Standards.Sp800232.Ascon_AEAD128.dec -- the numbers of blocks
+count Standards.Sp800232.Ascon_Hash256 Standards.Sp800232.Ascon_XOF128 Standards.Sp800232.Ascon_CXOF128 -- the numbers of blocks
+count Standards.Sp800232.before Standards.Sp800232.overwritten Standards.Sp800232.permuted -- the index of a block
+count Standards.Sp800232.Sigma_iterate Standards.Sp800232.blocks Standards.Sp800232.figure10 Standards.Sp800232.table11 -- a length or an index that the definition or statement names
+count Standards.Sp800232.Steps.absorbing Standards.Sp800232.Steps.associatedData Standards.Sp800232.Steps.dec Standards.Sp800232.Steps.enc Standards.Sp800232.Steps.squeezing -- a length or an index that the definition or statement names

@@ -1,0 +1,7 @@
+range : 64 ≤ n ∧ n ≤ 512 ∧ 8 ∣ n	10:64	63	n is a multiple of 8.
+range : 64 ≤ n ∧ n ≤ 512 ∧ 8 ∣ n	23:512	513	n is a multiple of 8.
+range : 128 ≤ k ∧ k ≤ 512 ∧ 8 ∣ k	10:128	127	k is a multiple of 8.
+range : 128 ≤ k ∧ k ≤ 512 ∧ 8 ∣ k	24:512	513	k is a multiple of 8.
+abbrev CTR.Counter (n c : Nat) : Prop := 32 ≤ c ∧ 4 * c ≤ 3 * n ∧ 8 ∣ c	41:32	31	c is a multiple of 8.
+let mut C := Vector.replicate (b + 1) (zeros n)	37:1	2	The further block is never read.
+if whole : r = n then M.last.cast whole else (M.last ++ ones 1 ++ zeros (n - 1 - r)).cast (by omega)	81:1 - r	r - 1	The two numbers are equal.

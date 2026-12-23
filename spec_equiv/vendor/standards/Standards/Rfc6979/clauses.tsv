@@ -1,0 +1,61 @@
+clause	kind	leanNames	departure
+1	proved	pair_verifies DSA.verifies ECDSA.verifies witness_DSA witness_ECDSA verify_Sec1	That the signatures verify as plain ones do.
+1.1	guidance		
+2	guidance		
+2.1	defined	DSA ECDSA ECDSA.mul ECDSA.prime ECDSA.ofDomain DSA.PermittedParameters ECDSA.PermittedParameters	The size of a number is its qlen, and p - 1 is exact for a prime. The number of points is an argument, and that G lies on the curve is a hypothesis of the theorems. The text names no form of curve and leaves the conversion of a field element to X9.62, so both are fields of ECDSA.
+2.1	proved	DSA.size ECDSA.IsGroup ECDSA.isGroup_prime ECDSA.mul_eq ECDSA.size ECDSA.isGroup_ofDomain	
+2.2	defined	Range DSA.publicKey ECDSA.publicKey	q - 1 is cut off at zero for q = 0, and the range is empty either way.
+2.3	defined	qlen rolen rlen	The text announces five conversion functions and defines three.
+2.3	proved	lt_two_pow_qlen qlen_le_rlen qlen_least qlen_odd rlen_eq	
+2.3.1	proved	bit_order	The conversion is bitsOfBytesMsb in Basic.
+2.3.2	defined	bits2int	qlen - blen is guarded by the condition.
+2.3.2	proved	natOfBitsMsb_eq bits2int_eq_take bits2int_lt bits2int_eq_div	
+2.3.3	defined	int2octets	
+2.3.3	proved	value_int2octets	
+2.3.4	defined	bits2octets	
+2.3.4	proved	bits2octets_eq mod_eq_sub	
+2.3.5	proved	bits2int_int2octets bits2int_int2octets_iff int2octets_bits2int int2octets_eq_Sec1 bits2int_eq_Sec1	
+2.4	defined	DSA.r ECDSA.r pair suitable select sign encode	A value k that gives s = 0 is replaced too, as erratum 3812 says. H takes and gives whole octets, as in RFC 2104, and m is within its limit. r is 0 if kG is the point at infinity, which has no X coordinate and does not occur for G of order q. The divisor k is not zero. The values of k are arguments, and that they are uniform is not a property of the numbers. Any hlen goes with any qlen, and the usual choice of roughly equal lengths has no bound.
+2.4	proved	select_eq_some sign_eq_some divisor_ne_zero ECDSA.mul_ne_none sign_eq_Sec1	
+3	defined	signDeterministic	
+3	proved	signDeterministic_eq_some	
+3.1	guidance		
+3.1.1	elsewhere		RFC 2104
+3.2	defined	seed fill search generate kOfHash k	hlen is a multiple of 8. Erratum 5963, which is held, concerns the notation of steps b and c. Step h.3 names r = 0 only, and the erratum's note that other sections are affected is read as making s = 0 unsuitable here too. The text sets no limit on lengths, and the arguments ask only that H takes its inputs. The inner loop is a recursion whose end Lean checks.
+3.2	proved	fill_eq search_eq_some	
+3.3	defined	request kOfDRBG	The algorithms of HMAC_DRBG are called directly, since the text supplies the entropy input and the nonce itself, and the strength and the flag do not enter them. The text forbids a reseed and does not say what follows the last request of the reseed interval, and then there is no result. With that, the loop ends, as Lean checks. h1 is given, as in kOfHash, where the text has H(m). H is one of the functions for which SP 800-90A defines HMAC_DRBG, and its limits on lengths belong to the functions that call the algorithms.
+3.3	proved	onBytes onBytes_SHA generate_eq_drbg kOfHash_eq_kOfDRBG kOfDRBG_mono instantiate_function generate_function	
+3.4	elsewhere		suitable, under 2.4
+3.5	defined	PermittedLevel RecommendedEntropy signHash	The entropy is an argument. That qlen is at least 2n is given as a fact, and is read as a condition on n. The bound of 160 on qlen is that of 2.1. The rest is rationale.
+3.5	proved	bits2octets_take bits2octets_reduced congr_hash signDeterministic_eq_signHash	
+3.6	defined	kWholeHash kAdditional kSecret kOfHash NonRepeating PermittedEntropy RecommendedEntropy signHash	The text shows k' in step d only, and it is read as holding for step f too. The additional and the secret data are octets of any length, since no encoding is given. kWholeHash, kOfHash and signHash take h1 from any hash function, and pair signs with the k of any variant. The variant that derives x and x' from z names no function, and is kSecret once x' is given. That k' does not repeat is a condition that suffices, and no requirement.
+3.6	proved	variants kAdditional_eq_drbg	With k' in steps d and f, its place in HMAC_DRBG is that of the personalization string, where the text speaks of additional input.
+4	guidance		
+5	guidance		
+6	guidance		
+6.1	guidance		
+6.2	guidance		
+A	guidance		
+A.1	guidance		
+A.1.1	proved	Example.conversions Example.publicKey	The curve is taken from SP 800-186, where the text cites FIPS 186-4.
+A.1.2	proved	Example.hash Example.conversions Example.steps_d_e Example.seed_eq Example.first_try Example.second_try Example.third_try Example.k_eq	
+A.1.3	proved	Example.signature Example.signDeterministic_eq	The 48 octets are a vector of encode.
+A.2	guidance		The curves are taken from SP 800-186, where the text cites FIPS 186-4.
+A.2.1	elsewhere		vectors/Rfc6979/text.vec
+A.2.2	elsewhere		vectors/Rfc6979/text.vec
+A.2.3	elsewhere		vectors/Rfc6979/text.vec
+A.2.4	elsewhere		vectors/Rfc6979/text.vec
+A.2.5	elsewhere		vectors/Rfc6979/text.vec
+A.2.6	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.7	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.8	elsewhere		vectors/Rfc6979/text.vec
+A.2.9	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.10	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.11	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.12	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.13	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.14	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.15	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.16	elsewhere		vectors/Rfc6979/text-long.vec
+A.2.17	elsewhere		vectors/Rfc6979/text-long.vec
+A.3	omitted		Sample code. Its signatures are among the vectors.

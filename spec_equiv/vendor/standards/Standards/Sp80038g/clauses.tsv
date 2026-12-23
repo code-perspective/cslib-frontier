@@ -1,0 +1,48 @@
+clause	kind	leanNames	departure
+1	guidance		The draft revision of this document is not transcribed.
+2	guidance		The full BPS mode, with its chaining, is not approved. FF2 was in the draft only.
+3	guidance		
+3.1	elsewhere		4.1 to 4.6
+3.2	guidance		
+3.3	elsewhere		4.2, Algorithms 1 to 6
+4	guidance		
+4.1	defined	Alphabet CharacterString Base Numerals PermittedRepresentation natural	The choice of a correspondence between an alphabet and the numerals is outside the scope of the text. natural is that of the example, for any alphabet in the order listed. Numerals, and with it Algorithms 1 and 4, is also defined for radix < 2.
+4.1	proved	getElem_natural NUM_radix_eq_ofDigits NUM_radix_REV	The last two give the two orders of significance. The examples of character strings are vectors.
+4.2	defined	ceilLOG BYTELEN substring bytes Sp80038a.term zeros ceilDiv mod between	LOG occurs only as ⌈v · LOG(radix)⌉, which is ⌈LOG(radix^v)⌉, and ceilLOG computes this as ⌊log₂(2x - 1)⌋. The floor and the ceiling are otherwise given for quotients of natural numbers and mod for integers. The one other use is in 5.2. The functions of 4.2 but X[i] and X[i .. j] are also defined for strings of length 0, and step 6i of FF1 uses [0]^0. [i .. j] is given for natural numbers, and is empty for j < i. [x]^s is STR^(8s)_2(x), with the numerals 0 and 1 as bits. The subtractions are guarded by 0 < x, 1 ≤ i and i ≤ j, and BYTELEN divides exactly. [1], [2] and [3] in the last example are read as single bytes.
+4.2	proved	ceilLOG_eq div_eq_floor ceilDiv_eq_ceil mod_eq_floor getElem_substring bytes_eq_binary NUM_bytes bytes_NUM card_Numerals NUM_radix_STR STR_NUM_radix examples LOG_examples	
+4.3	defined	Sp80038a.Block PermittedKeyLength	CIPH_K is any function on blocks of 128 bits, and no definition or theorem needs it to be a permutation. The designation of the forward or the inverse transformation is that of SP 800-38F, 5.1. The lengths are those of AES, which the text names as the only cipher that fits at present. The other requirements on the cipher and the key are guidance.
+4.4	defined	RecommendedTweaks	A fixed tweak is permitted, and the recommendation to vary it is that of A and C. In Algorithms 7 to 10, the type of a tweak makes it a byte string.
+4.4	proved	FF1.Decrypt_Encrypt FF1.Encrypt_Decrypt FF3.Decrypt_Encrypt FF3.Encrypt_Decrypt	These hold for any function CIPH_K.
+4.5	defined	length Parts	n is u + v, and Algorithms 7 to 10 split the input and join the output. The other operations on strings that footnote 4 mentions are not used by FF1 and FF3. For odd n the text has the lengths of both the input and the output of F_K follow the parity of the round. In section 5 only the input and the modulus do, and S has one length in all rounds.
+4.5	proved	Feistel.Decryption_Encryption Feistel.Encryption_Decryption decreasing increasing FF1.eq_Feistel FF3.eq_Feistel	The transformation is reversible if num and str are inverse, as both conventions are.
+Figure 1	defined	Feistel.Encryption Feistel.Decryption	The number of rounds is a parameter. F_K has n and T built in, and gives the number that its output represents, which is y in section 5. The modulus is radix^LEN(A_i), as in section 5. The cast changes only the type.
+4.6	proved	PRF_eq_CBC NUM_radix_REV bytes_REVB	3.3 applies PRF to a block and Algorithm 6 to a block string, which is followed.
+Algorithm 1	defined	NUM_radix	
+Algorithm 1	proved	NUM_radix_lt NUM_radix_eq_ofDigits	
+Algorithm 2	defined	NUM	3.3 applies NUM to a bit string and the algorithm to a byte string, which is followed.
+Algorithm 2	proved	NUM_eq_int	
+Algorithm 3	defined	STR	m + 1 - i is guarded by i ≤ m, and the division is the floor that the text gives. Every numeral is set before the string is returned.
+Algorithm 3	proved	getElem_STR	
+Algorithm 4	defined	REV	LEN(X) + 1 - i is guarded by i ≤ LEN(X). Step 2 returns all of Y.
+Algorithm 4	proved	REV_eq_reverse	
+Algorithm 5	defined	REVB	BYTELEN(X) - 1 - i is guarded by i < BYTELEN(X). Every bit is set before the string is returned, and step 2 returns all of Y.
+Algorithm 5	proved	getElem_REVB bytes_REVB	
+Algorithm 6	defined	PRF	m is the exact quotient, and may be 0. Y holds the latest Y_j.
+5	guidance		Blocks are represented in bits, as in Algorithms 2, 5 and 6. Correct inputs are preconditions. The sections 6.1 and 6.2 that the text names are 5.1 and 5.2.
+5.1	defined	FF1.Parameters	The empty tweak is the case t = 0 of Algorithms 7 and 8.
+5.1	proved	FF1.widest	
+Algorithm 7	defined	FF1.Encrypt	The text does not bound maxTlen, and [t]^4 in step 5 needs t < 2^32, which is added to the precondition. Step 6 is a fold whose type follows the lengths of A and B, and the casts change only types. n - u, ⌈d/16⌉ - 1 and the lengths of the substrings are not cut off, since 1 ≤ u < n and 4 ≤ d. The first d bytes are MSB_(8d), and the string of step 6iii has ⌈d/16⌉ blocks, also where that is fewer than the display shows.
+Algorithm 7	proved	FF1.step3 FF1.step4 ceilLOG_pow FF1.eq_Feistel FF1.lengths	The definition proves the hypotheses of step3 and step4, among them b + 4 ≤ d of footnote 6. eq_Feistel has the lengths of A and B, which lengths compares.
+Algorithm 8	defined	FF1.Decrypt	As Algorithm 7. Step 6 runs from 9 down to 0.
+5.2	defined	FF3.floorLog FF3.Parameters	floorLog counts the divisions by radix, with the floor, that leave a positive number.
+5.2	proved	FF3.pow_floorLog_le FF3.floorLog_eq FF3.widest	
+Algorithm 9	defined	FF3.Encrypt	Step 3 numbers the bits of T from 0 and 4.2 numbers them from 1, so T[0 .. 31] and T[32 .. 63] are the first and the last 32 bits. In step 4ii, ⊕ binds more tightly than ||, as the description says. Step 4iii is read as REVB(CIPH_REVB(K)(REVB(P))), where K is a byte string. Step 4 is a fold as in Algorithm 7, and n - u is not cut off.
+Algorithm 9	proved	FF3.step1 FF3.eq_Feistel FF3.lengths	
+Algorithm 10	defined	FF3.Decrypt	As Algorithm 9. Step 4 runs from 7 down to 0.
+6	defined	PermittedBases CommonBase	That at least one base is supported is implied. Conformance can be tested for the functions of Algorithms 7 to 10, and the component functions are not approved on their own. Each of the ten algorithms may be computed by any equivalent steps. The text gives no condition for the effect of minlen, maxlen and maxTlen on interoperability. PermittedBases has the lower bound of 4.1 only. The upper bound 2^16 of 5.1 and 5.2 is in Parameters.
+A	defined	SuggestedMinimum RecommendedTweaks RecommendedMaxTlen	The minimum is suggested and not required, so Parameters does not include it. The limit on the number of guesses has no value in the text. RecommendedTweaks takes tweaks as bit strings of any length.
+A	proved	card_Numerals	This covers the number of possible values, by which the probabilities of guessing are divided. The rest is guidance.
+B	guidance		
+C	defined	RecommendedTweaks RecommendedAssociation	The text asks for the first whenever possible and calls the second ideal. The choice of information associated with a plaintext as its tweak, with the example of card numbers, is guidance, as is the rest.
+D	elsewhere		vectors/Sp80038g/nist.vec, for FF1. The examples for FF3 are not among the vectors.
+E	guidance		

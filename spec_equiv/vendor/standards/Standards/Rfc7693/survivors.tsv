@@ -1,0 +1,8 @@
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	63:≤	≥	Both flavors have this property too, and no definition depends on it.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	65:w	bb	Both flavors have this property too, and no definition depends on it.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	83:w	R1	Both flavors have this property too, and no definition depends on it.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	92:w	R1	Both flavors have this property too, and no definition depends on it.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	92:w	R2	Both flavors have this property too, and no definition depends on it.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	38:hashBytes ≤ w ∧ keyBytes ≤ w	hashBytes ≤ w	No definition depends on the bound on keyBytes, which only the lemmas on blocks use.
+range : w ∈ [64, 32] ∧ bb = 2 * w ∧ hashBytes ≤ w ∧ keyBytes ≤ w ∧ R1 < w ∧ R2 < w ∧ R3 < w ∧ R4 < w := by decide	54:keyBytes ≤ w ∧ R1 < w	R1 < w	No definition depends on the bound on keyBytes, which only the lemmas on blocks use.
+def F (h : Vector Word 8) (m : Vector Word 16) (t : BitVec (2 * w)) (f : Bool) : Vector Word 8 := Id.run do	60:2	3	F reads only the two lowest words of t.

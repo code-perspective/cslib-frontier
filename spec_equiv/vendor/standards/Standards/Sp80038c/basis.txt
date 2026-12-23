@@ -1,0 +1,1 @@
+count Standards.Sp80038c.decryptionVerification Standards.Sp80038c.generationEncryption -- a length or an index that the definition or statement names

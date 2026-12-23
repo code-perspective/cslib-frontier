@@ -1,0 +1,7 @@
+def val (a : GF2 m r) : Nat := BitVec.toNat a	19:r	m	The two types have the same values, and the operation at this place does not read the polynomial.
+def reduce (r : BitVec m) (n : Nat) : GF2 m r := multiple r 1 n (n.log2 + 1)	44:r	m	The two types have the same values, and the operation at this place does not read the polynomial.
+def reduce (r : BitVec m) (n : Nat) : GF2 m r := multiple r 1 n (n.log2 + 1)	44:r	n	The two types have the same values, and the operation at this place does not read the polynomial.
+def reduce (r : BitVec m) (n : Nat) : GF2 m r := multiple r 1 n (n.log2 + 1)	74:1	2	The further bit is 0.
+def elements (r : BitVec m) : List (GF2 m r) := (List.finRange (2 ^ m)).map BitVec.ofFin	42:r	m	The two types have the same values, and the operation at this place does not read the polynomial.
+instance : Inv (GF2 m r) := ⟨fun a => reduce r (euclid (2 ^ m + r.toNat) a.val 0 1)⟩	45:r	a	The two types have the same values, and the operation at this place does not read the polynomial.
+instance : Inv (GF2 m r) := ⟨fun a => reduce r (euclid (2 ^ m + r.toNat) a.val 0 1)⟩	45:r	m	The two types have the same values, and the operation at this place does not read the polynomial.

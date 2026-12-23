@@ -1,0 +1,80 @@
+clause	kind	leanNames	departure
+1	defined	digestLengths	The strengths that the suffixes 128 and 256 name are those of Table 4. The rest is guidance.
+2	guidance		
+2.1	defined	XOF	That a longer output extends a shorter one is proved under 4 and A.2.
+2.1	proved	row column slice sheet KECCAK_family_eq	Lanes and planes are defined under 3.1.3. No algorithm names rows, columns, slices or sheets, so they stand with the theorems that use them.
+2.2	guidance		c and RC are variables of Algorithms 8 and 6.
+2.3	defined	Trunc zeros mod ceilDiv	Trunc takes a proof that the string is long enough, and allows s = 0, which Algorithm 8 needs for d = 0. mod asks for n > 0. The ceiling is given for quotients of natural numbers, its only use in an algorithm, so its example with -3.2 has no counterpart. The other operations are Lean's. Its quotient and log2 round down, and the rows that use them say why they are exact.
+2.3	proved	example_index example_Trunc example_xor example_append example_mod example_ceil example_min zeros_eq mod_eq_iff ceilDiv_eq	
+2.4	guidance		
+3	defined	Width	
+3	proved	KECCAK_p_bijective	
+3.1	defined	w l StateArray array setLane	w and l are rounded down for a b that is not a width. Every use has a width, and Table 1 shows them exact.
+Table 1	proved	table1 table1_columns w_l_real	
+3.1.1	guidance		
+3.1.2	defined	toStateArray	
+3.1.2	proved	toBitString_toStateArray example_toStateArray	
+3.1.3	defined	Lane Plane toBitString	
+3.1.3	proved	toStateArray_toBitString Lane_eq toBitString_eq	
+3.1.4	guidance		
+3.2	guidance		
+3.2.1	proved	get_θ parity parity_eq θ_bijective	
+Algorithm 1	defined	θ	The text has no return step, and A′ is returned.
+3.2.2	proved	ρ_moves example_ρ ρ_bijective	
+Algorithm 2	defined	ρ	A′ starts as zeros, and get_ρ shows that every bit is then set. (t + 1)(t + 2) is even, so the division is exact.
+Table 2	proved	get_ρ table2_offsets	
+3.2.3	proved	Lane_π π_bijective	
+Algorithm 3	defined	π	
+3.2.4	proved	get_χ χ_bijective	
+Algorithm 4	defined	χ	The dot is written as AND, as the text says it is meant.
+3.2.5	proved	get_ι Lane_ι ι_lane ι_bijective	
+Algorithm 5	defined	rc	R has another name, R', while it has nine bits. Trunc8[R] in step 3f is read as Trunc8(R).
+Algorithm 5	proved	rc_period rc_emod rc_first rc_recurrence rc_least_period	
+Algorithm 6	defined	ι	2^j - 1 is not cut off at zero, since 2^j ≥ 1. Defined for every integer ir, of which Algorithm 7 uses those up to 11 + 2l. The glossary calls RC the second input, where the algorithm takes ir.
+3.3	defined	Rnd	
+3.3	proved	Rnd_bijective	
+Algorithm 7	defined	KECCAK_p	Also defined for nr = 0, as the identity.
+Algorithm 7	proved	KECCAK_p_zero	
+3.4	defined	KECCAK_f	
+3.4	proved	KECCAK_f_1600 rounds KECCAK_f_eq_rounds KECCAK_p_add last_nineteen last_twenty_four	
+4	defined	Pad Pad.IsRule	
+4	proved	SPONGE_prefix isRule_iff	
+Algorithm 8	defined	SPONGE squeeze	The division in step 2 is exact, since pad is a padding rule (blocks_padded). c = b - r is guarded by r < b. |Z| in step 9 is read as len(Z). Steps 8 to 10 are a recursion whose end Lean checks.
+Algorithm 8	proved	getElem_SPONGE blocks_padded blocks_unique	
+5	guidance		
+5.1	proved	pad10s1_shortest length_pad10s1 padded_injective	
+Algorithm 9	defined	pad10s1	
+Algorithm 9	proved	pad10s1_isRule	
+5.2	defined	KECCAK_family KECCAK	1600 - c is guarded by c < 1600. r and c are positive, as 4 requires.
+5.2	proved	KECCAK_eq_family	
+6	guidance		
+6.1	defined	SHA3_224 SHA3_256 SHA3_384 SHA3_512	
+6.1	proved	SHA3_capacity domain_separation inputs_differ	
+6.2	defined	SHAKE128 SHAKE256	
+6.3	defined	RawSHAKE128 RawSHAKE256 Alternate.SHAKE128 Alternate.SHAKE256	
+6.3	proved	Alternate.SHAKE_eq inputs_differ	
+7	defined	approvedHashes approvedXOFs PermittedPermutation	Approval is read as a requirement. The permutation and the intermediate functions are approved only within an approved mode, which is left to the caller, and other documents may approve more. An implementation may restrict the lengths of messages and outputs, and may take any steps that give the same outputs.
+Table 3	defined	SHA3_224.B SHA3_256.B SHA3_384.B SHA3_512.B SHA3_224.bytes SHA3_256.bytes SHA3_384.bytes SHA3_512.bytes	The functions have no limit on the length of a message. On bytes they take one as an argument, for the documents that count lengths, and Hash asks that it exceed a block and a digest.
+Table 3	proved	table3_rate	
+A	guidance		
+A.1	omitted		L(M), the example for d = 224 and the remarks on d > r + c/2 and d > 1600 serve Table 4 only.
+Table 4	omitted		Security strengths are estimates of the cost of attacks, not something that the functions compute.
+A.2	proved	SHAKE_prefix	The remarks on key derivation are guidance.
+B	defined	Digit Digit.char	Lean makes a character from its code, and the sixteen codes are valid.
+B.1	proved	bytesOfDigits length_bitsOfBytesLsb bytesOfDigits_injective	The bit-reordering function of [12], which the text calls equivalent on whole bytes, is not in the text.
+Algorithm 10	defined	h2b	Also defined for m = 0 and n = 0. Step 1 is read as 0 ≤ i < 2m, as NIST's planning note on the document corrects it. Step 3 is indexed by k = 8i + j.
+Algorithm 10	proved	step2b h2b_eq	
+Table 5	proved	table5	
+Algorithm 11	defined	b2h	Also defined for n = 0. The digits of step 4b are found by division and reduced modulo 16, which changes nothing as h < 256. Step 5 is indexed by k = 2i or 2i + 1.
+Algorithm 11	proved	bits_b2h h2b_b2h b2h_h2b	
+B.2	proved	padding_in_bytes	r is taken to be a multiple of 8, as it is for the six functions.
+Table 6	proved	table6 table6_rows padding_in_bytes	
+C	guidance		The text points to a registry and gives no identifier.
+D	guidance		
+Figure 1	guidance		
+Figure 2	guidance		
+Figure 3	proved	get_θ	
+Figure 4	proved	sheet_ρ	The shaded positions are the offsets of Table 2 modulo 8, as ρ_moves gives them.
+Figure 5	proved	slice_π	The arrows are the moves that Lane_π gives.
+Figure 6	proved	row_χ	The gates are the formula of get_χ.
+Figure 7	proved	getElem_SPONGE	

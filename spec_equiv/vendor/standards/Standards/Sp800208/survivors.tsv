@@ -1,0 +1,20 @@
+def LMOTS.approved := Table1 ++ Table3 ++ Table5 ++ Table7	22:Table1 ++ Table3	Table3 ++ Table1	The identifiers are distinct, so the order of the tables does not matter.
+def LMOTS.approved := Table1 ++ Table3 ++ Table5 ++ Table7	32:Table3 ++ Table5	Table5 ++ Table3	The identifiers are distinct, so the order of the tables does not matter.
+def LMOTS.approved := Table1 ++ Table3 ++ Table5 ++ Table7	42:Table5 ++ Table7	Table7 ++ Table5	The identifiers are distinct, so the order of the tables does not matter.
+def LMS.approved := Table2 ++ Table4 ++ Table6 ++ Table8	20:Table2 ++ Table4	Table4 ++ Table2	The identifiers are distinct, so the order of the tables does not matter.
+def LMS.approved := Table2 ++ Table4 ++ Table6 ++ Table8	30:Table4 ++ Table6	Table6 ++ Table4	The identifiers are distinct, so the order of the tables does not matter.
+def LMS.approved := Table2 ++ Table4 ++ Table6 ++ Table8	40:Table6 ++ Table8	Table8 ++ Table6	The identifiers are distinct, so the order of the tables does not matter.
+def XMSS.approved := Table10 ++ Table12 ++ Table14 ++ Table16	21:Table10 ++ Table12	Table12 ++ Table10	The identifiers are distinct, so the order of the tables does not matter.
+def XMSS.approved := Table10 ++ Table12 ++ Table14 ++ Table16	32:Table12 ++ Table14	Table14 ++ Table12	The identifiers are distinct, so the order of the tables does not matter.
+def XMSS.approved := Table10 ++ Table12 ++ Table14 ++ Table16	43:Table14 ++ Table16	Table16 ++ Table14	The identifiers are distinct, so the order of the tables does not matter.
+def XMSSMT.approved := Table11 ++ Table13 ++ Table15 ++ Table17	23:Table11 ++ Table13	Table13 ++ Table11	The identifiers are distinct, so the order of the tables does not matter.
+def XMSSMT.approved := Table11 ++ Table13 ++ Table15 ++ Table17	34:Table13 ++ Table15	Table15 ++ Table13	The identifiers are distinct, so the order of the tables does not matter.
+def XMSSMT.approved := Table11 ++ Table13 ++ Table15 ++ Table17	45:Table15 ++ Table17	Table17 ++ Table15	The identifiers are distinct, so the order of the tables does not matter.
+if ht : t < 2 ^ ((d - 1 - bottom) * (h / d)) then do	26:-	+	bottom is 0.
+if ht : t < 2 ^ ((d - 1 - bottom) * (h / d)) then do	24:1 - bottom	1	bottom is 0.
+if ht : t < 2 ^ ((d - 1 - bottom) * (h / d)) then do	24:1 - bottom	bottom - 1	d - bottom - 1 is the same number.
+let t := (idx_sig - idx_sig % 2 ^ (h / d)) / 2 ^ (h / d)	32:2	1	The division rounds down, so subtracting a remainder modulo a divisor of 2^(h / d), or nothing, gives the same t.
+let t := (idx_sig - idx_sig % 2 ^ (h / d)) / 2 ^ (h / d)	37:h	d	The division rounds down, so subtracting a remainder modulo a divisor of 2^(h / d), or nothing, gives the same t.
+let t := (idx_sig - idx_sig % 2 ^ (h / d)) / 2 ^ (h / d)	41:d	h	The division rounds down, so subtracting a remainder modulo a divisor of 2^(h / d), or nothing, gives the same t.
+let t := (idx_sig - idx_sig % 2 ^ (h / d)) / 2 ^ (h / d)	12:idx_sig - idx_sig % 2 ^ (h / d)	idx_sig	The division rounds down, so subtracting a remainder modulo a divisor of 2^(h / d), or nothing, gives the same t.
+let t := (idx_sig - idx_sig % 2 ^ (h / d)) / 2 ^ (h / d)	37:h / d	d / h	The division rounds down, so subtracting a remainder modulo a divisor of 2^(h / d), or nothing, gives the same t.

@@ -1,0 +1,64 @@
+clause	kind	leanNames	departure
+1	guidance		RFC 9879 uses PBMAC1 in PKCS #12, and changes no algorithm.
+2	defined	substring PRF KDF ceilDiv	The text sets no limit on the inputs of PRF, and the structure has the limits that HMAC needs. In substring, j must lie within the string, and the subtraction is guarded by i ≤ j. Hash is that of Basic, and a positive integer is Positive of RFC 8017.
+3	defined	keys checkPassword	The text does not define the check, which is read as comparison with the whole output. ASCII and UTF-8 are examples of common text encodings, so no condition on P is stated. The rest is guidance.
+4	guidance		
+4.1	defined	RecommendedSalt RecommendedData deterministicSalt	Data distinguish operations and key lengths if equal data go with equal ones. The format of the data, and so the receiver's check, is left to the application. The note names no iteration count or length, and both are arguments. It gives no bound for a small message space. The rest is guidance.
+4.2	defined	RecommendedCount criticalCount	As in SP 800-132, 5.2, which the text quotes.
+5	elsewhere		2 (KDF). The steps select the arguments and apply the function. Step 1, here and in 6.1.1, 6.2.1 and 7.1.1, refers to the recommendations of 4.1 and 4.2. PBKDF2 is recommended for new applications and PBKDF1 is not. PBKDF1 has no identifier, so this is stated only for its use in PBES1, by RecommendedPBES.
+5.1	defined	PBKDF1.T PBKDF1	Hash is an argument, which PBES1Algorithms takes from the three that the text allows, and the bounds 16 and 20 are read as its output length. The text does not say what follows if Hash cannot take P || S, and that is an error here. dkLen - 1 is safe, since dkLen > 0.
+5.1	proved	PBKDF1.T_eq PBKDF1_eq	
+5.2	defined	INT U F PBKDF2	The text does not say what follows if PRF cannot take P or S || INT (i), and that is an error here. The sum in F starts from zero. In step 4, <0..r-1> applies to T_l. The subtractions are guarded by j ≠ 0, l ≥ 1 and r ≥ 1. F and U are also defined for i = 0, and PBKDF2 applies them to 1, …, l.
+5.2	proved	getElem_U_zero getElem_U_succ F_one F_succ isSome_PBKDF2 getElem_PBKDF2 PBKDF2_first example_SHA1	
+6	defined	RecommendedPBES	The scheme is given by its identifier. 6.1 and 6.2 repeat the recommendation. That decryption inverts encryption is the hypothesis Inverse of the theorems, for ciphers and schemes.
+6.1	defined	BlockLength BlockCipher inOctets BlockCipher.encryptCBC BlockCipher.decryptCBC	The cipher is an argument, which PBES1Algorithms takes from the two that the text allows. CBC is taken from SP 800-38A, where the text cites the withdrawn FIPS 81, and the bits of an octet are numbered from the most significant. The division is exact.
+6.1	omitted		DES is withdrawn, and RC2 is outside the library.
+6.1	proved	decryptCBC_encryptCBC encryptCBC_decryptCBC	
+6.1.1	defined	PS PBES1_Encryption	PS is given for blocks of 8 and of 16 octets, and k - (||M|| mod k) is positive. The text does not provide for an error in step 2. The last two sentences of step 5 concern the cipher, and the effective key bits are set in PBES1Algorithms.
+6.1.1	proved	length_PS PS_cases separate_PS PBES1_eq	
+6.1.2	defined	separate PBES1_Decryption	The length is checked before the decryption. An empty C passes the check of step 4, but CBC is not defined on it and step 5 would refuse it, so it is refused in step 4. The subtraction is guarded by PS being a suffix.
+6.1.2	proved	separate_eq_some eq_of_separate PBES1_inverse	
+6.2	defined	EncryptionScheme	The scheme holds its key length and parameters such as the IV, and encrypts every message. The key derivation function shall be PBKDF2, the one member of PBKDF2Algorithms.
+6.2.1	defined	PBES2_Encryption	KDF is an argument, so that RFC 7914 can use the scheme, and PBKDF2Algorithms gives PBKDF2. The text does not provide for an error in step 3.
+6.2.2	defined	PBES2_Decryption	As for 6.2.1.
+6.2.2	proved	PBES2_inverse	
+7	elsewhere		7.1.2 and A.5, for the agreement of generation and verification
+7.1	defined	MACScheme	The scheme holds its key length, and may refuse a key or message that is too long. The key derivation function is as in 6.2.
+7.1.1	defined	PBMAC1_Generation	As for 6.2.1.
+7.1.2	defined	PBMAC1_Verification	As for 6.2.1. An error in step 3 is kept apart from "incorrect".
+7.1.2	proved	PBMAC1_exact	
+8	defined	RecommendedKeys	Equal keys go with equal uses. The structured salt is that of 4.1, case 2. The rest is guidance.
+9	guidance		
+A	defined	rsadsi pkcs pkcs_5	The text names no encoding rules. DER is used, so a prf that equals its default is refused if it is present (X.690, 11.5).
+A.1	guidance		
+A.2	defined	id_PBKDF2 algid_hmacWithSHA1 Salt Salt.syntax PBKDF2_params PBKDF2_params.syntax PBKDF2_PRFs KeyDerivation KeyDerivation.PermittedLength PBKDF2Algorithms	The prose lets PBKDF2-PRFs consist of id-hmacWithSHA1 and what the application adds, and the set, which is followed, has seven members. Erratum 6156 mends its syntax. The extension markers admit nothing here, so otherSource is refused. The default in guess is safe, since ofValue compares the result with the input. The largest iteration count and key length are left to implementations and profiles, and none is set here. RecommendedData has the recommendation on key lengths.
+A.3	defined	pbeWithMD2AndDES_CBC pbeWithMD2AndRC2_CBC pbeWithMD5AndDES_CBC pbeWithMD5AndRC2_CBC pbeWithSHA1AndDES_CBC pbeWithSHA1AndRC2_CBC PBEParameter PBEParameter.syntax PBES1Algorithms	The syntax does not bound iterationCount. A count that is not positive is refused, by section 2.
+A.3	proved	PBES1Algorithms_inverse	
+A.4	defined	id_PBES2 PBES2_params PBES2_params.syntax PBES2_Encs PBES2Algorithms	The two sets are arguments. The text does not say what follows if keyLength differs from the key length of the scheme, which is refused. RC2 and RC5 have no key length of their own, so without keyLength the identifier names no scheme, and an application that obtains dkLen elsewhere passes it to PBES2_Encs.
+A.4	proved	PBES2_Encs_inverse exists_Legacy	
+A.5	defined	id_PBMAC1 PBMAC1_params PBMAC1_params.syntax PBMAC1_MACs PBMAC1Algorithms	The two sets are arguments. HMAC has no key length of its own, and is treated as RC2 in A.4. "Encryption schemes" in the last sentence is read as message authentication schemes (erratum 8318).
+A.5	proved	PBMAC1_MACs_exact	
+B	defined	digestAlgorithm encryptionAlgorithm	
+B.1	guidance		
+B.1.1	defined	HMAC.PRF id_hmacWithSHA1 HMAC.hash concatenation	The parameters have type NULL and are optional in the module, so both forms are taken. H.max - H.B is safe by H.sizes. The note sets no limits, so the limit of the hash function is divided between key and text, and the hypothesis guards the subtraction. It does not say what structure the text needs, and prefers HMAC-SHA-1.
+B.1.1	proved	PBKDF2_hash	
+B.1.2	defined	id_hmacWithSHA224 id_hmacWithSHA256 id_hmacWithSHA384 id_hmacWithSHA512 id_hmacWithSHA512_224 id_hmacWithSHA512_256	HMAC is that of RFC 2104, which agrees with FIPS 198-1 on octets (Fips198.HMAC_Msb). The prose says nothing of the parameters, which are read as in B.1.1.
+B.1.2	proved	HMAC.lengths	
+B.2	defined	Legacy CBC_Pad RecommendedEncryption	The padding of RFC 1423 and RFC 5652 is taken from 6.1.1 and the notes in B.2.4 and B.2.5. The text does not give decryption, which is read as steps 4 and 5 of 6.1.2.
+B.2	omitted		MD2, MD5, DES and Triple DES are withdrawn, and RC2 and RC5 are outside the library. They are the fields of Legacy, with the output lengths in 5.1. The schemes hold the ranges of their parameters.
+B.2	proved	CBC_Pad_inverse length_CBC_Pad	
+B.2.1	defined	DES_CBC_Pad desCBC	OCTET STRING (SIZE(n)) is that of X.690. That parity bits are ignored, here and in B.2.2, concerns the cipher.
+B.2.2	defined	DES_EDE3_CBC_Pad des_EDE3_CBC	The text cites ANSI X9.52 for the mode, which is read as CBC over the triple cipher. The division of the key concerns the cipher.
+B.2.3	defined	RC2_CBC_Pad rc2CBC RC2_CBC_Parameter RC2_CBC_Parameter.syntax RC2_CBC_Parameter.encoding RC2_CBC_Parameter.effectiveKeyBits	Versions for which no encoding is defined are refused. toNat is guarded by b ≥ 256. The encoding of 32 is the omitted field. The table has no upper bound, and RC2_CBC_Pad has 1024.
+B.2.3	proved	effectiveKeyBits_iff effectiveKeyBits_inj	
+B.2.4	defined	RC5_CBC_Pad rc5_CBC_PAD v1_0 RC5_CBC_Parameters RC5_CBC_Parameters.syntax RC5_CBC_Parameters.PermittedIV RC5_CBC_Parameters.IV	A key of 0 octets cannot be derived, since dkLen is positive. iv is OPTIONAL and not DEFAULT, so a string of zeros may also be encoded. The syntax does not bound iv, and PBES2_Encs refuses other lengths.
+B.2.5	defined	AES128_CBC_Pad AES192_CBC_Pad AES256_CBC_Pad	
+B.2.5	proved	AES_CBC_Pad_inverse	
+B.3	guidance		
+B.3.1	defined	HMAC.MAC	The text does not define verification. It is read as comparison with the whole generated code, and no code verifies if the hash function cannot take the key or the message, which is "incorrect" by step 5 of 7.1.2.
+B.3.1	proved	HMAC.MAC_generate HMAC.MAC_exact	
+B.3.2	elsewhere		B.3.1
+C	defined	nistAlgorithms oiw aes aes128_CBC_PAD aes192_CBC_PAD aes256_CBC_PAD SupportingAlgorithms	The module repeats A and B, and AlgorithmIdentifier is that of RFC 8017. SupportingAlgorithms names HMAC-SHA-1 alone among the HMAC functions, with parameters as in B.1.1, and its extension marker admits nothing here. Errata 5808 and 5809 mend the syntax. The identifier of the module is left out.
+C	proved	lawful arcs	
+D	guidance		
+E	guidance		

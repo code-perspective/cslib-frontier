@@ -1,0 +1,1 @@
+abbrev CloseToPower (p b : Nat) : Prop := ((p : Int) - 2 ^ b) ^ 2 < 2 ^ b	43:(p : Int) - 2 ^ b	2 ^ b - (p : Int)	The difference is squared.

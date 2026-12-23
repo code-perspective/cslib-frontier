@@ -1,0 +1,55 @@
+@[inherit_doc] scoped infixl:70 " mod± " => modPM	29:70	71	The precedence of the notation, which no use depends on.
+@[inherit_doc] scoped infixl:70 " mod± " => modPM	29:70	69	The precedence of the notation, which no use depends on.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	68:-	+	The quotient is the same, since it is rounded down.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	70:1	0	The quotient is the same, since it is rounded down.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	88:-	+	The quotient is the same, since it is rounded down.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	90:1	0	The quotient is the same, since it is rounded down.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	66:q - 1	q	The quotient is the same, since it is rounded down.
+range : τ ≤ 64 ∧ 4 ∣ lam ∧ (γ₁ = 2 ^ 17 ∨ γ₁ = 2 ^ 19) ∧ (γ₂ = (q - 1) / 88 ∨ γ₂ = (q - 1) / 32) ∧	86:q - 1	q	The quotient is the same, since it is rounded down.
+{τ := 39, lam := 128, γ₁ := 2 ^ 17, γ₂ := (q - 1) / 88, k := 4, ℓ := 4, η := 2, ω := 80}	47:-	+	The quotient is the same, since it is rounded down.
+{τ := 39, lam := 128, γ₁ := 2 ^ 17, γ₂ := (q - 1) / 88, k := 4, ℓ := 4, η := 2, ω := 80}	49:1	0	The quotient is the same, since it is rounded down.
+{τ := 39, lam := 128, γ₁ := 2 ^ 17, γ₂ := (q - 1) / 88, k := 4, ℓ := 4, η := 2, ω := 80}	45:q - 1	q	The quotient is the same, since it is rounded down.
+{τ := 49, lam := 192, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 6, ℓ := 5, η := 4, ω := 55}	47:-	+	The quotient is the same, since it is rounded down.
+{τ := 49, lam := 192, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 6, ℓ := 5, η := 4, ω := 55}	49:1	0	The quotient is the same, since it is rounded down.
+{τ := 49, lam := 192, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 6, ℓ := 5, η := 4, ω := 55}	45:q - 1	q	The quotient is the same, since it is rounded down.
+{τ := 60, lam := 256, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 8, ℓ := 7, η := 2, ω := 75}	47:-	+	The quotient is the same, since it is rounded down.
+{τ := 60, lam := 256, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 8, ℓ := 7, η := 2, ω := 75}	49:1	0	The quotient is the same, since it is rounded down.
+{τ := 60, lam := 256, γ₁ := 2 ^ 19, γ₂ := (q - 1) / 32, k := 8, ℓ := 7, η := 2, ω := 75}	45:q - 1	q	The quotient is the same, since it is rounded down.
+instance : NeZero (2 * γ₂) := ⟨by have := P.range; simp only [q] at this; omega⟩	19:2 * γ₂	γ₂	The instance for 2γ₂ follows from the one for γ₂.
+(h : ∀ i : Fin k, Within 0 (2 ^ (bitlen (q - 1) - d) - 1 : Nat) t₁[i] := by bound) : PublicKey :=	47:-	+	The bit length stays 23.
+(h : ∀ i : Fin k, Within 0 (2 ^ (bitlen (q - 1) - d) - 1 : Nat) t₁[i] := by bound) : PublicKey :=	49:1	2	The bit length stays 23.
+(h : ∀ i : Fin k, Within 0 (2 ^ (bitlen (q - 1) - d) - 1 : Nat) t₁[i] := by bound) : PublicKey :=	49:1	0	The bit length stays 23.
+(h : ∀ i : Fin k, Within 0 (2 ^ (bitlen (q - 1) - d) - 1 : Nat) t₁[i] := by bound) : PublicKey :=	45:q - 1	q	The bit length stays 23.
+(ρ ++ (Vector.ofFn fun i => SimpleBitPack t₁[i] (2 ^ (bitlen (q - 1) - d) - 1) (h i)).flatten).cast	66:-	+	The bit length stays 23.
+(ρ ++ (Vector.ofFn fun i => SimpleBitPack t₁[i] (2 ^ (bitlen (q - 1) - d) - 1) (h i)).flatten).cast	68:1	2	The bit length stays 23.
+(ρ ++ (Vector.ofFn fun i => SimpleBitPack t₁[i] (2 ^ (bitlen (q - 1) - d) - 1) (h i)).flatten).cast	68:1	0	The bit length stays 23.
+(ρ ++ (Vector.ofFn fun i => SimpleBitPack t₁[i] (2 ^ (bitlen (q - 1) - d) - 1) (h i)).flatten).cast	64:q - 1	q	The bit length stays 23.
+let t₁ := .ofFn fun i => SimpleBitUnpack (2 ^ (bitlen (q - 1) - d) - 1) z[i]	59:-	+	The bit length stays 23.
+let t₁ := .ofFn fun i => SimpleBitUnpack (2 ^ (bitlen (q - 1) - d) - 1) z[i]	61:1	2	The bit length stays 23.
+let t₁ := .ofFn fun i => SimpleBitUnpack (2 ^ (bitlen (q - 1) - d) - 1) z[i]	61:1	0	The bit length stays 23.
+let t₁ := .ofFn fun i => SimpleBitUnpack (2 ^ (bitlen (q - 1) - d) - 1) z[i]	71:1	2	Only the bit length of b is used, which stays 10.
+let t₁ := .ofFn fun i => SimpleBitUnpack (2 ^ (bitlen (q - 1) - d) - 1) z[i]	57:q - 1	q	The bit length stays 23.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	38:2	1	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	40:^	*	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	47:1	2	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	52:1	2	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	43:d - 1	1 - d	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	38:2 ^ (d - 1) - 1	1	Only the bit length of a + b is used, which stays 13.
+let t₀ := .ofFn fun i => BitUnpack (2 ^ (d - 1) - 1) (2 ^ (d - 1)) w[i]	38:2 ^ (d - 1) - 1	1 - 2 ^ (d - 1)	Only the bit length of a + b is used, which stays 13.
+if h = 1 ∧ r₀ ≤ 0 then ((r₁ - 1) mod m).val else	18:0	1	Step 3 has returned if r₀ is positive.
+if h = 1 ∧ r₀ ≤ 0 then ((r₁ - 1) mod m).val else	5:h = 1 ∧ r₀ ≤ 0	h = 1	Step 3 has returned if r₀ is positive.
+let b := IntegerToBits m 8	27:8	9	The ninth bit is not read.
+def NTT (w : Rq) : Tq := Id.run do	13:Rq	Tq	Rq and Tq are names of one type.
+def NTT (w : Rq) : Tq := Id.run do	19:Tq	Rq	Rq and Tq are names of one type.
+def NTTinv (ŵ : Tq) : Rq := Id.run do	16:Tq	Rq	Rq and Tq are names of one type.
+def NTTinv (ŵ : Tq) : Rq := Id.run do	22:Rq	Tq	Rq and Tq are names of one type.
+for hl : len in loop 1 (· < 256) (2 * ·) (256 - ·) (· ∈ [1, 2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	30:256	255	len is a power of two.
+for hl : len in loop 1 (· < 256) (2 * ·) (256 - ·) (· ∈ [1, 2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	44:256	257	The measure serves the proof that the loop ends.
+for hl : len in loop 1 (· < 256) (2 * ·) (256 - ·) (· ∈ [1, 2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	44:256	255	The measure serves the proof that the loop ends.
+valid : ‖z‖∞ < γ₁ - β ∧ ones h ≤ ω	17:γ₁ - β	γ₁	The field records less, which suffices for step 33. The check at step 23 is unchanged.
+Sign_internal.while (κ + ℓ) zh	27:+	-	A rejected attempt is repeated for ever, and Sign_while_eq_some fails.
+Sign_internal.while (κ + ℓ) zh	29:ℓ	κ	A rejected attempt is repeated for ever, and Sign_while_eq_some fails.
+Sign_internal.while (κ + ℓ) zh	25:κ + ℓ	κ	A rejected attempt is repeated for ever, and Sign_while_eq_some fails.
+Sign_internal.while (κ + ℓ) zh	25:κ + ℓ	ℓ	A rejected attempt is repeated for ever, and Sign_while_eq_some fails.
+let t : Int := (((a mod 2 ^ 32).val * QINV) mod 2 ^ 32).val	30:32	33	The product is reduced modulo 2^32.
+let t := (BitVec.ofFin (w := 32) (((a mod 2 ^ 32).val * QINV) mod 2 ^ 32)).toInt	48:32	33	The product is reduced modulo 2^32.

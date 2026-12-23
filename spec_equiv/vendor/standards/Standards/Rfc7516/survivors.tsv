@@ -1,0 +1,6 @@
+let header ← JOSE_Header members (unprotected ++ own)	38:unprotected ++ own	own ++ unprotected	Only the order of the members changes, which has no meaning in a JSON object.
+crit.produce registered header (unprotected ++ own)	36:unprotected ++ own	own ++ unprotected	Only the set of names is used.
+let M := (← zip A members (unprotected ++ recipients.flatMap (·.1))).elim plaintext (·.compress plaintext)	29:unprotected ++ recipients.flatMap (·.1)	recipients.flatMap (·.1) ++ unprotected	Only the set of names is used.
+let header ← JOSE_Header members (jwe.unprotected ++ own)	38:jwe.unprotected ++ own	own ++ jwe.unprotected	Only the order of the members changes, which has no meaning in a JSON object.
+crit.process I registered header (jwe.unprotected ++ own)	38:jwe.unprotected ++ own	own ++ jwe.unprotected	Only the set of names is used.
+let compression ← zip A members (jwe.unprotected ++ recipients.flatMap (·.1))	35:jwe.unprotected ++ recipients.flatMap (·.1)	recipients.flatMap (·.1) ++ jwe.unprotected	Only the set of names is used.

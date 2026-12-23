@@ -1,0 +1,3 @@
+count Standards.Rfc8017.MGF1.T -- the number of digests
+count Standards.Rfc8017.RSAES_OAEP_DECRYPT -- a match on the octet 0x01, in no loop
+count Standards.Rfc8017.dropWhile_zero -- a length or an index that the definition or statement names

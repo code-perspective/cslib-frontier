@@ -1,0 +1,3 @@
+count Standards.Sp80038a.CBC_* Standards.Sp80038a.CFB_* Standards.Sp80038a.OFB_* Standards.Sp80038a.counters -- the number of blocks or segments
+count Standards.Sp80038a.term_counters -- a length or an index that the definition or statement names
+count Standards.Sp80038a.Part.positions -- the block size

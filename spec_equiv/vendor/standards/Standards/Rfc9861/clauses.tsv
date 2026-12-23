@@ -1,0 +1,42 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	defined	zeroBytes slice sliceFrom	slice takes a proof that n ≤ m ≤ |s|, so m - n and the bytes dropped are within the string. x & y is an instance for strings of one length. x / y is read as the quotient, where the text says dividend. The other operations are Lean's and Basic's.
+1.1	proved	example_notation example_slice	
+2	guidance		
+2.1	defined	IsSeparator Instance PermittedLength	The range of D is a precondition. That L is positive is not, and L = 0 gives the empty string. The default for D, which an interface without D has to use, is in TurboSHAKE128 and TurboSHAKE256. An incremental interface has to give the output of these functions, so it is not defined apart.
+2.1	proved	TurboSHAKE_prefix TurboSHAKE128_prefix TurboSHAKE256_prefix pad_injective TurboSHAKE128_default TurboSHAKE256_default	That hashes for different D are independent is a security claim. What is proved is that the padded inputs differ.
+2.2	defined	KP pad squeeze TurboSHAKE TurboSHAKE128 TurboSHAKE256	The text applies a permutation of bits to bytes without naming the order. It is taken from FIPS 202, B.1, and A.KP_eq shows that A.1 agrees. The zeros appended number -|M'| mod r, which is none for a multiple of r. |M'| - 1 is guarded by the proof that it indexes M', length_pad shows that |M'| / r is exact, and 200 - r is guarded by r < 200. The output is cut to L bytes, as 2.1 says. pad and TurboSHAKE take the rate as an argument and any byte D, and the two instances fix the rate and bound D.
+2.2	proved	length_pad suffix bits_pad bits bits_KP KP_last_rounds bits_injective TurboSHAKE_eq_SPONGE pad_00 pad_80	
+Table 1	proved	TurboSHAKE128_eq_SPONGE TurboSHAKE256_eq_SPONGE	
+3	guidance		
+3.1	defined	Short	The text bounds neither M nor C, but 3.2 applies length_encode to |C| and to n - 1. Both are in its range if M and C are shorter than 256^255 bytes. For C this is exact, and M could be about 8192 times as long. L is as in 2.1. The default for C, which an interface without C has to use, is in KT128 and KT256. An incremental interface is as in 2.1.
+3.1	proved	KT128_prefix KT256_prefix	
+3.2	defined	merge chunk KT KT128	The text lets the last chunk be empty, so that n has two values if 8192 divides |S|. The last chunk is taken as not empty, as in A.4 and in the vectors with |S| = 16384. n - 1 is used only where n ≥ 2. KT takes the instance and the length of a chaining value as arguments, which KT128 and KT256 fix.
+3.2	proved	length_merge KT_eq merge_injective flatten_chunk length_chunk finalNode_injective	
+Table 2	proved	KT_eq KT_separators	The three bytes stand as numbers in KT, as they do in the formulas of 3.2, without the names of the types of node.
+3.3	defined	smallest length_encode Pseudocode.digits Pseudocode.length_encode	n is found by a search from 0 whose end Lean checks, and the digits x_i are those of bytesBE. The loop of the pseudocode is a recursion whose end Lean checks, and x / 256 is the text's integer division.
+3.3	proved	smallest_bounds smallest_isLeast length_encode_spec length_encode_parse example_length_encode Pseudocode.length_digits Pseudocode.length_encode_eq	
+3.4	defined	KT256	
+4	defined	HopMAC128 HopMAC256 MAC	The text calls C optional, and its default is taken from 3.1. The bounds are those of 3.1. HopMAC is the recommended method, and others are permitted. Of those that join the key reversibly to the input of one of the four functions, the text gives one as an example, MAC, which is reversible by merge_injective.
+4	proved	HopMAC128_single HopMAC256_single HopMAC128_block HopMAC256_block	The outer call is one permutation if also L is at most the rate. The bound of 69 bytes is exact for HopMAC256, and for HopMAC128 it is 133.
+5	defined	ptn	
+5	proved	vector_TurboSHAKE128 vector_TurboSHAKE256 vector_KT128 vector_KT256	All vectors of the section are run in compiled code.
+6	defined	k12_256 k12_512	The bound on M is that of 3.1.
+Table 3	defined	registry	The table does not fix D, C or L, so an entry is the function with all its parameters. The column of capabilities belongs to COSE and is left out.
+7	defined	Attack RecommendedLength postQuantumLevel RecommendedSeparator	The text has a MUST for a length that is large enough, and gives the numbers, in bits, with a lower-case should. They are read as recommendations. s is the strength of Table 4. s + log_2(T) ≤ 8L is written with powers of two, for T ≥ 1. A KDF is a call of one of the four functions, and the injective encoding and the min-entropy of its input are left to applications.
+7	proved	TurboSHAKE128_eq_SPONGE TurboSHAKE256_eq_SPONGE KT_separators finalNode_injective	The soundness of the tree mode is a security claim. What is proved is that its nodes determine their parts. The rest of the section gives security claims.
+Table 4	defined	TurboSHAKE128.strength KT128.strength TurboSHAKE256.strength KT256.strength	The values are claims, given as the numbers on which the lengths of 7 depend.
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	guidance		
+A.1	defined	A.ROL64 A.RC A.Lanes A.setLane A.theta A.rhoPi A.chi A.Round A.KP	^ and not, which 1.1 does not define, are read as XOR and the complement of each bit. y is up to 300 and the rotation is by y mod 64. Eight bytes fit in 64 bits, and (t + 1)(t + 2) is even. A loop that fills a new array (lanes, C, D, T) is written as that array, and the last loop as a concatenation.
+A.1	proved	A.bit A.toArray A.toArray_theta A.toArray_rhoPi A.toArray_chi A.toArray_Round A.KP_eq	
+A.2	defined	A.absorb A.squeeze A.TurboSHAKE A.TurboSHAKE128	The pseudocode does not check separationByte. 2.2 calls it a version of the function of 2.1, so the range is a precondition of A.TurboSHAKE128. A.TurboSHAKE takes any byte, and the rate as an argument. The loops are recursions whose end Lean checks. |input| - 168 is computed in the integers. The other subtractions are guarded by offset ≤ |input|, by the conditions of the loops and by the length of the state.
+A.2	proved	A.TurboSHAKE_eq A.TurboSHAKE128_eq	
+A.3	defined	A.TurboSHAKE256	The steps are those of A.2, with the three numbers as arguments.
+A.3	proved	A.TurboSHAKE256_eq	
+A.4	defined	A.hop A.KT A.KT128	min, which 1.1 does not define, is the minimum. The arguments are those of KT. The bounds are those of 3.1. The loop is a recursion whose end Lean checks. |S| - offset is guarded by its condition. The bound numBlock ≤ |S| / 8192 puts numBlock in the range of length_encode.
+A.4	proved	A.KT_eq A.KT128_eq	
+A.5	defined	A.KT256	The steps are those of A.4.
+A.5	proved	A.KT256_eq	

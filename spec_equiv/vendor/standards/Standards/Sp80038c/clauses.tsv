@@ -1,0 +1,55 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	guidance		
+4.1	guidance		
+4.2	guidance		
+4.2.1	guidance		The formatted input has r + 1 blocks, as 5.4 and 6 number them. MaxErrs counts over all implementations together, as in B.2.
+4.2.2	elsewhere		Basic.lean and Modes.lean. lg occurs only in 5.5 and B.2.
+5	guidance		
+5.1	defined	Block PermittedInvocations	CIPH_K is any function on blocks. No definition or theorem needs it to be a permutation. The limit holds across invocations under a key, so it is not a precondition of one call. The other requirements on the cipher and the key are guidance.
+5.1	proved	longest_payload	With q = 8, a single input that A.1 admits can exceed the limit.
+5.2	defined	Formatting.Properties	Invocations are told apart by their nonces (5.3), so distinctCounters asks that a counter block determines N and its index. It asks this also of blocks for one N and different m, and for an N that is not valid, which the text does not treat.
+5.2	proved	chain_eq_cbcMac generationEncryption_eq cbcMac_eq_CBC generationEncryption_eq_CTR	
+5.3	defined	NonRepeating PermittedMacLengths	A second invocation on the same N, P and A is admitted.
+5.3	proved	empty_payload NonRepeating.disjoint	
+5.4	defined	Formatting Formatting.Properties	The text does not give the inputs of the counter generation function, which are taken to be N and m as in A.3. It may have no value, as Table 3 has none for other lengths of N, and enough says that it has one for valid inputs, as 6.1 needs. Tlen ≤ 128 is not stated, and MSB_Tlen of a block needs it. The restrictions on N, A and P are separate, as in step 7 of 6.2. Property 3 is asked of all blocks that the counter generation function gives, used or not.
+5.4	proved	Formatting.exists_iff Formatting.Properties.format_inj Formatting.Properties.prefix_free Formatting.Properties.nodup Formatting.Properties.disjoint	The bounds in exists_iff are those of the structure, and the functions of Appendix A with t = 4 and q = 3 serve every length between them. The first clause of property 2 also follows from the second and property 1.
+5.5	elsewhere		vectors/Sp80038c/text.vec. The functions are also defined for s = 0, which an empty payload uses.
+5.5	proved	append_example lg_example	
+6	guidance		Formatting.Properties is a hypothesis of the theorems that need it, and not of the processes. Counter blocks that are generated in advance are the values of step 5 of 6.1 and step 2 of 6.2.
+6.1	defined	generationEncryption	That the inputs are valid is a precondition. Y holds the latest Y_i, and S_ j is S_j. first Plen P changes only the type of P.
+6.2	defined	decryptionVerification	Step 1 refuses Clen < Tlen. The text has Clen ≤ Tlen, which refuses the ciphertext of the empty payload that 5.3 and B.1 allow and NIST's vectors accept. Step 2 returns INVALID if there are no counter blocks, in which case N or P is not valid. Y_j in step 9 is read as Y_i. Clen - Tlen is guarded by step 1. INVALID is none, which holds neither P nor T and is one value in steps 7 and 10. That these steps cannot be told apart in other ways, such as by timing, is guidance.
+6.2	proved	decryptionVerification_eq_some isSome_of_le not_valid_of_counters	
+A	defined	appendixA	
+A	proved	appendixA_properties B₀_inj Ctr_inj B₀_ne_Ctr format_inj	These also hold between different values of t and q.
+A.1	defined	Parameters validNlen validAlen validPlen Q	q is the parameter, and n follows from it. The quotients by 8 are exact for valid lengths. validPlen and Q take any q, which Parameters restricts where they are used.
+A.1	proved	Parameters.bounds validNlen.sizes validAlen.sizes validPlen.sizes validNlen_iff card_nonces payload_blocks	The bound of fewer than 2^(8q - 4) blocks holds for complete blocks. The examples of Appendix A are in vectors/Sp80038c/text.vec.
+A.2	defined	format	The quotient by 8 is exact.
+A.2	proved	flatten_format	
+A.2.1	elsewhere		Tables 1 and 2. Q in the example has seven octets, and its second is printed with nine zeros.
+A.2.1	proved	encodings_ne_zero	
+Table 1	defined	flagsB	The subtractions are guarded by 4 ≤ t and 2 ≤ q, and t is even.
+Table 1	proved	int_flagsB	
+Table 2	defined	B₀	first 128 changes only the type of a string of 128 bits. The quotient by 8 is exact for a valid A, which format asks for.
+Table 2	proved	toList_B₀	
+A.2.2	defined	encoding Reserved padded blocksA	The number of zero bits is not cut off at zero, since 128⌈x / 128⌉ ≥ x. u is 0 if a is. The quotient by 8 is exact, and 2^16 - 2^8 is positive. Reserved holds of the two octets with which no case begins. A number below the range of its case after 0xfffe or 0xffff is a reserved encoding too.
+A.2.2	proved	encoding_inj encoding_octets Reserved_iff padded_minimum blocksA_pos	
+A.2.3	elsewhere		padded (A.2.2) and format (A.2)
+A.3	defined	counters	There are no blocks if N is not valid or if an index does not fit in q octets.
+Table 3	defined	Ctr	first 128 is as in Table 2.
+Table 3	proved	toList_Ctr	
+Table 4	defined	flagsCtr	The subtraction is guarded by 2 ≤ q.
+Table 4	proved	int_flagsCtr	
+B	guidance		
+B.1	proved	decryptionVerification_eq_some tag_unique existsUnique_tag flip	These cover the statement on INVALID, the scarcity of ciphertexts, as a count of the strings that pass under one key, and the footnote. The rest is guidance.
+B.2	defined	PermittedLength RecommendedLength RecommendedErrors LongEnough	lg(x) ≤ Tlen is written x ≤ 2^Tlen. Risk is taken to be rational, and both quantities positive, as lg and the quotient need. Risk is not bounded by 1. The limit on inauthentic inputs is read as MaxErrs, for every Tlen. The rest is guidance.
+B.2	proved	permitted_Tlen LongEnough_iff risk_examples	
+C	guidance		
+C.1	elsewhere		vectors/Sp80038c/text.vec
+C.1	proved	example1	
+C.2	elsewhere		vectors/Sp80038c/text.vec
+C.3	elsewhere		vectors/Sp80038c/text.vec
+C.4	elsewhere		vectors/Sp80038c/text.vec and example4.txt. The update of July 2007 corrects B in this example only.
+D	guidance		

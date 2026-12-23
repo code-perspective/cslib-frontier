@@ -1,0 +1,8 @@
+if _ : a ≥ b ∨ a ≥ X.length then []	11:≥	>	For a = b, steps 2 and 3 return the empty string as well.
+if _ : a ≥ b ∨ a ≥ X.length then []	15:∨	∧	Steps 2 and 3 return the empty string in these cases as well, since the subtractions are cut off at zero.
+if _ : a ≥ b ∨ a ≥ X.length then []	19:≥	>	For a = len(X), steps 2 and 3 return the empty string as well.
+if _ : a ≥ b ∨ a ≥ X.length then []	9:a ≥ b ∨ a ≥ X.length	False	Steps 2 and 3 return the empty string in these cases as well, since the subtractions are cut off at zero.
+if _ : a ≥ b ∨ a ≥ X.length then []	9:a ≥ b ∨ a ≥ X.length	a ≥ b	For len(X) ≤ a < b, step 3 returns the empty string as well.
+if _ : a ≥ b ∨ a ≥ X.length then []	9:a ≥ b ∨ a ≥ X.length	a ≥ X.length	For b ≤ a < len(X), step 2 returns the empty string as well.
+else if _ : b ≤ X.length then first (b - a) (X.drop a)	16:≤	<	For b = len(X), step 3 returns the same bits.
+def ceilLg (R : Nat) [NeZero R] : Nat := (2 * R - 1).log2	50:1	2	2R - 1 is a power of 2 only for R = 1, and log2 0 = log2 1.

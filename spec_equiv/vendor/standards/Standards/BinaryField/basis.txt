@@ -1,0 +1,3 @@
+ends Standards.GF2.euclid -- the two numbers shrink
+count Standards.GF2.elements -- a length or an index that the definition or statement names
+count Standards.Spaced.spread Standards.Spaced.squares -- the number of coefficients, and the number of squarings

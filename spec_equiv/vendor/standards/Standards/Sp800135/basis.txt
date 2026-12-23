@@ -1,0 +1,3 @@
+count Standards.Sp800135.termsTo -- the number of blocks
+ends Standards.Sp800135.SSH.Rfc4253.extend -- the key grows
+count Standards.Sp800135.SRTP.K Standards.Sp800135.SRTP.input Standards.Sp800135.SRTP.input_inj Standards.Sp800135.SRTP.Rate Standards.Sp800135.SRTP.Rfc3711.derive Standards.Sp800135.SRTP.Rfc3711.Context.rate Standards.Sp800135.SRTP.Rfc3711.Default.rate -- a length or an index that the definition or statement names

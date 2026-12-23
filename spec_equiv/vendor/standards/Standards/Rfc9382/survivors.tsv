@@ -1,0 +1,5 @@
+abbrev AAD := {S : Bytes // 8 * S.length ≤ 2 ^ 16 - 128}	52:128	127	A whole number of bytes is within both limits or neither.
+sizes : (32 ≤ Hash.L ∧ Hash.L % 2 = 0) ∧ (16 ≤ k ∧ 2 * k ≤ 255 * Hash.L) ∧	11:32	31	L is even.
+(32 ≤ Hash.L ∧ Hash.L % 2 = 0) ∧ Hash.B + Hash.L + 2 ^ 13 + 1 < Hash.max ∧	3:32	31	L is even.
+determined ∨ S.M = (S.symmetric hash_to_curve).M ∧ S.N = (S.symmetric hash_to_curve).N	49:M	N	M = N in the symmetric variant.
+determined ∨ S.M = (S.symmetric hash_to_curve).M ∧ S.N = (S.symmetric hash_to_curve).N	87:N	M	M = N in the symmetric variant.

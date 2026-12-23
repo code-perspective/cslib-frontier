@@ -1,0 +1,32 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.2.1	defined	len lsb lsbBits lgr min max	The text defines len and lsb for strings and applies them to numbers too, where they refer to the binary representation without leading zeros. len of a string is its length. The text fixes no order of bits, and the first bit is taken as the most significant. lsb of the empty string is 0. The zero that min and max return for equal strings has no stated length, and is one bit. A proper prefix is the lesser string. (b - 1) / 2 is exact for an odd prime, and b is not zero. That b is prime is a hypothesis of the theorems.
+1.2.1	proved	len_eq lsbBits_concat min_max_of_ne min_comm max_comm lgr_eq lgr_eq_one_iff	
+1.2.2	guidance		
+2	defined	Group	F is from 3.1. The types of elements also hold pairs off the curve and, for FFC, 0, and the theorems are on the elements of the group.
+2	proved	Group.IsGroup Group.IsGroup.element_op_inverse	
+2.1	defined	ECC.validate ECC Group.iterated	The point at infinity has no x-coordinate, so F has no value there. A point with x = 0 is on some curves and is not valid. The second equation for scalar-op is printed with Y on its left and is read without it. The conditions on p, G and q, and that the curve has h q points, are hypotheses of the theorems. The cofactor 1 is an argument of ECC, and a hypothesis of the theorems on validate and on Figure 1.
+2.1	proved	Group.IsGroup.iterated ECC.y_ne_zero ECC.validate_eq_some ECC.isGroup witness_ECC witness_zero	
+2.2	defined	FFCDomain FFC.validate FFC	element < p - 1 is written element + 1 < p. The conditions on p, G and q are hypotheses of the theorems.
+2.2	proved	FFCDomain.Valid FFC.one_lt_val FFC.validate_eq_some FFC.isGroup witness_FFC	
+3	guidance		Any agreed method may fix the secret element, so PE is an argument in 3.3.
+3.1	defined	Functions	F is in ECC and FFC. The other assumptions have nothing to compute.
+3.2	defined	huntingLabel huntingLabelFigures RecommendedLabel base seed	The label is an argument, since it is illustrative and printed in two spellings. RecommendedLabel excludes these two, which is the part of usage-specific that can be computed. A processed or salted password is the argument password. Other methods of deriving PE, and the advice that their secret string include both identities, are not stated. The counter is a natural number that enters base modulo 256, since the text does not say what follows 255. With a counter that wraps, the result is the same for k < 255, and the loops do not end for larger k. temp is read as a number with the most significant bit first, as in FIPS 186-5, B.2.1, the current edition of the standard that the text cites. p - 1 is not zero. The text does not say how nonces are added. The chance that a pass finds no element is about 1 - q/2p for ECC, which is close to the q/2p of the text, and 1/q for FFC, not about q/p.
+3.2	proved	base_comm base_add seed_range ECC.card_residues FFC.card_passed	
+3.2.1	defined	qr qnr is_quadratic_residue	The values of random() are arguments. That qr is a residue and qnr a nonresidue is a hypothesis of the theorems. The moduli are not zero. The loops have no bound.
+3.2.1	proved	qr_eq_some qnr_eq_some qr_spec qnr_spec blinded is_quadratic_residue_blinded is_quadratic_residue_eq blinded_bijOn	The value that takes all numbers with equal probability is the product with qr or qnr.
+Figure 1	defined	ECC.loop ECC.PE	A quadratic residue is read as a value with the Legendre symbol 1, as in is_quadratic_residue, which excludes 0. The loop computes the symbol directly, and the blinded test that 3.2.1 recommends gives the same answer, by is_quadratic_residue_eq. The text leaves the root open, so sqrt is an argument, and that it gives a root is a hypothesis of the theorems. The flag found and the variables x and save are one optional pair. p - y is -y, and y is not zero. The loop has no bound. The result does not show the number of passes, so no vector or theorem checks the comparison with k, here or in Figure 2.
+Figure 1	proved	ECC.loop_eq_some ECC.ends_iff ECC.PE_eq_some ECC.PE_comm ECC.PE_valid witness_sqrt	
+3.2.2	elsewhere		Figure 2
+Figure 2	defined	FFC.loop FFC.PE	KDF takes base, as erratum 5754 says. The flag found and the variable PE are one optional value. q divides p - 1, and neither is zero. The loop has no bound.
+Figure 2	proved	FFC.loop_eq_some FFC.PE_eq_some FFC.ends_iff FFC.PE_comm FFC.orderOf_PE	
+3.3	defined	Range Commit commit sharedSecret Encodings subkeys RecommendedSubkey	The text gives no encodings, so they are arguments, and a commit is a structure. The pairs of random values are arguments, and the loop over them has no bound. The text does not say what happens if the argument of F is the identity element: for ECC, F has no value and the exchange is aborted, and for FFC, ss is 1. kck and mk are each half of the output, with n and the label as printed, so each has the least recommended length. That PE is in the group (3.2), and that private and the own commit come from commit, are hypotheses of the theorems.
+3.3	proved	commit_eq_some commit_spec sharedSecret_eq_some sharedSecret_eq sharedSecret_comm sharedSecret_identity ECC.commit_valid FFC.commit_valid subkeys_append	
+3.4	defined	confirm accept PermittedSenderId	Erratum 5455 changes no computation. The confirmation of the peer is verified by computing it from the peer's perspective.
+3.4	proved	accept_eq_some complete	
+4	defined	recommendedK RecommendedK	The advice to limit failed attempts has no values. The advice to name a group without small subgroups by an identifier, and to refuse parameters sent in line unless they match a known good group, has no list of groups or bound. The rest is guidance.
+5	guidance		
+5.1	guidance		
+5.2	guidance		

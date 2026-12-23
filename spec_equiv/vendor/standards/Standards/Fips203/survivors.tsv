@@ -1,0 +1,16 @@
+instance : Modulus 1 (2 ^ 1) := ⟨by decide⟩	24:^	*	Both are 2.
+def NTT (f : Rq) : Tq := Id.run do	13:Rq	Tq	Both names stand for the same type of arrays.
+def NTT (f : Rq) : Tq := Id.run do	19:Tq	Rq	Both names stand for the same type of arrays.
+def NTTinv (fh : Tq) : Rq := Id.run do	17:Tq	Rq	Both names stand for the same type of arrays.
+def NTTinv (fh : Tq) : Rq := Id.run do	23:Rq	Tq	Both names stand for the same type of arrays.
+for hl : len in loop 2 (· ≤ 128) (2 * ·) (256 - ·) (· ∈ [2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	30:128	129	len is a power of two.
+for hl : len in loop 2 (· ≤ 128) (2 * ·) (256 - ·) (· ∈ [2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	44:256	257	The measure serves the proof that the loop ends.
+for hl : len in loop 2 (· ≤ 128) (2 * ·) (256 - ·) (· ∈ [2, 4, 8, 16, 32, 64, 128, 256]) (by decide) do	44:256	255	The measure serves the proof that the loop ends.
+s := s.set i (SamplePolyCBD η₁ (PRF η₁ σ N))	45:N	i	N equals i in this loop.
+y := y.set i (SamplePolyCBD η₁ (PRF η₁ r N))	45:N	i	N equals i in this loop.
+a := (a - b[i.val * d + j].toNat) / 2	12:a - b[i.val * d + j].toNat	a	The division rounds down, and b is a mod 2.
+Â := Â.set i (Â[i].set j (← SampleNTT (ρ ++ #v[byte j, byte i])))	61:byte		Lean then casts i to a byte, with the same value (byte_eq).
+let w := v' - NTTinv (dot ŝ (u'.map NTT))	11:v' - NTTinv (dot ŝ (u'.map NTT))	NTTinv (dot ŝ (u'.map NTT)) - v'	Compress 1 is 1 from 833 to 2496 = q - 833, so it does not see the sign.
+let dk := (dkPKE ++ ek ++ H ek ++ z).cast (by bound)	28:H	SHA3_256	H is SHA3_256.
+let (K, r) := G (m ++ H ek)	24:H	SHA3_256	H is SHA3_256.
+let test := H (slice dk (384 * k) (768 * k + 32) : 𝔹 (384 * k + 32))	14:H	SHA3_256	H is SHA3_256.

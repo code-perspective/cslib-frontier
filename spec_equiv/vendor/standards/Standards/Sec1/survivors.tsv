@@ -1,0 +1,93 @@
+(571, 2 ^ 571 + 2 ^ 10 + 2 ^ 5 + 2 ^ 2 + 1)]	37:^	*	2 ^ 2 = 2 * 2.
+have : blen ≤ 8 * mlen ∧ 8 * mlen < blen + 8 := by simp only [mlen, ceilDiv]; omega	16:8	9	The fact serves only to prove bounds.
+have : blen ≤ 8 * mlen ∧ 8 * mlen < blen + 8 := by simp only [mlen, ceilDiv]; omega	36:<	≤	The fact serves only to prove bounds.
+have : blen ≤ 8 * mlen ∧ 8 * mlen < blen + 8 := by simp only [mlen, ceilDiv]; omega	45:8	9	The fact serves only to prove bounds.
+have : blen ≤ 8 * mlen ∧ 8 * mlen < blen + 8 := by simp only [mlen, ceilDiv]; omega	9:blen ≤ 8 * mlen ∧ 8 * mlen < blen + 8	8 * mlen < blen + 8	The fact serves only to prove bounds.
+if h : 0 < i.val then B[blen - 8 - 8 * (mlen - 1 - i) + j]	51:1 - i	i - 1	The order of two subtractions does not matter.
+.ofFn fun i => octet fun j => a.val.testBit (7 - j + 8 * (mlen (.binary m r odd) - 1 - i))	78:r	i	mlen does not depend on the polynomial.
+.ofFn fun i => octet fun j => a.val.testBit (7 - j + 8 * (mlen (.binary m r odd) - 1 - i))	78:r	j	mlen does not depend on the polynomial.
+.ofFn fun i => octet fun j => a.val.testBit (7 - j + 8 * (mlen (.binary m r odd) - 1 - i))	78:r	m	mlen does not depend on the polynomial.
+.ofFn fun i => octet fun j => a.val.testBit (7 - j + 8 * (mlen (.binary m r odd) - 1 - i))	87:1 - i	i - 1	The order of two subtractions does not matter.
+have : m ≤ 8 * mlen := by simp only [mlen, Sec1.mlen, Fq.q, clog2_two_pow, ceilDiv]; omega	13:≤	<	The fact serves only to prove bounds.
+have : m ≤ 8 * mlen := by simp only [mlen, Sec1.mlen, Fq.q, clog2_two_pow, ceilDiv]; omega	15:8	9	The fact serves only to prove bounds.
+if ∀ j : Fin 8, j < 8 * mlen - m → (bitsMsb M[0])[j] = 0 then some (BitVec.ofNat m (natOfBitsLsb a)) else none	17:8	7	8 mlen - m is at most 7.
+| Fq.binary .., (xP, yP) => if xP = 0 then 0 else (yP * xP⁻¹).val mod 2	33:xP	yP	The product is 0 if xP or yP is 0.
+| Fq.binary .., (xP, yP) => if xP = 0 then 0 else (yP * xP⁻¹).val mod 2	33:xP = 0	False	The product is 0 if xP or yP is 0.
+let z ← Sp800186.solveQuadratic (xP + E.a + E.b * xP⁻¹ ^ 2)	40:+	-	Addition and subtraction are the same in characteristic 2.
+let z ← Sp800186.solveQuadratic (xP + E.a + E.b * xP⁻¹ ^ 2)	46:+	-	Addition and subtraction are the same in characteristic 2.
+return if z.val mod 2 = yP' then xP * z else xP * (z + 1)	57:+	-	Addition and subtraction are the same in characteristic 2.
+(Hash : (M : Bits) → M.length < 8 * hashmaxlen → Vector Bool (8 * hashlen))	34:<	≤	The function is applied below the limit only.
+(∀ B ∈ between 1 99, GF.ofNat T.n p ^ B.val ≠ 1) ∧	17:1	2	If p = 1 modulo n, then so is p².
+(∀ B ∈ between 1 99, GF.ofNat n p ^ B.val ≠ 1) ∧ n ≠ p	19:1	2	If p = 1 modulo n, then so is p².
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	6:112	111	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	11:128	127	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	16:192	191	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	21:256	255	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	26:512	513	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	26:512	511	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	74:<	≤	No listed m lies between the two bounds.
+([112, 128, 192, 256, 512].find? (t.val < ·)).any fun t' => 2 * t.val < m ∧ m < 2 * t'	82:<	≤	No listed m lies between the two bounds.
+(∀ B ∈ between 1 (100 * m - 1), (2 : GF T.n) ^ B.val ≠ 1) ∧	17:1	2	If 2 = 1 modulo n, then so is 4.
+(∀ B ∈ between 1 (100 * m - 1), (2 : GF n) ^ B.val ≠ 1) ∧ n * h ≠ 2 ^ m	21:1	2	If 2 = 1 modulo n, then so is 4.
+| none => selectPoint S Hash E h (c + 1)	42:1	0	The loop does not end in time, and selectPoint_of_first fails.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	11:≤	<	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	17:8	9	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	21:L	B	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	33:8	9	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	55:∣	≤	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	57:x	B	Only the precondition changes, and it holds for each listed scheme.
+(h : L ≤ B ∧ 8 * L < 2 ^ B - 8 * B ∧ x ≤ 8 * L ∧ 8 ∣ x := by decide) : MAC where	41:x ≤ 8 * L ∧ 8 ∣ x	x ≤ 8 * L	Only the precondition changes, and it holds for each listed scheme.
+if b < q * (n - 1) then some (some ⟨1 + (b mod (n - 1)).val, by omega⟩) else randomNumber n m draw (i + 1) h	106:+	-	The loop does not end in time, and randomNumber_of_first fails.
+if b < q * (n - 1) then some (some ⟨1 + (b mod (n - 1)).val, by omega⟩) else randomNumber n m draw (i + 1) h	108:1	0	The loop does not end in time, and randomNumber_of_first fails.
+if b < q * (n - 1) then some (some ⟨1 + (b mod (n - 1)).val, by omega⟩) else randomNumber n m draw (i + 1) h	104:i + 1	1	The loop does not end in time, and randomNumber_of_first fails.
+let E' : Bits := if h : clog2 T.n ≥ 8 * hashlen then H' else leftmost (clog2 T.n) H'.toList	36:≥	>	At equality the leftmost bits are all bits.
+| none => sign Hash dU M draw criteria (i + 1)	42:i	dU	The loop does not end in time, and sign_of_first fails.
+| none => sign Hash dU M draw criteria (i + 1)	44:+	-	The loop does not end in time, and sign_of_first fails.
+| none => sign Hash dU M draw criteria (i + 1)	46:1	0	The loop does not end in time, and sign_of_first fails.
+| none => sign Hash dU M draw criteria (i + 1)	42:i + 1	i	The loop does not end in time, and sign_of_first fails.
+| none => sign Hash dU M draw criteria (i + 1)	42:i + 1	1	The loop does not end in time, and sign_of_first fails.
+let r := xR' % T.n	13:xR'	T.n	The loop does not end in time, and sign_of_first fails.
+let r := xR' % T.n	19:T.n	xR'	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	9:=	≠	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	25:r	dU	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	62:i	r	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	64:+	-	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	66:1	0	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	62:i + 1	i	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	62:i + 1	1	The loop does not end in time, and sign_of_first fails.
+if r = 0 ∨ ¬criteria r then sign Hash dU M draw criteria (i + 1) else	7:r = 0 ∨ ¬criteria r	True	The loop does not end in time, and sign_of_first fails.
+let s := (GF.ofNat T.n k)⁻¹ * .ofNat T.n (e + r * dU)	29:k	T.n	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	11:=	≠	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	52:+	-	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	54:1	0	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	50:i + 1	i	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	50:i + 1	1	The loop does not end in time, and sign_of_first fails.
+if s = 0 then sign Hash dU M draw criteria (i + 1)	9:s = 0	True	The loop does not end in time, and sign_of_first fails.
+if ¬((1 ≤ r ∧ r ≤ T.n - 1) ∧ (1 ≤ s ∧ s ≤ T.n - 1)) then return false	16:r	s	v is less than n, so step 8 refuses a larger r.
+if ¬((1 ≤ r ∧ r ≤ T.n - 1) ∧ (1 ≤ s ∧ s ≤ T.n - 1)) then return false	24:-	+	v is less than n, so step 8 refuses a larger r.
+if ¬((1 ≤ r ∧ r ≤ T.n - 1) ∧ (1 ≤ s ∧ s ≤ T.n - 1)) then return false	26:1	0	v is less than n, so step 8 refuses a larger r.
+if ¬((1 ≤ r ∧ r ≤ T.n - 1) ∧ (1 ≤ s ∧ s ≤ T.n - 1)) then return false	8:1 ≤ r ∧ r ≤ T.n - 1	1 ≤ r	v is less than n, so step 8 refuses a larger r.
+if ¬((1 ≤ r ∧ r ≤ T.n - 1) ∧ (1 ≤ s ∧ s ≤ T.n - 1)) then return false	20:T.n - 1	T.n	v is less than n, so step 8 refuses a larger r.
+for _ in between 1 2 do	23:1	0	A third candidate repeats the first.
+for _ in between 1 2 do	25:2	3	A third candidate repeats the first.
+| none => selfSign Hash I form draw s (i + 1)	41:i	s	The loop does not end on a vector with a wrong n. For valid parameters the branch is not reached (generateKeyPair_ne_none).
+| none => selfSign Hash I form draw s (i + 1)	43:+	-	The loop does not end on a vector with a wrong n. For valid parameters the branch is not reached (generateKeyPair_ne_none).
+| none => selfSign Hash I form draw s (i + 1)	45:1	2	R is not the point at infinity if G has the order n, and otherwise step 5 fails.
+| none => selfSign Hash I form draw s (i + 1)	45:1	0	The loop does not end on a vector with a wrong n. For valid parameters the branch is not reached (generateKeyPair_ne_none).
+| none => selfSign Hash I form draw s (i + 1)	41:i + 1	i	The loop does not end on a vector with a wrong n. For valid parameters the branch is not reached (generateKeyPair_ne_none).
+| none => selfSign Hash I form draw s (i + 1)	41:i + 1	1	The loop does not end on a vector with a wrong n. For valid parameters the branch is not reached (generateKeyPair_ne_none).
+if hr : r = 0 then selfSign Hash I form draw s (i + 1) else some do	52:i	r	The loop does not end in time, and selfSign_of_first fails.
+if hr : r = 0 then selfSign Hash I form draw s (i + 1) else some do	54:+	-	The loop does not end in time, and selfSign_of_first fails.
+if hr : r = 0 then selfSign Hash I form draw s (i + 1) else some do	56:1	0	The loop does not end in time, and selfSign_of_first fails.
+if hr : r = 0 then selfSign Hash I form draw s (i + 1) else some do	52:i + 1	i	The loop does not end in time, and selfSign_of_first fails.
+if hr : r = 0 then selfSign Hash I form draw s (i + 1) else some do	52:i + 1	1	The loop does not end in time, and selfSign_of_first fails.
+return (leftmost l C, leftmost (C.length - l - S.MAC.maclen) (rightmost (C.length - l) C).toList,	47:l - S.MAC.maclen	S.MAC.maclen - l	The order of two subtractions does not matter.
+def PermittedLevel (year : Nat) (t : Level) : Prop := (year > 2010 → t.val ≥ 112) ∧ (year > 2030 → t.val ≥ 128)	77:112	111	No level lies between the two numbers.
+def PermittedLevel (year : Nat) (t : Level) : Prop := (year > 2010 → t.val ≥ 112) ∧ (year > 2030 → t.val ≥ 128)	107:128	127	No level lies between the two numbers.
+def RecommendedLevel (year : Nat) (t : Level) : Prop := (year > 2040 → t.val ≥ 192) ∧ (year > 2080 → t.val ≥ 256)	79:192	191	No level lies between the two numbers.
+def RecommendedLevel (year : Nat) (t : Level) : Prop := (year > 2040 → t.val ≥ 192) ∧ (year > 2080 → t.val ≥ 256)	109:256	255	No level lies between the two numbers.
+| Fq.binary m r odd, E => selectCurve S (.binary m r odd) Hash E.a = some E.b	65:E.a	E.b	Over a binary field a does not enter the selection.
+| Fq.binary m r odd, E => selectCurve S (.binary m r odd) Hash E.a = some E.b	65:E.a	r	Over a binary field a does not enter the selection.
+(recoverY T.toCurve x 0).any fun y => T.mul T.n (some (x, y)) = none) = 1	26:0	1	The other bit gives -R, which has the same order.
+octetsToPoint E x.2 = some (E.mul x.1.natAbs (if x.1 < 0 then Standards.Curve.neg Q else Q))	57:<	≤	0Q and 0(-Q) are both the point at infinity.
+octetsToPoint E x.2 = some (E.mul x.1.natAbs (if x.1 < 0 then Standards.Curve.neg Q else Q))	59:0	1	0Q and 0(-Q) are both the point at infinity.

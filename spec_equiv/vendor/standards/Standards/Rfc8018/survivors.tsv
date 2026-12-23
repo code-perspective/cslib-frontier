@@ -1,0 +1,1 @@
+instance {k : Nat} [BlockLength k] : NeZero (8 * k) := ⟨by have := BlockLength.eq (k := k); omega⟩	45:8 * k	k	The line states a fact, and the changed one is equivalent.

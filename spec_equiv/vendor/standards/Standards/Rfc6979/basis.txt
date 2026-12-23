@@ -1,0 +1,4 @@
+ends Standards.Rfc6979.fill -- T grows
+ends Standards.Rfc6979.request -- the reseed counter rises to the interval
+count Standards.Rfc6979.draw Standards.Rfc6979.later -- the number of steps, which the statement names
+count Standards.Rfc6979.search -- the index of a draw or a length, in a loop without a bound

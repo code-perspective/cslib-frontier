@@ -1,0 +1,5 @@
+count Standards.Sp80038d.successors -- the number of IVs since the direct random string
+count Standards.Sp80038d.mul -- the 128 bits of a block
+count Standards.Sp80038d.pow -- the exponent
+count Standards.Sp80038d.counter -- the index of the counter block
+count Standards.Sp80038d.GCTR Standards.Sp80038d.GHASH_sum -- a length or an index that the definition or statement names

@@ -1,0 +1,8 @@
+count Standards.Fips204.IntegerToBits Standards.Fips204.IntegerToBytes Standards.Fips204.BitsToBytes Standards.Fips204.BytesToBits -- the length α
+count Standards.Fips204.HintBitPack Standards.Fips204.HintBitUnpack Standards.Fips204.ExpandA Standards.Fips204.ExpandS Standards.Fips204.MatrixVectorNTT -- the dimensions k and ℓ, and the 256 coefficients
+ends Standards.Fips204.HintBitUnpack.while -- Index grows up to y[ω + i]
+count Standards.Fips204.more -- the number of bytes in the recurrence of Appendix C
+count Standards.Fips204.CoeffFromHalfByte_count Standards.Fips204.NTT Standards.Fips204.NTTinv Standards.Fips204.accepted Standards.Fips204.getElem_MatrixVectorNTT Standards.Fips204.places -- a length or an index that the definition or statement names
+count Standards.Fips204.RejNTTPoly.bounded Standards.Fips204.RejBoundedPoly.bounded Standards.Fips204.ML_DSA.Sign_internal.bounded Standards.Fips204.RejNTTPoly.exceeds -- the limit of Appendix C, for which the theorems hold whatever it is
+count Standards.Fips204.SampleInBall_eq_some -- the number of bytes, which the statement quantifies
+only nanoda Standards.Fips204.Kernel.mldsa65 Standards.Fips204.Kernel.mldsa87 Standards.Fips204.Verify_Sign_witness -- con-leche takes more than 80 minutes on each of the two known answers, and the witness rests on them

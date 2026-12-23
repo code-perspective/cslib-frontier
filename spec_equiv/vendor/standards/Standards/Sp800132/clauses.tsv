@@ -1,0 +1,29 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+3.1	defined	segment NonOverlapping	A segment or portion is read as contiguous. The rest is guidance.
+3.1	proved	getElem_segment	
+3.2	guidance		
+3.3	defined	Int ceilDiv first	first is the truncation, which needs r bits to be there. The ceiling is needed for quotients of natural numbers only.
+4	elsewhere		5.4. The sentence on the intermediate key is incomplete as printed, and 5.4 is followed. That the MK has no other use is not a condition on values.
+5	defined	PermittedKey	Within the PBKDF, 5.3 takes P as the key of HMAC. The bound of 112 bits on kLen is in 5.3.
+Figure 1	guidance		
+5.1	defined	PermittedSalt salt	salt has the format of A.2.1, and its random part is a whole number of bytes. The format is optional, the text allows the random part elsewhere in the salt, and PBKDF takes any S of at least 128 bits.
+5.1	proved	length_salt	
+5.2	defined	RecommendedCount highCount	That C is as large as users accept is not a condition on the number alone.
+5.3	defined	Takes T PBKDF	hLen is 8L, and hlen is read as hLen. The bound on len(S) follows from 5.1. The text sets no upper limits on P and S, and Takes asks only that HMAC takes its inputs. The steps do not ask C to be positive, and would give zeros for C = 0 (T_zero). The text approves PBKDF2, where the count is positive, so C ≥ 1 is required. All strings, ipad and opad among them, have their bits in the order of FIPS 180-4. U holds U_(j-1), and <0…r-1> applies to T_len. The subtractions are guarded by len ≥ 1, or cut off at zero as in FIPS 198-1. Any hash function is taken. T is also defined for i = 0, which PBKDF does not use.
+5.3	proved	T_zero T_succ isSome_PBKDF getElem_PBKDF PBKDF_first prf T_eq_F PBKDF_eq_PBKDF2 PBKDF_SHA256	
+Figure 2	elsewhere		5.3
+5.4	defined	KDF Protection PermittedRenewal Option1a Option1b prepend check reprotect Option2a Option2b protectDPK recoverDPK GCM	The KDF and the means are arguments, and GCM stands for the examples. A portion that is the whole string has start = 0. Only 2b lets the KDF take a portion of the MK. The random DPK is a whole number of bytes, and a recovered DPK of another length is refused. That the DPK is verified is left to the caller, who has check and the refusals of recover. DKP is read as DPK. The text does not say how encryption and authentication are combined, and such a combination is one more Protection. reprotect takes two keys of one length and two means of one type. A set of DPKs is a list of segments as in 3.1. Necessary, in the note on a compromised DPK, is read as shall. That the KDF and the means are approved, and that the means for a DPK encrypts and authenticates, is left to the caller.
+5.4	proved	check_iff GCM_inverse recoverDPK_iff reprotect_iff	
+Figure 3	elsewhere		5.4. The figure speaks of the whole MK in 2a and 2b, and of an approved key protection method beside authenticated encryption. The text of 5.4 is followed. Counter is read as C.
+6	guidance		
+A	guidance		
+A.1	guidance		Passwords under 10 characters and passphrases under 20 are said to be usually considered weak, which sets no limit. The advice on strength and on personal information concerns what a password means, and P is a string of bits.
+A.2	guidance		
+A.2.1	defined	salt	
+A.2.2	guidance		
+A.3	guidance		That an incorrect MK fails authentication is a property of the means, and holds with high probability only. That an incorrect password cannot give the correct MK is not exact, since HMAC pads a short key with zeros and hashes a long one.
+B	guidance		
+Table 1	guidance		

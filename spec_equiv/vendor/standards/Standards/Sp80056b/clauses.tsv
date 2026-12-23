@@ -1,0 +1,182 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+3.1	elsewhere		SP 800-56A, 3.1, for the bounds on security strengths and the order of bits. The segments of keying material are in SP 800-108, 6.3, and prime numbers are IsPrime of Field. Bit and byte lengths are positive by their entries, while strings such as A and PS can be empty. The definitions admit a length of 0 wherever no step or precondition excludes it. The other entries explain terms.
+3.2	defined	len nLen inv PermittedLengths	inv is B.1 of FIPS 186-5 on x mod n. x is a natural number. For n = 0, which the text excludes, inv is not defined, nor for n = 1, where the two conditions have no solution. T is that of SP 800-56A, 3.2, and λ(n) is written LCM(p - 1, q - 1). [a, b], x mod n, ⌈x⌉ and |x| are written out, or are mod, ceilDiv and natAbs. The MACs of SP 800-56A take lengths in bits and do not check PermittedLengths. OtherInput is a bit string here and a list of inputs in 5.5.1, which is followed.
+3.2	proved	nLen_pos lt_nLen two_le_of_inv len_least len_eq inv_eq_some inv_isSome Valid.lambda examples	
+4	guidance		
+4.1	defined	PermittedIdentifier	For a party with a key pair the text asks for a trusted association, which 5.6.1 reads as excluding the null string. The other requirements are duties of the parties.
+Figure 1	guidance		
+4.2	guidance		
+Figure 2	guidance		
+4.3	guidance		
+Figure 3	guidance		
+5	guidance		
+5.1	elsewhere		FIPS 180-4, FIPS 202
+5.2	elsewhere		SP 800-56A, 5.2
+5.2.1	elsewhere		SP 800-56A, 5.2.1. Step 1 cites 5.6.1.1, which this revision does not have. Read as 5.6.1.
+5.2.2	elsewhere		SP 800-56A, 5.2.2
+5.3	elsewhere		SP 800-90A. Random values are arguments. The RBG of a secret value supports the strength that SP 800-57 gives for the length of the modulus, which is PermittedGenerator of SP 800-56A, 5.6.1, with that strength.
+5.4	elsewhere		SP 800-56A, 5.4, for NV
+5.5	guidance		The limits on the uses of Z and of the derived keying material are duties of the parties.
+5.5.1	elsewhere		SP 800-56A, 5.8.1, where KeyDerivation is any function to L bits. The outputs of SP 800-56C, 5.3, enter it only as one string. The text cites SP 800-56C Rev. 1 and SP 800-108 of 2009, which are read as Rev. 2 and Rev. 1.
+5.5.2	elsewhere		SP 800-56A, 5.8.2
+5.5.2.1	defined	RecommendedPartyUInfo	For the format of 5.5.2.1.1, with each nonce given as the item that represents it. The rest is as in SP 800-56A, 5.8.2.1 and 5.8.2.1.1. In KAS1, NV is the NonceV of Concatenation.includes.
+5.5.2.1.1	elsewhere		SP 800-56A, 5.8.2.1.1
+5.5.2.1.2	elsewhere		SP 800-56A, 5.8.2.1.2
+5.5.2.2	elsewhere		SP 800-108, 4, and SP 800-56C, 5.1
+5.5.2.3	guidance		
+5.6	guidance		
+5.6.1	defined	PermittedMacKeys Family.unilateral MacData PermittedRecipient provide receive	The strings and steps 2 to 4 are those of SP 800-56A, 5.9.1. Text is a bit string here and a byte string in 5.6.2, and IDs are bit strings, while 3.2 calls MacData a byte string. Bit strings are taken. Each component is given as represented, EphemData in whole bytes. That IDP is not null is a precondition, also in sections 8 and 9. In the KAS2 schemes IDR has a trusted association with a public key, which is read as excluding the null string, and 8.3.3 has that precondition too. That the identifiers are those used in the basic scheme, and that MacKey is unpredictable and has no other use, is left to the caller. The formats of sections 8 and 9 fix the string for each provider. The conditions on null values are of the values before they are represented.
+5.6.1	proved	MacData_eq receive_eq_some Family.unilateral_iff	
+5.6.2	defined	Family.bilateral PermittedLabels	The strings are those of SP 800-56A, 5.9.2, and the formats are in 8.3.3.4.
+5.6.2	proved	Family.bilateral_iff	
+5.6.3	elsewhere		Table 1, and SP 800-56A, 5.2.1 and 5.9.3
+Table 1	elsewhere		SP 800-56A, Table 5. The output of KMAC has any number of bits, where 3.2 has whole bytes.
+6	guidance		
+6.1	guidance		Item 5 limits the purposes for which a key pair is used, which is a duty of the parties.
+6.2	guidance		
+6.2.1	defined	inRange apart criteria Valid	The lower bounds in 3a and 3b are squared, and 3c is multiplied by 2^100, so that the exponents are natural numbers. nBits is positive and even by criterion 1. For p = 0 or q = 0, 3a or 3b fails. How and in which order e, p and q were generated is not a property of the numbers. The criteria name no least length. FIPS 186 is read as FIPS 186-5. By their subjects, the appendices cited as B.3, C and E are its A.1, B and C.
+6.2.1	proved	lower_bound apart_iff criteria_iff valid_iff Valid.symm lt_of_le_lcm valid_iff_Fips186 Valid.pow_pow	
+6.2.2	defined	Basic PrimeFactor CRT PrivateKey product PrivateKey.n KeyPair	A public key is that of RFC 8017. Moduli, factors and exponents are positive. p and q exceed 1 in a valid key pair.
+6.2.2	proved	PrivateKey.exponent KeyPair.valid KeyPair.witness KeyPair.unique	
+6.3	defined	ES Primes	The condition that a modulus provides at least 112 bits holds for even lengths from 1962. Appendix D restates it as nBits ≥ 2048, which is followed there. That primes are generated as in FIPS 186 for nBits and e is no precondition. The theorems have Primes.Sound as a hypothesis.
+6.3	proved	ES_eq_estimate ES_monotoneOn le_ES_iff max_le_ES_iff Primes.Sound sound_provablePrimes Valid.len_factors sound_probablePrimes sound_provableWithProvable sound_probableWithProvable sound_probableWithProbable witness_generators	With a residue other than 7, A.1.3 of FIPS 186-5 can return a factor that is one bit longer, so the note on the lengths holds without these residues.
+Table 2	defined	table2	
+6.3.1	proved	rsakpg1_valid rsakpg1_complete rsakpv1_rsakpg1	The optional validation before the output is not a step of the definitions. It accepts what they output.
+6.3.1.1	defined	adequate Values rsakpg1.repeat rsakpg1 Values.publicKey Values.passes Values.basic rsakpg1_basic	The text names no action if FIPS 186 fails or d does not exist, and an error is returned. nBits is even by 6.3. If p or q is below 2, d does not exist.
+6.3.1.1	proved	adequate_iff adequate.le rsakpg1_sound Values.formats rsakpg1.repeat_eq_some	
+6.3.1.2	defined	Values.primeFactor rsakpg1_prime_factor	
+6.3.1.3	defined	Values.crt rsakpg1_crt	p and q are at least 2. The text names no action if qInv does not exist, and an error is returned. The test in step 6 uses d, and not dP, dQ or qInv.
+6.3.2	proved	rsakpg2_valid rsakpg2_complete rsakpv2_rsakpg2	As for 6.3.1.
+6.3.2.1	defined	Exponents rsakpg2.repeat rsakpg2 rsakpg2_basic	The text does not say how e is made from random bits, so it is an argument. eBits is at least 17 after step 1c. If d does not exist, step 4 repeats from step 2. The text names no action if the RBG or FIPS 186 fails, and an error is returned. nBits is even by 6.3. If p or q is below 2, d does not exist.
+6.3.2.1	proved	rsakpg2_sound rsakpg2.repeat_eq_some	
+6.3.2.2	defined	rsakpg2_prime_factor	
+6.3.2.3	defined	rsakpg2_crt	As for 6.3.1.3.
+6.4	guidance		
+6.4.1	guidance		
+6.4.1.1	defined	consistent Choice revalidate	m^e is reduced before it is raised to d. n is positive, and an m exists for n ≥ 4. The process before the first use is a generator of 6.3 and the two checks of revalidate, which can be made during generation, the second also by a trusted third party. Which method gives status depends on whether the value or the length of e is known, and is left to the caller.
+6.4.1.1	proved	consistent_iff Valid.consistent revalidate_iff	
+6.4.1.2	proved	rsakpv1_iff	
+6.4.1.2.1	defined	PermittedError checkLength checkFactors Basic.check rsakpv1_basic	The lower bounds in 5a and 5b are squared. nBits is positive and even after step 3c, and p and q are at least 2 after step 5b. All errors are false, also "the request is invalid" in step 4, which the list of errors does not have. The primality test is an argument, one for p and q, which differ after step 5c. That it is a test of FIPS 186 is left to the caller, and PermittedError bounds its error probability. No step asks for nBits ≥ 2048.
+6.4.1.2.1	proved	checkLength_iff checkFactors_iff Exact exact_trialDivision	
+6.4.1.2.2	defined	PrimeFactor.check rsakpv1_prime_factor	
+6.4.1.2.3	defined	CRT.check rsakpv1_crt	Step 7 refuses if a criterion of 6.2.1 is not met, and 6.2.1 has none on dP, dQ and qInv. Read as a refusal if one of 7a to 7f fails. Steps 1 to 6 imply the criteria of 6.2.1. p and q are at least 2 after step 5.
+6.4.1.2.3	proved	components_iff	
+6.4.1.3	proved	rsakpv2_iff	
+6.4.1.3.1	defined	rsakpv2_basic	
+6.4.1.3.2	defined	rsakpv2_prime_factor	
+6.4.1.3.3	defined	rsakpv2_crt	As for 6.4.1.2.3. The text cites 6.3.1.3 for rsakpg2-crt, which is in 6.3.2.3.
+6.4.1.4	guidance		
+6.4.1.4.1	defined	basic_pkv	
+6.4.1.4.1	proved	basic_pkv_iff basic_pkv_deterministic basic_pkv_probabilistic	
+6.4.1.4.2	defined	prime_factor_pkv	
+6.4.1.4.2	proved	prime_factor_pkv_iff	
+6.4.1.4.3	defined	crt_pkv	As for 6.4.1.2.3. Since step 2 is omitted, no step compares e_priv with e_pub.
+6.4.1.4.3	proved	crt_pkv_iff	
+6.4.1.5	defined	Scheme.renews	The three schemes and roles of item 2 are read as all its cases. Item 1 is in 6.4.1.1, and item 3 has nothing to compute.
+6.4.2	guidance		
+6.4.2.1	guidance		
+6.4.2.2	defined	PermittedModulus	The approved lengths are those of Appendix D, as in 6.3.
+6.4.2.2	omitted		The tests are in SP 800-89, 5.3.3, which this library does not hold.
+6.4.2.3	guidance		
+6.4.2.3.1	guidance		
+6.4.2.3.2	defined	Scheme.assures	The text also allows approved methods of other documents, which this library does not hold.
+6.4.2.3.2	proved	Scheme.assures_eq	
+7	guidance		A private key is taken in any of the three formats.
+7.1	proved	RSADP_eq_some	
+7.1.1	defined	RSAEP	n is positive. The assumption that the key is valid is no precondition, here or in 7.1.2 and 7.2. The theorems that need it have KeyPair as a hypothesis.
+7.1.1	proved	RSAEP_eq RSAEP_range	
+7.1.2	defined	RSADP	The validity of the key is as in 7.1.1.
+7.1.2	proved	RSADP_eq RSADP_range example_RSADP	
+7.1.2.1	defined	Basic.RSADP	n is positive.
+7.1.2.2	defined	PrimeFactor.RSADP	Step 1 uses n, so step 2 comes first. n is positive.
+7.1.2.3	defined	CRT.RSADP	The input is described with qInv = q mod p. Read as q⁻¹ mod p, as in 6.2.2. n is positive.
+7.2	guidance		
+7.2.1	guidance		
+7.2.1.1	guidance		
+7.2.1.2	defined	RSASVE.GENERATE.loop RSASVE.GENERATE	nLen is in the type. The text names no action if the RBG fails, and an error is returned. BS2I has a second argument here, and none in B.2. For n = 0 the interval is empty either way. The validity of the key is as in 7.1.1.
+7.2.1.2	proved	RSASVE.GENERATE.loop_eq_some RSASVE.GENERATE_eq	
+7.2.1.3	defined	RSASVE.RECOVER	The validity of the key is as in 7.1.1.
+7.2.1.3	proved	RSASVE.RECOVER_eq_some	
+7.2.2	proved	RSA_OAEP.length_le	
+7.2.2.1	guidance		H and hash are separate arguments. That they are approved is left to the caller, and Hash admits others.
+7.2.2.2	defined	MGF.T MGF MGF.PermittedSeeds	max_hash_inputLen is hash.max - 1, where max is positive, and an implementation with a lower limit gives a Hash with a lower max, which exceeds the bytes of a block and an output. Step 2 compares it with the length of mgfSeed, and step 4b hashes four bytes more. The text names no action if that input is too long, and an error is returned.
+7.2.2.2	proved	MGF_eq MGF_zero	
+7.2.2.3	defined	RSA_OAEP.ENCRYPT	Step 2b is computed in the integers, and makes the later differences exact. The text names no action if the RBG, MGF or RSAEP fails, and an error is returned. It names no limit on A, and that of H is a precondition. len(K) in step 2a is the number of bits, where 3.2 defines len for integers only. The validity of the key is as in 7.1.1.
+7.2.2.3	proved	RSA_OAEP.ENCRYPT_eq	
+Figure 4	elsewhere		7.2.2.3
+7.2.2.4	defined	RSA_OAEP.Admits RSA_OAEP.DECRYPT	nLen ≥ 256 is a precondition, and so are the limit of H on A and 2HLen < nLen, which approved hash functions meet and which makes the differences exact. No other operation of section 7 names a least nLen. All errors are none, so their types are not reported. The flag is set once for steps 1b and 5a. The text names no action if MGF fails, and an error is returned. The validity of the key is as in 7.1.1.
+7.2.2.4	proved	RSA_OAEP.DECRYPT_eq RSA_OAEP.DECRYPT_eq_some RSA_OAEP.admits	
+Figure 5	elsewhere		7.2.2.4
+8	proved	witness_schemes	
+8	defined	Family Scheme Scheme.family Family.PermittedIdentifiers	A trusted association with a public key is read as excluding the null string, as in 5.6.1. The clause says nothing of KTS-OAEP, for which see 4.1, 5.6.1 and 6.1, item 4.
+8.1	guidance		
+8.2	defined	Family.keyPair Scheme.provider	
+8.2.1	guidance		The assumptions are no preconditions. The theorems have KeyPair as a hypothesis, and KDM and the MAC are arguments that admit other than approved choices.
+8.2.2	defined	KAS1.U KAS1.V	How NV, which is required, the identifiers and other values enter OtherInput is left to the argument KDM, which is given C and NV. The text names no action if RSASVE.GENERATE fails, and an error is returned.
+Figure 6	proved	KAS1.agree	
+8.2.3	guidance		
+8.2.3.1	elsewhere		5.6.1, with keys of 8 MacKeyLen bits and tags of 8 MacTagLen bits. The least length of the keying material is in the type. receive keeps KeyData alone.
+8.2.3.2	defined	KAS1.MacDataV	The scheme is 8.2.2 and then provide and receive with this format, as composed in the theorem of Figure 7. That NV and C are those of 8.2.2 is left to the caller. The same holds for 9.2.4.2, and for 8.3.3, where the theorem is for any MacData.
+8.2.3.2	proved	KAS1.MacDataV_eq	
+Figure 7	proved	KAS1.confirmed	
+8.3	elsewhere		8 and 8.2, for the lists
+8.3.1	guidance		As for 8.2.1. Assumption 5 cites 6.4.2.3 for the validity of public keys, which is in 6.4.2.1.
+8.3.2	defined	KAS2.U KAS2.V	Step 2 of party V names PrivKeyU. Read as PrivKeyV, as in Figure 8. KDM is given CU and CV, which OtherInput may contain. A failure of RSASVE.GENERATE is as in 8.2.2.
+Figure 8	proved	KAS2.agree	
+8.3.3	proved	KAS2.eq	
+8.3.3.1	elsewhere		As for 8.2.3.1
+8.3.3.2	defined	KAS2.unilateralV	Neither identifier is null, by 5.6.1.
+Figure 9	proved	KAS2.confirmed	
+8.3.3.3	defined	KAS2.unilateralU	Neither identifier is null, by 5.6.1.
+Figure 10	proved	KAS2.confirmed	
+8.3.3.4	defined	KAS2.bilateralV KAS2.bilateralU	
+Figure 11	proved	KAS2.confirmed	
+9	guidance		
+9.1	guidance		
+9.2	elsewhere		8 and 8.2, for the lists
+9.2.1	guidance		As for 8.2.1 and 7.2.2.1. Without additional input, A is the null string.
+9.2.2	guidance		
+9.2.3	defined	KTS_OAEP.U KTS_OAEP.V	
+Figure 12	proved	KTS_OAEP.agree	
+9.2.4	guidance		
+9.2.4.1	defined	KTS_OAEP.keyingMaterial	The text names no action for party V if K is shorter than MacKeyLen bytes, and the length is a precondition. Keys and tags are as in 8.2.3.1.
+9.2.4.1	proved	KTS_OAEP.parse_keyingMaterial	
+9.2.4.2	defined	KTS_OAEP.MacDataV	The first paragraph speaks of a secret Z, which this scheme does not have. Read as K.
+9.2.4.2	proved	KTS_OAEP.MacDataV_eq	
+Figure 13	proved	KTS_OAEP.confirmed	
+9.3	elsewhere		SP 800-38F. The text does not say which part of the keying material is the key-wrapping key.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+10.3	guidance		
+10.4	defined	Assurance	The types are names only.
+10.4	proved	table3_KC	
+Table 3	defined	table3	
+11	guidance		
+12	guidance		
+A	guidance		
+A.1	guidance		
+A.2	guidance		
+B	guidance		
+B.1	defined	I2BS	The steps are those of SP 800-56A, C.1.
+B.1	proved	I2BS_eq I2BS_eq_iff	
+B.2	defined	BS2I	
+B.2	proved	BS2I_eq	
+C	defined	Method RecoverPrimeFactors	
+C	proved	RecoverPrimeFactors_mul	
+C.1	defined	probabilistic.PermittedInput probabilistic.iteration probabilistic	n, d and e are positive. For d = e = 1, which the assumptions allow, m = 0 has no form as in step 2, and the factors are not found. Otherwise t ≥ 1. At step 5, y and p are positive. The assumptions are no precondition, since 6.4.1.2.1 runs the method on keys that may be invalid. The draws of step 3a are an argument and do not fail.
+C.1	proved	factorTwos_even probabilistic.iteration_eq_some probabilistic.coprime_of_iteration probabilistic.gcd_of_iteration probabilistic.totient_le probabilistic.totient_le_21 probabilistic_findSome probabilistic_sound probabilistic_eq probabilistic_eq_none_iff probabilistic_one probabilistic_9_10 probabilistic_21 probabilistic_misses	The probability of at least 1/2 in Note 1 holds among the g prime to n, and can be less among all g of step 3a. The assumptions as listed allow p = q and the prime 2, which 3.2 excludes, and for which the factors need not be found.
+C.2	defined	deterministic.PermittedInput deterministic.PermittedSizes deterministic.PermittedExponent deterministic	n, d and e are positive, mn ≤ a and r < n. After step 4, Υ < b and the two have the same parity. For n = 1 or de = 1, step 1 asks for a GCD with 0, which 3.2 does not define, and GCD(a, 0) = a is taken. The assumptions are no precondition, as in C.1. The bound on p and q in assumption 2 is squared, and the general assumption is multiplied by p + q - 1, which is positive by assumption 1.
+C.2	proved	deterministic.step2 deterministic.step5 lemma1 lemma2 lemma3 general_of_bounds general_of_half Valid.half deterministic_eq_some deterministic_sound deterministic_eq deterministic_of_permitted Valid.deterministic_eq deterministic_391 deterministic_one example_deterministic	The sentence before Equation 3 has GCD(n, de - 1) for GCD(n - 1, de - 1).
+Equation 1	proved	equation1	
+Equation 2	proved	equation2	
+Equation 3	proved	equation3	
+Equation 4	proved	equation4	
+Equation 5	proved	equation5	
+D	defined	cbrt E estimate approved	The divisions are of real numbers. ∛x is written 2^(log₂(x) / 3). The formula has no value for nBits = 0, which the methods refuse in other steps. The text does not say how a tie is rounded, and the lower multiple is taken.
+D	proved	cbrt_eq E_eq E_strictMonoOn estimate_nearest estimate_monotoneOn approved_iff	
+Table 4	proved	table4	
+E	guidance		

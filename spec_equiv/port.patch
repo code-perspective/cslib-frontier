@@ -1,0 +1,274 @@
+diff -ruN a/Standards/Fips197/Lemmas.lean b/Standards/Fips197/Lemmas.lean
+--- a/Standards/Fips197/Lemmas.lean
++++ b/Standards/Fips197/Lemmas.lean
+@@ -153,7 +153,7 @@
+ theorem mul_pow_XTIMES (b : Byte) (i : Nat) : b • pow 0x02 i = Nat.repeat XTIMES i b := by
+   induction i with
+   | zero => exact Fips197.mul_one b
+-  | succ i ih => rw [pow, ← Fips197.mul_assoc, ih, Nat.repeat, XTIMES_eq]
++  | succ i ih => rw [pow, ← Fips197.mul_assoc, ih, Nat.repeat, Nat.iterate, XTIMES_eq]
+ 
+ /-- `b^(2^(n + 1) - 2)`, by squaring. -/
+ def squarings (b : Byte) : Nat → Byte
+@@ -176,12 +176,12 @@
+   have square (k : Nat) (b : Byte) : pow b (2 ^ k) = Nat.repeat (fun a => a • a) k b := by
+     induction k with
+     | zero => exact (Fips197.mul_comm ..).trans (Fips197.mul_one b)
+-    | succ k ih => rw [Nat.pow_succ, Nat.mul_two, pow_add, ih, Nat.repeat]
++    | succ k ih => rw [Nat.pow_succ, Nat.mul_two, pow_add, ih, Nat.repeat, Nat.iterate]
+   have additive (k : Nat) : Additive (Nat.repeat (fun a => a • a) k) := fun a b => by
+     induction k with
+     | zero => rfl
+     | succ k ih =>
+-      simp only [Nat.repeat, ih, xor_mul, mul_xor, Fips197.mul_comm (Nat.repeat _ k b)]
++      simp only [Nat.repeat, Nat.iterate, ih, xor_mul, mul_xor, Fips197.mul_comm (Nat.repeat _ k b)]
+       rw [BitVec.xor_assoc, ← BitVec.xor_assoc (_ • Nat.repeat _ k b), BitVec.xor_self, BitVec.zero_xor]
+   exact (square 8 b).trans ((additive 8).ext (g := id) (fun _ _ => rfl) (by decide +kernel) b)
+ 
+diff -ruN a/Standards/Fips202/Lemmas.lean b/Standards/Fips202/Lemmas.lean
+--- a/Standards/Fips202/Lemmas.lean
++++ b/Standards/Fips202/Lemmas.lean
+@@ -140,12 +140,12 @@
+       (Nat.repeat f ((i - Z.length) / r) S)[(i - Z.length) % r]'(by
+         have := Nat.mod_lt (i - Z.length) hr.1; omega) := by
+   have shift (n : Nat) (S) : Nat.repeat f n (f S) = Nat.repeat f (n + 1) S := by
+-    induction n <;> simp_all [Nat.repeat]
++    induction n <;> simp_all [Nat.repeat, Nat.iterate]
+   have last (S : Vector Bool b) (Z : Bits) (hS) (h : i < (Z ++ (Trunc r S hS).toList).length) (h') :
+       (Z ++ (Trunc r S hS).toList)[i] = if h : i < Z.length then Z[i] else
+         (Nat.repeat f ((i - Z.length) / r) S)[(i - Z.length) % r]'h' := by
+     have : i - Z.length < r := by have := hr.1; simp at h; omega
+-    simp [List.getElem_append, Nat.div_eq_of_lt this, Nat.mod_eq_of_lt this, Nat.repeat]
++    simp [List.getElem_append, Nat.div_eq_of_lt this, Nat.mod_eq_of_lt this, Nat.repeat, Nat.iterate]
+   fun_induction squeeze f r d hr S Z with
+   | case1 S Z Z' h => rw [getElem_first, last]
+   | case2 S Z Z' h ih =>
+diff -ruN a/Standards/Fips203/Lemmas.lean b/Standards/Fips203/Lemmas.lean
+--- a/Standards/Fips203/Lemmas.lean
++++ b/Standards/Fips203/Lemmas.lean
+@@ -296,7 +296,7 @@
+     ∀ t, ctx = ⟨⟨M⟩, 3 * t⟩ → Holds (â, j) (accepted M t) → ∃ u, r.toList <+: accepted M u := by
+   refine SampleNTT.while.partial_correctness (fun ctx â j r =>
+     ∀ t, ctx = ⟨⟨M⟩, 3 * t⟩ → Holds (â, j) (accepted M t) → ∃ u, r.toList <+: accepted M u) ?_ ctx â j r h
+-  rintro next ih _ â j r h t rfl hold
++  rintro next _ ih _ â j r h t rfl hold
+   split at h
+   next hj => exact ih _ _ _ _ (turn next M t â j hj ▸ h) (t + 1) rfl hold.next
+   next hj =>
+@@ -359,7 +359,7 @@
+     induction t with
+     | zero => exact ⟨⟨Nat.zero_le _, rfl⟩, fun _ => rfl⟩
+     | succ t ih =>
+-      rw [Nat.repeat]
++      rw [Nat.repeat, Nat.iterate, ← Nat.repeat]
+       generalize t.repeat iteration _ = s at *
+       obtain ⟨ctx, â, j⟩ := s
+       by_cases hj : j < 256
+diff -ruN a/Standards/Fips204/Lemmas/Sampling.lean b/Standards/Fips204/Lemmas/Sampling.lean
+--- a/Standards/Fips204/Lemmas/Sampling.lean
++++ b/Standards/Fips204/Lemmas/Sampling.lean
+@@ -145,7 +145,7 @@
+     · rfl
+   · refine RejNTTPoly.while.partial_correctness (fun ctx a j r => ∀ t, ctx = ⟨⟨ρ⟩, 3 * t⟩ →
+       Holds (a, j) (accepted _ t) → ∃ u, r.toList <+: accepted _ u) ?_ _ a j r h t rfl
+-    rintro next ih _ a j r h t rfl hold
++    rintro next _ ih _ a j r h t rfl hold
+     split at h
+     next hj => exact ih _ _ _ _ (turn next t a j hj ▸ h) (t + 1) rfl (hold.next _)
+     next hj => exact ⟨t, Option.some.inj h ▸ hold.last hj⟩
+@@ -180,7 +180,7 @@
+     · rfl
+   · refine RejBoundedPoly.while.partial_correctness (fun ctx a j r => ∀ t, ctx = ⟨⟨ρ⟩, t⟩ →
+       Holds (a, j) (accepted _ t) → ∃ u, r.toList <+: accepted _ u) ?_ _ a j r h t rfl
+-    rintro next ih _ a j r h t rfl hold
++    rintro next _ ih _ a j r h t rfl hold
+     split at h
+     next hj => exact ih _ _ _ _ (turn next t a j hj ▸ h) (t + 1) rfl (hold.next _)
+     next hj => exact ⟨t, Option.some.inj h ▸ hold.last hj⟩
+@@ -268,7 +268,7 @@
+     refine SampleInBall.while.partial_correctness i (fun ctx' j' r => ∀ t, ctx' = ⟨⟨ρ⟩, t + 1⟩ → j' = #v[stream H ρ t] →
+       ∃ u, t ≤ u ∧ r.1 = ⟨⟨ρ⟩, u + 1⟩ ∧ r.2 = #v[stream H ρ u] ∧ (stream H ρ u).toNat ≤ i ∧
+         ∀ v, t ≤ v → v < u → i < (stream H ρ v).toNat) ?_ _ _ _ h t rfl rfl
+-    rintro next ih _ _ r h t rfl rfl
++    rintro next _ ih _ _ r h t rfl rfl
+     split at h
+     next hj =>
+       obtain ⟨u, h₁, h₂, h₃, h₄, h₅⟩ := ih _ _ _ (squeeze _ ▸ h) (t + 1) rfl rfl
+@@ -303,7 +303,7 @@
+   have range := P.range
+   have small {i ctx j r} (h : SampleInBall.while i ctx j = some r) : r.2[0].toNat ≤ i := by
+     refine SampleInBall.while.partial_correctness i (fun _ _ r => r.2[0].toNat ≤ i) ?_ _ _ _ h
+-    rintro next ih _ _ r h
++    rintro next _ ih _ _ r h
+     split at h
+     · exact ih _ _ _ h
+     · exact Option.some.inj h ▸ Nat.le_of_not_lt ‹_›
+@@ -333,7 +333,7 @@
+     refine ML_DSA.Sign_internal.while.partial_correctness ŝ₁ ŝ₂ th₀ Â μ ρ'' (fun κ zh r => (∀ b, zh = some b → r = b) ∧
+       (zh = none → ∃ n, attempt ŝ₁ ŝ₂ th₀ Â μ ρ'' (κ + n * ℓ) = some (some r) ∧
+         ∀ i < n, attempt ŝ₁ ŝ₂ th₀ Â μ ρ'' (κ + i * ℓ) = some none)) ?_ _ _ _ h |>.2 rfl
+-    rintro next ih κ (_ | b) r h
++    rintro next _ ih κ (_ | b) r h
+     · obtain ⟨zh, e, h⟩ := Option.bind_eq_some_iff.1 h
+       refine ⟨nofun, fun _ => ?_⟩
+       cases zh with
+diff -ruN a/Standards/Fips205/Fast.lean b/Standards/Fips205/Fast.lean
+--- a/Standards/Fips205/Fast.lean
++++ b/Standards/Fips205/Fast.lean
+@@ -235,7 +235,7 @@
+   rw [Array.length_toList, ← Fips180.foldl_finRange, List.foldl_hom (Vector.map φ) (g₁ := fun H (i : Fin _) =>
+     compress T₁ T₂ next K H (sha2.words r of (16 * r * i.val) (pad r A))) fun H i => (hf H _ _ fun j hj => by
+       rw [Fin.getElem_fin, getElem_blocks, sha2.words, be_eq, hof, Nat.mul_add, ← Nat.mul_assoc r,
+-        Nat.mul_comm r 16]).symm, sha2]
++        Nat.mul_comm r 16]).symm, sha2]; dsimp only
+   generalize List.foldl _ H0 _ = H
+   refine List.ext_getElem? fun i => ?_
+   by_cases hi : i < ℓ
+diff -ruN a/Standards/Rfc7914/Fast.lean b/Standards/Rfc7914/Fast.lean
+--- a/Standards/Rfc7914/Fast.lean
++++ b/Standards/Rfc7914/Fast.lean
+@@ -36,7 +36,7 @@
+ theorem map_salsa (x : Words) : (salsa x).map (·.toBitVec) = core (x.map (·.toBitVec)) := by
+   have (x : Words) : (doubleRound x).map (·.toBitVec) = doubleround (x.map (·.toBitVec)) := by
+     simp only [doubleRound, doubleround, rowround, columnround, map_quarter]
+-  simp only [core, Nat.repeat, ← this]
++  simp only [core, Nat.repeat, Nat.iterate, ← this]
+   ext i hi : 1; simp [salsa]
+ 
+ /-- The octets of a block, and the block with given octets. -/
+@@ -62,7 +62,7 @@
+     omega
+ 
+ theorem Salsa_octets (x : Words) : Salsa (octets x) = octets (salsa x) := by
+-  rw [octets, octets, map_salsa, ← octets, Salsa]
++  rw [octets, octets, map_salsa, ← octets, Salsa]; dsimp only
+   congr 3
+   ext i hi : 1
+   have := x[i].toNat_lt
+diff -ruN a/Standards/Rfc7914/Lemmas.lean b/Standards/Rfc7914/Lemmas.lean
+--- a/Standards/Rfc7914/Lemmas.lean
++++ b/Standards/Rfc7914/Lemmas.lean
+@@ -115,8 +115,8 @@
+ 
+ theorem foldl_const {ι : Type} (H : α → α) (l : List ι) (X : α) :
+     l.foldl (fun X _ => H X) X = Nat.repeat H l.length X := by
+-  have (n : Nat) (X) : Nat.repeat H n (H X) = H (Nat.repeat H n X) := by induction n <;> simp [Nat.repeat, *]
+-  induction l generalizing X <;> simp [Nat.repeat, *]
++  have (n : Nat) (X) : Nat.repeat H n (H X) = H (Nat.repeat H n X) := by induction n <;> simp [Nat.repeat, Nat.iterate, *]
++  induction l generalizing X <;> simp [Nat.repeat, Nat.iterate, *]
+ 
+ theorem romix_eq (H : α → α) (xor) (index : α → Fin N) (zero B) : romix H xor index zero B =
+     Nat.repeat (fun X => H (xor X (Nat.repeat H (index X) B))) N (Nat.repeat H N B) := by
+@@ -135,7 +135,7 @@
+ 
+ theorem repeat_hom {f : α → α} {f' : β → β} (g : α → β) (hom : ∀ a, g (f a) = f' (g a)) (n a) :
+     g (Nat.repeat f n a) = Nat.repeat f' n (g a) := by
+-  induction n <;> simp [Nat.repeat, *]
++  induction n <;> simp [Nat.repeat, Nat.iterate, *]
+ 
+ theorem map_romix {H H' xor xor'} {index : α → Fin N} {index' : β → Fin N} (g : α → β) (hH : ∀ a, g (H a) = H' (g a))
+     (hx : ∀ a b, g (xor a b) = xor' (g a) (g b)) (hi : ∀ a, index a = index' (g a)) (z z' B) :
+diff -ruN a/Standards/Rfc8018/Fast.lean b/Standards/Rfc8018/Fast.lean
+--- a/Standards/Rfc8018/Fast.lean
++++ b/Standards/Rfc8018/Fast.lean
+@@ -25,7 +25,7 @@
+   induction c with
+   | zero => rw [F_one, getElem_U_zero]; rfl
+   | succ c ih =>
+-    rw [Nat.repeat, ih (by omega), F_succ PRF P S ⟨c + 1, by omega⟩, getElem_U_succ]
++    rw [Nat.repeat, Nat.iterate, ← Nat.repeat, ih (by omega), F_succ PRF P S ⟨c + 1, by omega⟩, getElem_U_succ]
+     simp only [getElem_U_of_lt _ _ _ (show c < c + 1 + 1 by omega)]
+ 
+ recompile PBKDF1 PBKDF2 PBES1_Encryption PBES1_Decryption PBKDF2Algorithms
+diff -ruN a/Standards/Rfc8439/Lemmas.lean b/Standards/Rfc8439/Lemmas.lean
+--- a/Standards/Rfc8439/Lemmas.lean
++++ b/Standards/Rfc8439/Lemmas.lean
+@@ -33,7 +33,7 @@
+     serialize (setup key counter nonce + Nat.repeat (diagonalRound ∘ columnRound) 10 (setup key counter nonce)) := by
+   have : fromTo 1 20 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] := by decide
+   simp +decide only [blockFunction, List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, this, List.foldl_cons,
+-    List.foldl_nil, ↓reduceIte, Nat.repeat, Function.comp]
++    List.foldl_nil, ↓reduceIte, Nat.repeat, Nat.iterate, Function.comp]
+ 
+ theorem chacha20_block_eq : chacha20_block key counter nonce = blockFunction key counter nonce := by
+   simp only [blockFunction_eq, chacha20_block, List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← setup_eq]
+@@ -253,7 +253,7 @@
+     obtain ⟨C, T, rfl⟩ : ∃ (X : Bytes) (T : Vector Byte 16), C = X ++ T :=
+       ⟨C.take (C.length - 16), first 16 (C.drop (C.length - 16)), by
+         rw [toList_first, List.take_of_length_le (i := 16) (by simp; omega), List.take_append_drop]⟩
+-    rw [decrypt_append, decrypt] at e
++    rw [decrypt_append, decrypt] at e; dsimp only at e
+     split at e
+     next tagged =>
+       cases e
+diff -ruN a/Standards/Rfc9106/Fast.lean b/Standards/Rfc9106/Fast.lean
+--- a/Standards/Rfc9106/Fast.lean
++++ b/Standards/Rfc9106/Fast.lean
+@@ -134,7 +134,8 @@
+   simp only [columns, e, column, P_eq, back, Vector.getElem_ofFn, Vector.getElem_map, Fin.getElem_fin]
+ 
+ theorem Block.bytes_G (X Y : Block) : (X.G Y).bytes = Rfc9106.G X.bytes Y.bytes := by
+-  rw [Rfc9106.G, ← bytes_xor, G, bytes_xor, show Rfc9106.registers (X.xor Y).bytes = _ from registers_ofRegisters _, core_eq]
++  rw [Rfc9106.G]; dsimp only
++  rw [← bytes_xor, G, bytes_xor, show Rfc9106.registers (X.xor Y).bytes = _ from registers_ofRegisters _, core_eq]
+   rfl
+ 
+ def G (X Y : Rfc9106.Block) : Rfc9106.Block := ((Block.ofBytes X).G (.ofBytes Y)).bytes
+diff -ruN a/Standards/Rfc9106/Lemmas.lean b/Standards/Rfc9106/Lemmas.lean
+--- a/Standards/Rfc9106/Lemmas.lean
++++ b/Standards/Rfc9106/Lemmas.lean
+@@ -165,7 +165,7 @@
+       congr 1; apply run_congr
+       rw [← Nat.mul_add, ← Nat.div_add_mod (a + c) 4, q_mul, Nat.mul_add_mod]
+       congr 2
+-  rw [← this, finished, fromTo, List.flatMap_map]
++  rw [← this, finished]; dsimp only; rw [fromTo, List.flatMap_map]
+   congr 2
+   · funext i; congr 3; simp; omega
+   · simp; omega
+diff -ruN a/Standards/Sp80038c/Lemmas.lean b/Standards/Sp80038c/Lemmas.lean
+--- a/Standards/Sp80038c/Lemmas.lean
++++ b/Standards/Sp80038c/Lemmas.lean
+@@ -429,7 +429,7 @@
+   have u : (blocksA A h.2.1).1 ≤ 2 ^ 60 + 1 := by
+     have : ∀ a h, len(encoding a h) ≤ 80 := fun a h => by unfold encoding; (repeat' split) <;> simp
+     have := validAlen.sizes h.2.1
+-    rw [blocksA]; split <;> simp only [ceilDiv, List.length_append] <;> grind
++    unfold blocksA; dsimp only; split <;> simp only [ceilDiv, List.length_append] <;> grind
+   have := validPlen.sizes h.2.2
+   simp only [format, PermittedInvocations, ceilDiv]
+   refine ⟨by omega, fun lt => ?_⟩
+diff -ruN a/Standards/Sp80038d/Lemmas.lean b/Standards/Sp80038d/Lemmas.lean
+--- a/Standards/Sp80038d/Lemmas.lean
++++ b/Standards/Sp80038d/Lemmas.lean
+@@ -78,7 +78,7 @@
+       ((Vector.replicate _ (zeros 128)).set 1 ICB))[j] = counter (j - 1) ICB := by
+   refine foldl_between (fun k (CB : Vector Block (n + 1)) => ∀ j (hj : 1 ≤ j ∧ j < n + 1), j < k →
+     CB[j] = counter (j - 1) ICB) _ (by omega) (fun j _ h => ?_) (fun k hk CB ih j hj h => ?_) j hj hj.2
+-  · simp [show j = 1 by omega, counter, Nat.repeat]
++  · simp [show j = 1 by omega, counter, Nat.repeat, Nat.iterate]
+   · rw [Vector.getElem_set]
+     split
+     next e =>
+@@ -111,8 +111,8 @@
+ theorem int_LSB_repeat (i : Nat) (X : Block) :
+     int (LSB 32 (counter i X)) = (int (LSB 32 X) + i) % 2 ^ 32 := by
+   induction i with
+-  | zero => exact (Nat.mod_eq_of_lt (by simpa [counter, Nat.repeat] using int_lt (LSB 32 X))).symm
+-  | succ i ih => rw [counter, Nat.repeat, int_LSB_inc, ← counter, ih]; omega
++  | zero => exact (Nat.mod_eq_of_lt (by simpa [counter, Nat.repeat, Nat.iterate] using int_lt (LSB 32 X))).symm
++  | succ i ih => rw [counter, Nat.repeat, Nat.iterate, int_LSB_inc, ← Nat.repeat, ← counter, ih]; omega
+ 
+ /-- With a plaintext of permitted length, `J₀` and the counter blocks that follow it are distinct. -/
+ theorem counters_distinct (J₀ : Block) {len i j : Nat} (h : PermittedP len) (hij : i < j) (hj : j ≤ ceilDiv len 128) :
+@@ -252,8 +252,8 @@
+ theorem int_successors (i : Nat) (X : Vector Bool r) : int (successors i X) = (int X + i) % 2 ^ r := by
+   have all (Y : Vector Bool r) : (LSB r Y).toList = Y := by simp [LSB, List.take_of_length_le]
+   induction i with
+-  | zero => exact (Nat.mod_eq_of_lt (by simpa [successors, Nat.repeat] using int_lt X)).symm
+-  | succ i ih => rw [successors, Nat.repeat, successor, ← all, int_LSB_inc, all, ← successors, ih, Nat.mod_add_mod, Nat.add_assoc]
++  | zero => exact (Nat.mod_eq_of_lt (by simpa [successors, Nat.repeat, Nat.iterate] using int_lt X)).symm
++  | succ i ih => rw [successors, Nat.repeat, Nat.iterate, successor, ← all, int_LSB_inc, all, ← Nat.repeat, ← successors, ih, Nat.mod_add_mod, Nat.add_assoc]
+ 
+ /-- A direct random string and its first `2^r - 1` successors are distinct. -/
+ theorem successors_distinct (X : Vector Bool r) {i j : Nat} (hij : i < j) (hj : j < 2 ^ r) :

@@ -1,0 +1,27 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	defined	HKDF	The text gives the two steps and no formula for both. An info that is not provided is read as the empty string.
+2.1	elsewhere		RFC 2104
+2.2	defined	HKDF_Extract	The text sets no limit on lengths, and the arguments ask only that Hash takes its inputs.
+2.2	proved	HKDF_Extract_default	
+2.3	defined	T HKDF_Expand	The octet in T(n) is n. Erratum 5161, which is not verified, says n mod 256, and n ≤ 255. n - 1 is guarded by n ≠ 0, where T(0) is written as the empty string. HKDF_Expand asks for the least length of PRK, and T does not. The text sets no limit on PRK or info. The arguments ask that Hash takes the inputs for T(2), also where N < 2 and less would do.
+2.3	proved	getElem_T_zero getElem_T_succ getElem_HKDF_Expand HKDF_Expand_first	
+3	guidance		
+3.1	defined	RecommendedSaltLength RecommendedSalt	What the text calls ideal or encourages is read as a recommendation. How a salt is drawn and used again is guidance.
+3.2	guidance		info is any string, which may hold L. It should be independent of IKM, which is left to the caller.
+3.3	defined	RecommendedSteps	Skipping step 1 is HKDF_Expand with IKM as PRK. The text offers it for an IKM that is a strong key, which is left to the caller, and step 1 may still be run on one. Step 2 can be skipped only where L ≤ HashLen. The advice against info as an input to step 1 is guidance.
+3.4	guidance		The independence of IKM, salt and other samples is left to the caller.
+4	guidance		
+5	guidance		
+6	guidance		
+7	guidance		
+7.1	guidance		
+7.2	guidance		
+A	guidance		
+A.1	proved	Kernel.case1	Also in vectors/Rfc5869/text.vec.
+A.2	elsewhere		vectors/Rfc5869/text.vec
+A.3	elsewhere		vectors/Rfc5869/text.vec
+A.4	elsewhere		vectors/Rfc5869/text.vec
+A.5	elsewhere		vectors/Rfc5869/text.vec
+A.6	elsewhere		vectors/Rfc5869/text.vec
+A.7	proved	Kernel.case7	Also in vectors/Rfc5869/text.vec.

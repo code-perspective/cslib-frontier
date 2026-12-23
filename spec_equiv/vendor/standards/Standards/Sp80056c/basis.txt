@@ -1,0 +1,2 @@
+count Standards.Sp80056c.OneStep.for -- the number of repetitions reps
+count Standards.Sp80056c.OneStep.KDM_eq -- the number of repetitions reps

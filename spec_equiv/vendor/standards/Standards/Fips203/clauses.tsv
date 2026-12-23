@@ -1,0 +1,138 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+2	guidance		
+2.1	proved	BitsToBytes_eq	The example of a little-endian bit string is a vector. In byte strings the order is that of natOfBytesLE in Basic.
+2.2	guidance		
+2.3	defined	n q ζ 𝔹 Z slice round BitRev7 byte	slice takes the length of its result and a proof that the bounds fit. BitRev7 gives a natural number. The ceiling and mod are those of Basic. The floor, the absolute value and the length of an array are Lean's. The transpose occurs only in the forms of Equations 2.13 and 2.14. The products ∘ are applied to entries in T_q only.
+2.3	proved	q_prime ζ_primitive round_eq BitRev7_eq byte_eq	
+2.4	defined	ParameterSet RBG	The definitions hold for all values in the ranges given, of which the three sets of Table 2 are approved. Random bytes are arguments.
+2.4.1	proved	residue residue_bijective residue_ring	
+2.4.2	defined	IfEnds loop sum	A loop from 0 to n - 1 runs over List.finRange n. The others take a measure and an invariant, which serve the proof that the loop ends and not its values.
+2.4.2	proved	loop_cond foldl_loop	
+2.4.3	proved	getElem_arithmetic	The text does not define the subtraction at step 6 of Algorithm 15, which is read entry by entry.
+2.4.4	defined	Rq Tq	
+2.4.4	proved	Rq.element_bijective Tq.element_bijective Tq.element_injective NTTinv_NTT NTT_NTTinv	
+2.4.5	proved	element_add element_mul	
+2.4.6	elsewhere		An algorithm is applied to each entry with Vector.map.
+2.4.7	proved	element_products	The product of two matrices in general is left out, since only the three forms of Equations 2.12 to 2.14 occur. Sums and multiples occur for vectors only.
+2.4.8	defined	ByteEncode.vec ByteDecode.vec	The text gives the rule for ByteDecode only. The encodings of the k arrays are read as concatenated in order.
+2.4.8	proved	slice_ByteEncode_vec ByteDecode_ByteEncode_vec ByteEncode_ByteDecode_vec_iff	
+3	guidance		
+3.1	guidance		
+3.2	proved	never_fails fails_iff	The first holds if key generation ends. Decapsulation failure is in Equations 3.1 to 3.3 and Table 1. The categories are under 8.
+3.3	defined	PermittedGenerator	The strengths are in Table 2. That each draw is fresh and from an approved RBG is a property of the arguments. The methods for deriving further keys are in SP 800-108 and 56C.
+3.3	proved	ceil_eq KeyGen_eq Encrypt_eq	The last two give Algorithms 13 and 14 as functions of the matrix Â, which may be stored. A stored seed is the input of Algorithm 16. An equivalent implementation is a function equal to the definition. Input checking is under 7.2 and 7.3. The other requirements concern implementations.
+4	guidance		
+4.1	defined	SHA3_256 SHA3_512 SHAKE128 SHAKE256	The text does not say how byte arrays become bit strings. The order is that of Algorithms 3 and 4 and of FIPS 202, B.1. The functions of FIPS 202 are a parameter (Fips202.Functions), so that an analysis can put others in their place. The default instance is the text of FIPS 202.
+4.1	defined	Absorbing Squeezing SHAKE128.Init SHAKE128.Absorb SHAKE128.Squeeze XOF.Init XOF.Absorb XOF.Squeeze	SP 800-185, which the text cites, has no incremental interface in the edition of 2016. The functions are defined by Equation 4.6, which fixes them as long as nothing is absorbed after squeezing. The types exclude that.
+4.1	proved	getElem_PRF	
+4.2	guidance		
+4.2.1	defined	Modulus	
+4.2.1	proved	Modulus.neZero BytesToBits_BitsToBytes BitsToBytes_BytesToBits Compress_Decompress Decompress_Compress ByteDecode_ByteEncode ByteEncode_ByteDecode ByteEncode_ByteDecode_iff ByteDecode_not_injective	The text gives no bound for the second property of compression, and Decompress_Compress supplies one.
+4.2.2	proved	candidates_bijective SamplePolyCBD_range	The text does not define the centered binomial distribution apart from Algorithm 8. Claims of indistinguishability are not transcribed.
+4.3	proved	ζ_pow_128 card_primitiveRoots irreducible_factor reduce_element NTT_isomorphism NTT_mul	
+4.3.1	elsewhere		Equation 4.14, Algorithms 11 and 12
+5	guidance		
+5.1	elsewhere		Algorithm 13
+5.2	proved	Encrypt_recovers	
+5.3	proved	Decrypt_Encrypt	The text describes decryption informally, and the theorem states when it succeeds.
+6	guidance		
+6.1	elsewhere		Algorithm 16
+6.2	elsewhere		Algorithm 17
+6.3	elsewhere		Algorithm 18, whose only output is K′. Destroying the flag concerns implementations.
+7	defined	PermittedParameterSet	That keys and ciphertexts belong to the parameter set is in their types. That the set suits the application concerns implementers.
+7.1	defined	KeyPairCheck	Step 3 is read as steps 2 and 3 of 7.3. By 2.4, NULL occurs in Algorithms 19 and 20 only, so m at step 4i is not NULL.
+7.1	proved	KeyPairCheck_eq_some	
+7.2	defined	EncapsulationKeyCheck	
+7.2	proved	EncapsulationKeyCheck_eq_some KeyGen_checks	
+7.3	defined	CiphertextCheck DecapsulationKeyCheck	The check is in two parts, since the text lets them run at different times.
+7.3	proved	CiphertextCheck_eq_some DecapsulationKeyCheck_eq_some checked KeyGen_checks	
+8	defined	ML_KEM_512.category ML_KEM_768.category ML_KEM_1024.category recommendedDefault	The other sets may be used where this one is impractical or higher security is required. The advice to take the strongest possible set is guidance.
+8	elsewhere		Tables 2 and 3
+A	proved	zetas_eq gammas_eq	Half of the second array is negative, so it is compared modulo q.
+B	defined	RecommendedLimit PermittedLimit	The recommendation holds if at all possible. The version with a limit in the theorems gives none whenever the limit is exceeded. Destroying intermediate results concerns implementations.
+B	proved	while_eq bounded_eq	Algorithm 7 is not bounded here. The theorem holds for every limit, of which the text allows 280 and more.
+C	guidance		
+C.1	guidance		
+C.2	guidance		
+Algorithm 1	defined	ForExample	The text returns nothing, and the definition returns both arrays and j. B[j] is set without a proof of the bound, and ForExample_eq shows that j ends at 8. The division is that of natural numbers.
+Algorithm 1	proved	ForExample_eq	
+Algorithm 2	defined	SHAKE128example	Also defined for b_j = 0. The text has no return statement, and output is returned. Its length is not in the type, and SHAKE128example_eq gives it.
+Algorithm 3	defined	BitsToBytes	The sum is taken in bytes, and getElem_BitsToBytes shows that it does not overflow.
+Algorithm 3	proved	getElem_BitsToBytes BitsToBytes_eq	
+Algorithm 4	defined	BytesToBits	The division in step 5 rounds down, as the text's floor does.
+Algorithm 4	proved	getElem_BytesToBits BytesToBits_eq	
+Algorithm 5	defined	ByteEncode	a is the representative in {0, …, m - 1}, since step 5 is not an operation of ℤ_m. The subtraction is not cut off and the division is exact, since b is a mod 2.
+Algorithm 5	proved	getElem_ByteEncode	
+Algorithm 6	defined	ByteDecode	mod m applies to the whole sum.
+Algorithm 6	proved	val_ByteDecode	
+Algorithm 7	defined	SampleNTT SampleNTT.while	Steps 4 to 17 are a partial fixed point. The division is rounded down, as in the text.
+Algorithm 7	proved	SampleNTT_eq_some Kernel.sampleNTT	
+Algorithm 8	defined	SamplePolyCBD	Also defined for other η. mod q applies to the difference, as the comment on step 5 shows.
+Algorithm 9	defined	NTT	i is a number modulo 128 and wraps only after its last use. The subtractions of natural numbers are in measures only, and len / 2 is exact.
+Algorithm 9	proved	starts_end butterfly_lt NTT_eq	
+Algorithm 10	defined	NTTinv	i falls from 127 to 0 and does not wrap. The subtractions of natural numbers are in measures only.
+Algorithm 10	proved	NTTinv_eq inv_128	
+Algorithm 11	defined	MultiplyNTTs	
+Algorithm 11	proved	getElem_MultiplyNTTs	
+Algorithm 12	defined	BaseCaseMultiply	
+Algorithm 12	proved	BaseCaseMultiply_dvd	
+Algorithm 13	defined	K_PKE.KeyGen	N is a byte, as PRF requires, and stays below 9.
+Algorithm 13	proved	KeyGen_eq expand_eq_some	
+Algorithm 14	defined	K_PKE.Encrypt	N is a byte, as PRF requires, and stays below 9.
+Algorithm 14	proved	Encrypt_eq	
+Algorithm 15	defined	K_PKE.Decrypt	The comment on step 7 says v, and the step has w.
+Algorithm 16	defined	ML_KEM.KeyGen_internal	
+Algorithm 16	proved	KeyGen_internal_parts	
+Algorithm 17	defined	ML_KEM.Encaps_internal	
+Algorithm 18	defined	ML_KEM.Decaps_internal	
+Algorithm 18	proved	Decaps_Encaps	
+Algorithm 19	defined	ML_KEM.KeyGen	
+Algorithm 20	defined	ML_KEM.Encaps	That ek has been checked is a precondition.
+Algorithm 21	defined	ML_KEM.Decaps	That dk has been checked is a precondition. The check of c is its type.
+Equation 2.1	proved	residue_ring	
+Equation 2.2	proved	getElem_arithmetic	
+Equation 2.3	proved	getElem_arithmetic	
+Equation 2.4	proved	poly Rq.Ring Rq.element Rq.element_bijective	
+Equation 2.5	proved	Rq.element_bijective	
+Equation 2.6	proved	component Tq.element Tq.element_bijective	
+Equation 2.7	proved	Tq.element_bijective	
+Equation 2.8	proved	element_mul	The notation ×T stands for MultiplyNTTs.
+Equation 2.9	elsewhere		2.4.6
+Equation 2.10	defined	scale	
+Equation 2.11	proved	getElem_arithmetic	
+Equation 2.12	defined	mulVec	
+Equation 2.13	defined	transposeMulVec	
+Equation 2.14	defined	dot	
+Equation 2.15	elsewhere		2.4.6
+Equation 2.16	elsewhere		2.4.6
+Equation 2.17	elsewhere		2.4.8. The subarrays written with a comma are read as B[k : m].
+Equation 3.1	proved	correctness correctness_witness Kernel.mlkem512	The theorem gives a condition for K' = K, and no probability.
+Equation 3.2	proved	correctness	The outputs are in the order (K, c) of Algorithm 20, not (c, K).
+Equation 3.3	proved	correctness	
+Equation 4.1	elsewhere		4.1, where the length is in the type.
+Equation 4.2	elsewhere		Equation 4.3
+Equation 4.3	defined	PRF	Also defined for other η.
+Equation 4.4	defined	H J	
+Equation 4.5	defined	G	
+Equation 4.5	proved	G_append	
+Equation 4.6	proved	SHAKE128example_eq	
+Equation 4.7	defined	Compress	Also defined for d ≥ 12.
+Equation 4.7	proved	val_Compress	
+Equation 4.8	defined	Decompress	Also defined for d ≥ 12. The result is reduced modulo q by 2.4.1.
+Equation 4.8	proved	val_Decompress Decompress_eq_round	
+Equation 4.9	proved	NTTinv_mul	
+Equation 4.10	proved	γ factorization	
+Equation 4.11	proved	Tq.Ring reduce NTT_isomorphism	
+Equation 4.12	proved	NTT_mod	
+Equation 4.13	proved	NTT_mod	
+Equation 4.14	proved	MultiplyNTTs_mod	
+Equation 7.1	elsewhere		7.2
+Equation 7.2	elsewhere		7.3
+Table 1	omitted		The failure rates rest on a heuristic model and on scripts outside the standard.
+Table 2	defined	ML_KEM_512 ML_KEM_768 ML_KEM_1024 ML_KEM_512.strength ML_KEM_768.strength ML_KEM_1024.strength	
+Table 3	proved	table3	
+Table 4	proved	exceeds table4	The probability is that of exceeding 280 iterations, as the text above the table says. That of reaching the 280th is above 2^-259.
+Figure 1	guidance		

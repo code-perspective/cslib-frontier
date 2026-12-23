@@ -1,0 +1,29 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+2	defined	Pkix.SubjectPublicKeyInfo PublicKey PublicKey.subjectPublicKeyInfo publicKey	The division gives the number of octets, and octets refuses a length that is no multiple of 8.
+2	elsewhere		AlgorithmIdentifier is in Standards.Rfc8017.
+2	proved	publicKey_eq_some decode_publicKey_iff value_eq_SEC1	
+2.1	defined	Algorithm Algorithm.id Use PermittedUse PermittedSupport	Restricted is read as a rule. The restriction by key usage is in 3.
+2.1.1	defined	id_ecPublicKey ECParameters ECParameters.syntax	There is no type of certificates here, so it is not stated that the parameters stand nowhere else. parametersAllowed (A) refuses them in the identifiers of ECDSA.
+2.1.1	proved	publicKey_parameters ECParameters.value_eq_SEC1	
+2.1.1.1	defined	secp192r1 sect163k1 sect163r2 secp224r1 sect233k1 sect233r1 secp256r1 sect283k1 sect283r1 secp384r1 sect409k1 sect409r1 secp521r1 sect571k1 sect571r1 namedCurves	The text gives the names in FIPS 186-3 for the five prime curves only. The others are read as the K (k1) and B (r1, r2) curves over the field of that size, which vectors from OpenSSL confirm. The parameters are those of SP 800-186. A key on another curve is read, but has no point. The names in X9.62 and RFC 3279 are left out.
+2.1.1.1	proved	namedCurves_nodup	
+2.1.2	defined	id_ecDH id_ecMQV	
+2.1.2	proved	identifiers_eq_SEC1	
+2.2	defined	ECPoint PublicKey.point	A bit string whose length is no multiple of 8 is the image of no octet string and is refused, although 2.3.1 of SEC 1 would pad it. Both forms are taken. The text cites version 1.0 of SEC 1, and version 2.0 is used. PermittedSupport (2.1) has the forms that an implementation supports.
+2.2	proved	mapping_eq_SEC1 point_pointToOctets point_onCurve point_ne_infinity example_point	
+3	defined	keyUsage recommended Rfc8813.keyUsage	A list of values that may be present is read as complete, and "either" and "one of" as exclusive. keyTransport is read as keyEncipherment (erratum 6670). For id-ecDH and id-ecMQV, dataEncipherment is in no list until RFC 8813. That RFC calls the silence of the lists on keyEncipherment and dataEncipherment an omission, and with its addition the two bits are refused under any reading. The rules hold where the extension is present.
+3	proved	Rfc8813.keyUsage_iff	
+4	defined	Comparable comparable RecommendedChoice choices RecommendedDigest	secp163r2 is read as sect163r2 (erratum 8026). The second table gives 512 for secp521r1 (erratum 4170, held), and this stays. Roughly equivalent is read as in one row of the first table. The advice against longer hash values than needed is guidance. choices lists what the text recommends for interoperability. Any use of MD2 and MD5 but to verify existing signatures is read as a new application.
+4	proved	strengths choices_comparable	
+4	elsewhere		Full and partial validation of a public key are in SEC 1, 3.2.2 and 3.2.3, and SP 800-186, D.1.
+5	guidance		
+6	guidance		
+7	guidance		
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	defined	id_dsa dhpublicnumber id_keyExchangeAlgorithm id_dsa_with_sha1 id_dsa_with_sha224 id_dsa_with_sha256 ecdsa_with_SHA1 ecdsa_with_SHA224 ecdsa_with_SHA256 ecdsa_with_SHA384 ecdsa_with_SHA512 DSAPublicKey DSAPublicKey.syntax DSS_Parms DSS_Parms.syntax DHPublicKey ValidationParms ValidationParms.syntax DomainParameters DomainParameters.syntax KEA_Parms_Id DSA_Sig_Value DSA_Sig_Value.syntax ECDSA_Sig_Value parametersAllowed RecommendedParameters	The remarks on y, p, g, q and j are comments and restrict no value. "Preferred absent" is read as absent or NULL, as in RFC 8017, B.1. Other identifiers pass parametersAllowed, and publicKey (2) checks ECParameters. The types of keys and parameters for DSA, Diffie-Hellman and KEA are tied to their identifiers by headings only, and are not tied here. KEA-Parms-Id is its octets and ECPoint is as in 2.2, and X690.Value.octetString encodes both. The identifiers of modules are left out.
+A	elsewhere		The identifiers of hash functions and of RSA, and RSAPublicKey, are in Standards.Rfc8017, which takes positive integers only.
+A	proved	decode_iff_encode identifiers_eq_SEC1 parameters_ne_SEC1 ECDSA_Sig_Value.value_eq_SEC1	

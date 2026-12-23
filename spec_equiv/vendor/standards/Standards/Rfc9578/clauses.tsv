@@ -1,0 +1,49 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	elsewhere		The notation is in RFC 9846, 3, which replaces RFC 8446.
+3	guidance		
+Figure 1	guidance		
+4	defined	TokenKey.RecommendedUse preferredKey directoryLocation	The text speaks of a not-before value in the past, and of the time at which the key can be used. A key is usable from that second on. The choice is among the keys of the token type. An Origin that tries the keys in turn applies 5.4 or 6.4 to each, which has no definition of its own. JSON and HTTP are not transcribed, and neither are the rules on the Origin and the subdomains of directories and on caching.
+4	proved	preferredKey_eq_some preferredKey_example	
+Table 1	omitted		JSON. The list token-keys is an argument of preferredKey, and nothing is computed from issuer-request-uri.
+Table 2	defined	TokenKey TokenKey.base64url TokenKey.PermittedEncoding	token_key is the key before its base64url encoding. Its form is that of 8.2 for the two types there, and is open for others. not_before is from 4, in whole seconds.
+Table 2	proved	TokenKey.base64url_eq	A Client reads the string with decode of RFC 4648.
+5	defined	VOPRF.G	
+5	proved	VOPRF.constants VOPRF.respond_isSome VOPRF.issuance	
+5.1	defined	SHA256 token_type token_type.read TokenRequest TokenRequest.encode TokenRequest.read Matches truncate VOPRF.input VOPRF.Stored VOPRF.request	A challenge that is too long for SHA-256 is refused. Finalize needs blind, which the text does not list among the stored values. It is stored. The challenge is opaque, and no step checks that its type matches.
+5.1	proved	token_type.read_eq_some TokenRequest.read_eq_some truncate_eq TokenChallenge.matches	
+5.2	defined	findKey VOPRF.TokenResponse VOPRF.TokenResponse.encode VOPRF.TokenResponse.read VOPRF.respond	The text does not say which key is used if truncated identifiers collide. It is the first in the list. Whether the Issuer is willing is not modelled. An Issuer that supports both types calls the function for the type of the request. A result has the status code 200. none stands for 422 and for an error of a later step, to which the text gives no code.
+5.2	proved	findKey_eq_some VOPRF.TokenResponse.read_eq_some	
+5.3	defined	VOPRF.finalize	Finalize takes pkS, which the call omits, from the context, which is made again from the pkI of the request. The nonce was created according to 5.1, where the text cites 5.4. A response of another length is refused.
+5.4	defined	VOPRF.verify	An error of Evaluate is apart from the result false. The text does not say how the key is chosen, and token_key_id is not compared with it.
+5.4	proved	VOPRF.verify_eq_true	
+5.5	defined	VOPRF.generateKeys VOPRF.token_key_id NoCollision	The seed has Ns = 48 bytes, and DeriveKeyPair of RFC 9497 takes 32. Its steps are applied to the longer seed. The text does not name the context string, which is that of modeVOPRF. The exception for a key that is being rotated out is not modelled. Neither are uses of a key in other protocols, here and in 6.5. That skI and pkI are a pair is a hypothesis of the theorems on issuance in 5 and 6.
+5.5	proved	VOPRF.generateKeys_spec findKey_of_noCollision	
+6	defined	BlindRSA.Variant BlindRSA.Variant.parameters	The text admits both variants here and in 8.2.2, while 6.4 and 6.5 fix a salt of 48 bytes. The variant is an argument of 6.1 and 6.3 only.
+6	proved	BlindRSA.issuance BlindRSA.witness	
+6.1	defined	BlindRSA.Stored BlindRSA.request	As in 5.1. Finalize needs blind_inv, which the text does not list among the stored values. It is stored. The errors of Blind, which the text does not mention, are passed on.
+6.2	defined	BlindRSA.TokenResponse BlindRSA.respond	As in 5.2. BlindSign takes pkI too, and its errors, which the text does not mention, are passed on.
+6.3	defined	BlindRSA.finalize	pkI and the variant are those of the request, which no step checks.
+6.4	defined	BlindRSA.verify	As in 5.4, the key is an argument, and token_key_id is not compared with it.
+6.4	proved	BlindRSA.verify_finalize	No token of the variant PSSZERO passes this verification.
+6.5	defined	BlindRSA.sha384 BlindRSA.algorithm BlindRSA.encoded_key BlindRSA.decodeKey BlindRSA.token_key_id	The parameters of id-sha384, which occurs twice, are absent in the example and the vectors, and RFC 8017, B.1, also admits NULL. So a key has four encodings and identifiers, and IssuerPublicKey says which. RFC 5756 does not define RSAPublicKey and RSASSA-PSS-params, which are those of RFC 8017, A.1.1 and A.2.3. The hash functions are those of 6.4. Whether the key is valid by RFC 8017, 3.1, is not checked. octets refuses a bit string whose length the division rounds. Key generation is in FIPS 186-5, and collisions are as in 5.5.
+6.5	proved	BlindRSA.decodeKey_eq_some	
+7	guidance		
+8	guidance		
+8.1	elsewhere		4
+Table 3	defined	directoryLocation	The suffix follows /.well-known/, as in 4.
+8.2	defined	TokenType Entry registry	The structures and the encoding of the key are in 8.2.1 and 8.2.2.
+8.2.1	defined	VOPRF.tokenType TokenChallenge TokenChallenge.encode TokenChallenge.read lowercase TokenChallenge.PermittedNames AuthenticatorInput AuthenticatorInput.encode Token Token.encode Token.read	The structures are those of RFC 9577, 2.1.1, 2.2.1 and 2.2.3. read does not check names. Whitespace is read as space, tab, CR and LF, and userinfo is told by @. The rest of the syntax of server names, with the implied port 443, is not transcribed. The encoding of the key is SerializeElement. The subtractions are from positive numbers.
+8.2.1	proved	TokenChallenge.read_eq_some Token.read_eq_some	
+8.2.2	defined	BlindRSA.tokenType BlindRSA.IssuerPublicKey	The name of the type is read as saying that the modulus has 2048 bits. The encoding of the key is in 6.5.
+8.2.2	proved	BlindRSA.modulus_len_eq	
+8.3	elsewhere		8.3.1 to 8.3.3
+8.3.1	defined	directoryMediaType	
+8.3.2	defined	requestMediaType	
+8.3.3	defined	responseMediaType	
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc9578/appendix.txt
+A.2	elsewhere		vectors/Rfc9578/appendix.txt

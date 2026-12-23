@@ -1,0 +1,22 @@
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	82:P	P'	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	86:P'	P	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	89:∧	∨	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	91:A	A'	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	95:A'	A	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	82:P = P' ∧ A = A'	P = P'	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+determinesPA : ∀ N A P h N' A' P' h', F.format N A P h = F.format N' A' P' h' → P = P' ∧ A = A'	82:P = P' ∧ A = A'	A = A'	The field follows from determinesN and differs (prefix_free), so a weaker form leaves Properties the same.
+#v[Reserved, Adata] ++ binary ((t - 2) / 2) 3 ++ binary (q - 1) 3	38:2	1	t is even, so the quotient is the same.
+first 128 (flagsB t q (len(A) / 8) ++ N ++ Q q P h.2) (by have := validNlen.sizes h.1; bound)	32:/	*	Only whether a is zero is used, and a valid A has whole octets.
+first 128 (flagsB t q (len(A) / 8) ++ N ++ Q q P h.2) (by have := validNlen.sizes h.1; bound)	34:8	7	Only whether a is zero is used, and a valid A has whole octets.
+first 128 (flagsB t q (len(A) / 8) ++ N ++ Q q P h.2) (by have := validNlen.sizes h.1; bound)	25:len(A) / 8	len(A)	Only whether a is zero is used, and a valid A has whole octets.
+else if _ : a < 2 ^ 32 then bitsMsb 0xff#8 ++ bitsMsb 0xfe#8 ++ binary a 32	30:bitsMsb	bitsLsb	0xff reads the same from both ends.
+else bitsMsb 0xff#8 ++ bitsMsb 0xff#8 ++ binary a 64	7:bitsMsb	bitsLsb	0xff reads the same from both ends.
+else bitsMsb 0xff#8 ++ bitsMsb 0xff#8 ++ binary a 64	25:bitsMsb	bitsLsb	0xff reads the same from both ends.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	24:128	129	The further zero bits follow the last block and are not read.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	45:128	127	The further zero bits follow the last block and are not read.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	49:-	+	The further zero bits follow the last block and are not read.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	30:ceilDiv len(X) 128 - len(X)	ceilDiv len(X) 128	The further zero bits follow the last block and are not read.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	30:ceilDiv len(X) 128 - len(X)	len(X)	The further zero bits follow the last block and are not read.
+let X' := X ++ zeros (128 * ceilDiv len(X) 128 - len(X))	30:ceilDiv len(X) 128 - len(X)	len(X) - ceilDiv len(X) 128	The further zero bits follow the last block and are not read.
+enough N P h := by	9:N	P	This renames a bound variable of a proof.
+enough N P h := by	9:N	h	This renames a bound variable of a proof.

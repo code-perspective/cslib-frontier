@@ -1,0 +1,30 @@
+clause	kind	leanNames	departure
+1	defined	Algorithm Algorithm.parameters	The parameter set is the one with the same name in FIPS 205. The context is the empty string, which Algorithm.sign and Algorithm.verify (4) pass on.
+1.1	defined	Combination Combination.all	
+2	guidance		
+3	defined	nistAlgorithms sigAlgs id_slh_dsa_sha2_128s id_slh_dsa_sha2_128f id_slh_dsa_sha2_192s id_slh_dsa_sha2_192f id_slh_dsa_sha2_256s id_slh_dsa_sha2_256f id_slh_dsa_shake_128s id_slh_dsa_shake_128f id_slh_dsa_shake_192s id_slh_dsa_shake_192f id_slh_dsa_shake_256s id_slh_dsa_shake_256f id_hash_slh_dsa_sha2_128s_with_sha256 id_hash_slh_dsa_sha2_128f_with_sha256 id_hash_slh_dsa_sha2_192s_with_sha512 id_hash_slh_dsa_sha2_192f_with_sha512 id_hash_slh_dsa_sha2_256s_with_sha512 id_hash_slh_dsa_sha2_256f_with_sha512 id_hash_slh_dsa_shake_128s_with_shake128 id_hash_slh_dsa_shake_128f_with_shake128 id_hash_slh_dsa_shake_192s_with_shake256 id_hash_slh_dsa_shake_192f_with_shake256 id_hash_slh_dsa_shake_256s_with_shake256 id_hash_slh_dsa_shake_256f_with_shake256 Algorithm.id Pkix.absent Pkix.identify	Errata 8891 and 8892 (held) change the names of arcs only.
+3	proved	Pkix.identify_eq_some	
+3	elsewhere		AlgorithmIdentifier is in Standards.Rfc8017.
+4	defined	Pkix.SIGNED Combination.preHash decidableTakes Algorithm.sign Algorithm.verify sign verify	The text does not say how the data is prepared. It is read as DER, as in RFC 5280, 4.1.1.3. Messages that are too long for the hash functions are refused. The division gives the number of octets, and octets refuses a length that is no multiple of 8. Where M′ and PH_M are computed concerns implementations.
+4	proved	verify_sign of_verify Algorithm.of_verify	
+5	defined	Pkix.SubjectPublicKeyInfo Pkix.PublicKey Pkix.PublicKey.subjectPublicKeyInfo Pkix.SubjectPublicKeyInfo.publicKey Algorithm.pk SLH_DSA_PublicKey SLH_DSA_PrivateKey keyFormat	The 24 objects differ in the identifier only, and are one function. The two OCTET STRING types are their octets. X690.Value.octetString encodes them, and bitsOfBytesMsb maps them to the BIT STRING.
+5	proved	publicKey_eq_some	
+6	defined	keyUsage	The rules hold where the extension is present.
+6	proved	keyUsage_iff	
+7	defined	Pkix.OneAsymmetricKey Pkix.KeyPackage Pkix.KeyPackage.oneAsymmetricKey Pkix.OneAsymmetricKey.keyPackage privateKey keyFormat consistent	RFC 5958 asks receivers to take BER, and only DER is read here. The version follows RFC 5958, 2, and components after publicKey are refused, since no version allows them. The text names a consistency check in a note and does not define it.
+7	proved	keyPackage_eq_some privateKey_eq_some consistent_iff	
+8	defined	RecommendedValidity	This is one of two measures. The other, to count the signatures and destroy the key, keeps to the limit in 9. The rate is the greatest number of signatures in a unit of time, and the period is the number of units up to Not After.
+8	proved	verify_takes	
+9	defined	PermittedSignatures	Tree is read as the hypertree of one key, as in 8. That key pairs are generated independently is a property of the arguments of key generation.
+9	proved	preHash_length	The output of the pre-hash function has 2n bytes for n = 16 and 32. For n = 24 it has 64 bytes, which is more than twice n.
+10	guidance		
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	defined	Algorithm.sa SignatureAlgorithms keyFormat	SMIME-CAPS, which serves CMS, is left out of the objects, and so is the set SMimeCaps. The objects for Pure SLH-DSA are imported from RFC 9814, where they have the form of the others. PublicKeyAlgorithms is the set of keyFormat. The sets are extensible in the text and are taken as listed. The identifier of the module is left out.
+B	guidance		
+Table 1	proved	table1	
+C	guidance		The examples are in vectors/Rfc9909/text.vec. Their textual encoding (RFC 7468) is left out.
+C.1	proved	example_key	
+C.2	guidance		
+C.3	guidance		

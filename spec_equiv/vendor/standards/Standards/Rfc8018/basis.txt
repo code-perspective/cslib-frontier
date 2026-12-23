@@ -1,0 +1,4 @@
+count Standards.Rfc8018.PBKDF1.T Standards.Rfc8018.U -- the iteration count
+count Standards.Rfc8018.separate -- the block length
+count Standards.Rfc8018.PBKDF1.T_eq -- a length or an index that the definition or statement names
+count Standards.Rfc8018.F -- the iteration count

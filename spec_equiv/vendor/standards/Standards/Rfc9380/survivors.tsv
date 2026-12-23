@@ -1,0 +1,127 @@
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	42:-	+	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	44:1	2	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	44:1	0	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	47:/	*	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	49:2	3	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	49:2	1	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	70:1	0	q is odd, so the quotient is the same.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	38:q F - 1	q F	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	37:(q F - 1) / 2	(q F - 1)	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	37:(q F - 1) / 2	2	Every positive power of x is zero just if x is.
+def is_square (x : F) : Bool := x ^ ((q F - 1) / 2) = 0 ∨ x ^ ((q F - 1) / 2) = 1	64:q F - 1	q F	q is odd, so the quotient is the same.
+sign := sign || (zero && sign_i)      -- 6.	17:||	^^	The operands are never both 1, since zero has the sign 0.
+let s := sign_0 || (zero_0 && sign_1)  -- 4.	18:||	^^	The operands are never both 1, since zero has the sign 0.
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	11:255	256	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	15:∨	∧	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	32:65535	65536	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	38:∨	∧	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	53:255	256	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	5:ell > 255 ∨ len_in_bytes > 65535	ell > 255	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	5:ell > 255 ∨ len_in_bytes > 65535	len_in_bytes > 65535	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	17:len_in_bytes > 65535 ∨ DST.length > 255	len_in_bytes > 65535	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	17:len_in_bytes > 65535 ∨ DST.length > 255	DST.length > 255	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255 then none else  -- 2.	5:ell > 255 ∨ len_in_bytes > 65535 ∨ DST.length > 255	False	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+let mut b : Vector (Vector Byte H.L) (ell + 2) := .replicate _ (.replicate _ 0)	46:2	3	The entries are set before they are read.
+let mut b : Vector (Vector Byte H.L) (ell + 2) := .replicate _ (.replicate _ 0)	79:0	1	The entries are set before they are read.
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	20:65535	65536	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	26:∨	∧	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	41:255	256	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	5:len_in_bytes > 65535 ∨ DST.length > 255	len_in_bytes > 65535	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	5:len_in_bytes > 65535 ∨ DST.length > 255	DST.length > 255	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+if len_in_bytes > 65535 ∨ DST.length > 255 then none else   -- 1.	5:len_in_bytes > 65535 ∨ DST.length > 255	False	I2OSP fails in a later step on the same inputs (xmd_eq_none, xof_eq).
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	36:/	*	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	39:4	3	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	16:(3 * Z ^ 2 + 4 * A) / (4 * g A B Z)	(3 * Z ^ 2 + 4 * A)	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	16:(3 * Z ^ 2 + 4 * A) / (4 * g A B Z)	(4 * g A B Z) / (3 * Z ^ 2 + 4 * A)	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	39:4 * g A B Z	4	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion2 : -(3 * Z ^ 2 + 4 * A) / (4 * g A B Z) ≠ 0	39:4 * g A B Z	g A B Z	With criterion 1 and p > 3 the condition is that 3 Z^2 + 4 A is not zero.
+criterion3 : is_square (-(3 * Z ^ 2 + 4 * A) / (4 * g A B Z))	47:/	*	The value changes by a factor that is a square.
+criterion3 : is_square (-(3 * Z ^ 2 + 4 * A) / (4 * g A B Z))	27:(3 * Z ^ 2 + 4 * A) / (4 * g A B Z)	(4 * g A B Z) / (3 * Z ^ 2 + 4 * A)	The value changes by a factor that is a square.
+criterion3 : is_square (-(3 * Z ^ 2 + 4 * A) / (4 * g A B Z))	50:4 * g A B Z	g A B Z	The value changes by a factor that is a square.
+let tv1 := 1 - tv1                                 -- 3.	13:1 - tv1	tv1 - 1	The sign cancels in tv1 * tv3, and tv3 is squared.
+criterion3 : is_irreducible fun x => g A B x - Z	39:g A B x - Z	Z - g A B x	The roots are the same.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	26:K	J	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	26:K	Z	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	37:^	*	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	46:/	*	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	48:K	J	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	48:K	Z	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	50:^	*	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	52:2	3	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	52:2	1	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	56:0	1	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	84:/	*	The value changes by a factor that is a square and not zero.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	86:K	J	The value changes by a factor that is a square and not zero.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	86:K	Z	The value changes by a factor that is a square and not zero.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	18:J ≠ 0 ∧ K ≠ 0	J ≠ 0	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	26:K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0	K ≠ 0	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	26:K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0	(J ^ 2 - 4) / K ^ 2 ≠ 0	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	35:J ^ 2 - 4	J ^ 2	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	35:J ^ 2 - 4	4	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	35:J ^ 2 - 4	4 - J ^ 2	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	34:(J ^ 2 - 4) / K ^ 2	(J ^ 2 - 4)	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	34:(J ^ 2 - 4) / K ^ 2	K ^ 2	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	34:(J ^ 2 - 4) / K ^ 2	K ^ 2 / (J ^ 2 - 4)	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	34:(J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	¬is_square ((J ^ 2 - 4) / K ^ 2)	Zero and one are squares, so the last condition implies the second and the third.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	72:(J ^ 2 - 4) / K ^ 2	(J ^ 2 - 4)	The value changes by a factor that is a square and not zero.
+preconditions : J ≠ 0 ∧ K ≠ 0 ∧ (J ^ 2 - 4) / K ^ 2 ≠ 0 ∧ ¬is_square ((J ^ 2 - 4) / K ^ 2)	72:(J ^ 2 - 4) / K ^ 2	K ^ 2 / (J ^ 2 - 4)	The value changes by a factor that is a square and not zero.
+let x2 := -x1 - (J / K)                                -- 4.	13:x1 - (J / K)	(J / K) - x1	The same sum.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	13:-	+	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	27:4	5	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	27:4	3	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	31:t	s	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	27:4 * t ^ 2	4	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	27:4 * t ^ 2	t ^ 2	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	31:t ^ 2 + 1	1	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+if s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0 then (0, 1)	7:s ^ 4 - 2 * s ^ 2 + 4 * t ^ 2 + 1 = 0 ∨ s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0	s ^ 5 - 2 * s ^ 2 * t ^ 2 - 2 * s ^ 3 - 2 * t ^ 2 + s = 0	The first denominator, in either form, vanishes only with the second, since -1, -3 and -5 are not squares.
+let c1 := (q F + 1) / 4	19:1	2	The quotient is the same for the residue class of the dividend.
+let c2 := (q F + 3) / 8	19:3	4	The quotient is the same for the residue class of the dividend.
+let c4 := (q F + 7) / 16	19:7	8	The quotient is the same for the residue class of the dividend.
+let c2 := (q F - 1) / (2 ^ c1)	17:-	+	The quotient is the same if c1 > 1. Otherwise the loop is empty and the halves of c2 are the same.
+let c2 := (q F - 1) / (2 ^ c1)	19:1	0	The quotient is the same for the residue class of the dividend.
+let c2 := (q F - 1) / (2 ^ c1)	13:q F - 1	q F	The quotient is the same for the residue class of the dividend.
+let c3 := (c2 - 1) / 2	18:1	0	The quotient is the same for the residue class of the dividend.
+let c3 := (c2 - 1) / 2	13:c2 - 1	c2	The quotient is the same for the residue class of the dividend.
+let c1 := (p - 1) / 2	17:1	0	The quotient is the same for the residue class of the dividend.
+let c1 := (p - 1) / 2	13:p - 1	p	The quotient is the same for the residue class of the dividend.
+f u := open curve25519 in some (map_to_curve_elligator2 (sqrt_ts_ct Z ·) J K Z u)	70:Z	J	Another non-square gives another square root, on which the mapping does not depend.
+f := open secp256k1 in map_to_curve_simple_swu_AB0 (sqrt_ts_ct Z ·) A' B' Z isogeny.iso_map	65:Z	A'	Another non-square gives another square root, on which the mapping does not depend.
+f := open BLS12381G1 in map_to_curve_simple_swu_AB0 (sqrt_ts_ct Z ·) A' B' Z isogeny.iso_map	66:Z	B'	Another non-square gives another square root, on which the mapping does not depend.
+f := open BLS12381G2 in map_to_curve_simple_swu_AB0 (sqrt_ts_ct Z ·) A' B' Z isogeny.iso_map	66:Z	B'	Another non-square gives another square root, on which the mapping does not depend.
+let tv1 := 1 - tv1                -- 4.	13:1 - tv1	tv1 - 1	The sign cancels in tv1 * tv3, and tv3 is squared.
+| (b, y) => if is_square (u / v) then b = true ∧ y ^ 2 = u / v else b = false ∧ y ^ 2 = Z * (u / v)	30:/	*	The value changes by a factor that is a square.
+| (b, y) => if is_square (u / v) then b = true ∧ y ^ 2 = u / v else b = false ∧ y ^ 2 = Z * (u / v)	28:u / v	v / u	The value changes by a factor that is a square.
+let c7 := Z ^ ((c2 + 1) / 2)	23:1	2	The quotient is the same for the residue class of the dividend.
+for i in (between 2 c1).reverse do  -- 17.	20:2	1	The pass for i = 1 finds t = 1 where the result is specified, and changes nothing.
+let c1 := (q F - 3) / 4	19:3	2	The quotient is the same for the residue class of the dividend.
+let c1 := (q F - 3) / 4	13:q F - 3	q F	The quotient is the same for the residue class of the dividend.
+let c1 := (q F - 5) / 8	19:5	4	The quotient is the same for the residue class of the dividend.
+let c1 := (q F - 5) / 8	13:q F - 5	q F	The quotient is the same for the residue class of the dividend.
+let x2 := -x1 - c1               -- 12.	13:x1 - c1	c1 - x1	The same sum.
+let c1 := (q F + 3) / 8	19:3	4	The quotient is the same for the residue class of the dividend.
+let c4 := (q F - 5) / 8	19:5	4	The quotient is the same for the residue class of the dividend.
+let c4 := (q F - 5) / 8	13:q F - 5	q F	The quotient is the same for the residue class of the dividend.
+let xn := xMn * yMd                                         -- 2.	12:xMn * yMd	xMn	The denominator of y is 1.
+let tv1 := xd * yd                                          -- 7.	18:yd	xd	yd is not zero, since no point of curve25519 has s = -1.
+let tv1 := xd * yd                                          -- 7.	13:xd * yd	xd	yd is not zero, since no point of curve25519 has s = -1.
+let yd2 := yd ^ 2                                           -- 6.	18:2	3	The denominator of y is 1.
+let yd2 := yd ^ 2                                           -- 6.	18:2	1	The denominator of y is 1.
+let xEn := xEn * yd                                         -- 10.	13:xEn * yd	xEn	The denominator of y is 1.
+let tv2 := tv2 * yd2                                        -- 14.	13:tv2 * yd2	tv2	The denominator of y is 1.
+let tv4 := tv4 * yd2                                        -- 30.	13:tv4 * yd2	tv4	The denominator of y is 1.
+let tv1 := xEd * yEd                                        -- 32.	13:xEd	tv1	On curve448 only yEd vanishes, at (0, 0), where tv1 does too.
+let tv1 := xEd * yEd                                        -- 32.	13:xEd	yEd	On curve448 only yEd vanishes, at (0, 0), where tv1 does too.
+let tv1 := xEd * yEd                                        -- 32.	19:yEd	tv1	On curve448 only yEd vanishes, at (0, 0), where tv1 does too.
+let tv1 := xEd * yEd                                        -- 32.	13:xEd * yEd	yEd	On curve448 only yEd vanishes, at (0, 0), where tv1 does too.
+let c1 := 1 / (1 + I) ^ ((p - 1) / 3)	30:-	+	The quotient is the same for the residue class of the dividend.
+let c1 := 1 / (1 + I) ^ ((p - 1) / 3)	32:1	0	The quotient is the same for the residue class of the dividend.
+let c1 := 1 / (1 + I) ^ ((p - 1) / 3)	28:p - 1	p	The quotient is the same for the residue class of the dividend.
+let c2 := 1 / (1 + I) ^ ((p - 1) / 2)	32:1	0	The quotient is the same for the residue class of the dividend.
+let c2 := 1 / (1 + I) ^ ((p - 1) / 2)	28:p - 1	p	The quotient is the same for the residue class of the dividend.
+let c1 : F := 1 / 2 ^ ((p - 1) / 3)	28:-	+	The quotient is the same for the residue class of the dividend.
+let c1 : F := 1 / 2 ^ ((p - 1) / 3)	30:1	0	The quotient is the same for the residue class of the dividend.
+let c1 : F := 1 / 2 ^ ((p - 1) / 3)	26:p - 1	p	The quotient is the same for the residue class of the dividend.
+⟨fun k P => E.mul k.natAbs (if k < 0 then Weierstrass.neg P else P)⟩	35:<	≤	Zero times a point is the identity.
+⟨fun k P => E.mul k.natAbs (if k < 0 then Weierstrass.neg P else P)⟩	37:0	1	Zero times a point is the identity.
+def PermittedField (p m : Nat) : Prop := IsPrime p ∧ 3 < p ∧ 1 ≤ m	53:3	4	4 is not prime.
+def PermittedGroup (n r h : Nat) : Prop := n = h * r ∧ IsPrime r ∧ h ≥ 1	67:h	n	n = h * r with r ≥ 2 is zero just if h is.

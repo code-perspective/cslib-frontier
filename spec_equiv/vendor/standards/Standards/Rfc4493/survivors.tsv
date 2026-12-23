@@ -1,0 +1,4 @@
+def const_Zero : Vector Byte 16 := bytesBE 0x00000000000000000000000000000000	35:bytesBE	bytesLE	Zero is the same in both orders.
+let flag := if n₀ = 0 then false else if (len mod const_Bsize).val = 0 then true else false	17:n₀	len	n₀ is zero exactly if len is.
+have : 1 ≤ n ∧ 16 * (n - 1) ≤ len ∧ (flag → len = 16 * (n - 1) + 16) ∧ (¬flag → len < 16 * (n - 1) + 16) :=	9:1	0	This is a fact about n for the bounds, and no value depends on it.
+have : 1 ≤ n ∧ 16 * (n - 1) ≤ len ∧ (flag → len = 16 * (n - 1) + 16) ∧ (¬flag → len < 16 * (n - 1) + 16) :=	9:1 ≤ n ∧ 16 * (n - 1) ≤ len	16 * (n - 1) ≤ len	The same.

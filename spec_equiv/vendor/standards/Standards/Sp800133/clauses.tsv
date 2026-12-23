@@ -1,0 +1,56 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+2.1	proved	minEntropy minEntropy_isGreatest minEntropy_le_entropy minEntropy_le map_injective minEntropy_map minEntropy_pair	The definitions need no real numbers, so min-entropy is defined with the theorems.
+2.2	guidance		
+2.3	defined	T	min is Lean's. max of several values occurs only in the formula for min-entropy in 2.1, ss_K in no formula, and ss_Mi only in the effort of an adversary.
+2.3	proved	xor_table min_eq	
+3	guidance		
+3.1	guidance		The reference to 6.5 for passwords means 6.2.3. That every key rests on the output of an approved RBG concerns its origin, which no definition records.
+3.2	guidance		
+3.3	defined	supports RBGSupports keyStrength	The conditions on an RBG are necessary ones, and commensurate is read as supports. The text gives no formula for the strength that an algorithm or a key supports, and keyStrength is taken from the example. The assumption on the key-generation process is a case of supports.
+4	defined	B PermittedRBG PermittedAESLength PermittedSeedLength Computed ComputedApart	The text does not say what happens if the RBG fails, and the failure is passed on. Of computational independence, only that neither value is an input of the other, and statistical independence is a premise of the theorems. The first item on U asks for the security strength, and a later paragraph for bLen bits of entropy in the seed, which is more if bLen exceeds the strength, as in the example on RSA. PermittedRBG asks for both. The strength that an AES key or an RSA modulus supports is in SP 800-57, and PermittedAESLength does not compare it with the required strength.
+4	proved	B_minEntropy uniform uniform_apply B_uniform minEntropy_le_length	
+4 example 1	proved	B_zeros	V is an argument of B, so it may depend on the use of B.
+4 example 2	elsewhere		SP 800-108
+4 example 3	elsewhere		SP 800-38F, SP 800-56B
+4 example 4	defined	hashed	H is any function with the lengths of FIPS 198-1. That bLen is at most its output length is the condition on T in 2.3. For SHA-3, leftmost is in the order of the function that is passed. V' is an argument, however it is selected.
+5	guidance		
+5.1	elsewhere		4, FIPS 186-5. The strengths in the example on ECDSA are in SP 800-57. DSA is in FIPS 186-4.
+5.2	elsewhere		4, SP 800-56A, SP 800-56B
+5.3	guidance		The strengths of the protection of a private key and of a certificate are cases of supports in 3.3.
+5.4	guidance		
+6	guidance		The reference to 6.4 for replacement means 6.5.
+6.1	elsewhere		4, where K is B
+6.2	elsewhere		SP 800-56C, SP 800-108, SP 800-132, SP 800-135, 6.3 method 3. The lists of components, inputs and categories describe those methods.
+6.2.1	elsewhere		SP 800-56A, SP 800-56B, SP 800-56C
+6.2.2	elsewhere		SP 800-108. The origins of the preexisting key are examples, which no definition records.
+6.2.3	defined	Password Password.maxStrength	The derivation is in SP 800-132. The value 0 also bounds the strength of the key that is generated.
+6.2.3	proved	maxStrength_eq	
+6.3	defined	supportedByAll PermittedUses PermittedComponents	Other uses of a component key are not recorded. Computational independence is read as in 4, and a key that equals another key or an item of data is taken to break it.
+6.3	proved	independent independent_apply minEntropy_independent minEntropy_le_independent	Independence of the keys is a premise of the theorems. There the data are fixed strings, as if known. That secret data stay hidden is not stated.
+6.3 method 1	defined	concatenation	
+6.3 note 1a	elsewhere		6.3 method 1
+6.3 note 1b	elsewhere		6.3 method 1
+6.3 note 1c	defined	SumSuffices	
+6.3 note 1c	proved	concatenation_minEntropy concatenation_suffices	
+6.3 method 2	defined	xorAll exclusiveOr	
+6.3 method 2	proved	getElem_xorAll exclusiveOr_eq exclusiveOr_perm	
+6.3 note 2a	proved	xorAll_nil xorAll_singleton data_needed exclusiveOr_ne	The conditions are in 6.3 method 2.
+6.3 note 2b	defined	OneSuffices	
+6.3 note 2b	proved	exclusiveOr_minEntropy exclusiveOr_suffices	
+6.3 method 3	defined	Takes HMAC_hash extraction	The limits, with their subtractions, are those of FIPS 198-1, and the bit order is an argument as it is there.
+6.3 method 3	proved	extraction_eq_HKDF extraction_eq_Sp80056c	
+6.3 note 3a	elsewhere		FIPS 198-1, and supports of 3.3. The security strength of HMAC is in SP 800-57.
+6.3 note 3b	elsewhere		6.3 method 3. That salt is a byte string is taken from 2.1.
+6.3 note 3c	proved	extraction_one	
+6.3 note 3d	proved	extraction_one	
+6.3 note 3e	elsewhere		2.3
+6.3 note 3f	elsewhere		6.3 method 3
+6.3 note 3g	defined	SumIsTwice	The requirement is SumSuffices of note 1c. That HMAC keeps the min-entropy is not proved.
+6.3 note 3h	defined	extractionInOrder	An ordering is read as a permutation of whole keys and items of data.
+6.3 note 3h	proved	extraction_eq_inOrder	
+6.3 note 3i	guidance		
+6.4	guidance		The strength of the method is a case of supports in 3.3, as in 5.3.
+6.5	defined	PermittedReplacement	Of independence, only that no old value is an input. The strength is a case of supports in 3.3.
+A	guidance		

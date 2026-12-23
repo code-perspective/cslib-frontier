@@ -1,0 +1,90 @@
+def approved (nBits : Nat) : Bool := nBits % 2 = 0 ∧ nBits ≥ 2048	61:2048	2047	nBits is even.
+e % 2 = 1 ∧ 65537 ≤ e ∧ e < 2 ^ 256	14:65537	65536	e is odd.
+e % 2 = 1 ∧ 65537 ≤ e ∧ e < 2 ^ 256	28:<	≤	e is odd.
+def apart (nBits p q : Nat) : Bool := (p - q : Int).natAbs * 2 ^ 100 > 2 ^ (nBits / 2)	39:p - q	q - p	The absolute value is the same.
+(2 ^ (nBits - 1) < p ^ 2 ∧ p < 2 ^ (nBits / 2)) ∧	19:<	≤	For an even nBits, 2^(nBits - 1) is no square, and for an odd one the upper bound fails (lower_bound).
+(2 ^ (nBits - 1) < q ^ 2 ∧ q < 2 ^ (nBits / 2)) ∧	19:<	≤	For an even nBits, 2^(nBits - 1) is no square, and for an odd one the upper bound fails (lower_bound).
+e.gcd ((p - 1).lcm (q - 1)) = 1 ∧	10:p	q	Criterion 4b implies 3d (criteria_iff).
+e.gcd ((p - 1).lcm (q - 1)) = 1 ∧	22:q	p	Criterion 4b implies 3d (criteria_iff).
+e.gcd ((p - 1).lcm (q - 1)) = 1 ∧	10:p - 1	1	Criterion 4b implies 3d (criteria_iff).
+e.gcd ((p - 1).lcm (q - 1)) = 1 ∧	22:q - 1	1	Criterion 4b implies 3d (criteria_iff).
+(2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	25:d	p	Criterion 4b implies d < LCM(p - 1, q - 1), and p and q are below d.
+(2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	25:d	q	Criterion 4b implies d < LCM(p - 1, q - 1), and p and q are below d.
+(2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	27:<	≤	Criterion 4b implies d < LCM(p - 1, q - 1), and p and q are below d.
+(2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧	3:2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)	2 ^ (nBits / 2) < d	Criterion 4b implies d < LCM(p - 1, q - 1), and p and q are below d.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	15:p	n	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	19:q	n	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	36:p	n	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	36:p	q	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	62:q	n	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	62:q	p	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	83:2	1	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	3:n = p * q ∧ p ≠ q	n = p * q	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	15:p ≠ q ∧ (IsPrime p ∧ p % 2 = 1)	(IsPrime p ∧ p % 2 = 1)	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	24:IsPrime p ∧ p % 2 = 1	IsPrime p	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	50:IsPrime q ∧ q % 2 = 1	IsPrime q	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+(n = p * q ∧ p ≠ q ∧ (IsPrime p ∧ p % 2 = 1) ∧ (IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0) ∧	49:(IsPrime q ∧ q % 2 = 1) ∧ len n % 2 = 0	(IsPrime q ∧ q % 2 = 1)	The other criteria imply that p and q are distinct and odd (valid_iff), and 3a fails for an odd length.
+| .basic K => K.n = P.n ∧ Valid P.n P.e K.d p q	34:P.n	K.n	An earlier condition says that they are equal.
+| .primeFactor K => K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q	60:p	K.p	An earlier condition says that they are equal.
+| .primeFactor K => K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q	62:q	K.q	An earlier condition says that they are equal.
+| .crt K => K.n = P.n ∧ K.e = P.e ∧ K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q ∧	64:P.n	K.n	An earlier condition says that they are equal.
+| .crt K => K.n = P.n ∧ K.e = P.e ∧ K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q ∧	68:P.e	K.e	An earlier condition says that they are equal.
+| .crt K => K.n = P.n ∧ K.e = P.e ∧ K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q ∧	76:p	K.p	An earlier condition says that they are equal.
+| .crt K => K.n = P.n ∧ K.e = P.e ∧ K.p = p ∧ K.q = q ∧ Valid P.n P.e K.d p q ∧	78:q	K.q	An earlier condition says that they are equal.
+if s > ES R nBits then false else true	9:ES	estimate	Table 2 agrees with the estimate (ES_eq_estimate).
+def PermittedError (nBits : Nat) (probability : Rat) : Prop := probability ≤ 2 ^ (-ES R nBits)	83:ES	estimate	Table 2 agrees with the estimate (ES_eq_estimate).
+abbrev Exponents (eBits : Nat) := Nat → Option {e : Nat // e % 2 = 1 ∧ 2 ^ (eBits - 1) + 1 ≤ e ∧ e ≤ 2 ^ eBits - 1}	113:1	0	e is odd, and for eBits = 0 the lower bound fails.
+abbrev Exponents (eBits : Nat) := Nat → Option {e : Nat // e % 2 = 1 ∧ 2 ^ (eBits - 1) + 1 ≤ e ∧ e ≤ 2 ^ eBits - 1}	101:2 ^ eBits - 1	2 ^ eBits	e is odd, and for eBits = 0 the lower bound fails.
+if ¬(0 < nBits ∧ nBits % 2 = 0) then false else true	7:0	1	nBits is a length, which is positive, and 1 is odd (checkLength_iff).
+if ¬(0 < nBits ∧ nBits % 2 = 0) then false else true	9:<	≤	nBits is a length, which is positive, and 1 is odd (checkLength_iff).
+if ¬(0 < nBits ∧ nBits % 2 = 0) then false else true	7:0 < nBits ∧ nBits % 2 = 0	nBits % 2 = 0	nBits is a length, which is positive, and 1 is odd (checkLength_iff).
+if p ^ 2 < 2 * (2 ^ (nBits / 2 - 1)) ^ 2 ∨ p > 2 ^ (nBits / 2) - 1 then return false	11:<	≤	Twice a square of a power of 2 is no square (lower_bound).
+if q ^ 2 < 2 * (2 ^ (nBits / 2 - 1)) ^ 2 ∨ q > 2 ^ (nBits / 2) - 1 then return false	11:<	≤	Twice a square of a power of 2 is no square (lower_bound).
+if (p - 1).gcd e ≠ 1 then return false	6:p	e	The change drops the check, which step 6b implies.
+if (p - 1).gcd e ≠ 1 then return false	17:e	p	The change drops the check, which step 6b implies.
+if (p - 1).gcd e ≠ 1 then return false	6:p - 1	1	The change drops the check, which step 6b implies.
+if (p - 1).gcd e ≠ 1 then return false	5:(p - 1).gcd e ≠ 1	False	The change drops the check, which step 6b implies.
+if (q - 1).gcd e ≠ 1 then return false	6:q	e	The change drops the check, which step 6b implies.
+if (q - 1).gcd e ≠ 1 then return false	17:e	q	The change drops the check, which step 6b implies.
+if (q - 1).gcd e ≠ 1 then return false	6:q - 1	1	The change drops the check, which step 6b implies.
+if (q - 1).gcd e ≠ 1 then return false	5:(q - 1).gcd e ≠ 1	False	The change drops the check, which step 6b implies.
+return (2 ^ (nBits / 2) < d ∧ d < (p - 1).lcm (q - 1)) ∧ 1 = d * e % (p - 1).lcm (q - 1)	34:<	≤	For d = LCM(p - 1, q - 1), step 6b fails.
+if P.n ≠ p * q then return false	29:false	true	Both methods return factors of n (RecoverPrimeFactors_mul).
+if P.n ≠ p * q then return false	5:P.n ≠ p * q	False	Both methods return factors of n (RecoverPrimeFactors_mul).
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	26:<	≤	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	34:1	0	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	56:<	≤	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	64:1	0	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	70:1	2	After step 5, 2q = p + 1 is too small and 2q = 2p + 1 is odd.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	90:<	≤	For qInv = p, step 7f fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	28:K.p - 1	K.p	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+return (1 < K.dP ∧ K.dP < K.p - 1) ∧ (1 < K.dQ ∧ K.dQ < K.q - 1) ∧ (1 < K.qInv ∧ K.qInv < K.p) ∧	58:K.q - 1	K.q	For dP = p - 1 or dQ = q - 1, step 7d or 7e fails.
+if P.e ≠ e_fixed ∨ P.e ≠ K.e then return false	5:P.e	K.e	If the exponents differ, the second condition holds.
+if P.e ≠ K.e ∨ P.e.val % 2 ≠ 1 ∨ len P.e ≠ eBits then return false	39:P.e	K.e	If the exponents differ, the first condition holds.
+if P.e ≠ K.e ∨ P.e.val % 2 ≠ 1 ∨ len P.e ≠ eBits then return false	5:P.e ≠ K.e ∨ P.e.val % 2 ≠ 1	P.e ≠ K.e	An even e passes step 5 only with even p and q, for which step 7f fails.
+if P.e ≠ K.e ∨ P.e.val % 2 ≠ 1 ∨ len P.e ≠ eBits then return false	17:P.e.val % 2 ≠ 1 ∨ len P.e ≠ eBits	len P.e ≠ eBits	An even e passes step 5 only with even p and q, for which step 7f fails.
+if h : ¬(mgfSeed ++ D.toList).length < hash.max then none else	13:mgfSeed ++ D.toList	D.toList ++ mgfSeed	The length is the same.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	7:1	0	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	9:<	≤	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	13:∧	∨	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	17:<	≤	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	29:-	+	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	31:1	0	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	7:1 < c ∧ c < PrivKey.n - 1	1 < c	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	7:1 < c ∧ c < PrivKey.n - 1	c < PrivKey.n - 1	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	19:PrivKey.n - 1	PrivKey.n	RSADP makes the same check.
+if ¬(1 < c ∧ c < PrivKey.n - 1) then none else	5:¬(1 < c ∧ c < PrivKey.n - 1)	False	RSADP makes the same check.
+if K.isNone then DecryptErrorFlag := true	39:true	false	Step 6b returns K, which is none.
+if K.isNone then DecryptErrorFlag := true	5:K.isNone	False	Step 6b returns K, which is none.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits C ++ TextV	24:IDU ++ []	IDU	Null adds nothing.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits C ++ TextV	24:IDU ++ []	[] ++ IDU	Null adds nothing.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits C ++ TextV	31:[] ++ bits C	bits C	Null adds nothing.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits C ++ TextV	31:[] ++ bits C	bits C ++ []	Null adds nothing.
+(p ^ 2 < 2 ^ len n ∧ q ^ 2 < 2 ^ len n ∧ len n ≥ 2048) ∧ (e % 2 = 1 ∧ 2 ^ 16 < e ∧ e < 2 ^ 256)	79:<	≤	e is odd.
+(p ^ 2 < 2 ^ len n ∧ q ^ 2 < 2 ^ len n ∧ len n ≥ 2048) ∧ (e % 2 = 1 ∧ 2 ^ 16 < e ∧ e < 2 ^ 256)	87:<	≤	e is odd.
+def deterministic.PermittedExponent (n e p q : Nat) : Prop := e % 2 = 1 ∧ 1 < e ^ 2 ∧ e ^ 2 * (p + q - 1) ≤ n	74:1	2	2 is no square.
+def deterministic.PermittedExponent (n e p q : Nat) : Prop := e % 2 = 1 ∧ 1 < e ^ 2 ∧ e ^ 2 * (p + q - 1) ≤ n	82:2	3	A positive power of e exceeds 1 if and only if e does.
+def deterministic.PermittedExponent (n e p q : Nat) : Prop := e % 2 = 1 ∧ 1 < e ^ 2 ∧ e ^ 2 * (p + q - 1) ≤ n	82:2	1	A positive power of e exceeds 1 if and only if e does.
+(n = p * q ∧ IsPrime p ∧ IsPrime q ∧ p > q) ∧ d < (p - 1).lcm (q - 1) ∧	50:<	≤	A d equal to the LCM meets the congruence only if both are 1, and p ≥ 3 makes the LCM at least 2.
+def Family.bilateral (f : Family) : Bool := f.keyPair .U ∧ f.keyPair .V	70:V	U	The key pair of V is used in every family.
+def Family.bilateral (f : Family) : Bool := f.keyPair .U ∧ f.keyPair .V	44:f.keyPair .U ∧ f.keyPair .V	f.keyPair .U	The key pair of V is used in every family.

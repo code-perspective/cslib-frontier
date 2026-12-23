@@ -1,0 +1,2 @@
+ends Standards.loop -- the measure falls
+count Standards.sum -- the number of terms

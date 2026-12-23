@@ -1,0 +1,1 @@
+count Standards.Sp80038b.CMAC -- the number of blocks

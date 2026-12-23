@@ -1,0 +1,9 @@
+count Standards.Rfc8391.chain Standards.Rfc8391.checksum -- the number of steps, and of digits
+count Standards.Rfc8391.treeHash Standards.Rfc8391.XMSS_rootFromSig Standards.Rfc8391.Node -- the number of leaves, and the height
+count Standards.Rfc8391.XMSSMT_keyGen Standards.Rfc8391.XMSSMT_sign Standards.Rfc8391.XMSSMT_verify -- the number of layers and of trees on each
+count Standards.Rfc8391.ByReference.* -- as for the definitions
+ends Standards.Rfc8391.base_w.for -- consumed grows up to out_len
+ends Standards.Rfc8391.ltree.while Standards.Rfc8391.levels Standards.Rfc8391.ByReference.ltree.while -- the number of nodes is halved
+count Standards.Rfc8391.XMSS.After Standards.Rfc8391.XMSSMT.After -- the number of signatures made
+count Standards.Rfc8391.row -- the height of the level
+count Standards.Rfc8391.chain_eq Standards.Rfc8391.checksum_eq Standards.Rfc8391.identifiers Standards.Rfc8391.length_stack -- a length or an index that the statement names

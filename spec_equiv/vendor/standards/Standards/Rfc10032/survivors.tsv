@@ -1,0 +1,17 @@
+first _ (x ++ (Zeros (ceilDiv x.length n * n - x.length)).toList)	47:-	+	The further zeros are cut off by first.
+if _ : len = 0 then	9:len = 0	False	The encryption of the empty string is empty (Stream_eq).
+first _ (x ++ (Zeros (ceilDiv x.length n * n - x.length)).toList)	45:n - x.length	n	The further zeros are cut off by first.
+abbrev C_MAX : Nat := P_MAX + tag_len_bits / 8	22:P_MAX	A_MAX	P_MAX and A_MAX are the same number.
+(h : msg.length ≤ 8 * P_MAX ∧ ad.length ≤ 8 * A_MAX := by bound) :	26:P_MAX	A_MAX	P_MAX and A_MAX are the same number.
+(h : msg.length ≤ 8 * P_MAX ∧ ad.length ≤ 8 * A_MAX := by bound) :	50:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+(key nonce : Vector Bool (8 * X.K_LEN)) (h : ct.length ≤ 8 * P_MAX ∧ ad.length ≤ 8 * A_MAX := by bound) :	65:P_MAX	A_MAX	P_MAX and A_MAX are the same number.
+(key nonce : Vector Bool (8 * X.K_LEN)) (h : ct.length ≤ 8 * P_MAX ∧ ad.length ≤ 8 * A_MAX := by bound) :	89:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+P_MAX := P_MAX	11:P_MAX	A_MAX	P_MAX and A_MAX are the same number.
+A_MAX := A_MAX	11:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+(nonce : Vector Bool (8 * X.K_LEN) := Zeros _) (h : len ≤ 8 * P_MAX := by bound) : Vector Bool len :=	66:P_MAX	A_MAX	P_MAX and A_MAX are the same number.
+def AEGISMAC128L.Mac (data : Bits) (key nonce : Block) (h : data.length ≤ 8 * A_MAX := by bound) :	78:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+def AEGISMAC256.Mac (data : Bits) (key nonce : Vector Bool 256) (h : data.length ≤ 8 * A_MAX := by bound) :	87:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+def Mac (D : Nat) [Degree D] (data : Bits) (key nonce : Block) (h : data.length ≤ 8 * A_MAX := by bound) :	86:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+def Mac (D : Nat) [Degree D] (data : Bits) (key nonce : Vector Bool 256) (h : data.length ≤ 8 * A_MAX := by bound) :	96:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+abbrev Variant.hashedAD (X : Variant) (H : Hash) (h : H.L ≤ A_MAX := by bound) : AEAD :=	60:A_MAX	P_MAX	P_MAX and A_MAX are the same number.
+def PermittedHash (H : Hash) : Prop := 2 * 128 ≤ 8 * H.L	43:128	127	The right side is a multiple of 8, and none lies from 254 to 255.

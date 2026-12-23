@@ -1,0 +1,27 @@
+clause	kind	leanNames	departure
+1	defined	RecommendedLength PermittedNonces pair	The subtraction in pair is guarded by the precondition.
+1	proved	Nonce_inj pair_append	The tag length is encoded into the formatted nonce modulo 128, so that 0 and 128 have one encoding. The rest is guidance.
+2	defined	ntz substring str2num num2str double zeros Sp80038a.term	ntz halves n while it is even. S[i..j] is also defined for j = i - 1, as the empty string, which 4 uses for TAGLEN = 0 and for m = 0. Its subtraction and drop are guarded by 1 ≤ i ≤ len(S) + 1. The examples are vectors.
+2	proved	isGreatest_ntz double_eq	
+3	defined	Parameters Parameters.Inverse AES	TAGLEN may be 0, as the text sets no lower bound. The algorithms take any Parameters, and the theorems that need it assume Parameters.Inverse.
+3.1	defined	AES encrypt decrypt named AEAD_AES_128_OCB_TAGLEN128 AEAD_AES_128_OCB_TAGLEN96 AEAD_AES_128_OCB_TAGLEN64 AEAD_AES_192_OCB_TAGLEN128 AEAD_AES_192_OCB_TAGLEN96 AEAD_AES_192_OCB_TAGLEN64 AEAD_AES_256_OCB_TAGLEN128 AEAD_AES_256_OCB_TAGLEN96 AEAD_AES_256_OCB_TAGLEN64	P_MAX and A_MAX are unbounded, and so they are arguments. C_MAX follows from P_MAX. encrypt and decrypt also take the empty nonce, which N_MIN excludes in named. TAGLEN / 8 is exact. A ciphertext shorter than the tag is refused, which the text does not say, and this guards the subtraction. A byte is read from its most significant bit, as in Appendix A. first changes only the type of K.
+3.1	proved	decrypt_eq_some exact	
+4	guidance		
+4.1	defined	keyDependent HASH	A is always an argument, and the empty string where an application has no associated data. L_i is L_0 doubled i times. Sum and Offset hold the latest Sum_i and Offset_i. m is the quotient ⌊bitlen(A) / 128⌋, so that r and 127 - r are not cut off.
+4.1	proved	L_succ HASH_eq HASH_nil	
+4.2	defined	keyDependent Nonce bottom Ktop Stretch Offset_0 OCB_ENCRYPT PermittedNonces	The lines that 4.1, 4.2 and 4.3 share are defined once. Offset and Checksum hold their latest values. m and r are as in 4.1, and 120 - bitlen(N) is guarded by the precondition. first 128 changes only the type. That nonces are distinct holds across invocations under a key, so it is not a precondition of one call.
+4.2	proved	bottom_lt join_blocks_rest length_rest OCB_ENCRYPT_eq	
+4.3	defined	keyDependent Nonce bottom Ktop Stretch Offset_0 OCB_DECRYPT	As 4.2. bitlen(C) - TAGLEN is guarded by the precondition.
+4.3	proved	OCB_DECRYPT_eq OCB_DECRYPT_eq_some	
+5	defined	totalBlocks RecommendedBlocks RecommendedTagLengths pair	A partial block is counted as one, which the text does not say. The limit of 2^48 blocks also keeps a key from that of 2^64. One tag length is the normal case, and a ciphertext with another is rejected.
+5	proved	Nonce_inj pair_append blocks_example	That the ciphertext depends on the tag length does not hold between 0 and 128, as in 1. blocks_example is the arithmetic only. The rest is guidance.
+5.1	defined	PermittedNonces PermittedSpaces	Nonces of decryption may repeat, and a nonce may be a counter. A nonce repeated with the same P and A escapes the consequences named, and is still excluded. The rest is guidance.
+5.1	proved	odd_even PermittedSpaces.nonces	
+6	defined	registry	
+6	proved	registry_correct	
+7	guidance		
+8	guidance		
+8.1	guidance		
+8.2	guidance		
+A	defined	sampleK sampleC sampleOutput	KEYLEN - 8 is guarded by a precondition, which AES meets. The length of 20,864 bytes is that for TAGLEN = 96, where the text has 192. The sample results are in vectors/Rfc7253/.
+A	proved	length_sampleC length_sampleC_examples sample	

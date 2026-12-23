@@ -1,0 +1,68 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	guidance		
+3	guidance		
+4	guidance		
+4.1	guidance		Fresh is in 8.1. The successors are the results of repeating successor (8.2.2).
+4.2	guidance		
+4.2.1	guidance		
+4.2.2	elsewhere		6.1 to 6.3, Algorithms 1 to 3
+5	guidance		
+5.1	defined	Block PermittedKeySize	CIPH_K is any function on blocks. No definition or theorem needs it to be a permutation. The other requirements on the cipher and the key are guidance.
+5.2	defined	GMAC GMAC_verify	The text does not name these functions.
+5.2	proved	GMAC_verify_iff	
+5.2.1	guidance		
+5.2.1.1	defined	PermittedP PermittedA PermittedIV RecommendedIV Supported Supported.RecommendedIVs RecommendedSupport	The subtractions are of constants and are not cut off. The single set of lengths holds across keys, so it is not a precondition of one call. Supported.RecommendedIVs also holds where no length is supported.
+5.2.1.1	proved	Supported.lt Supported.exists_all PermittedP_iff PermittedA_iff counters_distinct	The limit on P is the last length at which the counter does not wrap after a 96-bit IV, and the limits on A and IV are the last that [len]_64 can hold.
+5.2.1.2	defined	TagLength PermittedTagLengths	That C is as long as P is in the type of GCM_AE. An implementation's choice among the lengths is its choice of t. The requirements for 64 and 32 are under C. That t is fixed holds across invocations under a key, so it is not a precondition of one call. PermittedTagLengths leaves the choices to TagLength.
+5.2.1.2	proved	TagLength.le	
+5.2.2	proved	GCM_AD_eq_some	One value of Supported serves both functions.
+5.3	elsewhere		SP 800-38A, 6.5, where GCTR_eq_CTR shows that GCTR is the Counter mode with inc32. The rest is guidance.
+6	guidance		
+6.1	defined	LSB MSB shiftRight binary int zeros ceilDiv	len(X) - s is guarded by s ≤ len(X). 0^s, [x]_s and int are also defined for strings of length 0, and 0^s is used with s = 0 in Algorithms 4 and 5. The ceiling is given for quotients of natural numbers, the only use. The other operations are Lean's.
+6.1	proved	int_binary binary_int int_lt getElem_shiftRight examples	
+6.2	defined	inc	Also defined for s = 0, as the identity. n - s is guarded by s ≤ n. int(LSB_s(X)) + 1 mod 2^s is read as (int(LSB_s(X)) + 1) mod 2^s, as the sentence after it says.
+6.2	proved	MSB_inc int_LSB_inc	
+6.3	defined	R pow	
+6.3	proved	polynomialOfBits_eq polynomialOfBits_R polynomialOfBits_mul irreducible_R Sp80038d.exists_galoisField pow_example	
+Algorithm 1	defined	mul	Z and V hold the latest Z_i and V_i.
+6.4	proved	GHASH_sum	
+Algorithm 2	defined	GHASH between	m is the exact quotient of len(X) by 128. X_i is block i - 1, where 1 ≤ i. Y holds the latest Y_i.
+Algorithm 2	proved	rfc8452	
+Figure 1	guidance		
+6.5	elsewhere		Algorithm 3. The summary after it numbers the steps from 2 on one too low.
+Algorithm 3	defined	GCTR	X' and Y' are X_n* and Y_n*. X_n* is what follows n - 1 complete blocks, as step 3 says. The counter blocks start as zeros, and getElem_GCTR shows that no such value is read. The subtractions are guarded by 1 ≤ i, 1 ≤ n and 128(n - 1) < len(X).
+Algorithm 3	proved	getElem_GCTR GCTR_GCTR	
+Figure 2	guidance		
+7	guidance		
+7.1	proved	padding_least	s, u and v are the least numbers of ‘0’ bits, as the summary says.
+Algorithm 4	defined	GCM_AE	That the lengths are supported is a precondition. The limits of 8.3 and C hold across invocations under a key, so they are not preconditions of one call. first 128 changes only the type of a string of 128 bits. s, u and v are not cut off at zero, since 128⌈x / 128⌉ ≥ x.
+Figure 3	guidance		
+7.2	elsewhere		Algorithm 5
+Algorithm 5	defined	GCM_AD	first 128, s, u and v are as in Algorithm 4. Step 8 also refuses a tag of another length, so no input tells the test of len(T) in step 1 from its absence.
+Algorithm 5	proved	Kernel.cavp	
+Figure 4	guidance		
+8	elsewhere		8.2.1 and 8.3, which show that each construction meets the requirement. The bound on the probability is not itself a definition. The rest is guidance.
+8	defined	NonRepeating	The requirement bounds the probability that NonRepeating fails. A second invocation on the same IV, P and A is admitted.
+8.1	defined	Fresh	A key is to be fresh with high probability. The text has the word for keys only. The rest is guidance.
+8.2	defined	Construction PermittedConstructions	Exactly one construction is read as one for each IV length, as in the example.
+8.2	proved	length_randomIV	An IV of fewer than 96 bits has only the deterministic construction.
+8.2.1	defined	deterministicIV PermittedConstructions Construction.Permitted Construction.Recommended PermittedFields nextInvocation	The lengths are in the types, and the positions are the argument leading. The text gives no least length, so either field may be empty. The contents of the fields are otherwise open. The counter, one of the two typical invocation fields, is taken to wrap as in 6.2, and the shift register is not defined. Participants that share a fixed field are one device. The rest is guidance.
+8.2.1	proved	deterministicIV_inj PermittedFields.nodup	
+8.2.2	defined	randomIV successor PermittedConstructions Construction.Permitted Construction.Recommended	The fields are in the order in which the text names them. The random field is an argument: an output of the RBG, or the successor of the preceding one. successor is also defined for r < 96. The seeds of the RBG, which are to be distinct, are not defined. The rest is guidance.
+8.2.2	proved	successors_distinct	
+8.3	defined	Exempt PermittedInvocations	The argument exempt says whether Exempt holds.
+8.3	proved	invocations_example randomIV_unique randomIV_unique_example invocation_limit device_limit card_strings	randomIV_unique counts the values of independent, uniform direct random strings, for IVs of any lengths and any free fields. Which invocations draw a new string is fixed in advance.
+9	guidance		
+9.1	defined	Fresh	After a loss of power IVs are to be fresh and, where the state of the RBG is stored, so is the first direct random string, with high probability. Outside validation to FIPS 140-2 these may be read as recommendations (9). The rest is guidance.
+9.2	guidance		
+10	defined	Supported.OnlyGMAC	It also holds where no length of plaintext is supported. The rest is guidance.
+A	guidance		The requirement that is cited as in 5.2.1 is in 8.
+B	defined	RecommendedBlocks	The text calls the number a reasonable limit for most applications. It gives no number for the unsuccessful verification attempts.
+B	proved	GCM_AD_eq_some card_tags	These cover the statements on FAIL and on a tag chosen at random. The other estimates of forgery are guidance.
+C	defined	Supported.Enforces Supported.PermitsTag	Supported lengths are in bits, and the tables are in bytes. Items 1 to 4 are guidance.
+C	proved	Supported.exists_enforces Supported.not_permitsTag	
+Table 1	defined	table1	
+Table 2	defined	table2	
+D	defined	Fresh	Monitoring for duplication asks whether an IV is fresh among those presented before. Identifying information is a part of A.
+E	guidance		There is no reference [8].

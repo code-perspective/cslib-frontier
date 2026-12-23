@@ -1,0 +1,142 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	elsewhere		Algorithms 12 and 16 return the updated key, and the rule against reuse is in 4.1.12. The rest is guidance.
+1.2	guidance		
+2	guidance		
+2.1	defined	𝔹 part array toInt	The text takes strings apart without naming the operations. part and array take proofs that the bytes are there. ℓ bytes fit into 8ℓ bits, so toInt reduces nothing (toByte_toInt).
+2.1	proved	array_flatten flatten_array toByte_toInt	
+2.2	defined	lg ceilDiv	lg is rounded down, which is exact for w. The ceiling is given for quotients of natural numbers, the only use. The floor of such a quotient is Lean's division.
+2.2	proved	lg_real	
+2.3	elsewhere		The operators are Lean's and Basic's. AND is used on integers only (Algorithm 1).
+2.4	defined	toByte	The text does not say what happens if x does not fit into y bytes, so toByte takes a proof that it fits.
+2.4	proved	toInt_toByte natOfBytesBE_toByte toByte_inj	
+2.5	defined	Address word Address.bytes Address.zero Address.set Address.setLayerAddress Address.setTreeAddress Address.setType Address.setKeyAndMask Address.setOTSAddress Address.setChainAddress Address.setHashAddress Address.setLTreeAddress Address.setTreeHeight Address.setTreeIndex Address.getTreeHeight Address.getTreeIndex Address.IsOTS Address.IsLTree Address.IsHashTree Address.IsSingleTree	A setter takes a number of the width of its field, zero included, and word takes a proof that an integer fits. The text does not say whether an algorithm changes its caller's address. It is passed by value. The section calls the tree index that of the node being input. Algorithms 8, 9 and 13, which are followed, set the index of the node being computed.
+2.5	proved	Address.layout Address.bytes_zero Address.bytes_injective Address.setType_congr chain_congr WOTS_congr RAND_HASH_congr ltree_congr tree_congr ByReference.XMSS_keyGen_eq ByReference.XMSS_keyGen.delayed_eq ByReference.XMSS_sign_eq ByReference.XMSS_verify_eq ByReference.XMSSMT_keyGen_eq ByReference.XMSSMT_keyGen.delayed_eq ByReference.XMSSMT_sign_eq ByReference.XMSSMT_verify_eq Address.setKeyAndMask_inj Agreeing XMSS.one_input_sign XMSS.one_input_verify XMSSMT.one_input_sign XMSSMT.one_input_verify Address.types	The theorems that end in congr show which words each algorithm reads, and those under ByReference that passing by reference gives the same results. That each call has another key and bitmask is read as: each address is used with one input. A node is computed more than once under one key, each time with the same address and input.
+2.6	defined	Winternitz	
+2.6	proved	lg_w base_w_eq example_base_w	
+2.7	elsewhere		Private keys are structures. The members of byte strings are in 4.1.7, 4.1.9 and 4.2.5. No algorithm sets a member of a byte string.
+3	guidance		
+3.1	defined	WOTS.PermittedMessages	Read as in 3.1.3, at most one message, since Algorithm 16 signs the root of a tree again in each signature.
+3.1	proved	XMSS.After.valid XMSSMT.After.valid XMSSMT.one_time	In the life of an XMSS or XMSS^MT key, a WOTS+ key signs one message.
+3.1.1	defined	len_1 len_2 WOTS len	floor(lg(x) / lg(w)) is computed from floor(lg(x)), and w - 1 is not cut off. Two conditions are added: len ≤ 2^32, so that a word numbers the chains, and, from erratum 8534 (held), that 8 does not divide len_2 · lg(w), where the shifted checksum would not fit into its bytes.
+3.1.1	proved	len_range len_real shift_by_eight WOTS.exists_iff	The conditions in exists_iff are those of the class, which admits any functions as F and PRF.
+3.1.1.1	elsewhere		3.1.1, the fields F and PRF
+3.1.2	elsewhere		Algorithm 2. The text has ADRS be an OTS hash address (Address.IsOTS), here and in 3.1.4 to 3.1.6. The definitions take any address, and their callers set the type.
+3.1.3	defined	WOTS.Array WOTS.PermittedMessages	That a pseudorandom method is at least as strong as the parameters, here and in 3.1.7, 4.1, 4.1.11, 4.2.2 and 4.2.6, is a statement about security.
+3.1.4	elsewhere		Algorithm 4
+3.1.4	proved	ByReference.WOTS_genPK_run	
+3.1.5	proved	checksum_le checksum_fits checksum_word checksum_eq baseWithChecksum_eq baseWithChecksum_antichain ByReference.WOTS_sign_run	The bound is that of erratum 6821, which holds before the shift. csum is a natural number, and so large enough for all parameters.
+3.1.6	defined	WOTS.verify	The text gives the comparison no name.
+3.1.6	proved	WOTS_pkFromSig_sign WOTS.verify_sign ByReference.WOTS_pkFromSig_run	
+3.1.7	defined	WOTS.sk PermittedSeed	The other rules for S concern how it is drawn and kept.
+4	guidance		
+4.1	proved	treeHash_eq XMSS.After XMSS.After.valid XMSS.After.exists	Node(x, y) is defined in Lemmas.lean by the recursion that this section describes.
+4.1.1	defined	Height XMSS	The text does not bound h. h ≤ 32 is added, so that a word numbers the leaves. Algorithms 9, 11 and 13 take the height from the types of their arguments, since 4.2 runs them with h / d in the place of h without saying so.
+4.1.1	proved	two_pow_height	
+4.1.2	defined	Functions	The text lets H_msg take strings of any length, which SHA-2 does not, so fits says which lengths a family takes. 8 ≤ n is added, so that every index fits into n bytes.
+4.1.2	proved	two_pow_n Functions.exists_iff	
+4.1.3	defined	PrivateKey	With erratum 7900. The WOTS+ keys are a function of the index, so that a pseudorandom method can compute them when needed. There is no OID (erratum 8424 is held). The type neither bounds idx nor ties root to the other members, here or in 4.2.2. After.valid (4.1, 4.2) covers the keys that the algorithms give.
+4.1.4	elsewhere		Algorithm 7
+4.1.5	elsewhere		Algorithm 8. The text has ADRS be an L-tree address (Address.IsLTree). The definition takes any address, and its callers set the type.
+4.1.6	defined	StackNode	The stack is a list without a bound. The text says that it holds up to t - 1 nodes, and it holds t before the last leaf.
+4.1.6	proved	length_stack	
+4.1.7	defined	PublicKey getOID getRoot getSEED XMSS_keyGen.delayed	The length of the OID is that of the identifiers of sections 6 and 8, 32 bits. Pseudorandom key generation, which this section and 4.2.2 recommend without fixing a method, is in 4.1.11 and 4.2.6.
+4.1.8	defined	XMSS.Signature	
+4.1.8	proved	getElem_buildAuth XMSS.parts_append	
+4.1.9	defined	buildAuth ReducedSignature getSig_ots getAuth	buildAuth has no return statement, and auth is returned. The division is rounded down, as in the text. treeHash does not fail here. Algorithms 12 and 16 return the key with the next index. Storing it before the signature is released is left to the caller.
+4.1.9	proved	sibling_le parts_flatten	
+4.1.10	elsewhere		Algorithms 13 and 14, and B.2 for strings that are not signatures or keys
+4.1.11	defined	S_ots XMSS.wots_sk PermittedSeed	That S is not confused with SEED is read as in 3.1.7. That S is independent of SEED is a property of the arguments.
+4.1.11	proved	XMSS_keyGen_pseudorandom	The number of evaluations of PRF is not proved.
+4.1.12	defined	PermittedIndices	The rule holds across signatures under a key, so it is not a precondition of one call.
+4.2	proved	XMSSMT.IsTree XMSSMT.isTree_iff XMSSMT.tree_lt XMSSMT.After XMSSMT.After.valid XMSSMT.After.exists	
+4.2.1	defined	XMSSMT	The text does not bound h or d. 0 < h, h / d ≤ 32 for the word that numbers the leaves, and h ≤ 64 are added. The last keeps an index within two words and is more than the tree address needs, which is h - h / d ≤ 64. d divides h, so h / d is exact.
+4.2.1	proved	XMSSMT.d_range exists_height_iff	The bounds in exists_height_iff are those of the classes.
+4.2.2	defined	XMSSMT.PrivateKey XMSSMT.PrivateKey.setXMSS_SK XMSSMT_keyGen.delayed	The section says that the index is that of the last key pair used. Algorithms 15 and 16, which are followed, keep that of the next one. It is a natural number, since its last value 2^h does not fit into ceil(h / 8) bytes if 8 divides h, as for h = 40. The reduced keys are a function that is defined for every tree address, of which signing reads only those of trees that exist. h / d is exact, and d - 1 is guarded by d > 0.
+4.2.2	proved	XMSSMT.sign_congr XMSSMT.keyGen_delayed XMSSMT.last_index_fits	
+4.2.3	defined	XMSSMT.Signature	
+4.2.3	proved	XMSSMT.length_reduced XMSSMT.parts_append	
+4.2.4	elsewhere		Algorithm 16
+4.2.5	defined	getIdx getR getXMSSSignature	h / d is exact.
+4.2.5	proved	XMSSMT.parts_signature	
+4.2.6	defined	XMSSMT.S XMSSMT.xmss_sk PermittedSeed	The S inside the formula is read as S_MT. h / d is exact. Each S[x][y] is the S of 4.1.11.
+4.2.7	elsewhere		4.1.12, and 3.1 for the WOTS+ keys of the upper layers
+5	defined	WOTS.required XMSS.required XMSSMT.required XMSS.PermittedSupport XMSSMT.PermittedSupport	What is required is support for verification. The default options are in 5.3.1 and 5.4.1. The security levels, which are those of erratum 6024, are guidance. The required WOTS+ set is the one that the required sets of XMSS and XMSS^MT use.
+5.1	defined	SHA256 SHA512 SHAKE128 SHAKE256 SHA2_256 SHA2_512 SHAKE_256 SHAKE_512	The text does not say how byte strings become bit strings. The orders are those of FIPS 180-4, 3.1, and FIPS 202, B.1.
+5.1	proved	padding_separates fits_iff	
+5.2	elsewhere		Table 1. The names here and in 5.3, 5.4 and 8 are those of the definitions, with _ for hyphen and slash.
+5.3	elsewhere		Table 2
+5.3.1	defined	XMSS.recommendedDefault	The default is for users without special requirements, and the advice to others is guidance.
+5.3.1	elsewhere		Table 3
+5.4	elsewhere		Table 4
+5.4.1	defined	XMSSMT.recommendedDefault	As in 5.3.1.
+5.4.1	elsewhere		Table 5
+5.4.1	proved	XMSSMT.single one_layer_keyGen one_layer_sign one_layer_verify	The index takes another number of bytes. For an index of 2^h or more, Algorithm 14 puts the bits above h into the OTS address and Algorithm 17 into the tree address.
+6	defined	RecommendedWinternitz	
+6	guidance		The section says that signatures begin with the identifier of the parameter set. In 4.1.8, 4.2.3 and the appendices, which are followed, only public keys do (B.2, C.2). SHAKE-256 and SHAKE-512 stand for SHAKE128 and SHAKE256 of 5.1.
+7	guidance		
+8	defined	PrivateUse PermittedIdentifier RecommendedIdentifier	The end of the range, 0xFFFFFFFF, is the greatest value of the type. What the text says of the numbers is read as a rule for those that IANA assigns. The other rules concern the process of registration.
+8	elsewhere		Tables 6 to 8
+8	proved	identifiers registries	The verifiers of B.2 and C.2 take any list as registry. In those of the text the identifiers are distinct and not 0.
+9	guidance		
+9.1	guidance		
+9.2	guidance		
+9.3	defined	PermittedPostQuantum	Twice is read as at least twice. The rest is guidance.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	guidance		The formats are not valid XDR (erratum 6352, held). They are read without the discriminants of unions and without padding to four bytes, as the lengths in 4.1.8, 4.2.3 and Tables 3 and 5 require.
+A.1	elsewhere		Table 6
+A.2	defined	WOTS.parse	The error condition of the union gives none, and so do other lengths than that of the case. The type is an argument (A). The lengths are those of 3.1.3 and Table 1. The fields named len18, here and in A.3, have 131 strings.
+A.3	elsewhere		A.2
+B	guidance		
+B.1	elsewhere		Table 7
+B.2	defined	XMSS.verify XMSS.select XMSS.verifySelected	The error condition of a union, an identifier that is not registered, gives false, and so do other lengths than those of the parameter set (4.1.10). The structure is that of 4.1.8. For XMSS.verify, M has to fit every set in the registry, and for XMSS.verifySelected only the set that the key selects.
+B.2	proved	XMSS.verify_iff families XMSS.verifySelected_eq	
+B.3	elsewhere		4.1.7 and B.2. The structure has no field for the OID, and 4.1.7 is followed.
+C	guidance		
+C.1	elsewhere		Table 8
+C.2	defined	XMSSMT.verify XMSSMT.select XMSSMT.verifySelected	As B.2, with the structure of 4.2.3. The unions are read as switching on xmssmt_algorithm_type, and two of them lack the word switch. Three fields of 64-byte strings are named n32.
+C.2	proved	xdr_lengths XMSSMT.verify_iff XMSSMT.verifySelected_eq	
+C.3	elsewhere		4.1.7 and C.2. The structure has no field for the OID, and 4.2.2 is followed.
+Algorithm 1	defined	base_w.for base_w	The loop is a recursion that carries the invariant under which X[in] exists. bits = 8 is erratum 7412. bits - lg(w), w - 1 and the measure are not cut off, and every entry of basew, which starts as zeros, is set.
+Algorithm 2	defined	chain	NULL is none. The argument s + 1 stands for s, and w - 1 is not cut off.
+Algorithm 2	proved	chain_isSome chain_eq chain_eq_none	
+Algorithm 3	defined	WOTS_genSK	The text does not provide for a draw that fails. The result is then none, here and in Algorithms 10 and 15.
+Algorithm 3	proved	WOTS_genSK_eq_some	
+Algorithm 4	defined	WOTS_genPK	The order of the arguments is that of erratum 8382. chain does not fail here, and w - 1 is not cut off.
+Algorithm 5	defined	checksum baseWithChecksum WOTS_sign	The order of the arguments is that of erratum 8383. The subtractions are not cut off, since msg[i] < w and a remainder modulo 8 is less than 8.
+Algorithm 6	defined	WOTS_pkFromSig	The lines shared with Algorithm 5 are defined there. The subtractions are not cut off, since msg[i] < w.
+Algorithm 7	defined	RAND_HASH	
+Algorithm 8	defined	ltree.while ltree	The order of the arguments is that of erratum 5572. The loop is a recursion whose end Lean checks. The division is rounded down, as in the text, and len' - 1 is guarded by len' > 1. The height is a word and stays below 33.
+Algorithm 8	proved	ltree_eq row ltree_levels	
+Algorithm 9	defined	treeHash.while treeHash	-1 is none (erratum 5573). The leaves s to s + 2^t - 1 have to exist, which the text does not say. The text does not say how the height of node changes: it is 0 for a leaf and grows by one with each hash. The index is odd where 1 is subtracted. The last pop would give none on an empty stack, and treeHash_isSome shows that it does not.
+Algorithm 9	proved	treeHash_isSome treeHash_eq treeHash_eq_none	
+Algorithm 10	defined	XMSS_keyGen	The lines that draw nothing are in 4.1.7. SK is a structure, whose root is zero until it is computed.
+Algorithm 10	proved	XMSS_keyGen_eq_some XMSS.pair_delayed XMSS.pair_keyGen	
+Algorithm 11	defined	treeSig	
+Algorithm 12	defined	XMSS_sign	The text does not say what happens once all key pairs are used, so idx < 2^h is a precondition. idx_sig is written in four bytes, as 4.1.8 says.
+Algorithm 12	proved	XMSS.pair_sign	
+Algorithm 13	defined	XMSS_rootFromSig	The call of WOTS_pkFromSig is that of erratum 8396. node stands for node[0] and node[1]. The divisions are rounded down or exact, and the index is odd where 1 is subtracted.
+Algorithm 13	proved	rootFromSig_treeSig	
+Algorithm 14	defined	XMSS_verify	The parts of Sig are taken as 4.1.8 lays them out. The algorithm neither compares idx_sig with 2^h nor reads the OID, and the definition does neither.
+Algorithm 14	proved	XMSS_verify_sign	
+Algorithm 15	defined	XMSSMT_keyGen.root XMSSMT_keyGen	The reduced keys and the root are zero until they are set. SK takes the members that treeHash does not read from SK_MT. d - 1 and d - 1 - layer are guarded by layer < d.
+Algorithm 15	proved	XMSSMT.trees_le XMSSMT.keyGen_eq_some XMSSMT.pair_delayed XMSSMT.pair_keyGen	
+Algorithm 16	defined	mostSignificant leastSignificant XMSSMT_sign	In pass j, idx_tree has h - j · (h / d) bits, so the text's choice of that many would leave it unchanged. It is read as h - (j + 1) · (h / d), as the tree structure of 4.2 requires. No subtraction is cut off, since (j + 1) · (h / d) ≤ h. idx < 2^h is a precondition as in Algorithm 12. idx_sig is written in ceil(h / 8) bytes, and the reduced signatures are kept in an array until the end.
+Algorithm 16	proved	significant_parts mostSignificant_all XMSSMT.sign_eq XMSSMT.pair_sign	
+Algorithm 17	defined	XMSSMT_verify	idx_tree is read as in Algorithm 16. The text does not say what the most significant bits are if idx_sig ≥ 2^h. The bits above h are then kept, so that they reach the address of the top tree.
+Algorithm 17	proved	XMSSMT_verify_sign	
+Table 1	defined	WOTSP_SHA2_256 WOTSP_SHA2_512 WOTSP_SHAKE_256 WOTSP_SHAKE_512	
+Table 1	proved	table1	
+Table 2	defined	XMSS_SHA2_10_256 XMSS_SHA2_16_256 XMSS_SHA2_20_256 XMSS_SHA2_10_512 XMSS_SHA2_16_512 XMSS_SHA2_20_512 XMSS_SHAKE_10_256 XMSS_SHAKE_16_256 XMSS_SHAKE_20_256 XMSS_SHAKE_10_512 XMSS_SHAKE_16_512 XMSS_SHAKE_20_512	
+Table 2	proved	table2 families	
+Table 3	omitted		The column Sign rests on an algorithm outside the text.
+Table 3	proved	table3 XMSS.After.exists counting treeHash_count rootFromSig_count rootFromSig_count_le keyGenColumn verifyColumn table3_calls table3_exceeds	The columns KeyGen and Verify are 2^h · ((w + 2) · len + 3) and (w + 1) · len + h. Algorithms 10 and 14 call F and H less often: 2^h · w · len - 1 times, and at most w · len - 1 + h times.
+Table 4	defined	XMSSMT_SHA2_20_2_256 XMSSMT_SHA2_20_4_256 XMSSMT_SHA2_40_2_256 XMSSMT_SHA2_40_4_256 XMSSMT_SHA2_40_8_256 XMSSMT_SHA2_60_3_256 XMSSMT_SHA2_60_6_256 XMSSMT_SHA2_60_12_256 XMSSMT_SHA2_20_2_512 XMSSMT_SHA2_20_4_512 XMSSMT_SHA2_40_2_512 XMSSMT_SHA2_40_4_512 XMSSMT_SHA2_40_8_512 XMSSMT_SHA2_60_3_512 XMSSMT_SHA2_60_6_512 XMSSMT_SHA2_60_12_512 XMSSMT_SHAKE_20_2_256 XMSSMT_SHAKE_20_4_256 XMSSMT_SHAKE_40_2_256 XMSSMT_SHAKE_40_4_256 XMSSMT_SHAKE_40_8_256 XMSSMT_SHAKE_60_3_256 XMSSMT_SHAKE_60_6_256 XMSSMT_SHAKE_60_12_256 XMSSMT_SHAKE_20_2_512 XMSSMT_SHAKE_20_4_512 XMSSMT_SHAKE_40_2_512 XMSSMT_SHAKE_40_4_512 XMSSMT_SHAKE_40_8_512 XMSSMT_SHAKE_60_3_512 XMSSMT_SHAKE_60_6_512 XMSSMT_SHAKE_60_12_512	
+Table 4	proved	table4 families	
+Table 5	omitted		The column Sign rests on algorithms outside the text.
+Table 5	proved	table5 XMSSMT.After.exists table5_calls table5_exceeds	The columns KeyGen and Verify are d times the values of Table 3 for the height h / d. Algorithm 15 computes one tree only.
+Table 6	defined	WOTS.registry	
+Table 7	defined	XMSS.registry	
+Table 8	defined	XMSSMT.registry	

@@ -1,0 +1,3 @@
+| cons f l ih => cases f <;> simp [Field.data, Nat.add_mul, ih, -List.length_flatMap] <;> omega	13:l	ih	Renames a variable in a proof.
+inj : ∀ i j, order i = order j → i = j := by intro _ _ h; simpa using bitsMsb_inj h	2:inj	i	Renames a field.
+inj : ∀ i j, order i = order j → i = j := by intro _ _ h; simpa using bitsMsb_inj h	2:inj	j	Renames a field.

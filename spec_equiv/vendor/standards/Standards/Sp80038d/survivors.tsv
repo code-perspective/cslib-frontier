@@ -1,0 +1,12 @@
+def PermittedP (len : Nat) : Prop := len ≤ 2 ^ 39 - 256 ∧ 8 ∣ len	52:256	255	No multiple of 8 lies between the two bounds.
+def PermittedA (len : Nat) : Prop := len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	41:≤	<	No multiple of 8 lies between the two bounds.
+def PermittedA (len : Nat) : Prop := len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	52:1	2	No multiple of 8 lies between the two bounds.
+def PermittedIV (len : Nat) : Prop := 1 ≤ len ∧ len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	38:1	2	No multiple of 8 lies between the two bounds.
+def PermittedIV (len : Nat) : Prop := 1 ≤ len ∧ len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	40:≤	<	No multiple of 8 lies between the two bounds.
+def PermittedIV (len : Nat) : Prop := 1 ≤ len ∧ len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	52:≤	<	No multiple of 8 lies between the two bounds.
+def PermittedIV (len : Nat) : Prop := 1 ≤ len ∧ len ≤ 2 ^ 64 - 1 ∧ 8 ∣ len	63:1	2	No multiple of 8 lies between the two bounds.
+def GHASH (H : Block) (X : Bits) (_h : 0 < len(X) ∧ 128 ∣ len(X) := by bound) : Block := Id.run do	39:0	1	No multiple of 128 lies between the two bounds.
+have : 1 ≤ n ∧ 128 * (n - 1) < len(X) ∧ len(X) ≤ 128 * n :=	9:1	0	The line states a bound for the indices below and computes nothing.
+have : 1 ≤ n ∧ 128 * (n - 1) < len(X) ∧ len(X) ≤ 128 * n :=	31:<	≤	The line states a bound for the indices below and computes nothing.
+let mut CB : Vector Block (n + 1) := .replicate _ (zeros 128)	33:1	2	One more block is never set or read.
+have : 1 ≤ n ∧ 128 * (n - 1) < len(X) ∧ len(X) ≤ 128 * n :=	9:1 ≤ n ∧ 128 * (n - 1) < len(X)	128 * (n - 1) < len(X)	A fact for the bounds, which the rest implies.

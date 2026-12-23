@@ -1,0 +1,5 @@
+let X_R := (M.map (highestCount ·.toList)).foldl max 0	55:0	1	Every row has a count of at least 1.
+let X_C := ((columns M).map (highestCount ·.toList)).foldl max 0	65:0	1	Every column has a count of at least 1.
+def Vetted.Block_Cipher_df.returning (n_out : Nat) (h : 8 ∣ n_out ∧ n_out ≤ 512 := by bound) : Conditioning where	76:512	513	No multiple of 8 lies between the two bounds.
+let (A, B, _) := state C next i	27:C	i	The cutoff affects only the signal of the earlier pass, which is dropped.
+def Biased (p : List R) : Prop := ∃ a ∈ p, ∃ b ∈ p, a > b	54:>	<	The two values change places.

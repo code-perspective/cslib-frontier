@@ -1,0 +1,2 @@
+count Standards.Rfc9106.Argon2 Standards.Rfc9106.C Standards.Rfc9106.V Standards.Rfc9106.fillSegment Standards.Rfc9106.pass Standards.Rfc9106.start -- the number of passes, lanes, slices or blocks
+count Standards.Rfc9106.Argon2_eq Standards.Rfc9106.C_eq Standards.Rfc9106.W Standards.Rfc9106.pass_any_order Standards.Rfc9106.run Standards.Rfc9106.segment -- a length or an index that the definition or statement names

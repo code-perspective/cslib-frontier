@@ -1,0 +1,6 @@
+ends Standards.Sp800185.smallest -- n grows and stays below 2^(8n)
+ends Standards.Sp800185.padToByte Standards.Sp800185.padToBlock -- the next multiple of 8 or of w comes nearer
+count Standards.Sp800185.right_encode Standards.Sp800185.left_encode -- the number of digits
+count Standards.Sp800185.TupleHash* Standards.Sp800185.A.TupleHash* -- the number of strings in the tuple
+count Standards.Sp800185.ParallelHash* Standards.Sp800185.A.ParallelHash* Standards.Sp800185.chain Standards.Sp800185.absorbFrom -- the number of blocks
+count Standards.Sp800185.ascii_eq Standards.Sp800185.flatten_parts -- a length or an index that the definition or statement names

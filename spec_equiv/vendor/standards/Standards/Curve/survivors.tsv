@@ -1,0 +1,5 @@
+let l := if x₁ = x₂ then (3 * x₁ ^ 2 + W.a) / (2 * y₁) else (y₂ - y₁) / (x₂ - x₁)	36:x₁	x₂	The two are equal in this branch.
+let l := if x₁ = x₂ then (3 * x₁ ^ 2 + W.a) / (2 * y₁) else (y₂ - y₁) / (x₂ - x₁)	57:y₁	y₂	The two are equal in this branch for points on the curve.
+let l := if u₁ = u₂ then (3 * u₁ ^ 2 + 2 * M.A * u₁ + 1) / (2 * M.B * v₁) else (v₂ - v₁) / (u₂ - u₁)	36:u₁	u₂	The two are equal in this branch.
+let l := if u₁ = u₂ then (3 * u₁ ^ 2 + 2 * M.A * u₁ + 1) / (2 * M.B * v₁) else (v₂ - v₁) / (u₂ - u₁)	55:u₁	u₂	The two are equal in this branch.
+let l := if u₁ = u₂ then (3 * u₁ ^ 2 + 2 * M.A * u₁ + 1) / (2 * M.B * v₁) else (v₂ - v₁) / (u₂ - u₁)	76:v₁	v₂	The two are equal in this branch for points on the curve.

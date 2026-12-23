@@ -1,0 +1,8 @@
+let e := powMod a ((b - 1) / 2) b	26:1	0	(b - 1) / 2 and b / 2 are equal for odd b.
+let e := powMod a ((b - 1) / 2) b	22:b - 1	b	(b - 1) / 2 and b / 2 are equal for odd b.
+def min (a b : Bits) : Bits := if a = b then [0] else if a < b then a else b	59:<	≤	a and b differ in this branch.
+def max (a b : Bits) : Bits := if a = b then [0] else if a < b then b else a	59:<	≤	a and b differ in this branch.
+if found = none ∨ counter ≤ k then loop D k counter found else found	28:≤	<	The number of passes after the first success does not change the result, by PE_eq_some.
+if found = none ∨ counter ≤ k then loop D k counter found else found	5:found = none ∨ counter ≤ k	found = none	The number of passes after the first success does not change the result, by PE_eq_some.
+let temp := GF.ofNat p seed ^ ((p - 1) / D.q)	38:1	0	p / q and (p - 1) / q are equal when q > 1 divides p - 1.
+let temp := GF.ofNat p seed ^ ((p - 1) / D.q)	34:p - 1	p	p / q and (p - 1) / q are equal when q > 1 divides p - 1.

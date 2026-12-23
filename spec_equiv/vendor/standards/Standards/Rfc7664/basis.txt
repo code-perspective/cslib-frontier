@@ -1,0 +1,2 @@
+count Standards.Rfc7664.Group.iterated -- the number of operands
+count Standards.Rfc7664.ECC.loop Standards.Rfc7664.FFC.loop -- the counter and the least number of passes, in a loop without a bound

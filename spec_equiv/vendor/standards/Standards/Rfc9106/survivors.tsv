@@ -1,0 +1,5 @@
+let values := Vector.ofFn fun i : Fin (ceilDiv q (128 * SL)) =>	52:128	127	More values are computed, and the first q/SL are the same (getElem_X).
+let values := Vector.ofFn fun i : Fin (ceilDiv q (128 * SL)) =>	56:*	+	More values are computed, and the first q/SL are the same (getElem_X).
+let values := Vector.ofFn fun i : Fin (ceilDiv q (128 * SL)) =>	52:128 * SL	128	More values are computed, and the first q/SL are the same (getElem_X).
+let values := Vector.ofFn fun i : Fin (ceilDiv q (128 * SL)) =>	52:128 * SL	SL	More values are computed, and the first q/SL are the same (getElem_X).
+⟨n - 1 - y, by omega⟩	7:1 - y	y - 1	The two subtractions commute.

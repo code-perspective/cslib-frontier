@@ -1,0 +1,6 @@
+abbrev limited (MD5 : Bytes → Vector Byte 16) : Hash := ⟨64, 16, 2 ^ 61, fun M _ => MD5 M, by decide⟩	65:2	3	MD5 has no limit, and any larger one serves.
+abbrev limited (MD5 : Bytes → Vector Byte 16) : Hash := ⟨64, 16, 2 ^ 61, fun M _ => MD5 M, by decide⟩	69:61	62	MD5 has no limit, and any larger one serves.
+if x = 0 then 0 else .ofNatLT (a.toNat / x) (Nat.lt_of_le_of_lt (Nat.div_le_self ..) a.isLt)	5:x = 0	False	Lean's division by 0 gives 0.
+let index := (0#1 ++ SRTCP_index).setWidth w	18:1	2	Leading zeros do not change the number.
+let index := (0#1 ++ SRTCP_index).setWidth w	18:1	0	Leading zeros do not change the number.
+let index := (0#1 ++ SRTCP_index).setWidth w	16:0#1 ++ SRTCP_index	SRTCP_index	Leading zeros do not change the number.

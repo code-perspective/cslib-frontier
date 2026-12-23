@@ -1,0 +1,205 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+1.2	guidance		
+1.3	guidance		
+1.4	guidance		
+1.5	guidance		
+1.6	guidance		
+2	guidance		
+2.1	guidance		
+2.1.1	defined	GF clog2 RecommendedField	That p is an odd prime is a hypothesis of the theorems. The inverse of 0 is 0, and each use says why its divisor is nonzero. x - 1 is taken for x > 1.
+2.1.1	proved	le_two_pow_clog2 clog2_two_pow	
+2.1.1	proved	clog2_eq clog2_eq_clog ceilDiv_clog2_eq	
+2.1.2	defined	GF2 RecommendedField Koblitz	As for 2.1.1, with f irreducible. Fq has odd m only. The list of degrees is that of Table 1. Koblitz leaves b ≠ 0 to 2.2.2.
+2.1.2	proved	GF2.equivAdjoinRoot GF2.residue_inv GF2.card	The rule by which the degrees m were picked is not shown.
+Table 1	defined	table1	
+Table 1	proved	table1_irreducible	
+Table 1	proved	least163 least233 least239 least283 least409 least571	The second polynomial of degree 239 is the exception that the text names.
+2.2	guidance		
+2.2.1	defined	Weierstrass.OnCurve Weierstrass.neg Weierstrass.add Curve.mul Curve.card	Rules 4 and 5 share their formulas, and a divisor is nonzero for points on the curve. 0P is the point at infinity. kP is computed by doubling.
+2.2.1	proved	rules_prime mul_succ Curve.group Curve.Point.val_add Curve.card_eq Sp800186.tr_sq_le	Hasse's bound is shown for the recommended curves, not for every curve.
+2.2.1	elsewhere		Sp800186.PermittedWeierstrass for the condition on a and b.
+2.2.2	defined	BinaryWeierstrass.OnCurve BinaryWeierstrass.neg BinaryWeierstrass.add	As for 2.2.1. Rule 5 has the form of SP 800-186, A.2.1. E(Fp) in rules 2 and 3 is read as E(F2m).
+2.2.2	proved	rules_binary mul_succ Curve.group Curve.Point.val_add Curve.card_eq Sp800186.tr_sq_le_binary	As for 2.2.1.
+2.2.2	elsewhere		As for 2.2.1.
+2.3	defined	leftmost rightmost octet whole	rightmost takes a proof that the string is long enough. Eight bits fit an octet.
+Figure 1	guidance		
+2.3.1	defined	bitsToOctets	The subtractions are exact where they are made. The empty bit string gives the empty octet string.
+2.3.1	proved	ceilDiv_octets	
+2.3.1	proved	octetsToBits_bitsToOctets bitsToOctets_eq octetsToInteger_bitsToOctets	
+2.3.2	defined	octetsToBits	The division gives the index of the octet.
+2.3.2	proved	octetsToBits_eq bitsToOctets_octetsToBits	
+2.3.3	defined	compressedY pointToOctets	The inverse is taken only for x_P ≠ 0. That P is on a curve is a hypothesis of the theorems.
+2.3.3	proved	length_pointToOctets compress_eq_prime compress_eq_binary	
+2.3.4	defined	recoverY octetsToPoint	A string of another length is invalid, and so is a pair that fails step 3.5, on which the text is silent. Roots and solutions are those of SP 800-186, E.2 and E.3. In step 2.4.1, p - β is p for β = 0 and the bit 1. This is no element, the text names no refusal, and it is read as 0. m is odd.
+2.3.4	proved	recoverY_eq_some_iff octetsToPoint_eq_some_iff octetsToPoint_pointToOctets octetsToPoint_onCurve decompress_eq_prime decompress_eq_binary mlen_pos	A point that is its own negative is also accepted with the first octet 03, which SP 800-186, D.2, refuses.
+2.3.5	defined	mlen elementToOctets	Coefficients from a_m on are 0, so step 2.1 covers step 2.2. The subtractions are exact.
+2.3.5	proved	q_le	
+2.3.5	proved	mlen_eq elementToOctets_eq octetsToInteger_elementToOctets elementToOctets_injective	
+2.3.6	defined	octetsToElement	The subtractions are exact, and m bits fit m bits.
+2.3.6	proved	octetsToElement_eq octetsToElement_eq_some_iff octetsToElement_elementToOctets	
+2.3.7	defined	integerToOctets	
+2.3.7	proved	octetsToInteger_integerToOctets	
+2.3.8	defined	octetsToInteger	
+2.3.8	proved	octetsToInteger_eq octetsToInteger_lt octetsToInteger_injective integerToOctets_octetsToInteger	
+2.3.9	defined	elementToInteger	
+2.3.9	proved	elementToInteger_eq	
+3	guidance		
+3.1	guidance		
+3.1.1	defined	Domain	The conditions on the parameters are tested in 3.1.1.2.1. Domain has no seed. That verifiably random parameters are recommended (3.1) and should come with their seed is not stated.
+3.1.1.1	defined	Level primeSize largeFactor generatedPrime RecommendedSelection	The text selects without saying how, so the definition tests a selection. The 'should' on n - 1 and n + 1 is taken as a condition. Every t is a multiple of 8, and n is positive. The recommendation of the parameters in SEC 2, which B.2.1 repeats, is not stated, since SEC 2 is not transcribed.
+3.1.1.1	proved	prime largeFactor_iff generatedPrime_sound not_largeFactor Witness.generatedPrime	P-192, P-224, P-256, P-384, P-521 and secp256k1 do not meet the condition on n - 1 and n + 1.
+3.1.1.2	guidance		
+3.1.1.2.1	defined	cofactor validatePrime CurveFromSeed PointFromSeed	The test of primality is an argument. p and n are positive. The root is rounded down before the division, which gives the same floor. The inputs are natural numbers, here and in 3.2.2.1 and 3.2.3.1, so only the upper bounds are checked.
+3.1.1.2.1	proved	cofactor_eq validatePrime_sound PassesPrime validatePrime_recommended	That h is the cofactor rests on Hasse's theorem, which is not proved here.
+3.1.2	defined	Domain	The seed is as in 3.1.1.
+3.1.2.1	defined	binarySize generatedBinary RecommendedSelection	As for 3.1.1.1.
+3.1.2.1	proved	generatedBinary_sound not_largeFactor_binary Witness.generatedBinary	The ten binary curves of SP 800-186 do not meet the condition on n - 1 and n + 1.
+3.1.2.2	guidance		
+3.1.2.2.1	defined	validateBinary CurveFromSeed PointFromSeed	As for 3.1.1.2.1. Cutting f to m bits removes its leading term. That the listed polynomials are irreducible is proved.
+3.1.2.2.1	proved	validateBinary_sound PassesBinary validateBinary_K163 validateBinary_B163 validateBinary_K233 validateBinary_B233 validateBinary_K283 validateBinary_B283 validateBinary_K409 validateBinary_B409 validateBinary_K571 validateBinary_B571 avoids two_pow_ne_one doubled	As for 3.1.1.2.1.
+3.1.3	defined	CurveFromSeed PointFromSeed	Over a prime field either root passes as b.
+3.1.3.1	defined	coefficient selectCurve	r = 0 is a failure for an odd q too, since a³/r is not defined. A failure of the hash function is a failure. The text leaves open which root is b. t is positive and st is less than m. The modulus in step 7 is applied to the whole sum.
+3.1.3.1	proved	coefficient_prime coefficient_binary onSeeds selectCurve_prime selectCurve_binary	Over a binary field the string is read in the polynomial basis, where SP 800-186, C.3.3, reads it in a normal basis. So the seeds of the curves B-163 to B-571 do not give their b here.
+3.1.3.2	defined	selectPoint	The floor of log256(c) is that of log2(c) / 8. Step 9 names no routine, and the inverse of 2.3.9 is taken. Step 10 is step 2.4 of 2.3.4. The result may be the point at infinity, on which the text is silent. q is positive. c starts at 1.
+3.1.3.2	proved	selectPoint_sound Candidate selectPoint_of_first Witness.candidate	
+3.2	defined	Interval KeyPair PermittedKeyPair	The interval is empty for n = 0 and n = 1.
+3.2.1	defined	generateKeyPair	The selected integer is the argument. Valid parameters are a hypothesis of the theorems, here and below.
+3.2.1	proved	generateKeyPair_Q generateKeyPair_ne_none nsmul_ne_zero nsmul_base base_ne_zero mul_base	
+3.2.2	guidance		
+3.2.2.1	defined	validatePublicKey	
+3.2.2.1	proved	validatePublicKey_eq validatePublicKey_generateKeyPair validatePublicKey_iff Domain.mul_eq_none_iff_trace Sp800186.fullValidation_eq_partial	
+3.2.3	guidance		
+3.2.3.1	defined	partiallyValidatePublicKey	
+3.2.3.1	proved	partiallyValidatePublicKey_eq	
+3.2.4	guidance		
+3.3	guidance		
+3.3.1	defined	DH	Valid keys are hypotheses of the theorems, here and below.
+3.3.1	proved	DH_eq DH_comm	
+3.3.2	defined	cofactorDH	The only subtraction is in the bound n - 1 of the key's type.
+3.3.2	proved	cofactorDH_eq cofactorDH_comm cofactorDH_eq_none_iff	
+3.4	defined	bar MQV	A second public key that is the point at infinity is invalid.
+3.4	proved	bar_range mod_nsmul MQV_comm	
+3.5	defined	hashFunction SHA1 SHA224 SHA256 SHA384 SHA512 hash RecommendedHash PermittedHash	The functions are those of FIPS 180-4. hashmaxlen is as printed, so the check refuses the greatest number of octets that FIPS 180-4 allows. The schemes take any hash function. “Twice the desired security level” is read of the length of the hash values in bits. Half the length is compared after doubling. What the text says of SHA-1 alone is not stated: it has less collision resistance than the bound, should digest messages for ECDSA only for backwards compatibility, and then needs countermeasures. Whether collision resistance is necessary is an argument. The text calls it generally needed for digests in ECDSA.
+3.5	proved	hash_eq_fips180 hash_eq_none_iff	
+3.6	defined	KDF	The schemes take any function of this type. Two conditions on the choice are not stated: IKEv2-KDF and TLS-KDF shall be used only with Diffie-Hellman in their protocols, and the concatenation KDF should be used except for backwards compatibility.
+3.6	elsewhere		Sp800135 for IKEv2-KDF and TLS-KDF, and Sp80056c for the concatenation KDF.
+3.6.1	defined	ANSI_X9_63_KDF	Counter is i in each turn.
+3.6.1	proved	KDF_eq_none_iff getElem_KDF KDF_prefix	
+3.7	defined	HMAC HMAC_SHA_1_160 HMAC_SHA_1_80 HMAC_SHA_224_112 HMAC_SHA_224_224 HMAC_SHA_256_128 HMAC_SHA_256_256 HMAC_SHA_384_192 HMAC_SHA_384_384 HMAC_SHA_512_256 HMAC_SHA_512_512 AES AES_1 CMAC_AES	HMAC–SHA-384–284 is read as 384. A message too long for the hash function is invalid.
+3.7	proved	HMAC_tag	
+3.7.1	defined	MAC	
+3.7.2	guidance		
+3.7.3	defined	MAC.tag	
+3.7.4	defined	MAC.check	
+3.7.4	proved	MAC.check_iff	
+3.8	defined	XOR onBlocks AES_CBC counterBlocks AES_CTR	The text names no padding, so CBC refuses what is not a number of whole blocks. It names no way of counting either, and the counter is the whole block. Both modes refuse the empty string, which SP 800-38A does not cover. The IV and the ICB are 16 zero octets, though fewer digits are printed. Neither is part of the ciphertext. That a key encrypts one message only, which B.2.8 repeats, is not stated. The counter wraps after 2^128 blocks.
+3.8	omitted		TDES is withdrawn.
+3.8	proved	ENC.Correct XOR_correct AES_CBC_correct AES_CTR_correct	
+3.8.1	defined	ENC	
+3.8.2	guidance		
+3.8.3	defined	ENC.encrypt	
+3.8.4	defined	ENC.decrypt	
+3.9	defined	AES_KW	The algorithm is that of RFC 3394 with its default IV. A string that is not a number of 64-bit blocks, or has too few, or too many for the counter t, is invalid. wrapKey and unwrapKey take any WRAP. That it must be this one in 5.2, and should be elsewhere, is not stated.
+3.9	omitted		The algorithms with TDES, which is withdrawn.
+3.9	proved	WRAP.Correct AES_KW_correct	
+3.9.1	defined	WRAP	
+3.9.2	guidance		
+3.9.3	defined	WRAP.wrap	
+3.9.4	defined	WRAP.unwrap	
+3.10	elsewhere		Sp80090a for the generators of SP 800-90. X9.82 is not transcribed, and the rest is guidance.
+3.10.1	guidance		The bound 2^-t is on the distribution of the generator's state, which has no counterpart here. That this level bounds that of the system, and the personalization value, concern the generator (Sp80090a).
+3.10.2	guidance		
+3.10.2.1	omitted		Dual_EC_DRBG was withdrawn from SP 800-90A, which the text restates and needs for initialization and reseeding.
+3.10.2.1.1	omitted		Dual_EC_DRBG was withdrawn from SP 800-90A, which the text restates and needs for initialization and reseeding.
+3.10.2.1.2	omitted		Dual_EC_DRBG was withdrawn from SP 800-90A, which the text restates and needs for initialization and reseeding.
+3.10.3	defined	randomNumber	n is at least 2. 'b mod n - 1' is read as b mod (n - 1).
+3.10.3	elsewhere		Sp80090a, A.5, for the methods of SP 800-90.
+3.10.3	proved	Good randomNumber_of_first card_good two_pow_le_two_mul	
+3.11	defined	PermittedLevel RecommendedLevel	
+4	guidance		
+4.1	guidance		
+4.1.1	defined	PermittedDomain	The assurance is the first method, validation. It is a 'must' for the verifier, and a 'should' for the signer and in 5 and 6. The 'should' on generation is generatedPrime or generatedBinary. Hash is as in 3.5.
+4.1.2	defined	PermittedPublicKey PermittedKeyPair	The assurance is the first method, validation. The 'should' on generation is generateKeyPair. How keys and parameters are obtained is not stated.
+4.1.3	defined	deriveInteger sign uniquelyRecoverable	R is never the point at infinity if G has the order n. The optional criteria are an argument, and uniquelyRecoverable is the one that the text names. There a multiple of G is read as a point R with nR = O, as in 4.1.6. The optional information on R (the point, or the index j and a bit or the whole of y_R) has no fixed encoding.
+4.1.3	proved	deriveInteger_eq Signs signs_of_sign sign_ends sign_of_first Witness.signs verify_sign verify_neg	
+4.1.4	defined	verifyWith verify	After step 1, s is nonzero modulo n. The optional input is not used in the actions.
+4.1.4	proved	verifyWith_iff verifyWith_range verify_iff verify_iff_point cast_val nsmul_congr cast_ne_zero neg_some	The variant with a multiplier t is not shown.
+4.1.5	defined	verifyAlternative	The only subtraction is in the bound n - 1 of the key's type.
+4.1.5	proved	verifyAlternative_eq	
+4.1.6	defined	recover	r and s are in [1, n - 1], as in a valid signature. An x too large for mlen octets is passed over. Step 1.6.2 is an argument. It may be offered the point at infinity. That (r, s) is valid for some key is a hypothesis of recover_complete.
+4.1.6	proved	recover_sound recover_complete q_le_recommended	That j ≤ h reaches every field element is a hypothesis, shown for the recommended curves.
+4.1.7	defined	selfSign SelfSigned	The form of M is an argument. The text does not say which candidate step 5 takes. It is dG, so step 6 comes first. d = 0 gives no key pair and is invalid. Step 2 has no argument for the optional criteria on r. Draws that fail them are left out of the sequence. The identity of the signer, which I should include, has no fixed form. How (r, s) is extracted from M is an argument too. That (d, Q) is a key pair is selfSign_sound.
+4.1.7	proved	selfSign_sound selfSign_of_first	
+5	guidance		
+5.1	guidance		
+5.1.1	defined	chosenDH ECIES SuffixFree PermittedDomain	The format in step 8 is given by a list of its values. KDF, MAC and ENC are any values of their types, and that they are among those of 3.6, 3.7 and 3.8 is not stated. T is as in 4.1.1, as a 'should'.
+5.1.1	proved	suffixFree_iff suffixFree_of_counter	The counter has a fixed length.
+5.1.2	defined	RecommendedPublicKey PermittedKeyPair	As for 4.1.2.
+5.1.3	defined	ECIES.keys ECIES.encrypt ECIES.concatenate	
+5.1.3	proved	chosenDH_comm ECIES.decrypt_encrypt	
+5.1.4	defined	ECIES.parse ECIES.decrypt	A string too short for R and D is invalid, so the subtractions are exact. The assurance of step 3 is the first method, validation, which is partial with the cofactor primitive.
+5.1.4	proved	ECIES.parse_concatenate ECIES.decrypt_encrypt	
+5.2	defined	Agreement wrapKey unwrapKey secondKey messageTag recipientTag	The format of the message is left open by the text. The agreement is that of 6.1 or 6.2 with its keys. C and K_i have the length of a key of the MAC scheme. That the agreement has one pass is a matter of key deployment. W_i is wrapKey with the agreement of U and V_i. SharedInfo is any string, so it may hold T. WRAP has no optional parameter for T. A separate tag on M is messageTag with another key.
+5.2	proved	unwrapKey_wrapKey	
+6	guidance		
+6.1	guidance		
+6.1.1	defined	chosenDH PermittedDomain	As for 5.1.1.
+6.1.2	defined	RecommendedPublicKey PermittedKeyPair	As for 4.1.2.
+6.1.3	defined	agreeDH	KDF is any function of its type, as in 5.1.1.
+6.1.3	proved	agreeDH_comm	
+6.2	guidance		
+6.2.1	defined	PermittedDomain	As for 5.1.1.
+6.2.2	defined	RecommendedPublicKeys PermittedKeyPair	As for 4.1.2.
+6.2.3	defined	agreeMQV RecommendedSharedInfo	As for 6.1.3. The information that identifies U and V has no fixed form.
+6.2.3	proved	agreeMQV_comm	
+A	guidance		
+A.1	proved	validatePublicKey_iff validatePrime_sound validateBinary_sound	The terms repeat 2 and 3. The order of a point is Mathlib's addOrderOf. The text calls validity equivalent to generation, but validation has no condition on n - 1 and n + 1. validatePublicKey_iff assumes that n does not divide h.
+A.2	guidance		
+A.3	defined	mod ceilDiv	The floor and the ceiling are given for quotients of natural numbers, and logarithms and roots are rounded where they occur. The text has ⌊5.3⌋ = 6 for 5. gcd is not used.
+B	guidance		
+B.1	proved	table1_prime	Composite m, which should be avoided, is excluded by RecommendedField, and the other weak classes by validation. The rest is commentary.
+Table 2	guidance		
+B.2	guidance		
+B.2.1	guidance		
+Table 3	defined	table3	
+B.2.2	guidance		
+B.2.3	elsewhere		5.1.2 and 6.1.2 for the two defenses.
+B.2.4	guidance		
+B.2.5	guidance		
+B.2.6	guidance		
+B.2.7	guidance		
+B.2.8	guidance		
+B.2.9	guidance		
+B.2.10	elsewhere		Sp80090b.minEntropy. The text omits the minus sign. The rest is guidance.
+B.2.11	defined	assignedLevel	A curve is read as consistent with each level up to its security in bits.
+B.2.11	proved	table3_year	No level protects beyond 2120.
+B.3	guidance		
+B.3.1	guidance		The means that prevent an attack, such as ⌈log₂ n⌉ > 8 hashlen, are examples. The text names no canonical choice between s and -s.
+B.4	guidance		
+B.4.1	defined	ECIES.RecommendedMode	The mode has an effect with XOR only. The measures for those who need it, such as a fixed length of M, are left open by the text. The rest is commentary. SharedInfo₁ is any string, so it may hold R.
+B.4.2	guidance		
+B.5	guidance		
+B.5.1	guidance		The format of SharedInfo is left open. That of C.6 is unique.
+B.5.2	guidance		As for B.5.1.
+B.6	guidance		
+Table 4	guidance		
+C	defined	ASN1.optional ASN1.find ASN1.sequenceOf ASN1.ofSequence	Types are encoded in DER. An extension marker admits nothing further.
+C	proved	ASN1.bytes.lawful ASN1.bits.lawful ASN1.int.lawful ASN1.ofSequence_sequenceOf ASN1.find_optional	
+C.1	defined	ASN1.ansi_X9_62 ASN1.id_fieldType ASN1.prime_field ASN1.characteristic_two_field ASN1.id_characteristic_two_basis ASN1.gnBasis ASN1.tpBasis ASN1.ppBasis ASN1.Basis ASN1.FieldID ASN1.FieldID.syntax ASN1.FieldID.field ASN1.FieldElement ASN1.FieldElement.element	The order of k1, k2 and k3 is a comment in the module. It is checked where the field is formed, as are 0 < k < m and that m is odd. A normal basis gives no field, since the text does not use it. That p is prime and the polynomial listed is left to validation.
+C.1	proved	ASN1.FieldID.lawful ASN1.two_pow_add ASN1.FieldID.field_prime ASN1.FieldID.field_binary ASN1.FieldID.field_recommended ASN1.FieldElement.element_eq_some_iff	
+C.2	defined	ASN1.Curve ASN1.Curve.syntax ASN1.ECPoint ASN1.SpecifiedECDomain ASN1.SpecifiedECDomain.syntax ASN1.SpecifiedECDomain.domain ASN1.ECDomainParameters ASN1.ECDomainParameters.syntax ASN1.sha_1 ASN1.id_sha ASN1.id_sha224 ASN1.id_sha256 ASN1.id_sha384 ASN1.id_sha512 ASN1.HashFunctions ASN1.SpecifiedECDomain.RecommendedCofactor ASN1.ECDomainParameters.PermittedName ASN1.SpecifiedECDomain.PermittedVersion ASN1.ECDomainParameters.domain	Decoding does not check an algorithm identifier against its set. PermittedIdentifier and RecommendedParameters, under C.3, do. An absent cofactor is taken from the formula of 3.1.1.2.1, step 6. The set of named curves is left to other standards, so it is an argument. The function that hash identifies is an argument too. The seed is converted to octets by 2.3.1. For version 3, a curve that is not generated verifiably at random is read as one that does not derive from the seed. PermittedDomain tests order and cofactor. With version 1 the seed is not tested. A component of the type ECPoint or FieldElement is decoded as an octet string, here and below.
+C.2	proved	ASN1.Curve.lawful ASN1.SpecifiedECDomain.lawful ASN1.ECDomainParameters.lawful ASN1.hash_identifiers ASN1.SpecifiedECDomain.domain_eq ASN1.SpecifiedECDomain.domain_onCurve	
+C.3	defined	ASN1.Parms ASN1.ALGORITHM ASN1.SubjectPublicKeyInfo ASN1.SubjectPublicKeyInfo.syntax ASN1.subjectPublicKey ASN1.id_publicKeyType ASN1.id_ecPublicKey ASN1.id_ecPublicKeyTypeRestricted ASN1.secg_scheme ASN1.id_ecPublicKeyTypeSupplemented ASN1.ecdh ASN1.ecmqv ASN1.ECPKAlgorithms ASN1.ECPKRestrictions ASN1.ECPKRestrictions.syntax ASN1.multiple ASN1.ECCSupplements ASN1.ECCSupplements.syntax ASN1.ECPKSupplements ASN1.ECPKSupplements.syntax Rfc8017.AlgorithmIdentifier ASN1.Parms.holds ASN1.PermittedIdentifier ASN1.RecommendedParameters ASN1.ECPKRestrictions.PermittedAlgorithms ASN1.SpecifiedECDomain.PermittedIdentifiers ASN1.SubjectPublicKeyInfo.PermittedIdentifiers ASN1.ECPKRestrictions.PermittedIdentifiers ASN1.ECIESParameters.PermittedIdentifiers ASN1.ECWKTParameters.PermittedIdentifiers ASN1.ECPKRestrictions.PermittedUse ASN1.subjectPublicKey.point ASN1.ECCSupplements.PermittedMultiples	WITH COMPONENTS is read as asking for the parameters. PermittedIdentifier tests one identifier, and one inside the parameters is tested against its own set in the same way. The meaning of named multiples is left open by the text. PermittedUse compares identifiers with their parameters, so NULL differs from absent. PermittedName tests each component of the type ECDomainParameters, here and in C.4.
+C.3	proved	ASN1.SubjectPublicKeyInfo.lawful ASN1.ECPKRestrictions.lawful ASN1.multiple.lawful ASN1.ECCSupplements.lawful ASN1.ECPKSupplements.lawful	
+C.4	defined	ASN1.ECPrivateKey ASN1.ECPrivateKey.syntax ASN1.privateKey ASN1.ECPrivateKey.PermittedLength ASN1.PermittedPrivateKeyAlgorithm ASN1.ECPrivateKey.PermittedParameters ASN1.ECPrivateKey.PermittedPublicKey	The only subtraction is in the bound n - 1 of the key's type. Decoding does not know n, so the length of privateKey is a separate test. The length, printed as ⌈log₂ n/8⌉, is read as ⌈(log₂ n)/8⌉. The text calls n the order of the curve, and it is read as the order of G. That parameters may be NULL or omitted if they are known is read as only then. T is the domain that they denote, and PermittedPublicKey does not test the range of d.
+C.4	proved	ASN1.ECPrivateKey.lawful	
+C.5	defined	ASN1.id_ecSigType ASN1.ecdsa_with_SHA1 ASN1.ecdsa_with_Recommended ASN1.ecdsa_with_Specified ASN1.ecdsa_with_Sha224 ASN1.ecdsa_with_Sha256 ASN1.ecdsa_with_Sha384 ASN1.ecdsa_with_Sha512 ASN1.x9_63_scheme ASN1.dhSinglePass_stdDH_sha1kdf ASN1.dhSinglePass_cofactorDH_sha1kdf ASN1.mqvSinglePass_sha1kdf ASN1.mqvFull_sha1kdf ASN1.dhSinglePass_cofactorDH_recommendedKDF ASN1.dhSinglePass_cofactorDH_specifiedKDF ASN1.dhSinglePass_stdDH_sha256kdf_scheme ASN1.dhSinglePass_stdDH_sha384kdf_scheme ASN1.dhSinglePass_stdDH_sha224kdf_scheme ASN1.dhSinglePass_stdDH_sha512kdf_scheme ASN1.dhSinglePass_cofactorDH_sha256kdf_scheme ASN1.dhSinglePass_cofactorDH_sha384kdf_scheme ASN1.dhSinglePass_cofactorDH_sha224kdf_scheme ASN1.dhSinglePass_cofactorDH_sha512kdf_scheme ASN1.mqvSinglePass_recommendedKDF ASN1.mqvSinglePass_specifiedKDF ASN1.mqvFull_recommendedKDF ASN1.mqvFull_specifiedKDF ASN1.mqvSinglePass_sha256kdf_scheme ASN1.mqvSinglePass_sha384kdf_scheme ASN1.mqvSinglePass_sha224kdf_scheme ASN1.mqvSinglePass_sha512kdf_scheme ASN1.mqvFull_sha256kdf_scheme ASN1.mqvFull_sha384kdf_scheme ASN1.mqvFull_sha224kdf_scheme ASN1.mqvFull_sha512kdf_scheme ASN1.x9_63_kdf ASN1.nist_concatenation_kdf ASN1.tls_kdf ASN1.ikev2_kdf ASN1.ecies_recommendedParameters ASN1.ecies_specifiedParameters ASN1.xor_in_ecies ASN1.tdes_cbc_in_ecies ASN1.aes128_cbc_in_ecies ASN1.aes192_cbc_in_ecies ASN1.aes256_cbc_in_ecies ASN1.aes128_ctr_in_ecies ASN1.aes192_ctr_in_ecies ASN1.aes256_ctr_in_ecies ASN1.hmac_full_ecies ASN1.hmac_half_ecies ASN1.cmac_aes128_ecies ASN1.cmac_aes192_ecies ASN1.cmac_aes256_ecies ASN1.ecwkt_recommendedParameters ASN1.ecwkt_specifiedParameters ASN1.aes128_key_wrap ASN1.aes192_key_wrap ASN1.aes256_key_wrap ASN1.ECDSAAlgorithmSet ASN1.ECDHAlgorithmSet ASN1.ECMQVAlgorithmSet ASN1.KDFSet ASN1.ECIESAlgorithmSet ASN1.SYMENCSet ASN1.MACSet ASN1.ECWKTAlgorithmSet ASN1.KeyWrapSet ASN1.ECCAlgorithmSet ASN1.ECIESParameters ASN1.ECIESParameters.syntax ASN1.ECWKTParameters ASN1.ECWKTParameters.syntax ASN1.y ASN1.ECDSA_Sig_Value ASN1.ECDSA_Sig_Value.syntax ASN1.ECDSA_Signature ASN1.ECDSA_Signature.syntax ASN1.ECDSA_Signature.bitString ASN1.ECIES_Ciphertext_Value ASN1.ECIES_Ciphertext_Value.syntax ASN1.PermittedWithSHA1 ASN1.ECDSA_Signature.pair	x9-63-scheme is as printed. OpenSSL has 1.3.133.16.840.63.0 for it. The text names a type SIGNED and does not define it. The 'should' for ecdsa-with-SHA1 is RecommendedParameters. The text ties most other identifiers to functions by their names only. It does not give the default KDF of domain parameters, which recommendedKDF means, the details of ecdh and ecmqv, the defaults of absent components, or how a and y serve to recover R. From point-int, r is computed as in 4.1.3, and O or an invalid encoding gives no pair. The components of a ciphertext are those of the triple in 5.1.3.
+C.5	proved	ASN1.ECIESParameters.lawful ASN1.ECWKTParameters.lawful ASN1.y.lawful ASN1.ECDSA_Sig_Value.lawful ASN1.ECDSA_Signature.lawful ASN1.ECIES_Ciphertext_Value.lawful ASN1.identifiers_unique ASN1.ECDSA_Signature.bitString_eq	
+C.6	defined	ASN1.ASN1SharedInfo ASN1.ASN1SharedInfo.syntax	SharedInfo may contain the encoding of a value.
+C.6	proved	ASN1.ASN1SharedInfo.lawful	
+C.7	defined	ASN1.SEC1_PDU ASN1.SEC1_PDU.syntax	
+C.7	proved	ASN1.SEC1_PDU.lawful	
+C.8	guidance		The module repeats C.1 to C.7, with explicit tags. The vectors for identifiers and sets are taken from it. The identifier of the module is left out.
+D	guidance		

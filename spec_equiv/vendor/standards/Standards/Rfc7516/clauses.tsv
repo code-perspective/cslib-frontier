@@ -1,0 +1,102 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	elsewhere		RFC 7515, 1.1.
+2	defined	ContentEncryption KeyManagementMode	The algorithm can refuse inputs that are too long.
+3	guidance		
+3.1	elsewhere		7.1.
+3.2	elsewhere		7.2.1.
+3.3	elsewhere		A.1.
+4	defined	mustUnderstand	The rest is in RFC 7515, section 4.
+4.1	defined	registered	The names from RFC 7518 are those in the table of its 4.1. The types of the optional parameters are in RFC 7515, 4.1.
+4.1	proved	registered_subset	
+4.1.1	defined	KeyManagement	In decryption a missing or unsupported value fails for this recipient only, and so does an unknown key (5.2, step 7).
+4.1.2	defined	enc PermittedEnc	A value that is not an ASCII string is refused. A missing or unsupported value makes the JWE invalid. For URIs and for the recommended values see RFC 7515, 4.1.1.
+4.1.3	defined	Compression Algorithms zip	DEFLATE (RFC 1951) is an argument. The parameter in an unprotected header is refused by both parties. So is a value that is not a string or not supported.
+4.1.4	elsewhere		RFC 7515, 4.1.2. The resource has the key to which the JWE was encrypted.
+4.1.5	elsewhere		RFC 7515, 4.1.3. The key is the one to which the JWE was encrypted, which is left to KeyManagement.
+4.1.6	elsewhere		RFC 7515, 4.1.4. The key is as in 4.1.5.
+4.1.7	elsewhere		RFC 7515, 4.1.5. As 4.1.4.
+4.1.8	elsewhere		RFC 7515, 4.1.6. The key is as in 4.1.5.
+4.1.9	elsewhere		RFC 7515, 4.1.7. The key is as in 4.1.5.
+4.1.10	elsewhere		RFC 7515, 4.1.8. The key is as in 4.1.5.
+4.1.11	elsewhere		RFC 7515, 4.1.9.
+4.1.12	elsewhere		RFC 7515, 4.1.10.
+4.1.13	elsewhere		RFC 7515, 4.1.11, with the names of 4.1.
+4.2	elsewhere		RFC 7515, 4.2.
+4.3	elsewhere		RFC 7515, 4.3.
+5	guidance		
+5.1	defined	AAD encryptKey shared encrypt	Step 12 comes first: the headers are arguments, and an algorithm refuses a header that does not hold the values that it uses or computes. Step 8 repeats step 2, but all recipients share the CEK (A.4), so there is one draw, and the JWE is refused if the CEKs or the "enc" values (7.2.1) differ. An empty JWE AAD is not present, since 7.2.1 cannot represent it. The name zip is the function of 4.1.3.
+5.1	proved	AAD_inj shared_eq_some	
+5.2	defined	decryptKey JWE.decrypt decrypt	Steps 4 and 5 are run for all recipients first, and a failure makes the JWE invalid, as in RFC 7515, 5.2. So do "enc" values that differ (7.2.1). Step 16 speaks of one CEK, and step 18 of a result for each recipient. Steps 14 to 17 are run for each recipient, and the first plaintext is output. Step 12 is part of that result. Step 14 encodes the octets that were received (erratum 8676, reported). An IV and a Direct Encryption key of the wrong length are not mentioned, and fail. A CEK is substituted by a new draw for each recipient. The name zip is the function of 4.1.3. KeyManagement and Algorithms decide on the fields that the algorithms need (step 5) and on the algorithms that the application accepts. The decision which recipients have to succeed is as in RFC 7515, 5.2.
+5.2	proved	ContentEncryption.Correct Compression.Correct Algorithms.Correct Recovers JWE.header_of_decrypt decrypt_encrypt	RFC 7518 meets the hypotheses (Rfc7518.encryptions_correct, Rfc7518.recovers, Rfc7518.example_direct).
+5.3	elsewhere		RFC 7515, 5.3.
+6	elsewhere		RFC 7515, section 6. The key is as in 4.1.5. Erratum 7719 (reported) notes that the exception for keys presumes key commitment.
+7	defined	Recipient JWE	The restriction to a single recipient is the application's.
+7.1	defined	JWE.compact JWE.ofCompact	
+7.1	proved	JWE.ofCompact_eq_some	
+7.2	guidance		
+7.2.1	defined	nonEmptyString nonEmptyString? Recipient.members Recipient.ofMembers JWE.members JWE.ofMembers JWE.general JWE.ofGeneral	As in RFC 7515, 7.2.1. A recipient with none of the three headers lacks "enc" (4.1.2). Of the parameters for the treatment of the plaintext, "enc" is compared, and "zip" is in the protected header, which all recipients share. The algorithms of RFC 7518, 5.1, have no parameters.
+7.2.1	proved	JWE.Unique JWE.ofGeneral_general lookup_members encrypt_eq_compact	The Authentication Tag matches that of the compact serialization only if there is no JWE AAD, which the text does not say.
+7.2.2	defined	JWE.flattened JWE.ofFlattened	
+7.2.2	proved	JWE.ofFlattened_flattened JWE.Represents decrypt_eq	
+8	elsewhere		RFC 7515, section 8.
+9	defined	Kind Kind.ofSegments Kind.ofMembers Kind.ofAlg Kind.ofEnc	The lists of algorithms are arguments, and the first has "none". A JWS with detached content (RFC 7515, F) has no "payload" member, and the second method gives nothing.
+9	proved	Kind.ofSegments_eq Kind.ofMembers_eq Kind.ofEnc_eq	For the third method see Rfc7518.disjoint. That a JWS has no "enc" member is not required by RFC 7515.
+10	guidance		
+10.1	guidance		
+10.1.1	elsewhere		4.1. The usage location is JWE.
+11	elsewhere		RFC 7515, section 10. The considerations of XML Encryption 1.1 are guidance.
+11.1	elsewhere		RFC 7515, 10.1.
+11.2	guidance		
+11.3	defined	RecommendedSizes effectiveSecurity	The instance that the text gives, with the values of RFC 7518. Those for ECDH-ES and PBES2 that use AES Key Wrap end in its name. No measure of strength is given for other algorithms.
+11.4	elsewhere		5.2. All errors are one value. Restricting a key to algorithms is the application's choice of KeyManagement.
+11.5	elsewhere		5.2. All errors are one value, and the substituted CEK is an argument. The substitution is recommended. An encrypted key that is not base64url text fails in step 2, and makes the JWE invalid.
+11.5	proved	decryptKey_substitute	
+12	guidance		
+12.1	guidance		
+12.2	guidance		
+A	guidance		
+A.1	elsewhere		vectors/Rfc7516/appendices.json
+A.1.1	elsewhere		vectors/Rfc7516/appendices.json
+A.1.2	elsewhere		vectors/Rfc7516/appendices.json
+A.1.3	elsewhere		vectors/Rfc7516/appendices.json
+A.1.4	elsewhere		vectors/Rfc7516/appendices.json
+A.1.5	elsewhere		vectors/Rfc7516/appendices.json
+A.1.6	elsewhere		vectors/Rfc7516/appendices.json
+A.1.7	elsewhere		vectors/Rfc7516/appendices.json
+A.1.8	elsewhere		vectors/Rfc7516/appendices.json
+A.2	guidance		
+A.2.1	elsewhere		vectors/Rfc7516/appendices.json
+A.2.2	elsewhere		vectors/Rfc7516/appendices.json
+A.2.3	elsewhere		vectors/Rfc7516/appendices.json
+A.2.4	elsewhere		vectors/Rfc7516/appendices.json
+A.2.5	elsewhere		vectors/Rfc7516/appendices.json
+A.2.6	elsewhere		vectors/Rfc7516/appendices.json
+A.2.7	elsewhere		vectors/Rfc7516/appendices.json
+A.2.8	elsewhere		vectors/Rfc7516/appendices.json
+A.3	elsewhere		vectors/Rfc7516/appendices.json
+A.3.1	elsewhere		vectors/Rfc7516/appendices.json
+A.3.2	elsewhere		vectors/Rfc7516/appendices.json
+A.3.3	elsewhere		vectors/Rfc7516/appendices.json
+A.3.4	elsewhere		vectors/Rfc7516/appendices.json
+A.3.5	elsewhere		vectors/Rfc7516/appendices.json
+A.3.6	elsewhere		vectors/Rfc7516/appendices.json
+A.3.7	elsewhere		vectors/Rfc7516/appendices.json
+A.3.8	elsewhere		vectors/Rfc7516/appendices.json. The text has AES GCM for the content encryption, which is A128CBC-HS256.
+A.4	guidance		
+A.4.1	elsewhere		vectors/Rfc7516/appendices.json
+A.4.2	elsewhere		vectors/Rfc7516/appendices.json
+A.4.3	elsewhere		vectors/Rfc7516/appendices.json
+A.4.4	elsewhere		vectors/Rfc7516/appendices.json
+A.4.5	elsewhere		vectors/Rfc7516/appendices.json
+A.4.6	elsewhere		vectors/Rfc7516/appendices.json
+A.4.7	elsewhere		vectors/Rfc7516/appendices.json
+A.5	elsewhere		vectors/Rfc7516/appendices.json
+B	guidance		
+B.1	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.2	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.3	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.4	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.5	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.6	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.
+B.7	elsewhere		vectors/Rfc7516/appendices.json, run with the definitions of RFC 7518.

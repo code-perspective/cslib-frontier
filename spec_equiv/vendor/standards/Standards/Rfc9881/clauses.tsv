@@ -1,0 +1,52 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	guidance		
+2	defined	id_ml_dsa_44 id_ml_dsa_65 id_ml_dsa_87 Algorithm Algorithm.parameters Pkix.absent Pkix.identify	The arcs are written as in Appendix A.
+2	proved	Pkix.identify_eq_some	
+2	elsewhere		AlgorithmIdentifier is in Standards.Rfc8017.
+3	defined	Pkix.SIGNED sa_ml_dsa_44 sa_ml_dsa_65 sa_ml_dsa_87 sign verify	SMIME-CAPS, which serves CMS, is left out of the objects. The signer makes the check of 8.2. The text describes signing only, and verify is its counterpart. What is signed is any value, so its field signature is not checked, nor its agreement with the outer identifier, which is a matter of RFC 5280.
+3	proved	verify_sign of_verify verify_takes	
+4	defined	Pkix.SubjectPublicKeyInfo Pkix.PublicKey Pkix.PublicKey.subjectPublicKeyInfo Pkix.SubjectPublicKeyInfo.publicKey pk_ml_dsa_44 pk_ml_dsa_65 pk_ml_dsa_87 ML_DSA_44_PublicKey ML_DSA_65_PublicKey ML_DSA_87_PublicKey keyFormat	bitlen (q - 1) - d is 10. The objects of this section lack PARAMS ARE absent, which Appendix A has and which is followed.
+4	proved	publicKey_eq_some sizes	
+5	defined	keyUsage	The rule applies if the extension is present.
+5	proved	keyUsage_iff	
+6	defined	Pkix.OneAsymmetricKey Pkix.KeyPackage Pkix.KeyPackage.oneAsymmetricKey Pkix.OneAsymmetricKey.keyPackage Pkix.SeedOrExpanded Pkix.SeedOrExpanded.RecommendedFormat ML_DSA_44_PrivateKey ML_DSA_65_PrivateKey ML_DSA_87_PrivateKey ML_DSA_PrivateKey keyFormat expand regenerate consistent	The type of publicKey lacks a closing parenthesis and names &Params as its contents. It is read as in RFC 5958, with the contents of section 4. RFC 5958 asks receivers to take BER, and only DER is read here. The version follows RFC 5958, 2, and components after publicKey are refused, since no version allows them. The text does not define the check of publicKey, and it is read as equality. bitlen (q - 1) - d is 10. Both keys come from a seed by Fips204.ML_DSA.KeyGen_internal.
+6	proved	keyPackage_eq_some sizes encode_seed tags consistent_KeyGen	
+7	guidance		
+Table 1	defined	id_mod_x509_ml_dsa_2025	
+8	guidance		
+8.1	defined	KeyGen Pkix.SeedOrExpanded.RecommendedFormat Pkix.SeedOrExpanded.RecommendedExport	
+8.1	proved	KeyGen_eq expand_KeyGen	
+8.2	defined	expand	The check is recommended, and is always made here. The ranges of s₁ and s₂ in an expanded key are not checked, as in FIPS 204.
+8.2	proved	expand_both	
+8.3	proved	Pkix.identify_eq_some	The identifiers of HashML-DSA are not in the set, and so are refused.
+9	guidance		The estimates of strength assume signatures on at most 2^64 chosen messages.
+10	guidance		
+10.1	guidance		
+10.2	guidance		
+A	defined	nistAlgorithms sigAlgs SignatureAlgorithms keyFormat	PublicKeys is the set of keyFormat. The module gives ML-DSA-87-PublicKey the size 2602, and section 4, which agrees with FIPS 204, is followed (erratum 8699). Erratum 8700 changes the name of an arc only. bitlen (q - 1) - d is 10. The extension markers admit nothing further.
+B	guidance		
+Table 2	proved	table2	The levels are the categories of FIPS 204, Table 1. The size of the seed is in its type.
+C	guidance		The examples are in vectors/Rfc9881/text.vec.
+C.1	guidance		
+C.1.1	guidance		
+C.1.1.1	proved	example_seed	
+C.1.1.2	guidance		
+C.1.1.3	guidance		
+C.1.2	guidance		
+C.1.2.1	guidance		
+C.1.2.2	guidance		
+C.1.2.3	guidance		
+C.1.3	guidance		
+C.1.3.1	guidance		
+C.1.3.2	guidance		
+C.1.3.3	guidance		
+C.2	guidance		
+C.3	guidance		
+C.4	defined	regenerate	The text describes the check in words and does not require it. The steps are those of Algorithm 6 of FIPS 204.
+C.4	proved	regenerate_KeyGen	
+D	proved	Signμ_Computeμ Verify_Signμ	
+Figure 1	defined	Computeμ	There is no check on the length of ctx, whose octet holds it modulo 256. The theorems under D assume at most 255 bytes.
+Figure 1	proved	Computeμ_long	
+Figure 2	defined	Signμ Signμ_internal	M' is a bit string or 64 bytes, as the flag says, and so the flag comes first and has no default. The other lines are Fips204.ML_DSA.Sign_μ. The deterministic variant takes Fips204.deterministic for rnd.
+Figure 2	proved	Signμ_internal_false	

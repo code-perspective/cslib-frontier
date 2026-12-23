@@ -1,0 +1,96 @@
+clause	kind	leanNames	departure
+1	guidance		
+1.1	elsewhere		2 for the key that signing updates and that is not used twice. The rest is guidance.
+1.2	guidance		
+1.2.1	guidance		
+1.3	guidance		
+2	defined	VALID INVALID HSS.interface LMOTS.PermittedUses	The algorithms are those of HSS, which 6 asks of all implementations. For an LMS key alone, the next value after the last signature has q = 2^h, and signing with it fails. A signer that fails releases nothing, and the key stays as it was. That a value of the key signs one message is stated of the one-time keys, since each signature uses the next. The rule holds across signatures, so it is not a precondition of one call.
+2	proved	HSS.After HSS.After.valid HSS.After.interface HSS.After.exists	That other pairs are invalid with high probability is a claim about security.
+3	guidance		
+3.1	defined	u8str u16str u32str strTou32	That X fits is a precondition. The mod in strTou32 reduces nothing, since four bytes give a number below 2^32.
+3.1	proved	u32str_strTou32 strTou32_u32str val_strTou32	
+3.1.1	elsewhere		Lean's operators. Each quotient in the text is exact, under a floor or a ceiling, or an integer division (node_num/2 in Algorithm 6a, which the text does not say). AND is used on integers only (3.1.3). Shifts are by natural numbers: >> of a byte by at most 7, and << of the 16-bit sum only.
+3.1.2	elsewhere		ceilDiv of Basic, division of natural numbers, and Nat.log2 for floor(lg(r)).
+3.1.3	defined	byte bytes coef	bytes takes the length of its result, and its precondition keeps the drop within S. The text calls i positive but uses 0, and leaves coef undefined only for i larger than the number of values. The precondition also excludes i equal to that number, where no byte exists. It takes the place of the error, which the algorithms never meet (4.1). With w in {1, 2, 4, 8} no subtraction is cut off and 8 / w is exact. bytes also gives the empty string for i = j + 1, a case that the text does not have and no algorithm uses.
+3.1.3	proved	testBit_coef example_byte example_coef	
+3.2	defined	Typecode	The HSS formats begin with L and Nspk, and the LMS signature with q, as 3.3 and the algorithms say.
+3.3	elsewhere		The formats are those that Algorithms 3 and 8, 5.3 and D build and that Algorithms 4a to 6a and 6.3 parse. The enumerations are Tables 4 and 5, with the names of erratum 7994. The bound of 7 on signed_keys is checked in HSS.verify.
+3.3	proved	HSS.Signed HSS.verify_iff LMS.verify_valid	
+4	defined	LMOTS.PermittedStandalone LMOTS.PermittedUses	Algorithm 4a does not check q. That a key signs once is kept by the state of an LMS key (5.4.1), and otherwise left to the caller. A key outside such a system is not identified by I and q.
+4.1	defined	limit LMOTS.ParameterSet LMOTS.H	The text asks for a function on strings of any length, and SHA-256 takes fewer than 2^61 bytes. Messages are limited to what it takes after the prefix, for every parameter set. A parameter set meets Appendix B by its type.
+4.1	proved	LMOTS.bounds LMOTS.digit_defined	The numbers of hash computations are not proved.
+Table 1	defined	LMOTS.LMOTS_SHA256_N32_W1 LMOTS.LMOTS_SHA256_N32_W2 LMOTS.LMOTS_SHA256_N32_W4 LMOTS.LMOTS_SHA256_N32_W8 LMOTS.Table1	
+Table 1	proved	sig_len	
+4.2	defined	LMOTS.PrivateKey LMOTS.PermittedUses	The typecode is that of the parameter set in the type. That a pseudorandom method is as strong as the algorithm is a statement about security.
+Algorithm 0	defined	LMOTS.generatePrivateKey LMOTS.PrivateKey.encode	The key is kept as a structure, and step 5 is its encoding.
+Algorithm 0	proved	LMOTS.generatePrivateKey_eq_some	
+4.3	elsewhere		Algorithm 1, 7.1
+Algorithm 1	defined	LMOTS.K LMOTS.publicKey	2^w is at least 2.
+4.4	elsewhere		Algorithm 2
+4.4	proved	LMOTS.sum LMOTS.toNat_Cksm LMOTS.digit_left LMOTS.digit_right	
+Algorithm 2	defined	LMOTS.Cksm	The sum has 16 bits and w divides 8.
+4.5	elsewhere		Algorithm 3
+4.5	proved	LMOTS.K_eq LMOTS.sign_eq	
+Algorithm 3	defined	LMOTS.sign	The text concatenates the integer Cksm(Q) to a string. It is read as u16str(Cksm(Q)), following Appendix B.
+4.6	elsewhere		Algorithms 4a and 4b
+4.6	proved	LMOTS.candidate_eq LMOTS.candidate_sign LMOTS.verify_sign	
+Algorithm 4	elsewhere		The text has only Algorithms 4a and 4b.
+Algorithm 4a	defined	LMOTS.verify	Step 2b is read with pubtype for pubkey. An unknown typecode gives INVALID (9). The drops are within the length that step 2b checks.
+Algorithm 4b	defined	LMOTS.candidate	The callers have found the parameter set of pubtype. Cksm(Q) as in Algorithm 3. j < 2^w - 1 is j ≤ 2^w - 2, and 2^w is at least 2. The drops are within the length that step 2c checks.
+5	defined	LMS.node_num	The formula of 5.3 puts a hash of K at a leaf.
+5	proved	LMS.node_num_tree LMS.node_num_inj	
+5.1	defined	LMS.ParameterSet LMS.H LMS.RecommendedHash	The two hash functions may differ, since the text only recommends that they are the same. Equality of functions is not decidable, so a theorem stands for vectors. The bound on m holds for n by Appendix B and 9.1.
+5.1	proved	LMS.bounds LMS.recommendedHash	
+Table 2	defined	LMS.LMS_SHA256_M32_H5 LMS.LMS_SHA256_M32_H10 LMS.LMS_SHA256_M32_H15 LMS.LMS_SHA256_M32_H20 LMS.LMS_SHA256_M32_H25 LMS.Table2	
+5.2	defined	LMS.PrivateKey LMS.Random LMS.PermittedSecret	The key also holds I, which 5.3 needs. The other rules for the secret value concern how it is drawn and used.
+5.2	proved	LMS.generatePrivateKey_eq_some	The type of keys does not tie the identifiers of OTS_PRIV[q] to I and q. Identified in Lemmas.lean does, and Algorithm 5 gives such keys.
+Algorithm 5	defined	LMS.generatePrivateKey	
+5.3	defined	LMS.OTS_PUB_HASH LMS.T LMS.publicKey	r - 2^h is guarded by r ≥ 2^h.
+5.4	elsewhere		D
+5.4	proved	LMS.sign_eq_some LMS.sibling_eq LMS.example_path	
+5.4.1	elsewhere		D, whose result holds the key with q incremented. Storing it before the signature is released is left to the caller.
+5.4.1	proved	LMS.isSome_sign LMS.sign_state	
+5.4.2	elsewhere		Algorithms 6 and 6a
+5.4.2	proved	LMS.while_path LMS.candidate_sign LMS.verify_sign	
+Algorithm 6	defined	LMS.verify	An unknown typecode gives INVALID (9), and so does INVALID from Algorithm 6a, which step 3 does not say. The drops are within the lengths checked.
+Algorithm 6a	defined	LMS.candidate.while LMS.candidate	The caller has found the parameter set of pubtype, which step 2g shows to be that of sigtype. An unknown otssigtype gives INVALID (9), and so does INVALID from Algorithm 4b. The path begins after sigtype. node_num/2 is rounded down. The drops are within the lengths checked.
+6	defined	HSS.Level HSS.Prv HSS.Prv.Exhausted HSS.Level.Random HSS.Randomizer HSS.generate HSS.PrivateKey.update HSS.DistinctIdentifiers HSS.PermittedLevels	Independence of the key pairs is a property of the random arguments. i - 1 is guarded by 1 ≤ i. The identifiers are drawn at random, so they are distinct with high probability only, and 7 says that security does not need more. update takes any level but 0 and any parameter sets, and Algorithm 8 calls it for exhausted levels only.
+6	proved	HSS.sign_levels HSS.count HSS.capacity HSS.count_generateKeyPair HSS.count_sign HSS.count_eq_capacity HSS.capacity_eq HSS.Chain HSS.verify_iff HSS.Prv.publicKey HSS.Prv.Next HSS.Level.Gives HSS.Prv.Next.same HSS.Level.Gives.fresh HSS.Prv.length_publicKey HSS.generate_eq_some HSS.lms_signature_eq_some HSS.isSome_lms_signature HSS.update_eq_some HSS.sign_permittedLevels	
+6.1	defined	HSS.PrivateKey HSS.lms_signature	L is at least 1. In the type, pub and sig are any strings. Consistent (6.3) says what they hold.
+6.1	proved	HSS.renew HSS.generateKeyPair_eq HSS.generateKeyPair_state HSS.isSome_generateKeyPair	The public key depends on level 0 only (generateKeyPair_state). Delaying step 2 of Algorithm 7, which this allows, is not transcribed.
+Algorithm 7	defined	HSS.generateKeyPair	priv is prv. The arrays start with the values of level 0 and empty strings, which step 2 replaces. L and i are at least 1.
+6.2	defined	HSS.Prv.q HSS.Prv.h HSS.DistinctIdentifiers	
+6.2	proved	HSS.while_eq_none HSS.while_eq_some HSS.sign_eq HSS.sign_state HSS.isSome_sign HSS.sign_format	The formats at the end of the section, with that for L = 1, are those of sign_format.
+Algorithm 8	defined	HSS.sign.while HSS.sign	The second sentence of step 1 calls the HSS key exhausted if the root key is. The pseudocode and the steps at the head of 6.2 fail only if all levels are exhausted, and these are followed. sig[L-1] is not kept in the key. L and d are at least 1.
+6.3	defined	HSS.parseSignature HSS.parsePublicKey HSS.verify	The text leaves four things open. A key or a signature of fewer than four bytes is INVALID, and so are bytes after the last signature (9) and Nspk above 7 (3.3, 6). key = pub is read as pub[0], the bytes after L. Nspk + 1 is computed in the integers. siglist and publist are one list of pairs. The parsers find lengths from typecodes as Algorithms 6 and 6a do, and refuse unknown ones. The drops are within the lengths checked. The OTS typecode of a public key is checked when that key verifies.
+6.3	proved	HSS.verify_iff HSS.verify_sign HSS.consistent_generateKeyPair HSS.Level.Registered HSS.Prv.Sound HSS.Prv.Signed HSS.PrivateKey.Consistent HSS.signed HSS.parsePublicKey_append HSS.Level.Gives.sound	
+6.4	guidance		
+Table 3	proved	HSS.Level.sigSize HSS.SigSize HSS.length_sign SigSize Table3	The sizes are those of erratum 7409. The other columns are measurements and estimates.
+7	proved	LMOTS.toNat_Cksm LMOTS.sum_zero chains	The rest is rationale.
+7.1	defined	D_PBLC D_MESG D_LEAF D_INTR	The text places j at bytes 22 to 21 + n. In Algorithm 1 it is byte 22 alone.
+7.1	proved	chains Format.used	
+8	defined	PrivateUse PermittedIdentifier	The end of the range, 0xFFFFFFFF, is the greatest value of the type. What the text says of the numbers is read as a rule for those that IANA assigns. The other rules concern the process of registration.
+8	proved	find?_of_nodup registered disjoint	The verifiers take any lists as tables. In those of the text the typecodes are distinct. The short names are those of the definitions.
+Table 4	defined	LMOTS.Unassigned	The reserved numbers are in 8.
+Table 4	elsewhere		The typecodes are in the rows of Table 1.
+Table 5	defined	LMS.PermittedIdentifier LMS.Unassigned	As in 8.
+Table 5	elsewhere		The typecodes are in the rows of Table 2.
+9	elsewhere		The checks of typecodes and lengths are in Algorithms 4a, 4b, 6 and 6a and in 6.3. The rest concerns security.
+9	proved	HasType LMOTS.verify_valid LMS.verify_valid HSS.verify_iff	
+9.1	proved	Format Format.head Format.used Format.distinct	In the last format the distinct values are q and i, where the text has q and j. The probabilities are not proved.
+9.2	elsewhere		2. The text recommends making a new key pair at the second level after each restart, which is HSS.PrivateKey.update at level 1 and the levels below it. The rest concerns storage.
+9.3	proved	LMOTS.exists_digit_lt LMOTS.exists_checksum_digit_lt LMOTS.example_checksum	The indices are read as indices into h || c, with j below u. The text concludes that the checksum falls if some digit of h rises. This needs that no other digit falls, as the example shows. In every case some digit of h || c falls. That F is one-way is an assumption about security.
+10	guidance		
+11	guidance		
+11.1	guidance		
+11.2	guidance		
+A	defined	LMS.x LMS.pseudorandom	SEED has m bytes and H gives n bytes, also where m and n differ. The value has no division. The method is optional here, and 7.1 and 9.1 call it suggested and recommended.
+A	proved	LMS.generatePrivateKey_pseudorandom	
+B	defined	LMOTS.B.u LMOTS.B.v LMOTS.B.ls LMOTS.B.p	ls is an integer, which a parameter set needs to be nonnegative. 2^w is at least 2. The formulas take any n and any positive w.
+B	proved	LMOTS.toNat_Cksm LMOTS.digit_right	The digits are the 16 - ls highest bits, so that a smaller shift would drop the lowest bit of the sum.
+Table 6	proved	Table6	
+C	defined	LMS.iterative.while LMS.iterative	num_lmots_keys is read as 2^h, and public_key as T[1]. A pop from an empty stack gives none. j is odd where 1 is subtracted, and so is r. The pseudocode calls H, and the interface in three steps that the text mentions is not transcribed.
+C	proved	LMS.iterative_eq LMS.iterative.pass LMS.iterative.eq_foldlM LMS.iterative.depth	The text gives h - 1 as the greatest depth of the stack. It is h, in values of m bytes.
+D	defined	LMS.sibling LMS.sign	LMS_PRIV is read as OTS_PRIV. An exhausted key, for which the array has no entry, gives failure (2, 6). T is computed from the key.
+E	guidance		
+F	elsewhere		vectors/Rfc8554/text.vec, text-long.vec, text-tall.vec. The comments write LM_ for LMS_ in the names of parameter sets.

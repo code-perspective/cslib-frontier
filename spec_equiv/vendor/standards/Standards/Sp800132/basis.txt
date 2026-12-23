@@ -1,0 +1,2 @@
+count Standards.Sp800132.T -- the iteration count
+count Standards.Sp800132.U -- a length or an index that the definition or statement names

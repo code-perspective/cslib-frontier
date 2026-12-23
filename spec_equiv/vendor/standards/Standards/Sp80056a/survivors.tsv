@@ -1,0 +1,14 @@
+have : m ≤ 8 * n := by simp only [n, byteLength, Sec1.clog2_two_pow, ceilDiv]; omega	13:≤	<	A fact for a proof, which holds in both forms as m is odd.
+def safeStrength : Option Nat := if D.q = (D.p - 1) / 2 ∧ D.g = 2 then safePrimes.lookup D.p else none	49:1	0	The listed primes are odd.
+def safeStrength : Option Nat := if D.q = (D.p - 1) / 2 ∧ D.g = 2 then safePrimes.lookup D.p else none	43:D.p - 1	D.p	The listed primes are odd.
+def Subcategory.bilateral (c : Subcategory) : Bool := c.static .U ∧ c.static .V	78:V	U	Party V has a static key pair wherever party U has one.
+def Subcategory.bilateral (c : Subcategory) : Bool := c.static .U ∧ c.static .V	54:c.static .U ∧ c.static .V	c.static .U	Party V has a static key pair wherever party U has one.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits EphemPubKeyU ++ bits TextV	24:IDU ++ []	IDU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits EphemPubKeyU ++ bits TextV	24:IDU ++ []	[] ++ IDU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits EphemPubKeyU ++ bits TextV	31:[] ++ bits EphemPubKeyU	bits EphemPubKeyU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ bits EphemPubKeyU ++ bits TextV	31:[] ++ bits EphemPubKeyU	bits EphemPubKeyU ++ []	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ NonceU ++ bits TextV	24:IDU ++ []	IDU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ NonceU ++ bits TextV	24:IDU ++ []	[] ++ IDU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ NonceU ++ bits TextV	31:[] ++ NonceU	NonceU	Null is the empty string.
+bits KC_1_V ++ IDV ++ IDU ++ [] ++ NonceU ++ bits TextV	31:[] ++ NonceU	NonceU ++ []	Null is the empty string.
+| Fq.binary m r _ => IsPrime m ∧ (bitsLsb r).count 1 + 1 ∈ [3, 5]	36:bitsLsb	bitsMsb	The count does not depend on the order.

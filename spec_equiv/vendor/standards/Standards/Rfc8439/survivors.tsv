@@ -1,0 +1,9 @@
+let r := natOfBytesLE (slice key 0 15)	37:15	16	clamp clears all bits from 124 on.
+let padding2 := padding (AAD ++ padding1 ++ ciphertext).length	27:AAD ++ padding1	padding1 ++ AAD	Only the length is used.
+def macMessage (AAD ciphertext : Bytes) (h : AAD.length ≤ A_MAX ∧ ciphertext.length ≤ P_MAX := by bound) : Bytes :=	86:P_MAX	A_MAX	The callers ask for P_MAX, and the length still fits in 64 bits.
+def macMessage (AAD ciphertext : Bytes) (h : AAD.length ≤ A_MAX ∧ ciphertext.length ≤ P_MAX := by bound) : Bytes :=	86:P_MAX	C_MAX	The callers ask for P_MAX, and the length still fits in 64 bits.
+let block := chacha20_block key counter nonce	15:chacha20_block	blockFunction	The two are proved equal.
+let ciphertext := chacha20_encrypt key 1 nonce plaintext	20:chacha20_encrypt	ChaCha20	The two are proved equal.
+let key_stream := chacha20_block key (.ofNatLT (counter.toNat + j) (by omega)) nonce	22:chacha20_block	blockFunction	The two are proved equal.
+let otk := poly1305_key_gen key nonce	13:poly1305_key_gen	oneTimeKey	The two are proved equal.
+let padding2 := padding (AAD ++ padding1 ++ ciphertext).length	34:padding1 ++ ciphertext	ciphertext ++ padding1	Only the length is used.

@@ -1,0 +1,2 @@
+count Standards.Rfc5480.publicKey -- a length or an index that the definition or statement names
+search Standards.Rfc5480.PermittedSupport -- a test of each element of a given list

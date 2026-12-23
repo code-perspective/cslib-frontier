@@ -1,0 +1,28 @@
+clause	kind	leanNames	departure
+1	guidance		
+2	defined	Cost Parameters RecommendedSalts RecommendedParameters	The bound on N is kept. Errata 5971 to 5973, which would remove it, are not verified. The text does not bound r here, and 1 < N < 2^(16r) gives r ≥ 1. 128r / 8 is exact, and the quotient that bounds the integer p may be rounded down. Erratum 6972 is editorial. SMix is read as scryptROMix. What the text says of the normal salt, and of r and p at the time of writing, is read as a recommendation. How a salt is drawn is guidance.
+2	proved	Cost.pos Parameters_iff	
+3	defined	Word quarterround columnround rowround doubleround core Salsa	The text refers to [SALSA20SPEC] for the specification, and the definitions have its terms, with four double rounds in place of ten. The text leaves the conversion between octets and words to that document. It is little endian, as the vector in 8 shows. Four octets fit in a word.
+3	proved	quarterround_eq Salsa_collision	
+3	omitted		sample code: R, salsa20_word_specification
+4	defined	blocks scryptBlockMix	r ≥ 1 is not in the text, which needs it. Y starts as zeros, and every block is set before step 3.
+4	proved	flatten_blocks getElem_scryptBlockMix	
+5	defined	Integerify scryptROMix	B[2r - 1] is a 64-octet block, as in 4. Erratum 6452, which is not verified, takes it for an octet and proposes four octets from the middle of B, where the last block begins for r = 1 only. V starts as zeros, and every element is set in step 2. 2r - 1 is guarded by r ≥ 1.
+5	proved	scryptROMix_eq Integerify_mod	
+6	defined	Takes PBKDF2_HMAC_SHA256 scrypt	PBKDF2 is taken from RFC 8018, which replaces RFC 2898, and HMAC-SHA-256 from RFC 2104 and FIPS 180-4, where the text cites RFC 6234. The text sets no limit on P and S, and Takes asks only that SHA-256 takes its inputs. MFlen is MFLen.
+6	proved	isSome_PBKDF2_SHA256 PBKDF2_HMAC_SHA256_eq scrypt_eq scrypt_first	
+7	defined	id_scrypt Scrypt_params Scrypt_params.syntax scrypt.KDF PBES2_KDFs	The type has the name that erratum 5871 gives it. The syntax does not restrict the parameters to the ranges in 2, and scrypt.KDF refuses the others. The set is printed with id-scrypt alone and called an extension, so it keeps id-PBKDF2. It also serves as PBMAC1-KDFs. An implementation or a profile may narrow the range of keyLength, and the text gives no number.
+7	proved	Scrypt_params.lawful isSome_KDF PBES2_KDFs_extends	
+7.1	elsewhere		7. The identifier of the module is left out.
+8	elsewhere		vectors/Rfc7914/text.vec
+8	proved	example_Salsa	
+9	elsewhere		vectors/Rfc7914/text.vec
+9	proved	example_scryptBlockMix	
+10	elsewhere		vectors/Rfc7914/text.vec
+11	elsewhere		vectors/Rfc7914/text.vec, long/text.vec
+12	elsewhere		vectors/Rfc7914/text.vec, long/text.vec, fast/
+13	elsewhere		vectors/Rfc7914/text.vec, fast/
+14	guidance		The text warns of parameters that are too large or too small, and gives no number.
+15	guidance		
+15.1	guidance		
+15.2	guidance		

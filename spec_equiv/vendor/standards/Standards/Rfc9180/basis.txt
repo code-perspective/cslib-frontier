@@ -1,0 +1,2 @@
+ends Standards.Rfc9180.NIST.rejectionSampling -- the counter rises to 256
+count Standards.Rfc9180.NIST.rejectionSampling_eq -- the 256 values of the counter

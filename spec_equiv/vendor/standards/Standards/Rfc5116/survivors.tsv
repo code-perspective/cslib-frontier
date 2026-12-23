@@ -1,0 +1,2 @@
+if _ : C.length < 16 then none else do	20:16	15	Step 1 of GCM-AD refuses a tag of fewer than 128 bits.
+if _ : C.length < 16 then none else do	9:C.length < 16	False	Step 1 of GCM-AD refuses a tag of fewer than 128 bits.

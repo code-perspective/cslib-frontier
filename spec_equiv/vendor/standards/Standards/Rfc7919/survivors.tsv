@@ -1,0 +1,2 @@
+def PermittedModulus (p : Nat) : Prop := IsPrime p ∧ IsPrime ((p - 1) / 2)	67:1	0	The halves agree for odd p, and neither is prime for p = 2.
+def PermittedModulus (p : Nat) : Prop := IsPrime p ∧ IsPrime ((p - 1) / 2)	63:p - 1	p	The halves agree for odd p, and neither is prime for p = 2.
