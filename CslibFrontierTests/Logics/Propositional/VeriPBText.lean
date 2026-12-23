@@ -1916,6 +1916,53 @@ pol 8 1 +;
 qed : 9;
 end scope;
 ") == some .noClaim
+-- Mismatched or unrecognized named scope closers are rejected by the parser.
+#guard (checkOPB emptyOpb (domSwap "scope geq
+proofgoal #2
+pol 4 3 + 1 +;
+qed : 5;
+end scope leq;
+")).isNone
+#guard (checkOPB emptyOpb (domSwap "scope leq
+proofgoal #1
+pol 4 1 +;
+qed : 5;
+end scope geq;
+scope geq
+proofgoal #2
+pol 8 7 + 1 +;
+qed : 9;
+end scope geq;
+")).isNone
+#guard (checkOPB emptyOpb (domSwap "scope geq
+proofgoal #2
+pol 4 3 + 1 +;
+qed : 5;
+end scope bogus;
+")).isNone
+#guard (parseProof 0 4 (domSwap "scope geq
+proofgoal #2
+pol 4 3 + 1 +;
+qed : 5;
+end scope leq;
+")).isNone
+#guard (parseProof 0 4 (domSwap "scope leq
+proofgoal #1
+pol 4 1 +;
+qed : 5;
+end scope geq;
+")).isNone
+
+-- Kernel-checked scope-closer regression tests on `ProofParser.redItems`.
+private example :
+    let c0 : ProofParser.Numbering := ⟨[], 1, [], (0, 0)⟩
+    let parseScope (ts : List String) := ProofParser.redItems ⟨[], 0⟩ (fun _ => 1) 0 10 c0 ts
+    (parseScope ["scope", "geq", "end", "scope", "geq", ";", "qed", ";"]).isSome = true ∧
+    (parseScope ["scope", "leq", "end", "scope", "leq", ";", "qed", ";"]).isSome = true ∧
+    parseScope ["scope", "geq", "end", "scope", "leq", ";", "qed", ";"] = none ∧
+    parseScope ["scope", "leq", "end", "scope", "geq", ";", "qed", ";"] = none ∧
+    parseScope ["scope", "geq", "end", "scope", "bogus", ";", "qed", ";"] = none := by
+  decide
 -- A scope may be entered twice: all three accept.
 #guard checkOPB emptyOpb (domSwap "scope geq
 end;

@@ -28,7 +28,9 @@ over `List Cslib.Crypto.Byte`, stacking directly on `Cslib.Crypto.Protocols.HPKE
 1. **`ECHConfig` and HPKE `info` binding (RFC 9849, Sections 4, 4.2, 6.1, 7.1):**
    `HpkeSymmetricCipherSuite`, `HpkeKeyConfig`, `ECHConfigExtension`, `ECHConfigContents`,
    `ECHConfig`, exact wire encoders/parsers (`encodeECHConfig`, `parseECHConfig`) with round-trip
-   injectivity (`parseECHConfig_encodeECHConfig`, `encodeECHConfig_injective`), and HPKE `info`
+   and canonical parse characterizations (`parseECHConfigContents_eq_some_iff`,
+   `parseECHConfigContents_append_eq_none`, `parseECHConfig_encodeECHConfig`,
+   `parseECHConfig_eq_some_iff`, `encodeECHConfig_injective`), and HPKE `info`
    binding `echHpkeInfo cfg = "tls ech" || 0x00 || ECHConfig` (`echHpkeInfo_injective`).
 2. **Inner/outer `ClientHello`, padding, outer-extension compression, and `ClientHelloOuterAAD`
    (RFC 9849, Sections 5, 5.1, 5.2, 6.1.1, 6.1.3, 10.12.4, Appendix A):**
@@ -98,10 +100,13 @@ over `List Cslib.Crypto.Byte`, stacking directly on `Cslib.Crypto.Protocols.HPKE
 
 ## Main results
 
-* `Cslib.Crypto.Protocols.Handshake.ECH.parseECHConfig_encodeECHConfig`,
+* `Cslib.Crypto.Protocols.Handshake.ECH.parseECHConfigContents_eq_some_iff`,
+  `Cslib.Crypto.Protocols.Handshake.ECH.parseECHConfigContents_append_eq_none`,
+  `Cslib.Crypto.Protocols.Handshake.ECH.parseECHConfig_encodeECHConfig`,
+  `Cslib.Crypto.Protocols.Handshake.ECH.parseECHConfig_eq_some_iff`,
   `Cslib.Crypto.Protocols.Handshake.ECH.encodeECHConfig_injective`,
-  `Cslib.Crypto.Protocols.Handshake.ECH.echHpkeInfo_injective`: `ECHConfig` wire round trip and
-  HPKE `info` binding injectivity.
+  `Cslib.Crypto.Protocols.Handshake.ECH.echHpkeInfo_injective`: `ECHConfig` canonical wire round
+  trip, trailing-bytes rejection, and HPKE `info` binding injectivity.
 * `Cslib.Crypto.Protocols.Handshake.ECH.echPaddedLength_dvd_32`,
   `Cslib.Crypto.Protocols.Handshake.ECH.echPaddedLength_sni_independent`: 32-byte alignment and
   SNI-length independence of RFC 9849 Section 6.1.3 padding.
@@ -189,6 +194,24 @@ private theorem parseOpaque1_append {bs framed : List Byte}
   obtain ⟨_, rfl⟩ := h
   simp [parseOpaque1]
 
+private theorem encode_of_parseOpaque1 {stream bs rest : List Byte}
+    (h : parseOpaque1 stream = some (bs, rest)) :
+    ∃ framed, frameOpaque1 bs = some framed ∧ stream = framed ++ rest := by
+  cases stream with
+  | nil => cases h
+  | cons b tail =>
+    simp only [parseOpaque1] at h
+    split at h
+    · next hle =>
+      cases h
+      have hlen : (tail.take b.val).length = b.val := List.length_take_of_le hle
+      have hlt : (tail.take b.val).length < 256 := by rw [hlen]; exact b.isLt
+      refine ⟨b :: tail.take b.val, ?_, ?_⟩
+      · simp only [frameOpaque1, hlt, ↓reduceDIte, Option.some.injEq, List.cons.injEq, and_true]
+        exact Fin.ext hlen
+      · simp only [List.cons_append, List.take_append_drop]
+    · cases h
+
 /-- Parse one 2-byte big-endian unsigned integer from the front of `stream`. -/
 @[expose] def parseUint16 : List Byte → Option (ℕ × List Byte)
   | b₀ :: b₁ :: tail => some (os2ip [b₀, b₁], tail)
@@ -200,6 +223,16 @@ private theorem parseUint16_append {n : ℕ} {bs : List Byte}
   match bs, i2osp_length h, h with
   | [b₀, b₁], _, h =>
     simp only [List.cons_append, List.nil_append, parseUint16, os2ip_i2osp h]
+
+private theorem encode_of_parseUint16 {stream rest : List Byte} {n : ℕ}
+    (h : parseUint16 stream = some (n, rest)) :
+    ∃ bs, i2osp 2 n = some bs ∧ stream = bs ++ rest := by
+  match stream with
+  | [] | [_] => cases h
+  | b₀ :: b₁ :: tail =>
+    cases h
+    refine ⟨[b₀, b₁], ?_, rfl⟩
+    simpa only [List.length_cons, List.length_nil] using i2osp_os2ip [b₀, b₁]
 
 /-- Encode a list of items by concatenating their individual encodings in order. -/
 @[expose] def encodeListWith {α : Type*} (enc : α → Option (List Byte)) :
@@ -248,6 +281,29 @@ private theorem parseListAux_encodeListWith {α : Type*}
           show parseOne (hd :: (tl ++ bxs)) = some (x, bxs) from hstep x (hd :: tl) bxs hbx,
           Option.bind_some, ih hbxs hf]
 
+private theorem encodeListWith_of_parseListAux {α : Type*}
+    {enc : α → Option (List Byte)} {parseOne : List Byte → Option (α × List Byte)}
+    (hconv : ∀ {stream x rest}, parseOne stream = some (x, rest) →
+      ∃ bx, enc x = some bx ∧ stream = bx ++ rest)
+    {fuel : ℕ} {bs : List Byte} {xs : List α}
+    (h : parseListAux parseOne fuel bs = some xs) :
+    encodeListWith enc xs = some bs := by
+  induction fuel generalizing bs xs with
+  | zero =>
+    cases bs with
+    | nil => cases h; rfl
+    | cons _ _ => cases h
+  | succ f ih =>
+    cases bs with
+    | nil => cases h; rfl
+    | cons b tl =>
+      simp only [parseListAux, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+        Option.some.injEq] at h
+      obtain ⟨⟨x, rest⟩, h1, xs', h2, rfl⟩ := h
+      obtain ⟨bx, hbx, hsplit⟩ := hconv h1
+      simp only [encodeListWith, Option.bind_eq_bind, Option.pure_def, hbx, ih h2,
+        Option.bind_some, hsplit]
+
 private theorem encodeListWith_length_eq {α : Type*} {enc : α → Option (List Byte)} {k : ℕ}
     (hlen : ∀ x bx, enc x = some bx → bx.length = k) {xs : List α} {bs : List Byte}
     (h : encodeListWith enc xs = some bs) : bs.length = k * xs.length := by
@@ -292,6 +348,18 @@ private theorem parseCipherSuite_append {cs : HpkeSymmetricCipherSuite} {bs : Li
   obtain ⟨k, hk, a, ha, rfl⟩ := h
   simp only [parseCipherSuite, List.append_assoc, Option.bind_eq_bind, Option.pure_def,
     parseUint16_append hk, parseUint16_append ha, Option.bind_some]
+
+private theorem encode_of_parseCipherSuite {stream rest : List Byte} {cs : HpkeSymmetricCipherSuite}
+    (h : parseCipherSuite stream = some (cs, rest)) :
+    ∃ bs, encodeCipherSuite cs = some bs ∧ stream = bs ++ rest := by
+  simp only [parseCipherSuite, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+    Option.some.injEq] at h
+  obtain ⟨⟨k, r₁⟩, hk, ⟨a, r₂⟩, ha, heq⟩ := h
+  cases heq
+  obtain ⟨kb, hkb, rfl⟩ := encode_of_parseUint16 hk
+  obtain ⟨ab, hab, rfl⟩ := encode_of_parseUint16 ha
+  exact ⟨kb ++ ab, by simp only [encodeCipherSuite, Option.bind_eq_bind, Option.pure_def, hkb, hab,
+    Option.bind_some], (List.append_assoc kb ab r₂).symm⟩
 
 private theorem encodeCipherSuite_length {cs : HpkeSymmetricCipherSuite} {bs : List Byte}
     (h : encodeCipherSuite cs = some bs) : bs.length = 4 := by
@@ -360,6 +428,35 @@ private theorem parseHpkeKeyConfig_append {kc : HpkeKeyConfig} {bs : List Byte}
     Wire.parseLenPrefixed_append hcsFramed, Option.bind_some, hpkNe, hcsNonEmpty, hcsLe,
     Bool.or_self, decide_false, Bool.false_eq_true, ↓reduceIte, hparseSuites]
 
+private theorem encode_of_parseHpkeKeyConfig {stream rest : List Byte} {kc : HpkeKeyConfig}
+    (h : parseHpkeKeyConfig stream = some (kc, rest)) :
+    ∃ bs, encodeHpkeKeyConfig kc = some bs ∧ stream = bs ++ rest := by
+  cases stream with
+  | nil => cases h
+  | cons cid tail =>
+    simp only [parseHpkeKeyConfig, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+      Option.ite_none_left_eq_some, Bool.or_eq_true, not_or, Bool.not_eq_true, decide_eq_true_eq,
+      Option.some.injEq] at h
+    obtain ⟨⟨kemId, r₁⟩, hkem, ⟨pk, r₂⟩, hpk, ⟨csRaw, r₃⟩, hcs, ⟨⟨hpkNe, hcsNe⟩, hcsLe⟩,
+      suites, hsuites, heq⟩ := h
+    cases heq
+    obtain ⟨kemB, hkemB, rfl⟩ := encode_of_parseUint16 hkem
+    obtain ⟨pkB, hpkB, rfl⟩ := Wire.parseLenPrefixed_eq_some_iff.mp hpk
+    obtain ⟨csB, hcsB, rfl⟩ := Wire.parseLenPrefixed_eq_some_iff.mp hcs
+    have hcsEnc : encodeListWith encodeCipherSuite suites = some csRaw :=
+      encodeListWith_of_parseListAux encode_of_parseCipherSuite hsuites
+    have hsuitesNe : suites.isEmpty = false := by
+      cases suites with
+      | nil =>
+        cases hcsEnc
+        cases hcsNe
+      | cons _ _ => rfl
+    refine ⟨cid :: (kemB ++ pkB ++ csB), ?_, ?_⟩
+    · simp only [encodeHpkeKeyConfig, hpkNe, hsuitesNe, Bool.or_self, Bool.false_eq_true,
+        ↓reduceIte, Option.bind_eq_bind, Option.pure_def, hkemB, hpkB, hcsEnc, hcsLe, hcsB,
+        Option.bind_some]
+    · simp only [List.cons_append, List.append_assoc]
+
 /-- RFC 9849 Sections 4 and 4.2 `ECHConfigExtension` (`uint16 type; opaque data<0..2^16-1>`). -/
 structure ECHConfigExtension where
   /-- 16-bit ECH configuration extension type (`ECHConfigExtensionType`). -/
@@ -399,6 +496,18 @@ private theorem parseECHConfigExtension_append {e : ECHConfigExtension} {bs : Li
   obtain ⟨ty, hty, d, hd, rfl⟩ := h
   simp only [parseECHConfigExtension, List.append_assoc, Option.bind_eq_bind, Option.pure_def,
     parseUint16_append hty, Wire.parseLenPrefixed_append hd, Option.bind_some]
+
+private theorem encode_of_parseECHConfigExtension {stream rest : List Byte}
+    {e : ECHConfigExtension} (h : parseECHConfigExtension stream = some (e, rest)) :
+    ∃ bs, encodeECHConfigExtension e = some bs ∧ stream = bs ++ rest := by
+  simp only [parseECHConfigExtension, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+    Option.some.injEq] at h
+  obtain ⟨⟨ty, r₁⟩, hty, ⟨d, r₂⟩, hd, heq⟩ := h
+  cases heq
+  obtain ⟨tyB, htyB, rfl⟩ := encode_of_parseUint16 hty
+  obtain ⟨dB, hdB, rfl⟩ := Wire.parseLenPrefixed_eq_some_iff.mp hd
+  exact ⟨tyB ++ dB, by simp only [encodeECHConfigExtension, Option.bind_eq_bind, Option.pure_def,
+    htyB, hdB, Option.bind_some], (List.append_assoc tyB dB r₂).symm⟩
 
 private theorem encodeECHConfigExtension_length_pos {e : ECHConfigExtension} {bs : List Byte}
     (h : encodeECHConfigExtension e = some bs) : 0 < bs.length := by
@@ -462,6 +571,47 @@ theorem parseECHConfigContents_encode {c : ECHConfigContents} {bs : List Byte}
     Option.bind_eq_bind, Option.pure_def, parseHpkeKeyConfig_append hkc, parseOpaque1_append hpn,
     h3, Option.bind_some, hpnFalse, Bool.false_eq_true, ↓reduceIte, List.isEmpty_nil, hparseExts]
 
+/-- Exact canonical characterization of `parseECHConfigContents`: a byte list parses to `c` if and
+only if `encodeECHConfigContents c = some bs` (in particular, trailing bytes after `extensions` are
+rejected, RFC 9849 Section 4). -/
+theorem parseECHConfigContents_eq_some_iff {bs : List Byte} {c : ECHConfigContents} :
+    parseECHConfigContents bs = some c ↔ encodeECHConfigContents c = some bs := by
+  refine ⟨fun h => ?_, parseECHConfigContents_encode⟩
+  simp only [parseECHConfigContents, Option.bind_eq_bind, Option.pure_def,
+    Option.bind_eq_some_iff] at h
+  obtain ⟨⟨kc, r₁⟩, hkc, htail⟩ := h
+  cases r₁ with
+  | nil => cases htail
+  | cons maxLen r₂ =>
+    simp only [Option.bind_eq_some_iff, Option.ite_none_left_eq_some, Option.ite_none_right_eq_some,
+      Bool.not_eq_true, Option.some.injEq] at htail
+    obtain ⟨⟨pn, r₃⟩, hpn, hpnNe, ⟨extsRaw, rem⟩, hextsRaw, hremEmpty, exts, hexts, rfl⟩ := htail
+    cases rem with
+    | cons _ _ => cases hremEmpty
+    | nil =>
+      obtain ⟨kcB, hkcB, rfl⟩ := encode_of_parseHpkeKeyConfig hkc
+      obtain ⟨pnB, hpnB, rfl⟩ := encode_of_parseOpaque1 hpn
+      obtain ⟨extsB, hextsB, rfl⟩ := Wire.parseLenPrefixed_eq_some_iff.mp hextsRaw
+      have hextsEnc : encodeListWith encodeECHConfigExtension exts = some extsRaw :=
+        encodeListWith_of_parseListAux encode_of_parseECHConfigExtension hexts
+      simp only [encodeECHConfigContents, hpnNe, Bool.false_eq_true, ↓reduceIte,
+        Option.bind_eq_bind, Option.pure_def, hkcB, hpnB, hextsEnc, hextsB, Option.bind_some,
+        List.append_nil, List.append_assoc, List.cons_append, List.nil_append]
+
+/-- `parseECHConfigContents` rejects any valid serialized `ECHConfigContents` followed by non-empty
+trailing bytes `extra` (RFC 9849 Section 4). -/
+theorem parseECHConfigContents_append_eq_none {c : ECHConfigContents} {bs extra : List Byte}
+    (h : encodeECHConfigContents c = some bs) (hextra : extra ≠ []) :
+    parseECHConfigContents (bs ++ extra) = none := by
+  simp only [encodeECHConfigContents, Option.ite_none_left_eq_some, Option.bind_eq_bind,
+    Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq, Bool.not_eq_true] at h
+  obtain ⟨hpnFalse, kc, hkc, pn, hpn, extsRaw, _, extsFramed, hextsFramed, rfl⟩ := h
+  have hremFalse : extra.isEmpty = false := List.isEmpty_eq_false_iff.mpr hextra
+  simp only [List.append_assoc, List.cons_append, List.nil_append, parseECHConfigContents,
+    Option.bind_eq_bind, Option.pure_def, parseHpkeKeyConfig_append hkc, parseOpaque1_append hpn,
+    Wire.parseLenPrefixed_append hextsFramed, Option.bind_some, hpnFalse, hremFalse,
+    Bool.false_eq_true, ↓reduceIte]
+
 /-- RFC 9849 Section 4 `ECHConfig` envelope (`version`, `length`, `contents`). -/
 structure ECHConfig where
   /-- 16-bit ECH version (`0xfe0d` for RFC 9849). -/
@@ -495,6 +645,23 @@ theorem parseECHConfig_encodeECHConfig {cfg : ECHConfig} {bs : List Byte}
   simp only [parseECHConfig, List.append_assoc, Option.bind_eq_bind, Option.pure_def,
     parseUint16_append hver, Wire.parseLenPrefixed_append hframed,
     parseECHConfigContents_encode hbody, Option.bind_some]
+
+/-- Exact canonical characterization of `parseECHConfig`: a byte stream parses to `(cfg, rest)` if
+and only if it factors as `bs ++ rest` with `encodeECHConfig cfg = some bs` (RFC 9849 Section 4). -/
+theorem parseECHConfig_eq_some_iff {stream rest : List Byte} {cfg : ECHConfig} :
+    parseECHConfig stream = some (cfg, rest) ↔
+      ∃ bs, encodeECHConfig cfg = some bs ∧ stream = bs ++ rest := by
+  refine ⟨fun h => ?_, fun ⟨_, hbs, hstream⟩ => hstream ▸ parseECHConfig_encodeECHConfig hbs rest⟩
+  simp only [parseECHConfig, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+    Option.some.injEq] at h
+  obtain ⟨⟨ver, r₁⟩, hver, ⟨body, r₂⟩, hbody, contents, hcontents, heq⟩ := h
+  cases heq
+  obtain ⟨verB, hverB, rfl⟩ := encode_of_parseUint16 hver
+  obtain ⟨framed, hframed, rfl⟩ := Wire.parseLenPrefixed_eq_some_iff.mp hbody
+  have hcontEnc : encodeECHConfigContents contents = some body :=
+    parseECHConfigContents_eq_some_iff.mp hcontents
+  exact ⟨verB ++ framed, by simp only [encodeECHConfig, Option.bind_eq_bind, Option.pure_def,
+    hverB, hcontEnc, hframed, Option.bind_some], (List.append_assoc verB framed r₂).symm⟩
 
 /-- `encodeECHConfig` is injective on all successfully serialized configurations. -/
 theorem encodeECHConfig_injective {c₁ c₂ : ECHConfig} {bs : List Byte}

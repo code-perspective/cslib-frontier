@@ -204,6 +204,21 @@ end
   | "end" :: "scope" :: k' :: ";" :: ts => if k' == k then some ts else none
   | _ => none
 
+/-- `endScope k` rejects an explicit named closer `end scope k';` (`k' ≠ ";"`) whenever
+`k' ≠ k`. -/
+theorem endScope_eq_none_of_ne {k k' : String} {ts : List String}
+    (hsemi : k' ≠ ";") (h : k' ≠ k) :
+    endScope k ("end" :: "scope" :: k' :: ";" :: ts) = none := by
+  simp [endScope, h]
+
+/-- An explicit named scope closer `end scope k';` (`k' ≠ ";"`) succeeds if and only if `k' = k`,
+returning the remaining token stream `ts`. -/
+theorem endScope_named_eq_some_iff {k k' : String} (hsemi : k' ≠ ";") (ts rest : List String) :
+    endScope k ("end" :: "scope" :: k' :: ";" :: ts) = some rest ↔ k' = k ∧ ts = rest := by
+  rcases eq_or_ne k' k with rfl | h
+  · simp [endScope]
+  · simp [endScope, h]
+
 /-- The items of a `red` subproof, up to its closing `qed` (or, in a scope, its `end`):
 derivation steps, `proofgoal` blocks, and the scopes `scope leq` and `scope geq` (§5.4). The
 premises of the goal `g` take `goal g` numbers, and those of a scope `scope` numbers. -/
@@ -575,6 +590,18 @@ variables below `nvars`, named by their standard names. -/
   match ProofParser.proofIn m ((⟨[], nvars⟩ : Names).extend (tokens s)) [] (tokens s) with
   | some (P, none) => some P
   | _ => none
+
+/-- Kernel-checked regression tests verifying `ProofParser.endScope` accepts unnamed or matching
+scope closers and rejects mismatched or unrecognized named scope closers. -/
+private example :
+    ProofParser.endScope "geq" ["end", ";", "qed", ";"] = some ["qed", ";"] ∧
+    ProofParser.endScope "geq" ["end", "scope", ";", "qed", ";"] = some ["qed", ";"] ∧
+    ProofParser.endScope "geq" ["end", "scope", "geq", ";", "qed", ";"] = some ["qed", ";"] ∧
+    ProofParser.endScope "leq" ["end", "scope", "leq", ";", "qed", ";"] = some ["qed", ";"] ∧
+    ProofParser.endScope "geq" ["end", "scope", "leq", ";", "qed", ";"] = none ∧
+    ProofParser.endScope "leq" ["end", "scope", "geq", ";", "qed", ";"] = none ∧
+    ProofParser.endScope "geq" ["end", "scope", "bogus", ";", "qed", ";"] = none := by
+  decide
 
 end Cslib.Logic.PL.VeriPB.Text
 

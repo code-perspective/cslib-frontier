@@ -21,7 +21,8 @@ This test module verifies the RFC 9849 Encrypted Client Hello formalization acro
 specification and reduction layers:
 
 1. **L1 Kernel-checked RFC 9849 wire & cryptographic vectors (`decide +kernel`):**
-   * `ECHConfig` / `ECHConfigContents` exact wire encoding, parsing round trip, mandatory extension
+   * `ECHConfig` / `ECHConfigContents` exact wire encoding, parsing round trip, trailing-bytes
+     rejection inside `ECHConfigContents` and enclosing `ECHConfig` envelopes, mandatory extension
      bit (`0x8000`) detection, and `"tls ech\0" || ECHConfig` HPKE `info` binding (plus the
      `bitsToBytesISO` `0x80` sentinel boundary for `HPKESuiteParams.toWordKeySchedule`, `#18314`).
    * RFC 9849 §6.1.3 recommended padding vectors showing distinct SNI lengths (`"a.example"` vs
@@ -99,6 +100,19 @@ theorem echConfig_encode_vector :
 theorem echConfig_parse_vector :
     parseECHConfig expectedECHConfigBytes = some (sampleECHConfig, []) := by
   simpa only [List.append_nil] using parseECHConfig_encodeECHConfig echConfig_encode_vector []
+
+/-- RFC 9849 §4 negative trailing-bytes vectors verified in the Lean kernel:
+`parseECHConfigContents` and `parseECHConfig` accept canonical `ECHConfigContents` bytes and
+reject payloads carrying trailing garbage bytes after `extensions` (including inside a
+length-adjusted `ECHConfig` envelope). -/
+theorem echConfig_trailing_bytes_reject_vectors :
+    let contentsBytes := expectedECHConfigBytes.drop 4
+    (parseECHConfigContents contentsBytes = some sampleECHConfig.contents) ∧
+      (parseECHConfigContents (contentsBytes ++ [0x00]) = none) ∧
+      (parseECHConfigContents (contentsBytes ++ [0xde, 0xad]) = none) ∧
+      (parseECHConfig ([0xfe, 0x0d, 0x00, 0x27] ++ contentsBytes ++ [0x00]) = none) ∧
+      (parseECHConfig ([0xfe, 0x0d, 0x00, 0x28] ++ contentsBytes ++ [0xde, 0xad]) = none) :=
+  ⟨parseECHConfigContents_encode (by decide +kernel), by decide +kernel⟩
 
 /-- RFC 9849 §4.2 mandatory extension bit (`0x8000`) classification verified in the kernel. -/
 theorem echConfig_mandatory_ext_vector :

@@ -87,8 +87,10 @@ in `RelaySecurity`, `Binding`, and `ChunkedSecurity`.
 * `Cslib.Crypto.Protocols.OHTTP.deriveResponseKeys_lengths`: exact key and nonce lengths.
 * `Cslib.Crypto.Protocols.OHTTP.encapsulateRequest_eq_none_of_mismatch`,
   `Cslib.Crypto.Protocols.OHTTP.encapsulateRequest_consistent_of_eq_some`,
-  `Cslib.Crypto.Protocols.OHTTP.decapsulateRequest_eq_none_of_mismatch`:
-  RFC 9458 Section 4.3 header-versus-suite and KEM consistency enforcement.
+  `Cslib.Crypto.Protocols.OHTTP.decapsulateRequest_eq_none_of_mismatch`,
+  `Cslib.Crypto.Protocols.OHTTP.decapsulateRequest_eq_none_of_header_ne`,
+  `Cslib.Crypto.Protocols.OHTTP.decapsulateRequest_consistent_of_eq_some`:
+  RFC 9458 Section 4.3 header-versus-suite, wire-header, and KEM consistency enforcement.
 * `Cslib.Crypto.Protocols.OHTTP.ohttp_decapsulateRequest_encapsulateRequest`,
   `Cslib.Crypto.Protocols.OHTTP.ohttp_decapsulateResponse_encapsulateResponse`,
   `Cslib.Crypto.Protocols.OHTTP.ohttp_roundTrip`: exact honest-run functional correctness.
@@ -573,6 +575,33 @@ theorem decapsulateRequest_eq_none_of_mismatch {q : ℕ} {G : Type*} [AddCommGro
   rcases h with h | h | h | h <;>
     simp [decapsulateRequest, OHTTPHeader.matchesSuite, beq_eq_false_iff_ne.mpr h]
 
+/-- `decapsulateRequest` rejects any request whose wire header `req.header` differs from
+`expectedHdr.toBytes` (RFC 9458, Section 4.3). -/
+theorem decapsulateRequest_eq_none_of_header_ne {q : ℕ} {G : Type*} [AddCommGroup G]
+    [Module (ZMod q) G] [DecidableEq G] (dhkem : DHKEMParams q G) (suite : HPKESuiteParams)
+    (expectedHdr : OHTTPHeader) (skR : (ZMod q)ˣ) (req : EncapsulatedRequest)
+    (h : req.header ≠ expectedHdr.toBytes) :
+    decapsulateRequest dhkem suite expectedHdr skR req = none := by
+  simp only [decapsulateRequest, beq_eq_false_iff_ne.mpr h, Bool.and_false, Bool.false_eq_true,
+    ↓reduceIte]
+
+/-- Every successful `decapsulateRequest` enforces `dhkem.kemId = suite.kemId`,
+`expectedHdr.matchesSuite suite = true`, and `req.header = expectedHdr.toBytes`
+(RFC 9458, Section 4.3). -/
+theorem decapsulateRequest_consistent_of_eq_some {q : ℕ} {G : Type*} [AddCommGroup G]
+    [Module (ZMod q) G] [DecidableEq G] {dhkem : DHKEMParams q G} {suite : HPKESuiteParams}
+    {expectedHdr : OHTTPHeader} {skR : (ZMod q)ˣ} {req : EncapsulatedRequest}
+    {plain : List Byte} {ctx : HPKEContext}
+    (h : decapsulateRequest dhkem suite expectedHdr skR req = some (plain, ctx)) :
+    dhkem.kemId = suite.kemId ∧ expectedHdr.matchesSuite suite = true ∧
+      req.header = expectedHdr.toBytes := by
+  unfold decapsulateRequest at h
+  split at h
+  · rename_i hcond
+    simp only [Bool.and_eq_true, beq_iff_eq] at hcond
+    exact ⟨hcond.1.1, hcond.1.2, hcond.2⟩
+  · cases h
+
 /-- RFC 9458 Section 4.4 gateway response encapsulation:
 derives `(aead_key, aead_nonce)` using `ohttpResponseLabel` and `enc || responseNonce`, and seals
 `response` with empty AAD. -/
@@ -660,5 +689,71 @@ theorem ohttp_roundTrip {q : ℕ} {G : Type*} [AddCommGroup G] [Module (ZMod q) 
   obtain ⟨resp, hEncResp, hDecResp⟩ :=
     ohttp_decapsulateResponse_encapsulateResponse suite hAead ctx req.enc responseNonce response hrn
   exact ⟨req, ctx, resp, hEncReq, hDecReq, hEncResp, hDecResp⟩
+
+/-- Kernel-checked RFC 9458 Section 4.3 wire-header regression test: `decapsulateRequest` accepts a
+request carrying `expectedHdr.toBytes` and rejects requests carrying a mismatched `key_id`, a
+mismatched ciphersuite wire header, or a truncated header even when `expectedHdr.matchesSuite suite`
+holds and `setupBaseR` would otherwise succeed on `ohttpRequestInfo req.header`. -/
+private example :
+    let kdf : KDF.ByteKDF :=
+      { digestLen := 1
+        extract salt ikm := [(salt ++ ikm).foldl xorByte 0x5a]
+        expand prk info L :=
+          if L ≤ 255 then some (List.replicate L ((prk ++ info).foldl xorByte 0xa5)) else none
+        extract_length _ _ := rfl
+        expand_length _ _ L := by split_ifs <;> simp }
+    let aead : NonceCipher (List Byte) (List Byte) (List Byte) (List Byte) (List Byte) :=
+      { encrypt k m ad n :=
+          let tag := (k ++ ad ++ n ++ m).foldl xorByte 0x3c
+          tag :: m
+        decrypt k c ad n :=
+          match c with
+          | [] => none
+          | tag :: m =>
+            if tag == (k ++ ad ++ n ++ m).foldl xorByte 0x3c then some m else none }
+    let suite : HPKESuiteParams :=
+      { kemId := 0x0020, kemId_lt := by decide
+        kdfId := 0x0001, kdfId_lt := by decide
+        aeadId := 0x0001, aeadId_lt := by decide
+        kdf := kdf, nH_lt := by decide, nH_le := by decide
+        aead := aead
+        nK := 1, nK_lt := by decide, nK_le := by decide
+        nN := 1, nN_lt := by decide, nN_le := by decide }
+    let dhkem : DHKEMParams 3 (ZMod 3) :=
+      { kemId := 0x0020, kemId_lt := by decide
+        kdf := kdf, nSecret := 1, nSecret_lt := by decide, nSecret_le := by decide
+        g := 1
+        encode x := [⟨x.val, by have := x.val_lt; omega⟩]
+        decode
+          | [b] => if b.val < 3 then some (b.val : ZMod 3) else none
+          | _ => none
+        decode_encode x := by
+          have hx : x.val < 3 := x.val_lt
+          simp [hx]
+        encodeShared x := [⟨x.val, by have := x.val_lt; omega⟩] }
+    let expectedHdr : OHTTPHeader := OHTTPHeader.ofSuite 1 (by decide) suite
+    let otherKeyHdr : OHTTPHeader := OHTTPHeader.ofSuite 2 (by decide) suite
+    let otherSuiteHdr : OHTTPHeader := { expectedHdr with aeadId := 0x0002, aeadId_lt := by decide }
+    let skR : (ZMod 3)ˣ := 1
+    let skE : (ZMod 3)ˣ := 1
+    let msg : List Byte := [0x42, 0x43]
+    let sealUnder (hdrBytes : List Byte) : Option EncapsulatedRequest := do
+      let (enc, ctx) ← setupBaseS dhkem suite (dhkem.pkOfSk skR) (ohttpRequestInfo hdrBytes) skE
+      let (ct, _) ← ctx.seal suite [] msg
+      return ⟨hdrBytes, enc, ct⟩
+    (do
+      let (req, _) ← encapsulateRequest dhkem suite expectedHdr (dhkem.pkOfSk skR) msg skE
+      let (dec, _) ← decapsulateRequest dhkem suite expectedHdr skR req
+      return (dec == msg)) = some true ∧
+    (do
+      let (req, _) ← encapsulateRequest dhkem suite otherKeyHdr (dhkem.pkOfSk skR) msg skE
+      return (decapsulateRequest dhkem suite expectedHdr skR req).isNone) = some true ∧
+    (do
+      let req ← sealUnder otherSuiteHdr.toBytes
+      return (decapsulateRequest dhkem suite expectedHdr skR req).isNone) = some true ∧
+    (do
+      let req ← sealUnder [0x01]
+      return (decapsulateRequest dhkem suite expectedHdr skR req).isNone) = some true := by
+  decide
 
 end Cslib.Crypto.Protocols.OHTTP
