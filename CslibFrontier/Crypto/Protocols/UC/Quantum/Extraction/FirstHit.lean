@@ -14,7 +14,6 @@ public import CslibFrontier.Computability.QueryComplexity.Quantum.CompressedOrac
 import CslibFrontier.Crypto.Protocols.UC.Quantum.RoutedOracle.Read
 import CslibFrontier.Computability.QueryComplexity.Quantum.CompressedOracle.TypedMeasurement
 import CslibFrontier.Foundations.Quantum.Algebra.MaxEntangled
-import CslibFrontier.Foundations.Quantum.Measurement.Restrict
 
 /-!
 # Moving the first-hit measurement past a database program
