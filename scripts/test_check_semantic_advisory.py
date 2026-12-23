@@ -468,6 +468,11 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             ("real_log_plus_one_parens", "module\npublic theorem t (x : ℝ) : (Real.log x + 1) ≤ x := by trivial\n"),
             ("real_log_x_plus_one", "module\npublic theorem t (x : ℝ) : Real.log (x + 1) ≤ x := by trivial\n"),
             ("def_prop_sig", "module\npublic def BadProp (x : ℝ) (h : Real.log x ≤ 1) : Prop := True\n"),
+            ("ennreal_type_not_guard", "module\npublic theorem t (x : ℝ) (p : ℝ≥0∞) : ENNReal.ofReal x ≤ p := by trivial\n"),
+            ("nnreal_type_not_guard", "module\npublic theorem t (x : ℝ) (ε : ℝ≥0) : Real.log x ≤ ε := by trivial\n"),
+            ("negative_lower_bound_not_guard", "module\npublic theorem t (z : ℤ) (hz : -5 ≤ z) : z.toNat ≤ 5 := by trivial\n"),
+            ("negative_decimal_not_guard", "module\npublic theorem t (x : ℝ) (hx : -1.0 < x) : Real.log x ≤ x := by trivial\n"),
+            ("subtracted_literal_not_guard", "module\npublic theorem t (x y : ℝ) (h : x - 1 ≤ y) : Real.log y ≤ y := by trivial\n"),
         ]
         for label, src in cases:
             with self.subTest(case=label):
@@ -513,6 +518,20 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "example_with_doc",
                 "CslibFrontierTests/Demo.lean",
                 "/-- Non-vacuity witness for the scheme. -/\nexample : ∃ xs, S xs := ⟨[], rfl⟩\n",
+            ),
+            (
+                "example_with_doc_after_def",
+                "CslibFrontierTests/Demo.lean",
+                "def SchemePred (xs : List Nat) : Prop := True\n\n"
+                "/-- Non-vacuity witness for SchemePred. -/\n"
+                "example : ∃ xs, SchemePred xs := ⟨[], trivial⟩\n",
+            ),
+            (
+                "example_with_doc_after_example",
+                "CslibFrontierTests/Demo.lean",
+                "example : True := trivial\n\n"
+                "-- Non-vacuity witness.\n"
+                "example : ∃ u, R u := ⟨Unit.unit, rfl⟩\n",
             ),
             (
                 "nonvacuity_with_simp_bracket",
@@ -567,7 +586,12 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "CslibFrontierTests/Demo.lean",
                 "/-- Non-vacuity witness. -/\n"
                 "example : ∃ n, P n := ⟨Fin 4, rfl⟩\n"
-                "example : ([] : List Nat).length = 0 := rfl\n",
+                "example : ∃ xs, S xs := ⟨[], rfl⟩\n",
+            ),
+            (
+                "simp_empty_bracket_not_toy_witness",
+                "CslibFrontierTests/Demo.lean",
+                "theorem foo_nonvacuous : ∃ n, P n := by simp []\n",
             ),
         ]
         for label, rel, src in neg_cases:
@@ -613,22 +637,38 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             self._scan_one("CslibFrontier/Crypto/Demo.lean", neg_src, rule="unexposed-security-game"),
             [],
         )
-        # `attribute [-expose]`, `local attribute [expose]`, and exposing a different namespace
-        # must NOT suppress the finding.
+        # `attribute [-expose]`, `local`/`scoped` expose, command-scoped `... in ...`, and
+        # exposing a different namespace must NOT suppress the finding.
         attr_edge_src = (
             "module\n"
             "public def removedExposeGame : Nat := 0\n"
             "attribute [-expose] removedExposeGame\n"
             "public def localExposeGame : Nat := 0\n"
             "local attribute [expose] localExposeGame\n"
+            "public def localInsideExposeGame : Nat := 0\n"
+            "attribute [local expose] localInsideExposeGame\n"
+            "public def scopedInsideExposeGame : Nat := 0\n"
+            "attribute [scoped expose] scopedInsideExposeGame\n"
+            "public def cmdScopedExposeGame : Nat := 0\n"
+            "attribute [expose] cmdScopedExposeGame in theorem helper : True := trivial\n"
+            "namespace Foo\n"
+            "attribute [expose] myGame\n"
+            "end Foo\n"
             "namespace Bar\n"
             "public def myGame : Nat := 0\n"
             "end Bar\n"
-            "attribute [expose] Foo.myGame\n"
+            "attribute [expose] Baz.myGame\n"
         )
         self.assertEqual(
             [h.symbol for h in self._scan_one("CslibFrontier/Crypto/Demo.lean", attr_edge_src, rule="unexposed-security-game")],
-            ["removedExposeGame", "localExposeGame", "Bar.myGame"],
+            [
+                "removedExposeGame",
+                "localExposeGame",
+                "localInsideExposeGame",
+                "scopedInsideExposeGame",
+                "cmdScopedExposeGame",
+                "Bar.myGame",
+            ],
         )
         # Non-module classic file and non-Crypto file are skipped.
         classic_src = "def classicGame : Nat := 0\n"
@@ -687,6 +727,13 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 '  review := .humanReviewed\n'
                 '  scope := "only partially formalized"\n',
             ),
+            (
+                "escaped_newline_before_todo",
+                'register_result "demo-g" where\n'
+                '  title := "Demo"\n'
+                '  review := .agentReviewed\n'
+                '  scope := "line1\\nTODO finish"\n',
+            ),
         ]
         for label, src in pos_cases:
             with self.subTest(pos=label):
@@ -714,7 +761,7 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 'register_result "clean-negated" where\n'
                 '  title := "Clean theorem"\n'
                 '  review := .agentReviewed\n'
-                '  scope := "Complete sorry-free proof with no sorry and no custom axioms (without extra axioms)."\n',
+                '  scope := "Complete sorry-free proof with no `sorry` or custom axioms (without extra axioms)."\n',
             ),
             (
                 "trailing_todo_comment_before_next_entry_does_not_bleed",
@@ -740,13 +787,84 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
         )
 
     def test_linear_time_on_adversarial_inputs(self):
-        # Regression guard for previously quadratic regexes (should complete almost instantly).
-        for src, rel, rule in (
-            ("module\npublic theorem t : " + "∀ " * 4000 + "True := by trivial\n", "CslibFrontier/Crypto/Q.lean", "post-adversary-exists"),
-            ("module\npublic theorem t (z : ℤ) : (" + "a" * 4000 + ").toNat ≤ 1 := by trivial\n", "CslibFrontier/Foundations/Q.lean", "unguarded-junk-op-in-prop"),
-            ("module\npublic theorem t (x : ℝ) : Real.log" + " " * 4000 + "x ≤ x := by trivial\n", "CslibFrontier/Foundations/Q.lean", "unguarded-junk-op-in-prop"),
+        # Regression guard for all formerly quadratic/cubic regexes & scans.
+        for label, src, rel, rule in (
+            (
+                "forall_exists_commas",
+                "module\npublic theorem t : " + "∀ (x : Nat), " * 1500 + "∃ y, y = y := by trivial\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "post-adversary-exists",
+            ),
+            (
+                "exists_spaces",
+                "module\npublic theorem t (A : MyAdversary) : ∃" + " " * 4000 + "x, True := by trivial\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "post-adversary-exists",
+            ),
+            (
+                "short_binder_isppt_spam",
+                "module\npublic theorem t (A B C D : Nat) : " + "IsPPT " * 1500 + "E → ∃ y, y = 0 := by trivial\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "post-adversary-exists",
+            ),
+            (
+                "unclosed_attr_expose",
+                "module\nattribute [" + "expose " * 2000 + "\npublic def myGame : Nat := 0\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "unexposed-security-game",
+            ),
+            (
+                "unclosed_named_arg_ppt",
+                "module\npublic theorem t : IsPPTOn (a :=" + " " * 3000 + "x := by trivial\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "frozen-domain-ppt",
+            ),
+            (
+                "open_in_chain",
+                "module\n" + "open A in " * 1500 + "public def myGame : Nat := 0\n",
+                "CslibFrontier/Crypto/Q.lean",
+                "unexposed-security-game",
+            ),
+            (
+                "rfc_spaces",
+                "-- RFC" + " " * 4000 + "x\npublic def f (a b : List Bool) := listXor a b\n",
+                "CslibFrontier/Crypto/Protocols/Q.lean",
+                "unguarded-counter-wrap",
+            ),
+            (
+                "nested_uint32_ofnat",
+                "public def f (ctr : Nat) := " + "UInt32.ofNat (" * 1500 + "ctr + 1\n",
+                "CslibFrontier/Crypto/Primitives/Q.lean",
+                "unguarded-counter-wrap",
+            ),
+            (
+                "tonat_long_ident",
+                "module\npublic theorem t (z : ℤ) : (" + "a" * 4000 + ").toNat ≤ 1 := by trivial\n",
+                "CslibFrontier/Foundations/Q.lean",
+                "unguarded-junk-op-in-prop",
+            ),
+            (
+                "real_log_long_decimal",
+                "module\npublic theorem t (x : ℝ) : Real.log (0." + "1" * 4000 + "x) ≤ x := by trivial\n",
+                "CslibFrontier/Foundations/Q.lean",
+                "unguarded-junk-op-in-prop",
+            ),
+            (
+                "nested_simp_brackets",
+                "theorem t_nonvacuous : ∃ x, P x := by " + "simp [" * 1500 + "]\n",
+                "CslibFrontierTests/Q.lean",
+                "toy-nonvacuity-witness",
+            ),
+            (
+                "sorry_spaces_registry",
+                'register_result "q" where\n  review := .agentReviewed\n  scope := "sorry'
+                + " " * 4000
+                + 'x"\n',
+                "CslibFrontierResults/Entries/Q.lean",
+                "register-result-overclaim",
+            ),
         ):
-            with self.subTest(rule=rule):
+            with self.subTest(case=label, rule=rule):
                 self._scan_one(rel, src, rule=rule)
 
 
@@ -781,6 +899,8 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
         buf = io.StringIO()
         old_env = os.environ.copy()
         try:
+            # Never leak synthetic test output into a live CI runner's GITHUB_STEP_SUMMARY.
+            os.environ.pop("GITHUB_STEP_SUMMARY", None)
             if env_extra:
                 os.environ.update(env_extra)
             with redirect_stdout(buf):
@@ -906,7 +1026,9 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
         self.assertIn("No semantic faithfulness advisories", out)
 
     def test_base_mode_cross_file_caller_and_preexisting_edit(self):
-        # Seed commit with a valid predicate and structure used in an untouched sibling file.
+        # Seed commit with pre-existing defs AND an untouched sibling file that already references
+        # `ValidMoved` and `MovedCfg.usedInSibling` (which we will add in a brand-new file below,
+        # exercising live `--base` cross-file `git grep -z` clearance).
         self.write(
             "CslibFrontier/Crypto/Defs.lean",
             "module\n"
@@ -917,14 +1039,15 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
         self.write(
             "CslibFrontier/Crypto/Caller.lean",
             "module\n"
-            "public theorem uses_old (c : OldCfg) (h : ValidOld c.usedByOther) : True := trivial\n",
+            "public theorem uses_old (c : OldCfg) (h : ValidOld c.usedByOther) : True := trivial\n"
+            "public theorem uses_moved (m : MovedCfg) (h : ValidMoved m.usedInSibling) : True := trivial\n",
         )
         self.git("add", ".")
         self.git("commit", "-qm", "base")
         base_sha = self.git("rev-parse", "HEAD").strip()
 
-        # Reformat existing decl/field headers AND move a new decl referenced by Caller.lean,
-        # while also adding genuinely unused ValidBrandNew and brandNewUnused.
+        # Reformat existing decl/field headers in Defs.lean, add a brand-new file Defs2.lean with
+        # both sibling-referenced items (must be cleared via git grep -z!) and truly unused items.
         self.write(
             "CslibFrontier/Crypto/Defs.lean",
             "module\n"
@@ -934,6 +1057,14 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
             "  usedByOther : Nat := 0\n"
             "  brandNewUnused : Nat\n",
         )
+        self.write(
+            "CslibFrontier/Crypto/Defs2.lean",
+            "module\n"
+            "public def ValidMoved (n : Nat) : Prop := 0 < n\n"
+            "public structure MovedCfg where\n"
+            "  usedInSibling : Nat\n"
+            "  trulyUnusedField : Nat\n",
+        )
         rc, out = self._run_cli(["--base", base_sha, "--json"])
         self.assertEqual(rc, 0)
         found = {(f["rule"], f["symbol"]) for f in json.loads(out)["findings"]}
@@ -942,13 +1073,16 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
             {
                 ("unused-valid-predicate", "ValidBrandNew"),
                 ("unread-structure-field", "OldCfg.brandNewUnused"),
+                ("unread-structure-field", "MovedCfg.trulyUnusedField"),
             },
         )
 
     def test_github_stdout_and_markdown_sanitize_multiline_injection(self):
         self.write(
             "CslibFrontierResults/Entries/Inject.lean",
-            'register_result "bad\n::error::injected | `code`" where\n'
+            'register_result "bad\\n::error::injected \\| `code` <img src=x> [link](u) '
+            + "Z" * 200
+            + '" where\n'
             '  title := "Demo"\n'
             '  review := .agentReviewed\n'
             '  scope := "TODO: finish"\n',
@@ -960,8 +1094,19 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
             "  OracleDistinguisher), D.IsPPT → ∃ x, P D x := by trivial\n",
         )
         summary = self.root / "summary.md"
-        rc, out = self._run_cli(["--all", "--github", "--summary-file", str(summary)])
+        outer_step_summary = self.root / "outer_ci_summary.md"
+        old_outer = os.environ.get("GITHUB_STEP_SUMMARY")
+        os.environ["GITHUB_STEP_SUMMARY"] = str(outer_step_summary)
+        try:
+            rc, out = self._run_cli(["--all", "--github", "--summary-file", str(summary)])
+        finally:
+            if old_outer is None:
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            else:
+                os.environ["GITHUB_STEP_SUMMARY"] = old_outer
         self.assertEqual(rc, 0)
+        # Outer GITHUB_STEP_SUMMARY must NOT be polluted by tests!
+        self.assertFalse(outer_step_summary.exists())
         # No stdout line may begin with an injected workflow command (`::error::`).
         for line in out.splitlines():
             self.assertFalse(line.startswith("::error::"), f"injected workflow command: {line!r}")
@@ -970,9 +1115,16 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
         md = summary.read_text(encoding="utf-8")
         table_rows = [l for l in md.splitlines() if l.startswith("| `CslibFrontier")]
         self.assertEqual(len(table_rows), 2, md)
+        inject_rows = [r for r in table_rows if "Inject.lean" in r]
+        self.assertEqual(len(inject_rows), 1, table_rows)
+        inject_row = inject_rows[0]
+        self.assertIn("\\\\\\|", inject_row)
+        self.assertIn("&lt;img", inject_row)
+        self.assertIn("\\[link\\]", inject_row)
+        self.assertNotIn("<img", inject_row)
+        self.assertLess(len(inject_row), 450)
         for row in table_rows:
             self.assertNotIn("\r", row)
-            self.assertIn("\\|", row) if "Inject.lean" in row else None
 
 
 if __name__ == "__main__":

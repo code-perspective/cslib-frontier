@@ -9,9 +9,9 @@ Usage:
   python3 -B scripts/check_semantic_advisory.py --all [--stats] [--json] [--strict]
 
 Runs strictly without Lean compilation, reusing `scripts/lean_source.py`,
-`scripts/check_hygiene.py`, `scripts/github_actions.py`, `scripts/proof_lengths.py`,
-and `scripts/check_changed_files.py`. Exits 0 by default (advisory only); pass `--strict`
-to exit 1 when findings are present.
+`scripts/github_actions.py`, `scripts/proof_lengths.py`,
+`scripts/results_registry.py`, and `scripts/check_changed_files.py`.
+Exits 0 by default (advisory only); pass `--strict` to exit 1 when findings are present.
 
 Rules:
 1. `frozen-domain-ppt`: public `theorem`/`lemma`/`def` in `CslibFrontier/` applying `IsPPTOn`
@@ -60,6 +60,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 _SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -73,7 +74,6 @@ from check_changed_files import (  # noqa: E402
     comparison_base,
     has_module_header,
 )
-from check_hygiene import extract_docstrings  # noqa: E402
 from github_actions import escape_github  # noqa: E402
 from lean_source import (  # noqa: E402
     ID_FIRST,
@@ -199,13 +199,41 @@ def _collapse_ws(text: str) -> str:
     return " ".join(text.split())
 
 
+def _truncate_text(text: str, max_len: int = 120) -> str:
+    """Collapse whitespace and cap text length so messages/notices stay bounded."""
+    s = _collapse_ws(text)
+    if len(s) > max_len:
+        return s[: max_len - 3] + "..."
+    return s
+
+
 def _line_snippet(lines: list[str], line_no: int, max_len: int = 120) -> str:
     if 1 <= line_no <= len(lines):
-        s = _collapse_ws(lines[line_no - 1])
-        if len(s) > max_len:
-            return s[: max_len - 3] + "..."
-        return s
+        return _truncate_text(lines[line_no - 1], max_len=max_len)
     return ""
+
+
+_OPEN_TO_CLOSE: dict[str, str] = {"(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄"}
+_CLOSE_BRACKETS = frozenset(_OPEN_TO_CLOSE.values())
+
+
+def _build_bracket_map(text: str) -> dict[int, int]:
+    """Return bidirectional open<->close index map for matched brackets in O(n) time."""
+    bmap: dict[int, int] = {}
+    stack: list[tuple[int, str]] = []
+    for idx, ch in enumerate(text):
+        close = _OPEN_TO_CLOSE.get(ch)
+        if close is not None:
+            stack.append((idx, close))
+        elif ch in _CLOSE_BRACKETS:
+            # Pop matching entry (or unwind mismatched intermediates safely without O(n^2)).
+            while stack and stack[-1][1] != ch:
+                stack.pop()
+            if stack:
+                open_idx, _ = stack.pop()
+                bmap[open_idx] = idx
+                bmap[idx] = open_idx
+    return bmap
 
 
 def _mp_context() -> multiprocessing.context.BaseContext | None:
@@ -224,6 +252,7 @@ def _lines_touched(added_lines: set[int] | None, start_line: int, end_line: int)
 # --- Top-level declaration parser ---------------------------------------------------------------
 
 _IDENT_RE = re.compile(rf"[{ID_FIRST}][{ID_REST}]*")
+_IDENT_BOUNDARY_RE = re.compile(rf"(?<![{ID_REST}])[{ID_FIRST}][{ID_REST}]*(?![{ID_REST}])")
 _SCOPE_NAME = r"(?:[^ \t«\n]|«[^»\n]*»)+"
 _SECTION_CMD = re.compile(rf"^section(?![\w'!?])(?:[ \t]+({_SCOPE_NAME}))?")
 _NAMESPACE_CMD = re.compile(rf"^namespace(?![\w'!?])[ \t]+({_SCOPE_NAME})")
@@ -233,14 +262,11 @@ _DECL_KIND_RE = re.compile(
     r"^(theorem|lemma|def|abbrev|structure|class|inductive|coinductive|example|instance|"
     r"opaque|axiom|irreducible_def)\b"
 )
-_ATTR_EXPOSE_CMD_RE = re.compile(
-    r"^attribute\s+\[[^\]]*(?<![\w'!?-])expose(?![\w'!?])[^\]]*\]\s+(.+)",
-    re.S,
-)
+_ATTR_CMD_PREFIX_RE = re.compile(r"attribute(?![\w'!?])\s+\[")
 
 
 _PREFIX_HEAD_RE = re.compile(
-    r"^(?:open(?:[ \t]+scoped)?|set_option|unset_option|attribute|universe|variable|"
+    r"(?:open(?:[ \t]+scoped)?|set_option|unset_option|attribute|universe|variable|"
     r"include|omit|#[A-Za-z_]\w*)(?![\w'!?])"
 )
 _PREFIX_SCAN_RE = re.compile(
@@ -258,6 +284,19 @@ _DECL_FALLBACK_RE = re.compile(
     r"(?P<open>[(\[{⟨⦃])|(?P<close>[)\]}⟩⦄])|(?P<assign>:=)"
     r"|(?<![\w'.!?])(?P<where>where)(?![\w'!?])"
 )
+
+
+def _token_extents(text: str) -> tuple[dict[str, int], dict[str, int]]:
+    """Return `(first_start, last_start)` maps for every identifier token in `text` in O(n)."""
+    first_pos: dict[str, int] = {}
+    last_pos: dict[str, int] = {}
+    for m in _IDENT_BOUNDARY_RE.finditer(text):
+        tok = m.group(0)
+        s = m.start()
+        if tok not in first_pos:
+            first_pos[tok] = s
+        last_pos[tok] = s
+    return first_pos, last_pos
 
 
 def _strip_cmd_prefix_multiline(cmd: str) -> tuple[set[str], str, int, bool]:
@@ -280,11 +319,7 @@ def _strip_cmd_prefix_multiline(cmd: str) -> tuple[set[str], str, int, bool]:
             continue
         # Handle same-line or multiline `open`/`set_option`/`attribute`/`universe`/`variable`/
         # `include`/`omit`/`#...` prefix terminated by top-level `in`.
-        line_end = cmd.find("\n", pos)
-        if line_end < 0:
-            line_end = n
-        head_line = cmd[pos:line_end].lstrip()
-        if _PREFIX_HEAD_RE.match(head_line):
+        if _PREFIX_HEAD_RE.match(cmd, pos):
             depth = 0
             in_end: int | None = None
             for tok in _PREFIX_SCAN_RE.finditer(cmd, pos):
@@ -317,22 +352,82 @@ def _strip_cmd_prefix_multiline(cmd: str) -> tuple[set[str], str, int, bool]:
     return mods, cmd[pos:], pos, saw_expose
 
 
+def _attr_block_has_global_expose(attr_body: str) -> bool:
+    """Whether a bracketed attribute list contains an unscoped, non-negated `expose` item."""
+    # Split on top-level commas only so nested arguments inside other attributes do not confuse us.
+    depth = 0
+    start = 0
+    for i, ch in enumerate(attr_body):
+        if ch in "([{⟨⦃":
+            depth += 1
+        elif ch in ")]}⟩⦄":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            if attr_body[start:i].strip() == "expose":
+                return True
+            start = i + 1
+    return attr_body[start:].strip() == "expose"
+
+
 def _collect_attribute_expose_targets(syntax: str, starts: list[int]) -> set[str]:
-    """Collect declaration names exposed via standalone unscoped `attribute [expose] foo bar`."""
+    """Collect qualified declaration names exposed via standalone unscoped `attribute [expose] ...`."""
     exposed: set[str] = set()
     if "expose" not in syntax or "attribute" not in syntax:
         return exposed
     ends = starts[1:] + [len(syntax)]
+    ns_stack: list[str] = []
     for start, end in zip(starts, ends):
-        cmd = syntax[start:end].lstrip()
-        m = _ATTR_EXPOSE_CMD_RE.match(cmd)
-        if not m:
+        cmd = syntax[start:end]
+        pos = 0
+        n = len(cmd)
+        while pos < n and cmd[pos].isspace():
+            pos += 1
+        if pos >= n:
             continue
-        tail = m.group(1)
-        for tok in NAME.findall(tail):
-            if tok == "in":
-                break
-            exposed.add(tok)
+        # Track namespace/section/mutual/end so `attribute [expose] foo` inside `namespace A`
+        # resolves to `A.foo` rather than exposing `B.foo`.
+        _, rest, _, _ = _strip_cmd_prefix_multiline(cmd)
+        if m := _SECTION_CMD.match(rest):
+            parts = split_scope_name(m.group(1)) if m.group(1) else [""]
+            for _ in parts:
+                ns_stack.append("")
+            continue
+        if m := _NAMESPACE_CMD.match(rest):
+            for part in split_scope_name(m.group(1)):
+                ns_stack.append(part)
+            continue
+        if _MUTUAL_CMD.match(rest):
+            ns_stack.append("")
+            continue
+        if m := _END_CMD.match(rest):
+            count = len(split_scope_name(m.group(1))) if m.group(1) else 1
+            for _ in range(count):
+                if ns_stack:
+                    ns_stack.pop()
+            continue
+
+        m_attr = _ATTR_CMD_PREFIX_RE.match(cmd, pos)
+        if not m_attr:
+            continue
+        end_pos, depth, _ = _consume_attr_block(cmd, m_attr.end(), 1)
+        if depth > 0:
+            continue
+        attr_body = cmd[m_attr.end() : end_pos - 1]
+        if not _attr_block_has_global_expose(attr_body):
+            continue
+        tail = cmd[end_pos:]
+        tokens = NAME.findall(tail)
+        # Skip command-scoped `attribute [expose] foo in <cmd>`.
+        if "in" in tokens:
+            continue
+        ns_prefix = "".join(p + "." for p in ns_stack if p)
+        for tok in tokens:
+            if tok.startswith("_root_."):
+                exposed.add(tok[len("_root_."):])
+            else:
+                exposed.add(ns_prefix + tok)
+                if "." in tok:
+                    exposed.add(tok)
     return exposed
 
 
@@ -358,6 +453,7 @@ def _find_decl_signature_end(sub_syn: str, kind: str) -> tuple[int, int | None]:
 
 
 def _parse_declarations(
+    code: str,
     syntax: str,
     newlines: list[int],
     has_mod: bool,
@@ -371,6 +467,8 @@ def _parse_declarations(
 
     # Scope stack entries: (is_public_section, is_expose_section, namespace_part)
     scope_stack: list[tuple[bool, bool, str]] = []
+    pub_depth = 0
+    exp_depth = 0
     decls: list[DeclInfo] = []
 
     for start, end in zip(starts, ends):
@@ -383,7 +481,11 @@ def _parse_declarations(
             is_pub = "public" in mods
             parts = split_scope_name(m.group(1)) if m.group(1) else [""]
             for idx, _ in enumerate(parts):
-                scope_stack.append((is_pub and idx == 0, saw_expose and idx == 0, ""))
+                p_flag = is_pub and idx == 0
+                e_flag = saw_expose and idx == 0
+                scope_stack.append((p_flag, e_flag, ""))
+                pub_depth += int(p_flag)
+                exp_depth += int(e_flag)
             continue
         if m := _NAMESPACE_CMD.match(rest):
             for part in split_scope_name(m.group(1)):
@@ -396,7 +498,9 @@ def _parse_declarations(
             count = len(split_scope_name(m.group(1))) if m.group(1) else 1
             for _ in range(count):
                 if scope_stack:
-                    scope_stack.pop()
+                    p_flag, e_flag, _ = scope_stack.pop()
+                    pub_depth -= int(p_flag)
+                    exp_depth -= int(e_flag)
             continue
 
         m_kind = _DECL_KIND_RE.match(rest)
@@ -420,20 +524,18 @@ def _parse_declarations(
         else:
             full_name = ""
 
-        in_public_section = any(pub for pub, _, _ in scope_stack)
-        in_expose_section = any(exp for _, exp, _ in scope_stack)
         is_private = "private" in mods
-        is_public = (not is_private) and ((not has_mod) or ("public" in mods) or in_public_section)
+        is_public = (not is_private) and ((not has_mod) or ("public" in mods) or pub_depth > 0)
         is_exposed = (
             saw_expose
-            or in_expose_section
-            or (bool(name) and (name in attr_exposed or full_name in attr_exposed))
+            or exp_depth > 0
+            or (bool(full_name) and full_name in attr_exposed)
         )
 
         decl_offset = start + rel_off
         decl_line = _line_of(newlines, decl_offset)
-        cmd_rstrip = cmd.rstrip()
-        end_offset = start + max(rel_off, len(cmd_rstrip) - 1) if cmd_rstrip else decl_offset
+        cmd_code_rstrip = code[start:end].rstrip()
+        end_offset = start + max(rel_off, len(cmd_code_rstrip) - 1) if cmd_code_rstrip else decl_offset
         end_line = _line_of(newlines, end_offset)
 
         sig_rel_end, body_rel_start = _find_decl_signature_end(rest, kind)
@@ -470,20 +572,21 @@ def _parse_declarations(
 # are inspected backward from each hit. (`IsPPT` / `IsOraclePPT` fix the input encoding to
 # `encProd encUnary encBits` and take `output` as their first explicit argument, so they are
 # excluded here.)
-_PPT_HEAD_RE = re.compile(r"(?<![\w'!?])(?P<head>Is(?:Oracle)?PPTOn)(?![\w'!?])")
+_PPT_HEAD_RE = re.compile(r"(?<![\w'!?])(?P<head>Is(?:Oracle)?PPTOn)(?![\w'!?])(?!\.(?!\{))")
 _FROZEN_INPUT_ATOM_RE = re.compile(
-    r"^(?:encUnit|Unit|PUnit|\(\s*\)|\(\s*encUnit\s*\)|\(\s*Unit\s*\)|\(\s*PUnit\s*\)|"
-    r"\(\s*encFinEnum\s+(?:Unit|PUnit)\s*\))$"
+    r"^(?:(?:[\w']+\.)*encUnit|Unit|PUnit|\(\s*\)|"
+    r"\(\s*(?:(?:[\w']+\.)*encUnit|Unit|PUnit)\s*\)|"
+    r"\(\s*(?:[\w']+\.)*(?:encFinEnum|encSubsingleton)\s+(?:Unit|PUnit)\s*\))$"
 )
-_NAMED_ARG_RE = re.compile(r"^\(\s*([A-Za-z_α-ω][\w']*)\s*:=\s*(.+)\)$", re.S)
+_NAMED_PARAM_RE = re.compile(r"^[A-Za-z_α-ω][\w']*$")
 _AT_FORMAL_PARAMS: dict[str, tuple[str, ...]] = {
-    "IsPPTOn": ("α", "β", "input", "output", "prog"),
-    "IsOraclePPTOn": ("Operation", "α", "β", "inst", "input", "output", "prog"),
+    "IsPPTOn": ("α", "β", "input", "output", "program"),
+    "IsOraclePPTOn": ("Operation", "α", "β", "inst", "input", "output", "program"),
 }
 
 
-def _ppt_prefix_and_at(text: str, head_start: int) -> tuple[str, bool]:
-    """Scan backward from `head_start` to recover optional dotted namespace prefix and `@`."""
+def _ppt_has_at_prefix(text: str, head_start: int) -> bool:
+    """Scan backward from `head_start` over optional dotted namespace prefix to detect `@`."""
     pos = head_start
     while pos > 0 and text[pos - 1] == ".":
         j = pos - 1
@@ -492,15 +595,47 @@ def _ppt_prefix_and_at(text: str, head_start: int) -> tuple[str, bool]:
         if j == pos - 1:
             break
         pos = j
-    prefix = text[pos:head_start]
-    is_at = pos > 0 and text[pos - 1] == "@"
-    return prefix, is_at
+    return pos > 0 and text[pos - 1] == "@"
 
 
-def _extract_app_args(text: str, start: int, max_args: int = 5) -> list[str]:
-    """Extract up to `max_args` whitespace-separated Lean application arguments starting at `start`."""
+def _parse_named_arg(arg: str) -> tuple[str, str] | None:
+    """Parse `(param := val)` in O(n) without regex backtracking on unclosed groups."""
+    if len(arg) < 6 or arg[0] != "(" or arg[-1] != ")":
+        return None
+    inner = arg[1:-1]
+    assign = inner.find(":=")
+    if assign < 0:
+        return None
+    param = inner[:assign].strip()
+    if not _NAMED_PARAM_RE.match(param):
+        return None
+    val = inner[assign + 2 :].strip()
+    if not val:
+        return None
+    return param, val
+
+
+def _extract_app_args(
+    text: str,
+    start: int,
+    max_args: int = 5,
+    bracket_map: dict[int, int] | None = None,
+) -> list[str]:
+    """Extract up to `max_args` whitespace-separated Lean application arguments in O(n)."""
     n = len(text)
     pos = start
+    # Skip optional universe-level instantiation `.{u, v}` attached directly to the head.
+    if text.startswith(".{", pos):
+        close_idx = bracket_map.get(pos + 1) if bracket_map is not None else None
+        if close_idx is not None:
+            pos = close_idx + 1
+        else:
+            depth = 1
+            j = pos + 2
+            while j < n and depth > 0:
+                depth += (text[j] == "{") - (text[j] == "}")
+                j += 1
+            pos = j
     args: list[str] = []
     stops = frozenset({",", ";", "→", "↔", "∧", "∨", "=", "≤", "<", "≥", ">", ":=", "|", "⊢"})
     while pos < n and len(args) < max_args:
@@ -511,18 +646,25 @@ def _extract_app_args(text: str, start: int, max_args: int = 5) -> list[str]:
         ch = text[pos]
         if ch in ")]}⟩⦄,;|":
             break
-        if ch in "([{⟨⦃":
-            open_ch = ch
-            close_map = {"(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄"}
-            close_ch = close_map[open_ch]
-            depth = 1
-            j = pos + 1
-            while j < n and depth > 0:
-                if text[j] == open_ch:
-                    depth += 1
-                elif text[j] == close_ch:
-                    depth -= 1
-                j += 1
+        if ch in _OPEN_TO_CLOSE:
+            if bracket_map is not None:
+                close_idx = bracket_map.get(pos)
+                if close_idx is None:
+                    # Unclosed bracket: stop immediately so nested unclosed prefixes stay O(n).
+                    break
+                j = close_idx + 1
+            else:
+                close_ch = _OPEN_TO_CLOSE[ch]
+                depth = 1
+                j = pos + 1
+                while j < n and depth > 0:
+                    if text[j] == ch:
+                        depth += 1
+                    elif text[j] == close_ch:
+                        depth -= 1
+                    j += 1
+                if depth > 0:
+                    break
             args.append(text[pos:j].strip())
             pos = j
             continue
@@ -539,22 +681,27 @@ def _extract_app_args(text: str, start: int, max_args: int = 5) -> list[str]:
     return args
 
 
-def _is_frozen_domain_ppt_app(syntax: str, match: re.Match[str]) -> str | None:
+def _is_frozen_domain_ppt_app(
+    syntax: str,
+    match: re.Match[str],
+    bracket_map: dict[int, int],
+) -> str | None:
     """Return offending input token if `match` applies `IsPPTOn`/`IsOraclePPTOn` to Unit/encUnit."""
     head = match.group("head")
-    _, is_at = _ppt_prefix_and_at(syntax, match.start())
-    args = _extract_app_args(syntax, match.end(), max_args=8)
+    is_at = _ppt_has_at_prefix(syntax, match.start())
+    args = _extract_app_args(syntax, match.end(), max_args=8, bracket_map=bracket_map)
     if not args:
         return None
 
     positional: list[str] = []
     named_seen: set[str] = set()
     for arg in args:
-        if arg.startswith("{") or arg.startswith("[") or arg.startswith("⦃"):
+        if arg.startswith("⦃"):
             continue
-        nm = _NAMED_ARG_RE.match(arg)
-        if nm:
-            param, val = nm.group(1), _collapse_ws(nm.group(2))
+        parsed = _parse_named_arg(arg)
+        if parsed is not None:
+            param, raw_val = parsed
+            val = _collapse_ws(raw_val)
             named_seen.add(param)
             if param in ("input", "α") and _FROZEN_INPUT_ATOM_RE.match(val):
                 return f"({param} := {val})"
@@ -584,7 +731,12 @@ def _check_frozen_domain_ppt(
         return []
     if "IsPPTOn" not in syntax and "IsOraclePPTOn" not in syntax:
         return []
-    if "encUnit" not in syntax and "Unit" not in syntax and "PUnit" not in syntax:
+    if (
+        "encUnit" not in syntax
+        and "Unit" not in syntax
+        and "PUnit" not in syntax
+        and "()" not in syntax
+    ):
         return []
     findings: list[Finding] = []
     for d in decls:
@@ -595,14 +747,16 @@ def _check_frozen_domain_ppt(
         if not _lines_touched(added_lines, d.decl_line, scan_end_line):
             continue
         seg = syntax[d.sig_start:scan_end]
+        if "IsPPTOn" not in seg and "IsOraclePPTOn" not in seg:
+            continue
+        bmap = _build_bracket_map(seg)
+        decl_sig_touched = _lines_touched(added_lines, d.decl_line, d.sig_end_line)
         for m in _PPT_HEAD_RE.finditer(seg):
-            offending = _is_frozen_domain_ppt_app(seg, m)
+            offending = _is_frozen_domain_ppt_app(seg, m, bmap)
             if offending is None:
                 continue
             hit_line = _line_of(newlines, d.sig_start + m.start())
-            if added_lines is not None and hit_line not in added_lines and not _lines_touched(
-                added_lines, d.decl_line, d.sig_end_line
-            ):
+            if added_lines is not None and hit_line not in added_lines and not decl_sig_touched:
                 continue
             findings.append(
                 Finding(
@@ -611,8 +765,8 @@ def _check_frozen_domain_ppt(
                     line=hit_line,
                     symbol=d.full_name or d.name,
                     message=(
-                        f"public {d.kind} `{d.name}` applies `{m.group('head')}` with frozen "
-                        f"input domain `{offending}` (polynomial time collapses to constant time d = 0)"
+                        f"public {d.kind} `{_truncate_text(d.name)}` applies `{m.group('head')}` with frozen "
+                        f"input domain `{_truncate_text(offending)}` (polynomial time collapses to constant time d = 0)"
                     ),
                     snippet=_line_snippet(lines, hit_line),
                 )
@@ -652,8 +806,10 @@ _EXISTS_RE = re.compile(r"∃|(?<![\w'.!?])Exists(?![\w'!?])")
 # Existentials that merely unpack a polynomial runtime/control-profile witness (equivalent to
 # `IsPPT`), rather than a non-uniform post-adversary parameter/reduction choice.
 _CONTROL_PROFILE_EXISTS_RE = re.compile(
-    r"^(?:∃|Exists)\s*\(?\s*[\w']+\s*:\s*[^,\n]*(?:ControlProfile|PolyControlBudget)\b"
+    r"(?:∃|Exists)\s*(?:\(\s*)?[\w']+\s*:\s*[^,\n]*(?:ControlProfile|PolyControlBudget)\b"
 )
+_MEM_ADV_RE = re.compile(r"∈\s*adv(?![\w'!?])")
+_CORROBORATED_KW_RE = re.compile(r"\b(?:IsPPT|IsPPTOn|IsOraclePPT|IsOraclePPTOn|Admissible)\b")
 _ADVICE_THEOREM_RE = re.compile(r"(?:^|_)advice(?:_|$)", re.I)
 _PPT_UNPACK_THEOREM_RE = re.compile(
     r"(?:\.IsPPT\.|(?:^|_)(?:query_bounds|poly_query_bounds|exists_poly_query_bounds|"
@@ -763,7 +919,9 @@ def _extract_forall_binder_names(q_text: str) -> list[tuple[str, str]]:
             pos = j
             continue
         if saw_group:
-            # Bare binder after a bracketed group; stop before `:`.
+            # Bare binder after a bracketed group; stop before `:` or `∈`.
+            if ch in ":∈":
+                break
             m_id = _IDENT_RE.match(q_text, pos)
             if m_id:
                 out.append((m_id.group(0), ""))
@@ -771,24 +929,29 @@ def _extract_forall_binder_names(q_text: str) -> list[tuple[str, str]]:
             else:
                 pos += 1
             continue
-        # Unbracketed `∀ a b : T,` binder list: names precede the first top-level `:`.
+        # Unbracketed `∀ a b : T,` or `∀ x ∈ A,` binder list: names precede first top-level `:`/`∈`.
         depth = 0
-        colon = -1
+        sep_idx = -1
+        sep_ch = ""
         for i in range(pos, n):
             c = q_text[i]
             if c in "([{⟨⦃":
                 depth += 1
             elif c in ")]}⟩⦄":
                 depth = max(0, depth - 1)
-            elif c == ":" and depth == 0:
-                if i + 1 < n and q_text[i + 1] == "=":
+            elif depth == 0 and c in ":∈":
+                if c == ":" and i + 1 < n and q_text[i + 1] == "=":
                     continue
-                colon = i
+                sep_idx = i
+                sep_ch = c
                 break
-        if colon >= 0:
-            ty = q_text[colon + 1 :].strip()
-            for nm in _IDENT_RE.findall(q_text[pos:colon]):
+        if sep_idx >= 0 and sep_ch == ":":
+            ty = q_text[sep_idx + 1 :].strip()
+            for nm in _IDENT_RE.findall(q_text[pos:sep_idx]):
                 out.append((nm, ty))
+        elif sep_idx >= 0 and sep_ch == "∈":
+            for nm in _IDENT_RE.findall(q_text[pos:sep_idx]):
+                out.append((nm, ""))
         else:
             for nm in _IDENT_RE.findall(q_text[pos:]):
                 out.append((nm, ""))
@@ -796,10 +959,43 @@ def _extract_forall_binder_names(q_text: str) -> list[tuple[str, str]]:
     return out
 
 
+def _corroborated_short_adv_names(sig: str) -> set[str]:
+    """Return short binder names (`A`, `D`, ...) corroborated by PPT/Admissible in `sig` in O(n)."""
+    out: set[str] = set()
+    for line in sig.split("\n"):
+        for seg in line.split(";"):
+            m = _CORROBORATED_KW_RE.search(seg)
+            if m is None:
+                continue
+            for tm in _IDENT_BOUNDARY_RE.finditer(seg, m.end()):
+                tok = tm.group(0)
+                if _ADV_SHORT_NAME_RE.match(tok):
+                    out.add(tok)
+    return out
+
+
+def _find_top_level_comma(text: str, start: int) -> int:
+    """Find the first `,` at bracket depth 0 starting from `start`, or `-1`."""
+    depth = 0
+    for i in range(start, len(text)):
+        ch = text[i]
+        if ch in "([{⟨⦃":
+            depth += 1
+        elif ch in ")]}⟩⦄":
+            if depth == 0:
+                return -1
+            depth -= 1
+        elif ch == "," and depth == 0:
+            return i
+    return -1
+
+
 def _find_adversary_quantifier_pos(sig: str) -> tuple[int, str] | None:
     """Return `(offset_in_sig, label)` of the first adversary/distinguisher quantification."""
     groups, ret_colon = _split_sig_binders_and_return(sig)
     ret_part = sig[ret_colon + 1:] if ret_colon >= 0 else ""
+    has_mem_adv_sig = bool(_MEM_ADV_RE.search(sig))
+    corroborated_short = _corroborated_short_adv_names(sig)
 
     # 1. Inspect header binders before the return `:`.
     for start, end, grp in groups:
@@ -814,14 +1010,14 @@ def _find_adversary_quantifier_pos(sig: str) -> tuple[int, str] | None:
         if all(_HYP_BINDER_NAME_RE.match(nm) for nm in names):
             continue
         if ty and _ADV_TYPE_HINT_RE.search(ty):
-            return end, f"{names[0]} : {_collapse_ws(ty)[:40]}"
+            return end, f"{names[0]} : {_truncate_text(ty, 40)}"
         for nm in names:
             if _HYP_BINDER_NAME_RE.match(nm):
                 continue
             if _ADV_EXPLICIT_NAME_RE.match(nm):
                 if nm == "adv" and (
                     re.match(r"^(?:ℕ\s*→\s*(?:Finset|Set|List|BitString)|Advice\b)", ty)
-                    or re.search(r"∈\s*adv(?![\w'!?])", sig)
+                    or has_mem_adv_sig
                 ):
                     continue
                 return end, nm
@@ -829,40 +1025,41 @@ def _find_adversary_quantifier_pos(sig: str) -> tuple[int, str] | None:
                 # Require corroborating adversary/crypto signal in type or rest of signature,
                 # so `(A : Set α)`, `(A : Matrix ...)`, `(A : X → Option Bool)`, or `(D : ℕ)`
                 # are never flagged.
-                if ty and _ADV_SHORT_TYPE_HINT_RE.search(ty):
-                    return end, nm
-                if re.search(
-                    rf"\b(?:IsPPT|IsPPTOn|IsOraclePPT|IsOraclePPTOn|Admissible)\b"
-                    rf"[^\n;]*(?<![\w'!?]){re.escape(nm)}(?![\w'!?])",
-                    sig,
-                ):
+                if (ty and _ADV_SHORT_TYPE_HINT_RE.search(ty)) or nm in corroborated_short:
                     return end, nm
 
     # 2. Inspect `∀` quantifiers inside the return type in linear time.
     if ret_colon >= 0 and ("∀" in ret_part or "forall" in ret_part):
+        last_mem_adv = -1
+        for mm in _MEM_ADV_RE.finditer(ret_part):
+            last_mem_adv = mm.start()
+        last_adv_hyp_hint = -1
+        for mh in _ADV_HYP_HINT_RE.finditer(ret_part):
+            last_adv_hyp_hint = mh.start()
         pos = 0
         while True:
             m = _FORALL_HEAD_RE.search(ret_part, pos)
             if m is None:
                 break
-            comma = ret_part.find(",", m.end())
+            comma = _find_top_level_comma(ret_part, m.end())
             if comma == -1:
-                break
+                pos = m.end()
+                continue
             q_text = ret_part[m.end():comma]
             q_end = ret_colon + 1 + comma + 1
             pos = comma + 1
-            if _ADV_TYPE_HINT_RE.search(q_text) and not _NON_ADV_PRED_PREFIX_RE.match(
-                q_text.lstrip("({[ ")
-            ):
-                return q_end, _collapse_ws(q_text)[:48]
             for nm, ty in _extract_forall_binder_names(q_text):
                 if _HYP_BINDER_NAME_RE.match(nm):
                     continue
+                if ty and _NON_ADV_PRED_PREFIX_RE.match(ty):
+                    continue
+                if ty and _ADV_TYPE_HINT_RE.search(ty):
+                    return q_end, f"{nm} : {_truncate_text(ty, 40)}"
                 if _ADV_EXPLICIT_NAME_RE.match(nm):
-                    if nm == "adv" and re.search(r"∈\s*adv(?![\w'!?])", ret_part[m.start():]):
+                    if nm == "adv" and last_mem_adv >= m.start():
                         continue
                     return q_end, nm
-                if _ADV_SHORT_NAME_RE.match(nm) and _ADV_HYP_HINT_RE.search(ret_part[m.start():]):
+                if _ADV_SHORT_NAME_RE.match(nm) and last_adv_hyp_hint >= m.start():
                     if not (ty and _NON_ADV_VALUE_TYPE_RE.match(ty)):
                         return q_end, nm
     return None
@@ -871,41 +1068,56 @@ def _find_adversary_quantifier_pos(sig: str) -> tuple[int, str] | None:
 _ARROW_FOLLOW_RE = re.compile(r"\s*(?:→|->)")
 
 
-def _top_level_exists_in_conclusion(ret_after_adv: str) -> re.Match[str] | None:
-    """Find an existential (`∃` or `Exists`) in the statement after adversary quantification,
+def _top_level_exists_in_conclusion(sig: str, scan_from: int) -> re.Match[str] | None:
+    """Find an existential (`∃` or `Exists`) inside the scope after `scan_from` in `sig`,
     ignoring negated existentials (`¬ ∃`), existentials inside hypothesis antecedents
-    `(∃ ...) → ...`, and control-profile unpacking lemmas. Runs in O(n) time."""
-    # Precompute matching closing index for each opening bracket in one linear pass.
-    match_close: dict[int, int] = {}
-    stack: list[int] = []
-    for idx, ch in enumerate(ret_after_adv):
-        if ch in "([{⟨⦃":
-            stack.append(idx)
-        elif ch in ")]}⟩⦄" and stack:
-            match_close[stack.pop()] = idx
+    `(∃ ...) → ...`, existentials after `scan_from`'s enclosing group closes, and
+    control-profile unpacking lemmas. Runs in strict O(n) time."""
+    match_close = _build_bracket_map(sig)
 
-    open_stack: list[int] = []
-    cursor = 0
-    for m in _EXISTS_RE.finditer(ret_after_adv):
-        for idx in range(cursor, m.start()):
-            ch = ret_after_adv[idx]
-            if ch in "([{⟨⦃":
-                open_stack.append(idx)
-            elif ch in ")]}⟩⦄" and open_stack:
+    # Track `(open_idx, cumulative_in_antecedent)` across `sig` from index 0 so enclosing
+    # parentheses opened before `scan_from` (e.g. `(∀ (A : Adv), ∃ x, P A x) → Q`) are preserved.
+    open_stack: list[tuple[int, bool]] = []
+    last_nonws_ch = ""
+
+    def _advance(start: int, stop: int) -> None:
+        nonlocal last_nonws_ch
+        for idx in range(start, stop):
+            ch = sig[idx]
+            if not ch.isspace():
+                last_nonws_ch = ch
+            if ch in _OPEN_TO_CLOSE:
+                close_idx = match_close.get(idx)
+                this_ant = close_idx is not None and bool(_ARROW_FOLLOW_RE.match(sig, close_idx + 1))
+                prev_ant = open_stack[-1][1] if open_stack else False
+                open_stack.append((idx, prev_ant or this_ant))
+            elif ch in _CLOSE_BRACKETS and open_stack:
                 open_stack.pop()
+
+    _advance(0, scan_from)
+    adv_scope_depth = len(open_stack)
+    cursor = scan_from
+    for m in _EXISTS_RE.finditer(sig, scan_from):
+        for idx in range(cursor, m.start()):
+            ch = sig[idx]
+            if not ch.isspace():
+                last_nonws_ch = ch
+            if ch in _OPEN_TO_CLOSE:
+                close_idx = match_close.get(idx)
+                this_ant = close_idx is not None and bool(_ARROW_FOLLOW_RE.match(sig, close_idx + 1))
+                prev_ant = open_stack[-1][1] if open_stack else False
+                open_stack.append((idx, prev_ant or this_ant))
+            elif ch in _CLOSE_BRACKETS and open_stack:
+                open_stack.pop()
+                if len(open_stack) < adv_scope_depth:
+                    # Enclosing group of the `∀ adv` quantifier has closed; later `∃` is outside its scope.
+                    return None
         cursor = m.start()
-        if _CONTROL_PROFILE_EXISTS_RE.match(ret_after_adv[m.start():]):
+        if _CONTROL_PROFILE_EXISTS_RE.match(sig, m.start()):
             continue
-        # Skip negated existentials (`¬ ∃ x, ...`).
-        if ret_after_adv[:m.start()].rstrip().endswith("¬"):
+        if last_nonws_ch == "¬":
             continue
-        # Skip if any immediately/enclosing parenthesized group containing this `∃` is followed
-        # by `→` / `->` (hypothesis antecedent such as `(∃ y, P y) → Q x`).
-        if any(
-            (close_idx := match_close.get(open_idx)) is not None
-            and _ARROW_FOLLOW_RE.match(ret_after_adv, close_idx + 1)
-            for open_idx in reversed(open_stack)
-        ):
+        if open_stack and open_stack[-1][1]:
             continue
         return m
     return None
@@ -940,10 +1152,10 @@ def _check_post_adversary_exists(
         adv_pos, adv_label = adv
         _, ret_colon = _split_sig_binders_and_return(sig)
         scan_from = max(adv_pos, ret_colon + 1) if ret_colon >= 0 else adv_pos
-        ex_m = _top_level_exists_in_conclusion(sig[scan_from:])
+        ex_m = _top_level_exists_in_conclusion(sig, scan_from)
         if ex_m is None:
             continue
-        ex_offset = d.sig_start + scan_from + ex_m.start()
+        ex_offset = d.sig_start + ex_m.start()
         hit_line = _line_of(newlines, ex_offset)
         findings.append(
             Finding(
@@ -952,8 +1164,8 @@ def _check_post_adversary_exists(
                 line=hit_line,
                 symbol=d.full_name or d.name,
                 message=(
-                    f"public {d.kind} `{d.name}` quantifies adversary/distinguisher "
-                    f"`{adv_label}` before `{ex_m.group(0)}` in statement "
+                    f"public {d.kind} `{_truncate_text(d.name)}` quantifies adversary/distinguisher "
+                    f"`{_truncate_text(adv_label, 60)}` before `{ex_m.group(0)}` in statement "
                     "(check policy/statements.md uniformity / non-circularity)"
                 ),
                 snippet=_line_snippet(lines, hit_line),
@@ -968,7 +1180,9 @@ _RULE3_PREFIXES = (
     "CslibFrontier/Crypto/Protocols/",
     "CslibFrontier/Crypto/Primitives/",
 )
-_MOD_2_32_RE = re.compile(r"%\s*(?:2\s*\^\s*32|4294967296)(?![0-9])")
+_MOD_2_32_RE = re.compile(
+    r"%\s*(?:\(\s*2\s*\^\s*32\s*\)|2\s*\^\s*32|4294967296|UInt32\.size)(?![0-9\w'])"
+)
 _ROUND_CONST_LINE_RE = re.compile(r"\broundConstants\b")
 _COUNTER_VAR_INC_RE = re.compile(
     r"\b(?:ctr|counter|blockIdx|blkIdx|blkCtr|blockCtr|nonceCtr|seqNum|seqNo)\w*"
@@ -981,42 +1195,39 @@ _UINT32_ANNOT_RE = re.compile(r":\s*UInt32\s*\)")
 
 
 def _find_uint32_counter_incs(syntax: str) -> list[tuple[int, str]]:
-    """Linear-time finder for `UInt32` counter increments using balanced same-line parens."""
+    """Strict O(n) finder for `UInt32` counter increments using a per-line paren map."""
     if "UInt32" not in syntax:
         return []
     hits: list[tuple[int, str]] = []
     for m in _COUNTER_VAR_INC_RE.finditer(syntax):
-        hits.append((m.start(), _collapse_ws(m.group(0))))
-    for m in _UINT32_OFNAT_RE.finditer(syntax):
-        nl = syntax.find("\n", m.end())
-        limit = len(syntax) if nl == -1 else nl
-        depth = 1
-        j = m.end()
-        while j < limit and depth > 0:
-            if syntax[j] == "(":
-                depth += 1
-            elif syntax[j] == ")":
-                depth -= 1
-            j += 1
-        if depth == 0:
-            inner = syntax[m.end() : j - 1]
-            if "+" in inner and _COUNTER_WORD_RE.search(inner):
-                hits.append((m.start(), _collapse_ws(syntax[m.start() : j])))
-    for m in _UINT32_ANNOT_RE.finditer(syntax):
-        line_start = syntax.rfind("\n", 0, m.start()) + 1
-        depth = 1
-        j = m.start() - 1
-        while j >= line_start and depth > 0:
-            if syntax[j] == ")":
-                depth += 1
-            elif syntax[j] == "(":
-                depth -= 1
-            j -= 1
-        if depth == 0:
-            open_p = j + 1
-            inner = syntax[open_p + 1 : m.start()]
-            if "+" in inner and _COUNTER_WORD_RE.search(inner):
-                hits.append((open_p, _collapse_ws(syntax[open_p : m.end()])))
+        hits.append((m.start(), _truncate_text(m.group(0))))
+    offset = 0
+    for line in syntax.split("\n"):
+        if "UInt32" in line and "(" in line and ")" in line:
+            # Build a single-pass `(` <-> `)` map for this line so nested/unclosed calls stay O(n).
+            paren_map: dict[int, int] = {}
+            pstack: list[int] = []
+            for idx, ch in enumerate(line):
+                if ch == "(":
+                    pstack.append(idx)
+                elif ch == ")" and pstack:
+                    o = pstack.pop()
+                    paren_map[o] = idx
+                    paren_map[idx] = o
+            if paren_map:
+                for m in _UINT32_OFNAT_RE.finditer(line):
+                    close_idx = paren_map.get(m.end() - 1)
+                    if close_idx is not None:
+                        inner = line[m.end() : close_idx]
+                        if "+" in inner and _COUNTER_WORD_RE.search(inner):
+                            hits.append((offset + m.start(), _truncate_text(line[m.start() : close_idx + 1])))
+                for m in _UINT32_ANNOT_RE.finditer(line):
+                    open_idx = paren_map.get(m.end() - 1)
+                    if open_idx is not None and open_idx < m.start():
+                        inner = line[open_idx + 1 : m.start()]
+                        if "+" in inner and _COUNTER_WORD_RE.search(inner):
+                            hits.append((offset + open_idx, _truncate_text(line[open_idx : m.end()])))
+        offset += len(line) + 1
     hits.sort(key=lambda x: x[0])
     return hits
 
@@ -1024,13 +1235,13 @@ def _find_uint32_counter_incs(syntax: str) -> list[tuple[int, str]]:
 _COUNTER_GUARD_RE = re.compile(
     r"(?:"
     r"<\s*(?:2\s*\^\s*32|4294967296|0x100000000|UInt32\.size)\b"
-    r"|≤\s*(?:\(\s*2\s*\^\s*32\s*-\s*1\s*\)|2\s*\^\s*32\s*-\s*1|4294967295|0x[Ff]{8})"
+    r"|≤\s*(?:\(\s*2\s*\^\s*32\s*-\s*1\s*\)|2\s*\^\s*32\s*-\s*1(?![0-9])|4294967295(?![0-9])|0x[Ff]{8}(?![0-9A-Fa-f]))"
     r"|\bdkLen\s*[≤<]"
     r"|[≥>]\s*dkLen\b"
     r"|\b(?:P_MAX|A_MAX|C_MAX|maxBlocks|maxPlaintext|maxCounter|ctrMax|counterBound|noWrap)\b"
     r")"
 )
-_RFC_CITE_RE = re.compile(r"\bRFC\s*-?\s*[0-9]{3,5}\b|\bRFC[0-9]{4}\b")
+_RFC_CITE_RE = re.compile(r"\bRFC\s*(?:-\s*)?[0-9]{3,5}\b")
 _RAW_XOR_RE = re.compile(
     r"(?:\b(?:BitString\.)?listXor\b|(?:\bList\.|\.)zipWith\s*\(\s*·\s*(?:\^\^\^|\^\^)\s*·\s*\))"
 )
@@ -1098,15 +1309,15 @@ def _check_unguarded_counter_wrap(
                 decl_has_guard, decl_has_uint32 = cached
             if decl_has_guard:
                 continue
+            key = (hit_line, kind_label)
+            if key in seen_lines:
+                continue
             win_start = max(0, hit_line - 16)
             win_end = min(len(syntax_lines), hit_line + 15)
             window = "\n".join(syntax_lines[win_start:win_end])
             if kind_label.startswith("UInt32") and not (decl_has_uint32 or "UInt32" in window):
                 continue
             if _COUNTER_GUARD_RE.search(window):
-                continue
-            key = (hit_line, kind_label)
-            if key in seen_lines:
                 continue
             seen_lines.add(key)
             sym = (decl.full_name or decl.name) if decl else ""
@@ -1117,7 +1328,7 @@ def _check_unguarded_counter_wrap(
                     line=hit_line,
                     symbol=sym,
                     message=(
-                        f"{kind_label} `{expr}` without nearby `< 2^32` / "
+                        f"{kind_label} `{_truncate_text(expr)}` without nearby `< 2^32` / "
                         "`P_MAX` / `A_MAX` / `dkLen ≤ ...` overflow guard"
                     ),
                     snippet=_line_snippet(lines, hit_line),
@@ -1169,19 +1380,24 @@ _VALID_PRED_NAME_RE = re.compile(
 )
 
 
-def _has_occurrence_outside_span(syntax: str, token: str, span_start: int, span_end: int) -> bool:
-    """Whether `token` appears as an identifier in `syntax` outside `[span_start, span_end)`."""
-    pat = re.compile(rf"(?<![{ID_REST}]){re.escape(token)}(?![{ID_REST}])")
-    if pat.search(syntax, 0, span_start):
-        return True
-    if pat.search(syntax, span_end):
-        return True
-    return False
+def _has_occurrence_outside_span(
+    first_pos: dict[str, int],
+    last_pos: dict[str, int],
+    token: str,
+    span_start: int,
+    span_end: int,
+) -> bool:
+    """Whether `token` appears as an identifier outside `[span_start, span_end)` in O(1)."""
+    first = first_pos.get(token)
+    if first is None:
+        return False
+    return first < span_start or last_pos[token] >= span_end
 
 
 def _collect_valid_predicate_candidates(
     rel: str,
-    syntax: str,
+    first_pos: dict[str, int],
+    last_pos: dict[str, int],
     lines: list[str],
     decls: list[DeclInfo],
     added_lines: set[int] | None,
@@ -1197,7 +1413,7 @@ def _collect_valid_predicate_candidates(
         base = d.name.rsplit(".", 1)[-1]
         if not _VALID_PRED_NAME_RE.match(base):
             continue
-        if _has_occurrence_outside_span(syntax, base, d.cmd_start, d.cmd_end):
+        if _has_occurrence_outside_span(first_pos, last_pos, base, d.cmd_start, d.cmd_end):
             continue
         candidates.append(
             ValidPredCandidate(
@@ -1233,7 +1449,6 @@ def _extract_structure_fields(
     masked non-`Prop` `structure` command."""
     # Find depth-0 `where`.
     depth = 0
-    where_start = -1
     where_end = -1
     for m in re.finditer(
         r"(?P<open>[(\[{⟨⦃])|(?P<close>[)\]}⟩⦄])|(?<![\w'.!?])(?P<where>where)(?![\w'!?])",
@@ -1245,7 +1460,6 @@ def _extract_structure_fields(
         elif grp == "close":
             depth = max(0, depth - 1)
         elif depth == 0 and grp == "where":
-            where_start = m.start()
             where_end = m.end()
             break
     if where_end < 0:
@@ -1335,6 +1549,8 @@ def _extract_structure_fields(
 def _collect_structure_field_candidates(
     rel: str,
     syntax: str,
+    first_pos: dict[str, int],
+    last_pos: dict[str, int],
     lines: list[str],
     newlines: list[int],
     decls: list[DeclInfo],
@@ -1349,19 +1565,18 @@ def _collect_structure_field_candidates(
         if not _lines_touched(added_lines, d.decl_line, d.end_line):
             continue
         struct_syn = syntax[d.decl_offset:d.cmd_end]
-        for field_name, field_line, end_in_struct in _extract_structure_fields(
-            struct_syn, d.decl_offset, newlines
-        ):
+        fields = _extract_structure_fields(struct_syn, d.decl_offset, newlines)
+        if not fields:
+            continue
+        _, struct_last_pos = _token_extents(struct_syn)
+        for field_name, field_line, end_in_struct in fields:
             if added_lines is not None and field_line not in added_lines:
                 continue
             # Skip dependent fields referenced in later field types of the same structure
             # (e.g., `width1 : ℕ` used in `C : Matrix (Fin width2) (Fin width1) F`).
-            if re.search(
-                rf"(?<![{ID_REST}]){re.escape(field_name)}(?![{ID_REST}])",
-                struct_syn[end_in_struct:],
-            ):
+            if struct_last_pos.get(field_name, -1) >= end_in_struct:
                 continue
-            if _has_occurrence_outside_span(syntax, field_name, d.cmd_start, d.cmd_end):
+            if _has_occurrence_outside_span(first_pos, last_pos, field_name, d.cmd_start, d.cmd_end):
                 continue
             candidates.append(
                 StructFieldCandidate(
@@ -1390,33 +1605,36 @@ _PROP_GUARD_RE = re.compile(
     r"Finite|Fintype|Finset|Pos|IsProbabilityMeasure|IsFiniteMeasure)(?![\w'!?])"
     r"|(?:\.|(?<![\w'.!?]))Nonempty(?![\w'!?])"
     r"|\bpos\b"
-    r"|(?<![\w'])0\s*<"
-    r"|(?<![\w'])0\s*≤"
+    r"|(?<![\w'.])0\s*<"
+    r"|(?<![\w'.])0\s*≤"
     r"|>\s*0(?![0-9])"
-    r"|≥\s*0(?![0-9])"
+    r"|(?<![ℝℚ])≥\s*0(?![0-9∞])"
     r"|≠\s*0(?![0-9])"
-    r"|(?<![\w'])0\s*≠"
+    r"|(?<![\w'.])0\s*≠"
     r"|≠\s*⊤"
     r"|⊤\s*≠"
     r"|<\s*⊤"
-    r"|(?<![\w'.])[1-9]\d*\s*[≤<]"
     r"|[≥>]\s*[1-9]\d*(?![\w'.])"
 )
+_POS_LOWER_BOUND_RE = re.compile(r"(?<![\w'.\-])[1-9]\d*\s*[≤<]")
 _DEF_PROP_RET_RE = re.compile(r":\s*Prop\s*$")
-_UNSIGNED_TONAT_PREFIX_RE = re.compile(
-    r"(?:\b(?:Bool|UInt8|UInt16|UInt32|UInt64|USize|Char|BitVec|Fin|ZMod|Byte|Word|Nat|ℕ)"
-    r"|\b(?:BitVec|UInt8|UInt16|UInt32|UInt64|USize|Byte|Bool)\.[A-Za-z_][\w']*"
-    r"|\b(?:val|toBitVec|toUInt8|toUInt16|toUInt32|toUInt64|toByte|toBool|isSome|isNone|decide|testBit))\Z"
-)
+_UNSIGNED_TONAT_WORDS = frozenset({
+    "Bool", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Char", "BitVec", "Fin", "ZMod",
+    "Byte", "Word", "Nat", "ℕ", "val", "toBitVec", "toUInt8", "toUInt16", "toUInt32",
+    "toUInt64", "toByte", "toBool", "isSome", "isNone", "decide", "testBit",
+})
+_UNSIGNED_TONAT_QUAL_PREFIXES = frozenset({
+    "BitVec", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Byte", "Bool",
+})
 _UNSIGNED_BINDER_TYPES = frozenset({
     "Bool", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Char", "BitVec", "Fin", "ZMod",
-    "Byte", "Word", "Nat", "ℕ", "NNReal", "ℝ≥0", "BitString",
+    "Byte", "Word", "Nat", "ℕ", "NNReal", "BitString",
 })
 _SIGNED_OR_EXTENDED_NAT_RE = re.compile(
     r"ℤ|ℕ∞|ℝ≥0∞|\b(?:Int|ENat|WithTop|WithBot|ENNReal|EReal|Int\.toNat|ENat\.toNat)\b"
 )
 _POS_REAL_LIT_RE = re.compile(
-    r"^(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*)(?:\s*:\s*(?:ℝ|Real))?$"
+    r"^(?:[1-9]\d*(?:\.\d+)?|0\.0*[1-9]\d*)(?:\s*:\s*(?:ℝ|Real))?$"
 )
 _POS_REAL_FRAC_RE = re.compile(
     r"^[1-9]\d*(?:\s*:\s*(?:ℝ|Real))?\s*/\s*[1-9]\d*(?:\s*:\s*(?:ℝ|Real))?$"
@@ -1434,24 +1652,37 @@ _ID_REST_CHAR_RE = re.compile(rf"[{ID_REST}]")
 _ID_FIRST_CHAR_RE = re.compile(rf"[{ID_FIRST}]")
 
 
+def _has_prop_guard(sig: str) -> bool:
+    """Whether `sig` contains an obvious domain/positivity/summability guard in O(n)."""
+    if _PROP_GUARD_RE.search(sig):
+        return True
+    for m in _POS_LOWER_BOUND_RE.finditer(sig):
+        # Reject arithmetic tails such as `x - 1 ≤ y` or `- 5 < z` where the preceding
+        # non-whitespace token is a binary/unary arithmetic operator.
+        k = m.start() - 1
+        while k >= 0 and sig[k].isspace():
+            k -= 1
+        if k >= 0 and sig[k] in "-+*/":
+            continue
+        return True
+    return False
+
+
 def _strip_outer_parens(expr: str) -> str:
-    """Strip balanced outer `(...)` wrappers around `expr`."""
+    """Strip balanced outer `(...)` wrappers around `expr` in a single O(n) pass."""
     s = expr.strip()
-    while len(s) >= 2 and s[0] == "(" and s[-1] == ")":
-        depth = 0
-        matched_end = False
-        for i, ch in enumerate(s):
-            if ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-                if depth == 0:
-                    matched_end = i == len(s) - 1
-                    break
-        if not matched_end:
-            break
-        s = s[1:-1].strip()
-    return s
+    if len(s) < 2 or s[0] != "(" or s[-1] != ")":
+        return s
+    bmap = _build_bracket_map(s)
+    lo, hi = 0, len(s) - 1
+    while lo < hi and s[lo] == "(" and bmap.get(lo) == hi:
+        lo += 1
+        hi -= 1
+        while lo <= hi and s[lo].isspace():
+            lo += 1
+        while hi >= lo and s[hi].isspace():
+            hi -= 1
+    return s[lo : hi + 1]
 
 
 def _has_top_level_minus(expr: str) -> bool:
@@ -1467,19 +1698,18 @@ def _has_top_level_minus(expr: str) -> bool:
     return False
 
 
-def _trailing_ident(before: str) -> tuple[str, bool]:
-    """Linear-time extraction of a trailing Lean identifier from `before` and whether `.` precedes it."""
-    end = len(before)
+def _trailing_ident_at(text: str, end: int) -> tuple[str, int, bool]:
+    """O(token_len) extraction of trailing Lean identifier ending at `end`."""
     pos = end
-    while pos > 0 and _ID_REST_CHAR_RE.match(before[pos - 1]):
+    while pos > 0 and _ID_REST_CHAR_RE.match(text[pos - 1]):
         pos -= 1
     if pos == end:
-        return "", False
-    tok = before[pos:end]
+        return "", end, False
+    tok = text[pos:end]
     if not _ID_FIRST_CHAR_RE.match(tok[0]):
-        return "", False
-    preceded_by_dot = pos > 0 and before[pos - 1] == "."
-    return tok, preceded_by_dot
+        return "", end, False
+    preceded_by_dot = pos > 0 and text[pos - 1] == "."
+    return tok, pos, preceded_by_dot
 
 
 def _unsigned_binder_vars(sig: str) -> set[str]:
@@ -1524,45 +1754,55 @@ def _is_benign_ofreal_arg(arg: str) -> bool:
     return False
 
 
-def _is_benign_junk_op_hit(sig: str, match: re.Match[str], unsigned_vars: set[str]) -> bool:
-    """Filter manifestly total / constant-guarded uses of junk-value operators."""
+def _is_benign_junk_op_hit(
+    sig: str,
+    match: re.Match[str],
+    unsigned_vars: set[str],
+    *,
+    bracket_map: dict[int, int],
+    has_signed_or_ext: bool,
+    has_ennreal_only: bool,
+    has_signed_real: bool,
+) -> bool:
+    """Filter manifestly total / constant-guarded uses of junk-value operators in O(n)."""
     op = match.group(0)
     if op == ".toNat":
         # `.toNat` only introduces a clamping junk value (negative -> 0 or top -> 0) on signed
         # (`Int`/`ℤ`) or extended-nat (`ENat`/`ℕ∞`/`WithTop`/`ENNReal`/`EReal`) types, never on
         # `Bool`, `UInt*`, `BitVec`, `Fin`, `Byte`, or finite enums.
-        if not _SIGNED_OR_EXTENDED_NAT_RE.search(sig):
+        if not has_signed_or_ext:
             return True
-        before = sig[:match.start()].rstrip()
-        if _UNSIGNED_TONAT_PREFIX_RE.search(before):
-            return True
-        tok, preceded_by_dot = _trailing_ident(before)
-        if tok and not preceded_by_dot and tok in unsigned_vars:
-            return True
-        if before.endswith(")"):
-            depth = 1
-            j = len(before) - 2
-            while j >= 0 and depth > 0:
-                if before[j] == ")":
-                    depth += 1
-                elif before[j] == "(":
-                    depth -= 1
-                j -= 1
-            inner = before[j + 2 : -1].strip()
-            if re.match(r"^(?:decide|Bool\.|UInt\d+\.|BitVec\.|Byte\.|Fin\.)", inner) or re.search(
-                r":\s*(?:Bool|UInt\d+|USize|BitVec|Fin|ZMod|Byte|Char)\b", inner
-            ):
+        end_idx = match.start()
+        while end_idx > 0 and sig[end_idx - 1].isspace():
+            end_idx -= 1
+        tok, tok_start, preceded_by_dot = _trailing_ident_at(sig, end_idx)
+        if tok:
+            if tok in _UNSIGNED_TONAT_WORDS:
                 return True
+            if not preceded_by_dot and tok in unsigned_vars:
+                return True
+            if preceded_by_dot:
+                qual, _, _ = _trailing_ident_at(sig, tok_start - 1)
+                if qual in _UNSIGNED_TONAT_QUAL_PREFIXES:
+                    return True
+        if end_idx > 0 and sig[end_idx - 1] == ")":
+            open_idx = bracket_map.get(end_idx - 1)
+            if open_idx is not None:
+                inner = sig[open_idx + 1 : end_idx - 1].strip()
+                if re.match(r"^(?:decide|Bool\.|UInt\d+\.|BitVec\.|Byte\.|Fin\.)", inner) or re.search(
+                    r":\s*(?:Bool|UInt\d+|USize|BitVec|Fin|ZMod|Byte|Char)\b", inner
+                ):
+                    return True
         return False
     if op == "Real.log":
-        args = _extract_app_args(sig, match.end(), max_args=1)
+        args = _extract_app_args(sig, match.end(), max_args=1, bracket_map=bracket_map)
         return bool(args) and _is_benign_real_log_arg(args[0])
     if op == "ENNReal.ofReal":
-        args = _extract_app_args(sig, match.end(), max_args=1)
+        args = _extract_app_args(sig, match.end(), max_args=1, bracket_map=bracket_map)
         return bool(args) and _is_benign_ofreal_arg(args[0])
     if op in ("tsum", "∑'"):
         # In `ℝ≥0∞` (`ENNReal`) and `PMF`, `tsum` is unconditionally summable (no junk 0).
-        if _ENNREAL_ONLY_RE.search(sig) and not _SIGNED_REAL_RE.search(sig):
+        if has_ennreal_only and not has_signed_real:
             return True
         return False
     return False
@@ -1598,11 +1838,25 @@ def _check_unguarded_junk_op_in_prop(
         sig = syntax[d.sig_start:d.sig_end]
         if d.kind == "def" and not _is_prop_def_sig(sig):
             continue
-        if _PROP_GUARD_RE.search(sig):
+        if _has_prop_guard(sig):
+            continue
+        if not _JUNK_OP_RE.search(sig):
             continue
         unsigned_vars = _unsigned_binder_vars(sig) if ".toNat" in sig else set()
+        bmap = _build_bracket_map(sig)
+        has_signed_or_ext = bool(_SIGNED_OR_EXTENDED_NAT_RE.search(sig))
+        has_ennreal_only = bool(_ENNREAL_ONLY_RE.search(sig))
+        has_signed_real = bool(_SIGNED_REAL_RE.search(sig))
         for m in _JUNK_OP_RE.finditer(sig):
-            if _is_benign_junk_op_hit(sig, m, unsigned_vars):
+            if _is_benign_junk_op_hit(
+                sig,
+                m,
+                unsigned_vars,
+                bracket_map=bmap,
+                has_signed_or_ext=has_signed_or_ext,
+                has_ennreal_only=has_ennreal_only,
+                has_signed_real=has_signed_real,
+            ):
                 continue
             hit_line = _line_of(newlines, d.sig_start + m.start())
             findings.append(
@@ -1612,7 +1866,7 @@ def _check_unguarded_junk_op_in_prop(
                     line=hit_line,
                     symbol=d.full_name or d.name,
                     message=(
-                        f"public {d.kind} `{d.name}` statement uses `{m.group(0)}` without an "
+                        f"public {d.kind} `{_truncate_text(d.name)}` statement uses `{m.group(0)}` without an "
                         "obvious guard (`BddBelow`, `Nonempty`, `Summable`, `Integrable`, `0 <`, "
                         "`0 ≤`, `≠ 0`, `≠ ⊤`, `pos`)"
                     ),
@@ -1667,13 +1921,16 @@ _NONTRIVIAL_WITNESS_RE = re.compile(
 
 
 def _strip_tactic_arg_brackets(body: str) -> str:
-    """Blank bracketed tactic argument lists (e.g. `simp [P]`, `rw [h]`, `simp only [Q]`)."""
+    """Blank bracketed tactic argument lists (e.g. `simp [P]`, `rw [h]`, `simp only [Q]`) in O(n)."""
     if "[" not in body:
         return body
     chars = list(body)
     n = len(body)
+    blanked_until = 0
     for m in _TACTIC_BRACKET_HEAD_RE.finditer(body):
         open_idx = m.end() - 1
+        if open_idx < blanked_until:
+            continue
         depth = 1
         j = open_idx + 1
         while j < n and depth > 0:
@@ -1685,33 +1942,32 @@ def _strip_tactic_arg_brackets(body: str) -> str:
         for k in range(open_idx, j):
             if chars[k] != "\n":
                 chars[k] = " "
+        blanked_until = j
     return "".join(chars)
 
 
 def _preceding_comment_suggests_nonvacuity(
     raw: str,
+    newlines: list[int],
     decl_offset: int,
     prev_decl_end: int,
-    docstrings: list[tuple[int, str]],
     spans: list[tuple[int, int]],
+    span_ends: list[int],
 ) -> bool:
-    """Check docstrings or line comments immediately preceding an `example` for non-vacuity."""
-    start = raw.rfind("\n", 0, decl_offset)
-    pos = start
-    for _ in range(6):
-        if pos <= prev_decl_end:
+    """Check comments/docstrings in the 6 lines immediately preceding an `example` in O(log n)."""
+    nl_idx = bisect.bisect_left(newlines, decl_offset)
+    win_nl_idx = nl_idx - 7
+    line_window_start = (newlines[win_nl_idx] + 1) if win_nl_idx >= 0 else 0
+    window_start = max(prev_decl_end, line_window_start, 0)
+    idx = bisect.bisect_left(span_ends, window_start)
+    while idx < len(spans):
+        c_start, c_end = spans[idx]
+        if c_start > decl_offset:
             break
-        pos = raw.rfind("\n", 0, pos)
-    window_start = max(prev_decl_end, pos, 0)
-    for doc_start, doc_body in docstrings:
-        doc_end = doc_start + len(doc_body) + 2
-        if doc_end >= window_start and doc_start >= prev_decl_end and doc_start <= decl_offset:
-            if _NONVACUOUS_DOC_RE.search(doc_body):
-                return True
-    for c_start, c_end in spans:
-        if c_end >= window_start and c_start >= prev_decl_end and c_start <= decl_offset:
+        if c_start >= prev_decl_end and c_end >= window_start:
             if _NONVACUOUS_DOC_RE.search(raw[c_start:c_end]):
                 return True
+        idx += 1
     return False
 
 
@@ -1729,11 +1985,13 @@ def _check_toy_nonvacuity_witness(
         return []
     findings: list[Finding] = []
     spans: list[tuple[int, int]] | None = None
-    docstrings: list[tuple[int, str]] | None = None
+    span_ends: list[int] | None = None
     prev_decl_end = 0
     for d in decls:
         cur_prev_end = prev_decl_end
-        prev_decl_end = d.cmd_end
+        # End of the previous declaration's actual code (excluding trailing comments/docstrings
+        # that belong to the *next* declaration).
+        prev_decl_end = d.cmd_start + len(code[d.cmd_start:d.cmd_end].rstrip())
         if d.kind not in ("theorem", "lemma", "example"):
             continue
         if not _lines_touched(added_lines, d.decl_line, d.end_line):
@@ -1741,10 +1999,10 @@ def _check_toy_nonvacuity_witness(
         if d.kind == "example":
             if spans is None:
                 spans = comment_spans(raw, code)
-                docstrings = extract_docstrings(raw, spans)
-            assert docstrings is not None
+                span_ends = [c_end for _, c_end in spans]
+            assert span_ends is not None
             if not _preceding_comment_suggests_nonvacuity(
-                raw, d.cmd_start, cur_prev_end, docstrings, spans
+                raw, newlines, d.decl_offset, cur_prev_end, spans, span_ends
             ):
                 continue
         else:
@@ -1753,12 +2011,13 @@ def _check_toy_nonvacuity_witness(
         if d.body_start is None:
             continue
         body = syntax[d.body_start:d.cmd_end]
-        toy_hits = _TOY_WITNESS_RE.findall(body)
+        # Strip tactic argument brackets (`simp [P]`, `simp []`, `rw [h]`) before scanning both
+        # toy witnesses and nontrivial witnesses so `simp []` is never misread as a toy witness.
+        stripped_body = _strip_tactic_arg_brackets(body)
+        toy_hits = _TOY_WITNESS_RE.findall(stripped_body)
         if not toy_hits:
             continue
-        # If the body constructs a genuinely nontrivial witness (positive Fin k, concrete
-        # non-empty list excluding tactic lemma lists, numerals >= 2, etc.), do not flag.
-        if _NONTRIVIAL_WITNESS_RE.search(_strip_tactic_arg_brackets(body)):
+        if _NONTRIVIAL_WITNESS_RE.search(stripped_body):
             continue
         label = d.full_name or d.name or "example"
         uniq_toys = ", ".join(dict.fromkeys(_collapse_ws(t) for t in toy_hits[:3]))
@@ -1769,7 +2028,7 @@ def _check_toy_nonvacuity_witness(
                 line=d.decl_line,
                 symbol=label,
                 message=(
-                    f"non-vacuity witness `{label}` appears to instantiate only trivial/0-length "
+                    f"non-vacuity witness `{_truncate_text(label)}` appears to instantiate only trivial/0-length "
                     f"values ({uniq_toys})"
                 ),
                 snippet=_line_snippet(lines, d.decl_line),
@@ -1825,10 +2084,13 @@ _REGISTER_REVIEW_RE = re.compile(
 )
 _OVERCLAIM_STRICT_GAP_RE = re.compile(
     r"\b(?:TODO|TBD|FIXME)\b"
-    r"|\bsorry\b(?!\s*-?\s*free\b)",
+    r"|\bsorry\b(?!\s*(?:-\s*)?free\b)",
     re.I,
 )
-_NEGATED_GAP_PREFIX_RE = re.compile(r"\b(?:no|zero|without|free\s+of)\s+(?:any\s+)?\Z", re.I)
+_NEGATED_GAP_PREFIX_RE = re.compile(
+    r"\b(?:no|zero|without|free\s+of)\s+(?:any\s+)?(?:[\w'`-]+\s+or\s+)?[`'\"]?\Z",
+    re.I,
+)
 # Context-sensitive `partial` / `axiom` gap markers (avoiding mathematical prose like
 # "partial function", "partial order", "partial sum", "partial derivative", "partial synchrony",
 # "Partial Match", "Axiom of Choice", "Boolean-axiom-free", or "no custom axioms").
@@ -1846,9 +2108,12 @@ _OVERCLAIM_AXIOM_GAP_RE = re.compile(
 
 def _find_overclaim_gap(block_code: str) -> re.Match[str] | None:
     """Find the first non-negated placeholder/gap marker inside a comment-masked registry entry."""
+    # Replace escaped `\n`/`\t` inside Lean string literals with equal-length spaces so word
+    # boundaries before `TODO`/`sorry` match while preserving exact character offsets.
+    scan_text = block_code.replace("\\n", "  ").replace("\\t", "  ")
     for pat in (_OVERCLAIM_STRICT_GAP_RE, _OVERCLAIM_PARTIAL_GAP_RE, _OVERCLAIM_AXIOM_GAP_RE):
-        for m in pat.finditer(block_code):
-            prefix = block_code[max(0, m.start() - 32) : m.start()]
+        for m in pat.finditer(scan_text):
+            prefix = scan_text[max(0, m.start() - 40) : m.start()]
             if _NEGATED_GAP_PREFIX_RE.search(prefix):
                 continue
             return m
@@ -1898,7 +2163,7 @@ def _check_register_result_overclaim(
         gap_m = _find_overclaim_gap(block_code)
         if gap_m is None:
             continue
-        slug = _collapse_ws(_extract_register_slug(raw, start) or "")
+        slug = _truncate_text(_extract_register_slug(code, start) or "")
         gap_line = _line_of(newlines, start + gap_m.start())
         findings.append(
             Finding(
@@ -1908,7 +2173,7 @@ def _check_register_result_overclaim(
                 symbol=slug,
                 message=(
                     f"`register_result` `{slug}` combines `{_collapse_ws(review_m.group(0))}` with "
-                    f"placeholder/gap text `{_collapse_ws(gap_m.group(0))}` (line {gap_line})"
+                    f"placeholder/gap text `{_truncate_text(gap_m.group(0), 60)}` (line {gap_line})"
                 ),
                 snippet=_line_snippet(lines, gap_line),
             )
@@ -1930,7 +2195,7 @@ def _analyze_single_file(
     lines = raw.split("\n")
     newlines = _newline_offsets(raw)
     has_mod = has_module_header(raw)
-    decls = _parse_declarations(syntax, newlines, has_mod)
+    decls = _parse_declarations(code, syntax, newlines, has_mod)
 
     findings: list[Finding] = []
     valid_cands: list[ValidPredCandidate] = []
@@ -1944,11 +2209,17 @@ def _analyze_single_file(
         findings.extend(
             _check_unguarded_counter_wrap(rel, raw, syntax, lines, newlines, decls, added_lines)
         )
+    need_extents = rel.startswith("CslibFrontier/") and (
+        "unused-valid-predicate" in active_rules or "unread-structure-field" in active_rules
+    )
+    first_pos, last_pos = _token_extents(syntax) if need_extents else ({}, {})
     if "unused-valid-predicate" in active_rules:
-        valid_cands = _collect_valid_predicate_candidates(rel, syntax, lines, decls, added_lines)
+        valid_cands = _collect_valid_predicate_candidates(
+            rel, first_pos, last_pos, lines, decls, added_lines
+        )
     if "unread-structure-field" in active_rules:
         field_cands = _collect_structure_field_candidates(
-            rel, syntax, lines, newlines, decls, added_lines
+            rel, syntax, first_pos, last_pos, lines, newlines, decls, added_lines
         )
     if "unguarded-junk-op-in-prop" in active_rules:
         findings.extend(
@@ -1981,14 +2252,14 @@ def _scan_file_path_worker(
 
 def _extract_masked_token_hits(raw: str, token_set: frozenset[str]) -> set[str]:
     """Return subset of `token_set` appearing as identifiers in comment/string-masked `raw`."""
-    raw_hits = set(_IDENT_RE.findall(raw)) & token_set
+    raw_hits = set(_IDENT_BOUNDARY_RE.findall(raw)) & token_set
     if not raw_hits:
         return set()
     try:
         _, syntax = masks(raw)
     except ValueError:
         return set()
-    return set(_IDENT_RE.findall(syntax)) & raw_hits
+    return set(_IDENT_BOUNDARY_RE.findall(syntax)) & raw_hits
 
 
 def _cross_file_hits_worker(
@@ -2090,13 +2361,13 @@ def _filter_preexisting_candidates(
             base_decls_cache[rel] = res
             return res
         try:
-            _, syn = masks(raw)
+            code_base, syn = masks(raw)
         except ValueError:
             res = (set(), set())
             base_decls_cache[rel] = res
             return res
         nls = _newline_offsets(raw)
-        decls = _parse_declarations(syn, nls, has_module_header(raw))
+        decls = _parse_declarations(code_base, syn, nls, has_module_header(raw))
         valid_names: set[str] = set()
         struct_fields: set[tuple[str, str]] = set()
         for d in decls:
@@ -2118,38 +2389,148 @@ def _filter_preexisting_candidates(
     return kept_valid, kept_fields
 
 
-def _candidate_caller_files(
+_PLAIN_ASCII_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_GREP_PATTERN_BATCH_SIZE = 128
+
+
+def _git_grep_files_for_tokens(
+    root: Path,
+    tokens: list[str],
+    *,
+    word_regexp: bool,
+) -> list[str] | None:
+    """Run NUL-delimited `git grep` over `CslibFrontier/*.lean` using `-f` to avoid `ARG_MAX`.
+
+    Returns matching repo-relative `.lean` paths, or `None` if `git grep` is unavailable or fails.
+    """
+    if not tokens:
+        return []
+    matched: set[str] = set()
+    for i in range(0, len(tokens), _GREP_PATTERN_BATCH_SIZE):
+        batch = tokens[i : i + _GREP_PATTERN_BATCH_SIZE]
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                prefix="semantic-advisory-grep-",
+                delete=False,
+            ) as fh:
+                fh.write("\n".join(batch) + "\n")
+                tmp_path = fh.name
+            cmd = ["git", "grep", "-F", "-l", "-z", "--no-color"]
+            if word_regexp:
+                cmd.append("-w")
+            cmd.extend(["-f", tmp_path, "--", "CslibFrontier/*.lean"])
+            res = subprocess.run(
+                cmd,
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except OSError:
+            return None
+        finally:
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+        if res.returncode not in (0, 1):
+            return None
+        for entry in res.stdout.split("\0"):
+            if entry and entry.endswith(".lean"):
+                matched.add(entry)
+    return sorted(matched)
+
+
+def _all_library_lean_files(root: Path) -> list[str]:
+    """Fallback walk of all `CslibFrontier/**/*.lean` files when `git grep` is unavailable."""
+    out: list[str] = []
+    lib_dir = root / "CslibFrontier"
+    if not lib_dir.is_dir():
+        return out
+    for path in sorted(lib_dir.rglob("*.lean")):
+        if not path.is_symlink() and path.is_file():
+            out.append(path.relative_to(root).as_posix())
+    return out
+
+
+def _resolve_base_cross_file_candidates(
     root: Path,
     changed_library_rels: list[str],
-    token_set: frozenset[str],
-) -> list[str]:
-    """Find `CslibFrontier/**/*.lean` files mentioning any token in `token_set` via `git grep`."""
-    files = set(changed_library_rels)
-    if not token_set or not (root / "CslibFrontier").is_dir():
-        return sorted(files)
-    cmd = ["git", "grep", "-F", "-l", "--no-color"]
-    for tok in sorted(token_set):
-        cmd.extend(["-e", tok])
-    cmd.extend(["--", "CslibFrontier/"])
-    res = subprocess.run(
-        cmd,
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if res.returncode in (0, 1):
-        for line in res.stdout.splitlines():
-            rel = line.strip()
-            if rel.endswith(".lean"):
-                files.add(rel)
-    else:
-        # Fallback if `root` is not a git repo or `git grep` fails: scan all `CslibFrontier/*.lean`.
-        for path in sorted((root / "CslibFrontier").rglob("*.lean")):
-            if not path.is_symlink() and path.is_file():
-                files.add(path.relative_to(root).as_posix())
-    return sorted(files)
+    valid_cands: list[ValidPredCandidate],
+    field_cands: list[StructFieldCandidate],
+    *,
+    workers: int = DEFAULT_WORKERS,
+) -> list[Finding]:
+    """Resolve `--base` Rule 4/5 candidates with per-token `git grep -z` and early exit.
+
+    A common short field name like `id` or `to` stops on the very first untouched library file
+    that references it in masked syntax instead of scanning all 17,000+ raw grep matches.
+    """
+    if not valid_cands and not field_cands:
+        return []
+    # Map each candidate token to the declaring file(s) so we know what constitutes an *external* hit.
+    declaring_paths: dict[str, set[str]] = defaultdict(set)
+    for c in valid_cands:
+        declaring_paths[c.base_name].add(c.path)
+    for c in field_cands:
+        declaring_paths[c.field_name].add(c.path)
+
+    token_files: dict[str, set[str]] = defaultdict(set)
+    # 1. Check changed library files first (already small and hot in cache).
+    all_tokens = frozenset(declaring_paths)
+    if len(changed_library_rels) > 1:
+        for tok, rel_set in _cross_file_hits_worker((str(root), changed_library_rels, all_tokens)).items():
+            token_files[tok].update(rel_set)
+
+    # 2. For any token still lacking an external hit, run per-token `git grep -z` with early exit.
+    unresolved = [
+        tok
+        for tok, decl_set in sorted(declaring_paths.items())
+        if any(not (token_files.get(tok, set()) - {p}) for p in decl_set)
+    ]
+    if unresolved and (root / "CslibFrontier").is_dir():
+        changed_set = set(changed_library_rels)
+        grep_failed = False
+        for tok in unresolved:
+            # Guard against degenerate/unrepresentable tokens (e.g., embedded newlines).
+            if "\n" in tok or "\0" in tok:
+                continue
+            word_flag = bool(_PLAIN_ASCII_IDENT_RE.match(tok))
+            matched_files = _git_grep_files_for_tokens(root, [tok], word_regexp=word_flag)
+            if matched_files is None:
+                grep_failed = True
+                break
+            decl_set = declaring_paths[tok]
+            tok_only = frozenset({tok})
+            for rel in matched_files:
+                if rel in changed_set:
+                    continue
+                if len(decl_set) == 1 and rel in decl_set:
+                    continue
+                try:
+                    raw = (root / rel).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                if tok in _extract_masked_token_hits(raw, tok_only):
+                    token_files[tok].add(rel)
+                    # Early exit once every declaring file for `tok` has at least one other caller.
+                    if all(bool(token_files[tok] - {p}) for p in decl_set):
+                        break
+        if grep_failed:
+            return _resolve_cross_file_candidates(
+                root,
+                sorted(set(changed_library_rels) | set(_all_library_lean_files(root))),
+                valid_cands,
+                field_cands,
+                workers=workers,
+            )
+
+    return _candidates_to_findings(valid_cands, field_cands, token_files)
 
 
 def _resolve_cross_file_candidates(
@@ -2322,13 +2703,9 @@ def scan_repository(
             root, cmp_base, base_rel_by_path, valid_cands, field_cands
         )
         if valid_cands or field_cands:
-            token_set = frozenset(
-                {c.base_name for c in valid_cands} | {c.field_name for c in field_cands}
-            )
-            cross_rels = _candidate_caller_files(root, library_rels, token_set)
             findings.extend(
-                _resolve_cross_file_candidates(
-                    root, cross_rels, valid_cands, field_cands, workers=workers
+                _resolve_base_cross_file_candidates(
+                    root, library_rels, valid_cands, field_cands, workers=workers
                 )
             )
     else:
@@ -2344,8 +2721,20 @@ def scan_repository(
 # --- Formatting and CLI -------------------------------------------------------------------------
 
 def _md_escape_cell(text: str) -> str:
-    """Sanitize arbitrary text for a single-line GitHub-Flavored Markdown table cell."""
-    return _collapse_ws(text).replace("|", "\\|")
+    """Escape backslashes before pipes for a single-line GitHub-Flavored Markdown table cell."""
+    return _collapse_ws(text).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _md_escape_detail(text: str, max_len: int = 240) -> str:
+    """Escape untrusted message text for a GFM table cell, blocking pipes, Markdown, and HTML."""
+    s = _truncate_text(text, max_len=max_len)
+    s = s.replace("\\", "\\\\")
+    s = s.replace("|", "\\|")
+    s = s.replace("`", "\\`")
+    s = s.replace("<", "&lt;").replace(">", "&gt;")
+    s = s.replace("[", "\\[").replace("]", "\\]")
+    s = s.replace("*", "\\*").replace("_", "\\_")
+    return s
 
 
 def _md_inline_code(text: str) -> str:
@@ -2390,7 +2779,7 @@ def format_markdown(findings: list[Finding], files_scanned: int, max_rows: int =
     ]
     for f in findings[:max_rows]:
         loc = _md_inline_code(f"{f.path}:{f.line}")
-        detail = _md_escape_cell(f.message).replace("`", "\\`")
+        detail = _md_escape_detail(f.message)
         lines.append(f"| {loc} | `{f.rule}` | {detail} |")
     if len(findings) > max_rows:
         lines.append("")
@@ -2418,7 +2807,7 @@ def format_stats(findings: list[Finding], files_scanned: int, samples_per_rule: 
         lines.append("")
         lines.append(f"=== {rule} ({len(hits)} hit(s), showing up to {samples_per_rule}) ===")
         for f in hits[:samples_per_rule]:
-            snip = f" | {f.snippet}" if f.snippet else ""
+            snip = f" | {_collapse_ws(f.snippet)}" if f.snippet else ""
             lines.append(
                 f"  {_collapse_ws(f.path)}:{f.line} [{_collapse_ws(f.symbol)}] "
                 f"{_collapse_ws(f.message)}{snip}"
