@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -182,6 +184,11 @@ class CliPlumbingTests(unittest.TestCase):
         self.assertEqual(res_text.returncode, 0, res_text.stderr)
         self.assertIn("core-other", res_text.stdout)
 
+        res_paranoid_text = self._run_cli("--list-shards", "--paranoid")
+        self.assertEqual(res_paranoid_text.returncode, 0, res_paranoid_text.stderr)
+        self.assertNotEqual(res_text.stdout, res_paranoid_text.stdout)
+        self.assertIn("crypto-protocols-uc", res_paranoid_text.stdout)
+
         res_part = self._run_cli("--check-partition", "--require-non-empty", "--json")
         self.assertEqual(res_part.returncode, 0, res_part.stderr)
         payload = json.loads(res_part.stdout)
@@ -215,6 +222,68 @@ class CliPlumbingTests(unittest.TestCase):
             self.assertIn(tmp, " ".join(data["check_cmd"]))
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_paranoid_batch_sizing_and_cli_override(self):
+        # Every configured paranoid cap must be valid and <= default cap.
+        shard_runner.validate_shard_specs(shard_runner.SHARDS)
+        uc_spec = shard_runner.SHARD_BY_NAME["crypto-protocols-uc"]
+        self.assertIsNotNone(uc_spec.paranoid_max_batch_modules)
+        self.assertLess(
+            uc_spec.effective_max_batch_modules(paranoid=True),
+            uc_spec.effective_max_batch_modules(paranoid=False),
+        )
+
+        # Default dry-run vs --paranoid dry-run uses tighter paranoid batch cap.
+        res_def = self._run_cli("--shard", "crypto-protocols-uc", "--dry-run", "--json")
+        res_par = self._run_cli(
+            "--shard", "crypto-protocols-uc", "--paranoid", "--dry-run", "--json"
+        )
+        res_ovr = self._run_cli(
+            "--shard",
+            "crypto-protocols-uc",
+            "--paranoid",
+            "--max-batch-modules",
+            "700",
+            "--dry-run",
+            "--json",
+        )
+        self.assertEqual(res_def.returncode, 0, res_def.stderr)
+        self.assertEqual(res_par.returncode, 0, res_par.stderr)
+        self.assertEqual(res_ovr.returncode, 0, res_ovr.stderr)
+        self.assertEqual(res_par.stderr, "")
+        def_data = json.loads(res_def.stdout)
+        par_data = json.loads(res_par.stdout)
+        ovr_data = json.loads(res_ovr.stdout)
+        self.assertEqual(def_data["batch_count"], 1)
+        self.assertGreaterEqual(par_data["batch_count"], 2)
+        self.assertEqual(ovr_data["batch_count"], 1)
+
+        # Validation rejects invalid paranoid_max_batch_modules values.
+        bad_zero = (
+            shard_runner.ShardSpec(
+                name="core-other",
+                prefixes=(),
+                description="catch-all",
+                max_batch_modules=100,
+                paranoid_max_batch_modules=0,
+                is_catch_all=True,
+            ),
+        )
+        with self.assertRaises(ValueError):
+            shard_runner.validate_shard_specs(bad_zero)
+
+        bad_larger = (
+            shard_runner.ShardSpec(
+                name="core-other",
+                prefixes=(),
+                description="catch-all",
+                max_batch_modules=100,
+                paranoid_max_batch_modules=150,
+                is_catch_all=True,
+            ),
+        )
+        with self.assertRaises(ValueError):
+            shard_runner.validate_shard_specs(bad_larger)
+
     def test_build_only_dry_run_and_unknown_shard(self):
         res = self._run_cli("--shard", "logics", "--build-only", "--dry-run", "--json")
         self.assertEqual(res.returncode, 0, res.stderr)
@@ -244,6 +313,7 @@ class ExecutionAndCleanupTests(unittest.TestCase):
         paranoid: bool = False,
         no_sandbox: bool = False,
         fail_on_batch: int | None = None,
+        progress_stream: io.StringIO | None = None,
     ) -> tuple[dict | None, Exception | None, list[dict], Path]:
         calls: list[dict] = []
         batch_counter = {"export": 0, "check": 0}
@@ -308,6 +378,9 @@ class ExecutionAndCleanupTests(unittest.TestCase):
                     export_dir=tmp_dir,
                     no_sandbox=no_sandbox,
                     max_batch_modules=max_batch_modules,
+                    progress_stream=(
+                        progress_stream if progress_stream is not None else io.StringIO()
+                    ),
                 )
             return result, None, calls, tmp_dir
         except Exception as exc:
@@ -341,21 +414,77 @@ class ExecutionAndCleanupTests(unittest.TestCase):
 
     def test_multi_batch_runs_all_batches_and_cleans_up_on_second_batch_failure(self):
         mods = [f"CslibFrontier.Logics.M{i}" for i in range(5)]
+        progress = io.StringIO()
         result, exc, calls, tmp_dir = self._run_with_fake_subprocesses(
-            modules=mods, max_batch_modules=2
+            modules=mods,
+            max_batch_modules=2,
+            paranoid=True,
+            progress_stream=progress,
         )
         self.assertIsNone(exc)
         assert result is not None
         self.assertEqual(result["batch_count"], 3)
         self.assertEqual(len(calls), 6)
         self.assertEqual(list(tmp_dir.iterdir()), [])
+        log = progress.getvalue()
+        self.assertIn("batch 1/3 (logics-b1): exporting 2 modules...", log)
+        self.assertIn("batch 2/3 (logics-b2): exporting 2 modules...", log)
+        self.assertIn("batch 3/3 (logics-b3): exporting 1 module...", log)
+        self.assertIn("MiB in ", log)
+        self.assertIn("starting lake check --paranoid...", log)
+        self.assertIn("accepted in ", log)
+        self.assertIn("con-ron=success", log)
 
+        fail_progress = io.StringIO()
         _, exc_fail, calls_fail, tmp_fail = self._run_with_fake_subprocesses(
-            modules=mods, max_batch_modules=2, fail_on_batch=2
+            modules=mods,
+            max_batch_modules=2,
+            fail_on_batch=2,
+            progress_stream=fail_progress,
         )
         self.assertIsInstance(exc_fail, RuntimeError)
         self.assertEqual(len(calls_fail), 4)
         self.assertEqual(list(tmp_fail.iterdir()), [])
+        fail_log = fail_progress.getvalue()
+        self.assertIn("batch 1/3 (logics-b1): accepted in ", fail_log)
+        self.assertIn("batch 2/3 (logics-b2): exported ", fail_log)
+        self.assertNotIn("batch 2/3 (logics-b2): accepted in ", fail_log)
+
+    def test_progress_logs_go_to_stderr_keeping_json_stdout_clean(self):
+        mods = ["CslibFrontier.Logics.A", "CslibFrontier.Logics.B"]
+        fake_report = json.dumps(_accepted_report())
+
+        def fake_run(cmd, *, cwd=None, env=None, stdout=None, stderr=None, **kwargs):
+            if cmd[0] == "/fake/bin/leanexport":
+                if stdout is not None:
+                    stdout.write(b'{"meta":{"format":{"version":"3.2.0"}}}\n{"in":1}\n')
+                    stdout.flush()
+                return subprocess.CompletedProcess(cmd, 0, stdout=None, stderr=b"")
+            if cmd[:2] == ["lake", "check"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=fake_report, stderr="")
+            raise AssertionError(f"unexpected subprocess command: {cmd}")
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with (
+            patch.object(shard_runner, "discover_modules", return_value=mods),
+            patch.object(
+                shard_runner,
+                "resolve_lean_env",
+                return_value=("/fake/lean_path", "/fake/bin", "/fake/bin/leanexport"),
+            ),
+            patch.object(shard_runner.subprocess, "run", side_effect=fake_run),
+            contextlib.redirect_stdout(out_buf),
+            contextlib.redirect_stderr(err_buf),
+        ):
+            rc = shard_runner.main(["--shard", "logics", "--json"])
+        self.assertEqual(rc, 0)
+        parsed = json.loads(out_buf.getvalue())
+        self.assertEqual(parsed["judgement"], "accepted")
+        err_text = err_buf.getvalue()
+        self.assertIn("[lake-check] batch 1/1 (logics): exporting 2 modules...", err_text)
+        self.assertIn("starting lake check...", err_text)
+        self.assertIn("accepted in ", err_text)
 
     def test_results_modules_separate_declaration_bearing_from_empty_registry_entries(self):
         mods = [
