@@ -9,14 +9,16 @@ module
 
 public import CslibFrontier.Computability.Circuit.Arithmetic.ParseTable.RecipePiecePolyTime
 public import CslibFrontier.Computability.Circuit.Arithmetic.ParseTable.RecipeSelectorPolyTime
+public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.LocalRecipeCopyStage
 import CslibFrontier.Tactic.PolyTime
 
 /-!
 # Selector maps with separately specified demand pieces
 
-`CopyMapSpec` gives a list of pieces for each demand chunk. Unlike a shrinking map
-with a single demand index and chunk width, a refresh map can draw each copy from
-different fields. `CopyMapSpec.toSelectorMap_polyTime` resolves those references.
+`CopyMapSpec` (defined in `LocalRecipeCopyStage`) gives a list of pieces for each demand
+chunk. Unlike a shrinking map with a single demand index and chunk width, a refresh map can
+draw each copy from different fields. `CopyMapSpec.toSelectorMap_polyTime` resolves those
+references.
 -/
 
 @[expose] public section
@@ -24,40 +26,6 @@ different fields. `CopyMapSpec.toSelectorMap_polyTime` resolves those references
 namespace Cslib.Circuits.Frontier.ShrinkPacking.Recipe
 
 open Turing Turing.MultiTapeTM Turing.MultiTapeTM.ComputableInPolyTime
-
-/-- One selector map whose supply fields are given by field indices and whose output chunks are
-given by pieces, one list for each copy. -/
-structure CopyMapSpec where
-  /-- The number of selected copies. -/
-  copies : ℕ
-  /-- The bits of one selector. -/
-  headerBits : ℕ
-  /-- The number of admitted selectors. -/
-  selectors : ℕ
-  /-- The incident field whose header is decoded. -/
-  anchor : ℕ
-  /-- The field index of each incident supply field, in incident order. -/
-  supply : List ℕ
-  /-- `widths[e][sel]`: the slice width of selector `sel` on incident field `e`. -/
-  widths : List (List ℕ)
-  /-- Width rows over selectors with their announced payload totals. -/
-  checks : List (List ℕ × ℕ)
-  /-- The pieces of the output chunk of each copy. -/
-  demand : List (List Piece)
-  /-- `table[sel][key]`: the scalar number of each key of selector `sel`. -/
-  table : List (List ℕ)
-
-/-- The selector map of a map specification with output chunks given by pieces. -/
-def CopyMapSpec.toSelectorMap (fields : List (List Piece)) (d : CopyMapSpec) : SelectorMap where
-  copies := d.copies
-  headerBits := d.headerBits
-  selectors := d.selectors
-  anchor := d.anchor
-  supply := d.supply.map fun k => fieldSrc fields (fields.getD k [])
-  widths := d.widths
-  checks := d.checks
-  demand := d.demand.map (fieldSrc fields)
-  table := d.table
 
 /-- Encoding of a map specification with output chunks given by pieces: every number in unary,
 every list framed. -/

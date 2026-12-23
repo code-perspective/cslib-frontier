@@ -619,14 +619,16 @@ end Circuit
 /-- **Acceptance from a readout bound.** If qubit `0` reads `b` with probability at least `1 - ε`,
 then the circuit accepts with probability at least `1 - ε` when `b` is true and at most `ε` when
 `b` is false. -/
-theorem acceptProb_of_le_measureProb_readBit (hm : 0 < m) (gs : List GateCode) (x : List Bool)
+theorem acceptProb_of_le_measureProb_readBit (gs : List GateCode) (x : List Bool)
     {b : Bool} {ε : ℝ} (h : 1 - ε ≤ measureProb (Circuit.run (Circuit.ofCodes m gs)
       (inputState m x)) (univ.filter fun Y => readBit Y 0 = b)) :
     (b = true → 1 - ε ≤ acceptProb m gs x) ∧ (b = false → acceptProb m gs x ≤ ε) := by
   have hacc (c : Bool) : univ.filter (fun Y : Fin m → Bool => readBit Y 0 = c) =
       if c then accepting m else (accepting m)ᶜ := by
     ext Y
-    cases c <;> simp [mem_accepting hm, readBit_of_lt _ hm]
+    rcases Nat.eq_zero_or_pos m with rfl | hm
+    · cases c <;> simp [accepting, onesAt, readBit_of_le]
+    · cases c <;> simp [mem_accepting hm, readBit_of_lt _ hm]
   rw [hacc] at h
   refine ⟨fun hb => ?_, fun hb => ?_⟩ <;> subst hb <;> rw [acceptProb]
   · simpa only [↓reduceIte] using h

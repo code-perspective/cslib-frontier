@@ -12,7 +12,6 @@ public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Switched.Coef
 public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Switched.Sample
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.Real.Pi.Bounds
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 
 /-!
 # Median-switched Gaussian layouts of cubic graphs
@@ -53,8 +52,8 @@ decomposition in deterministic time `n^{2 + o(1)}`. Here we formalize the *exist
 *multigraphs* (parallel edges allowed, `exists_width_le_switchedCoefficient`,
 `exists_ncard_edgeCut_le`) and lift them via the saturated compression quotient
 (`LayoutBound.of_cubic`) to the cycle-rank layout bound `layoutBound_switched : LayoutBound 3
-(2 * switchedCoefficient)` for connected subcubic multigraphs. Algorithmic construction and
-higher-degree (`Δ ≥ 4`) / mixed-degree bounds are not formalized here.
+(2 * switchedCoefficient)` for finite, connected, loopless subcubic multigraphs. Algorithmic
+construction and higher-degree (`Δ ≥ 4`) / mixed-degree bounds are not formalized here.
 
 ## Main results
 
@@ -241,10 +240,67 @@ end Cslib.Circuits.Frontier.Switched
 
 namespace Cslib.Circuits.Frontier
 
-/-- **The median-switched Gaussian layout bound for maximum degree three.** Large multigraphs of
-maximum degree at most three have layouts of width at most `(2 c₃ + ε) β₁`, where
+/-- **The median-switched Gaussian layout bound for maximum degree three.** For every `η > 0`,
+there exists `C : ℝ` such that every finite, connected, loopless multigraph of maximum degree at
+most three has a layout of width at most `(2 c₃ + η) β₁ + η |V| + C` (that is,
+`(2 c₃ + o(1)) β₁ + o(|V|)`), where `β₁` is the cycle rank and
 `c₃ = (3 / (4π)) arccos (5 / 6) ≈ 0.139822`, so `2 c₃ = (3 / (2π)) arccos (5 / 6) ≈ 0.279644`. -/
 theorem layoutBound_switched : LayoutBound 3 (2 * Switched.switchedCoefficient) :=
   LayoutBound.of_cubic Switched.switchedCoefficient_pos.le Switched.cubicLayoutBound_switched
+
+-- Negative witness (and admissibility witness at `N₀ = 0`): omitting `+ η |V| + C` makes the
+-- claimed `(2 c₃ + ε) β₁` bound false even for arbitrarily large finite, connected, loopless
+-- subcubic graphs (`P_{N₀+2}` has `|V| > N₀`, `β₁ = 0`, yet `width ≥ 1` under every layout).
+private example (ε : ℝ) (N₀ : ℕ) :
+    ∃ (V E : Type) (_ : Finite V) (_ : Finite E) (G : Multigraph V E),
+      N₀ < Nat.card V ∧ G.toSimpleGraph.Connected ∧ G.Loopless ∧ G.MaxDegreeLE 3 ∧
+      G.cycleRank = 0 ∧
+      ∀ σ : Layout V, (2 * Switched.switchedCoefficient + ε) * G.cycleRank < (G.width σ : ℝ) := by
+  let G : Multigraph (Fin (N₀ + 2)) (Fin (N₀ + 1)) := ⟨Fin.castSucc, Fin.succ⟩
+  have hloop : G.Loopless := fun _ h =>
+    Nat.ne_of_lt Fin.castSucc_lt_succ (congrArg Fin.val h)
+  have hconn : G.toSimpleGraph.Connected :=
+    (SimpleGraph.connected_iff_exists_forall_reachable _).mpr ⟨0, fun ⟨k, hk⟩ => by
+      induction k with
+      | zero => exact SimpleGraph.Reachable.refl _
+      | succ k ih => exact (ih (by omega)).trans (G.reachable_src_tgt ⟨k, by omega⟩)⟩
+  have hdeg : G.MaxDegreeLE 3 := fun v => by
+    have hsub : G.incidenceSet v ⊆ {e | G.src e = v} ∪ {e | G.tgt e = v} := fun _ he => he
+    have h1 : ({e | G.src e = v} : Set (Fin (N₀ + 1))).ncard ≤ 1 :=
+      (Set.ncard_le_one (Set.toFinite _)).mpr fun _ ha _ hb =>
+        Fin.castSucc_injective _ (ha.trans hb.symm)
+    have h2 : ({e | G.tgt e = v} : Set (Fin (N₀ + 1))).ncard ≤ 1 :=
+      (Set.ncard_le_one (Set.toFinite _)).mpr fun _ ha _ hb =>
+        Fin.succ_injective _ (ha.trans hb.symm)
+    exact ((Set.ncard_le_ncard hsub (Set.toFinite _)).trans (Set.ncard_union_le _ _)).trans
+      (by omega)
+  have hrank : G.cycleRank = 0 := by
+    rw [G.cycleRank_eq_card_add_one_sub hconn, Nat.card_fin, Nat.card_fin]
+    omega
+  refine ⟨Fin (N₀ + 2), Fin (N₀ + 1), inferInstance, inferInstance, G,
+    by rw [Nat.card_fin]; omega, hconn, hloop, hdeg, hrank, fun σ => ?_⟩
+  have hne : (G.frontier σ 1).Nonempty :=
+    Multigraph.edgeCut_nonempty hconn
+      (u := σ.symm ⟨0, by rw [Nat.card_fin]; omega⟩)
+      (v := σ.symm ⟨1, by rw [Nat.card_fin]; omega⟩)
+      (by simp [Layout.mem_initial]) (by simp [Layout.mem_initial])
+  have hw : 1 ≤ G.width σ :=
+    (Nat.succ_le_of_lt (Set.ncard_pos (Set.toFinite _) |>.mpr hne)).trans
+      (G.ncard_frontier_le_width σ 1)
+  rw [hrank, Nat.cast_zero, mul_zero]
+  have hwR : (1 : ℝ) ≤ (G.width σ : ℝ) := by exact_mod_cast hw
+  linarith
+
+-- Boundary witness: the `Loopless` and `Connected` hypotheses of `LayoutBound` exclude
+-- self-loops and disconnected subcubic multigraphs.
+private example :
+    ¬ (⟨fun _ => (), fun _ => ()⟩ : Multigraph Unit Unit).Loopless ∧
+    ¬ (⟨Empty.elim, Empty.elim⟩ : Multigraph Bool Empty).toSimpleGraph.Connected := by
+  refine ⟨fun h => h () rfl, fun h => ?_⟩
+  obtain ⟨p⟩ := h false true
+  cases p with
+  | cons hadj _ =>
+    obtain ⟨_, e, _⟩ := Multigraph.toSimpleGraph_adj.mp hadj
+    exact e.elim
 
 end Cslib.Circuits.Frontier

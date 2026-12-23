@@ -58,8 +58,13 @@ by more than `1 / 12`, four depth-preserving stages reconstruct `f` exactly:
    `Threshold.parityCircuit`). A single `strictMajority` over `4 K + 3` directions fixes every input
    in `BitString K`.
 
-Setting `m(K) = (K + 2) ^ (r * (max c_E 13 + 1))` evaluates the seed average deterministically with
-zero advice in time `O(2 ^ Nat.nthRoot r m)` on native `MultiTapeTM`.
+For each root `r ≥ 1`, the padded BFNW estimator runs deterministically with zero advice in time
+`O(2 ^ Nat.nthRoot r m)` on native `MultiTapeTM` on all sufficiently large arities
+(`∀ᶠ m in atTop`), and evaluates the seed average along the subsequence
+`m(K) = (K + 2) ^ (r * (max c_E 13 + 1))` to attain `±1/12` accuracy at infinitely many arities
+(`∃ᶠ m in atTop`). In the class predicates `HasIOSubexpDetCAPPForPPoly`, `HasIOSubexpDetCAPPForNC`,
+and `HasIOSubexpDetCAPPForTC0`, both the estimator and the infinite set of accurate arities may
+depend on the class parameters (`d`, and `c_d` or `Δ`) and root `r`.
 
 ## Main definitions
 
@@ -97,7 +102,9 @@ open Cslib Cslib.Circuits Cslib.Circuits.Boolean
 open Cslib.Complexity.DepthPreservingBFNW.Internal
 
 /-- **Depth-preserving BFNW for `TC⁰`**: if `EXP ⊄ TC⁰`, then polynomial-fan-in `TC⁰` circuits
-admit zero-advice deterministic infinitely-often subexponential `±1/12`-`CAPP`. -/
+admit zero-advice deterministic `±1/12`-`CAPP` running in time `O(2 ^ Nat.nthRoot r m)` on all
+sufficiently large arities (`∀ᶠ m in atTop`) and succeeding at infinitely many arities
+(`∃ᶠ m in atTop`), with estimator and accurate-arity set allowed to depend on `d`, `Δ`, and `r`. -/
 theorem hasIOSubexpDetCAPP_TC0_of_not_EXP_subset_TC0
     (h : ¬ (∀ L : Language Bool, (L : Set (List Bool)) ∈ EXP encBits → L ∈ TC0)) :
     HasIOSubexpDetCAPPForTC0 := by
@@ -114,7 +121,10 @@ theorem hasIOSubexpDetCAPP_TC0_of_not_EXP_subset_TC0
     exact ⟨Cf, hCf_c, hCf_d.trans (le_max_right _ _), hCf_s⟩
 
 /-- **Depth-preserving BFNW for `NCᵏ` (`k ≥ 1`)**: if `EXP ⊄ NCᵏ`, then `NCᵏ` circuits admit
-zero-advice deterministic infinitely-often subexponential `±1/12`-`CAPP`. -/
+zero-advice deterministic `±1/12`-`CAPP` running in time `O(2 ^ Nat.nthRoot r m)` on all
+sufficiently large arities (`∀ᶠ m in atTop`) and succeeding at infinitely many arities
+(`∃ᶠ m in atTop`), with estimator and accurate-arity set allowed to depend on `d`, `c_d`, and
+`r`. -/
 theorem hasIOSubexpDetCAPP_NC_of_not_EXP_subset_NC {k : ℕ} (hk : 1 ≤ k)
     (h : ¬ (∀ L : Language Bool, (L : Set (List Bool)) ∈ EXP encBits → L ∈ NC k)) :
     HasIOSubexpDetCAPPForNC k := by
@@ -144,7 +154,9 @@ theorem hasIOSubexpDetCAPP_NC_of_not_EXP_subset_NC {k : ℕ} (hk : 1 ≤ k)
     exact ⟨Cf, hCf_c, (hCf_d.trans (Nat.le_add_left _ _)).trans (Nat.le_add_left _ _), hCf_s⟩
 
 /-- **Zero-advice BFNW for `P/poly`**: if `EXP ⊄ P/poly`, then polynomial-size De Morgan circuits
-admit zero-advice deterministic infinitely-often subexponential `±1/12`-`CAPP`. -/
+admit zero-advice deterministic `±1/12`-`CAPP` running in time `O(2 ^ Nat.nthRoot r m)` on all
+sufficiently large arities (`∀ᶠ m in atTop`) and succeeding at infinitely many arities
+(`∃ᶠ m in atTop`), with estimator and accurate-arity set allowed to depend on `d` and `r`. -/
 theorem hasIOSubexpDetCAPP_PPoly_of_not_EXP_subset_PPoly
     (h : ¬ (∀ L : Language Bool, (L : Set (List Bool)) ∈ EXP encBits → L ∈ PPoly)) :
     HasIOSubexpDetCAPPForPPoly := by

@@ -24,9 +24,6 @@ import CslibFrontier.Computability.Circuit.Boolean.Threshold.Parity
 import CslibFrontier.Foundations.Data.BitString.WordOps
 import CslibFrontier.Foundations.Data.Nat.CeilDiv
 import CslibFrontier.Tactic.LinarithCast
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 
 /-!
 # Golden-ratio all-depth threshold circuits for parity
@@ -78,12 +75,15 @@ weights computing parity:
   explicit factor of `D` rather than absorbing it into `O(·)`.
 * **Gate and weight conventions:** `Threshold.signature` uses unweighted positive threshold gates
   with Layer-0 negations (`depthWith thresholdCost ≤ D`, unweighted `depth ≤ D + 1`, `totalFanIn`),
-  and `WeightedThreshold.signature` uses `≥ threshold` gates (the constructed circuit uses only
-  `±1` weights, with exact `depth ≤ D` and active `wireCount`), whereas Paturi–Saks uses strict
-  `> 0` integer-weighted gates with a constant-`1` source node and `O(log n)`-bit weights.
+  and `WeightedThreshold.signature` uses `≥ threshold` gates (the constructed circuit has `±1`
+  syntactic slot weights and integer thresholds with `|t| ≤ arity + 1`, with exact `depth ≤ D`,
+  `totalFanIn` and active `wireCount` bounded by `66 * D * m ^ (1 + 1 / (F_{D+1} - 1))`, and
+  `size ≤ totalFanIn + 2`; note that parallel wires duplicated on `nbWire`/`bWire` merge to
+  aggregated `lineWeight = 2` in `wireCount`), whereas Paturi–Saks uses strict `> 0`
+  integer-weighted gates with a constant-`1` source node and `O(log n)`-bit weights.
 * **Node/gate count:** `Threshold.exists_goldenRatio_parity_circuit` certifies
-  `C.size ≤ C.totalFanIn` and `WeightedThreshold.exists_goldenRatio_parity_circuit` bounds
-  `C.wireCount` without a separate `O(m)` gate-count conjunct.
+  `C.size ≤ C.totalFanIn` and `WeightedThreshold.exists_goldenRatio_parity_circuit` certifies
+  `C.size ≤ C.totalFanIn + 2` without a separate `O(m)` node-count conjunct.
 
 ## Main results
 
@@ -92,8 +92,9 @@ weights computing parity:
   unweighted depth `≤ D + 1`, `totalFanIn ≤ 67 * D * m ^ (1 + 1 / (F_{D+1} - 1))`, and
   `size ≤ totalFanIn`.
 * `Cslib.Circuits.Boolean.WeightedThreshold.exists_goldenRatio_parity_circuit`: for all `D ≥ 2`
-  and `m : ℕ`, a `WeightedThreshold.signature` circuit computing `parity m` with exact depth `≤ D`
-  and `wireCount ≤ 66 * D * m ^ (1 + 1 / (F_{D+1} - 1))`.
+  and `m : ℕ`, a `WeightedThreshold.signature` circuit computing `parity m` with exact depth `≤ D`,
+  `totalFanIn` and `wireCount` at most `66 * D * m ^ (1 + 1 / (F_{D+1} - 1))`,
+  `size ≤ totalFanIn + 2`, `±1` per-slot weights, and integer thresholds bounded by `arity + 1`.
 * `Cslib.Circuits.Boolean.inv_fib_sub_one_le_goldenRatio_pow`: quantitative comparison of the
   Fibonacci excess exponent `1 / (F_{D+1} - 1)` with `4 * Real.goldenRatio ^ (-D)`.
 
@@ -279,6 +280,23 @@ private theorem cost_appendLayer {σ : Signature} {n g k : ℕ}
   | succ k ih =>
     rw [appendLayer, Program.cost_gate, ih, Fin.sum_univ_castSucc, Line.mapWires_op, Nat.add_assoc]
 
+private theorem forall_op_appendLayer {σ : Signature} {n g k : ℕ} {P : σ.Op → Prop}
+    (p : Program σ n g) (lines : Fin k → Line σ n g)
+    (hp : ∀ i, P (p.lines i).op) (hl : ∀ j, P (lines j).op) (i : Fin (g + k)) :
+    P ((appendLayer p lines).lines i).op := by
+  induction k with
+  | zero => exact hp i
+  | succ k ih =>
+    induction i using Fin.lastCases with
+    | last =>
+      change P (((appendLayer p fun j => lines j.castSucc).gate
+        ((lines (Fin.last k)).mapWires (Wire.castAdd k))).lines (Fin.last (g + k))).op
+      rw [Program.lines_gate_last, Line.mapWires_op, Line.mapWires_op]
+      exact hl (Fin.last k)
+    | cast i =>
+      rw [appendLayer, Program.lines_gate_castSucc, Line.mapWires_op]
+      exact ih (fun j => lines j.castSucc) (fun j => hl j.castSucc) i
+
 end AppendLayer
 
 /-! ### Zero-internal-`NOT` dual-rail positive-threshold parity network -/
@@ -450,6 +468,8 @@ private structure BundleInv {m R : ℕ} (B : BlockBundle m R) (d : ℕ)
     B.program.wireDepths (B.parPos q) ≤ d + 1 ∧ B.program.wireDepths (B.parNeg q) ≤ d + 1
   no_not : B.program.cost notCost = 0
   size_le_fanIn : B.size ≤ B.program.cost Op.arity
+  offset_bound : 2 * B.offset + R ≤ B.linCount
+  thresh_bound : ∀ g, ∃ r j, (B.program.lines g).op = .threshold r j ∧ j ≤ r + 1
 
 /-- Semantic, depth, and structural invariant for a `DualParityNet m` at parity depth `D ≥ 2`. -/
 private structure NetInv {m : ℕ} (N : DualParityNet m) (D : ℕ) : Prop where
@@ -469,6 +489,9 @@ private structure NetInv {m : ℕ} (N : DualParityNet m) (D : ℕ) : Prop where
     N.program.wireDepths N.parPos ≤ D ∧ N.program.wireDepths N.parNeg ≤ D
   no_not : N.program.cost notCost = 0
   size_le_fanIn : 1 ≤ m → N.size ≤ N.program.cost Op.arity
+  size_le_fanIn_add_two : N.size ≤ N.program.cost Op.arity + 2
+  offset_bound : 1 ≤ m → 2 * N.offset + 1 ≤ N.linCount
+  thresh_bound : ∀ g, ∃ r j, (N.program.lines g).op = .threshold r j ∧ j ≤ r + 1
   parPos_isGate : ∃ g : Fin N.size, N.parPos = .gate g
 
 private theorem closeBundle_cost {m R : ℕ} (B : BlockBundle m R) (c : Op → ℕ) :
@@ -543,6 +566,9 @@ private theorem closeBundle_inv {m R d : ℕ} (hR : 1 ≤ m → 1 ≤ R) (B : Bl
           BlockBundle.nbWire, BlockBundle.midLines, Fin.append_right, Fin.append_left,
           wireDepths_appendLayer_natAdd, Line.depth_le_add_one_iff] <;>
         exact ⟨fun a => (hB.lin_depth a).2, fun a => (hB.lin_depth a).1⟩
+  have hfan := closeBundle_fanIn B
+  have hsize := hB.size_le_fanIn
+  dsimp only [closeBundle] at hfan
   exact
     { lin_dual := fun x u => by
         simpa only [closeBundle, trace_appendLayer_castAdd] using hlin1_dual x u
@@ -558,21 +584,34 @@ private theorem closeBundle_inv {m R d : ℕ} (hR : 1 ≤ m → 1 ≤ R) (B : Bl
           Matrix.cons_val_one, Matrix.cons_val_zero, interpretation_threshold]
         rw [threshold_dual (hlin1_dual x), Cslib.threshold_apply, hlin1_weight x]
         cases parity m x <;> simp
-      lin_depth := fun u => by
-        dsimp only [closeBundle]
-        rw [wireDepths_appendLayer_castAdd, wireDepths_appendLayer_castAdd]
-        exact hlin1_depth u
+      lin_depth := fun u =>
+        ⟨(wireDepths_appendLayer_castAdd ..).trans_le (hlin1_depth u).1,
+         (wireDepths_appendLayer_castAdd ..).trans_le (hlin1_depth u).2⟩
       par_depth := by
         simp only [closeBundle, wireDepths_appendLayer_natAdd, BlockBundle.topLines,
           Matrix.cons_val_zero, Matrix.cons_val_one, Line.depth_le_add_one_iff]
         exact ⟨fun a => (hlin1_depth a).1, fun a => (hlin1_depth a).2⟩
       no_not := by simp [closeBundle_cost, hB.no_not, notCost]
       size_le_fanIn := fun hm => by
-        have hfan := closeBundle_fanIn B
-        have := hB.size_le_fanIn
         have := hR hm
-        dsimp only [closeBundle] at hfan ⊢
-        omega
+        dsimp only [closeBundle]; omega
+      size_le_fanIn_add_two := by dsimp only [closeBundle]; omega
+      offset_bound := fun hm => by
+        have := hR hm
+        dsimp only [closeBundle]; omega
+      thresh_bound := forall_op_appendLayer
+        (P := fun op : Op => ∃ r j, op = .threshold r j ∧ j ≤ r + 1) B.p1 B.topLines
+        (forall_op_appendLayer (P := fun op : Op => ∃ r j, op = .threshold r j ∧ j ≤ r + 1)
+          B.program B.midLines hB.thresh_bound fun j =>
+          Fin.addCases
+            (fun j => ⟨B.linCount, 2 * (B.offset + j.val + 1),
+              congrArg Line.op (Fin.append_left ..),
+              by linarith [hB.offset_bound, j.isLt, Nat.mul_div_le R 2]⟩)
+            (fun j => ⟨B.linCount, B.linCount + 1 - 2 * (B.offset + j.val + 1),
+              congrArg Line.op (Fin.append_right ..), by omega⟩) j)
+        (fun j => by
+          dsimp only [BlockBundle.topLines]
+          fin_cases j <;> exact ⟨_, _, rfl, by omega⟩)
       parPos_isGate := ⟨Fin.natAdd (B.size + (R / 2 + R / 2)) 0, rfl⟩ }
 
 private theorem inputBundle_inv (m : ℕ) :
@@ -590,6 +629,8 @@ private theorem inputBundle_inv (m : ℕ) :
   par_depth _ := ⟨Nat.zero_le 1, Nat.zero_le 1⟩
   no_not := rfl
   size_le_fanIn := le_rfl
+  offset_bound := by simp [inputBundle]
+  thresh_bound g := g.elim0
 
 private theorem emptyBundle_inv (m d : ℕ) :
     BundleInv (emptyBundle m) d (fun _ => Fin.elim0) where
@@ -604,6 +645,8 @@ private theorem emptyBundle_inv (m d : ℕ) :
   par_depth q := q.elim0
   no_not := rfl
   size_le_fanIn := le_rfl
+  offset_bound := le_rfl
+  thresh_bound g := g.elim0
 
 private theorem mergeBlockStep_inv {m r k d : ℕ} (hk : 1 ≤ k) (B : BlockBundle m r)
     (N : DualParityNet k) (emb : Fin k → Fin m) (blockPar : BitString m → BitString r)
@@ -642,8 +685,7 @@ private theorem mergeBlockStep_inv {m r k d : ℕ} (hk : 1 ≤ k) (B : BlockBund
       lin_weight := fun x => by
         change weight (fun u : Fin (B.linCount + N.linCount) =>
             (B.program.append (blockFeed B emb) N.program).trace interpretation
-              (AltFormula.literals x)
-              (Fin.append (fun u => (B.linPos u).castAdd N.size)
+              (AltFormula.literals x) (Fin.append (fun u => (B.linPos u).castAdd N.size)
                 (fun v => Program.appendedWire (blockFeed B emb) (N.linPos v)) u)) =
           2 * (B.offset + N.offset) + weight (Fin.snoc (blockPar x) (parity k (x ∘ emb)))
         rw [weight_eq_sum_toNat, Fin.sum_univ_add (a := B.linCount) (b := N.linCount)]
@@ -667,7 +709,16 @@ private theorem mergeBlockStep_inv {m r k d : ℕ} (hk : 1 ≤ k) (B : BlockBund
       no_not := by simp only [mergeBlockStep, Program.cost_append, hB.no_not, hN.no_not]
       size_le_fanIn := by
         simpa only [mergeBlockStep, Program.cost_append] using
-          Nat.add_le_add hB.size_le_fanIn (hN.size_le_fanIn hk) }
+          Nat.add_le_add hB.size_le_fanIn (hN.size_le_fanIn hk)
+      offset_bound := by
+        have := hB.offset_bound
+        have := hN.offset_bound hk
+        dsimp only [mergeBlockStep]
+        omega
+      thresh_bound := fun g => by
+        induction g using Fin.addCases <;>
+          simp only [mergeBlockStep, Program.lines_append_castAdd, Program.lines_append_natAdd,
+            Line.mapWires_op, hB.thresh_bound, hN.thresh_bound] }
 
 private theorem buildBlockBundlePrefix_linCount (m b : ℕ) (subNet : ∀ s : ℕ, DualParityNet s) :
     ∀ (k : ℕ) (hk : k ≤ m ⌈/⌉ b),
@@ -1081,27 +1132,85 @@ private theorem cost_arity_toWeightedSignedProgram {m : ℕ} :
   | _, .gate p ⟨.not, _⟩ => congrArg (· + 1) (cost_arity_toWeightedSignedProgram p)
   | _, .gate p ⟨.threshold r _, _⟩ => congrArg (· + r) (cost_arity_toWeightedSignedProgram p)
 
+private theorem lines_toWeightedSignedProgram_spec {m : ℕ} :
+    ∀ {g : ℕ} (p : Program Threshold.signature (m + m) g),
+      (∀ i, ∃ r j, (p.lines i).op = .threshold r j ∧ j ≤ r + 1) →
+      ∀ i,
+        (∀ a, ((toWeightedSignedProgram p).lines i).op.weight a = 1 ∨
+          ((toWeightedSignedProgram p).lines i).op.weight a = -1) ∧
+        (∃ t : ℤ, ((toWeightedSignedProgram p).lines i).op.threshold = t ∧
+          t.natAbs ≤ ((toWeightedSignedProgram p).lines i).op.arity + 1)
+  | _, .empty, _, i => i.elim0
+  | _, .gate p ⟨.not, _⟩, hspec, _ => by
+    obtain ⟨_, _, hop, _⟩ := hspec (Fin.last _)
+    simp [Program.lines_gate_last, Line.mapWires_op] at hop
+  | _, .gate p ⟨.threshold r j, wires⟩, hspec, i => by
+    induction i using Fin.lastCases with
+    | last =>
+      obtain ⟨_, _, hop, hj⟩ := hspec (Fin.last _)
+      rw [Program.lines_gate_last, Line.mapWires_op] at hop
+      cases hop
+      have hneg : #{a : Fin r | isNegInput (wires a) = true} ≤ r :=
+        (Finset.card_filter_le _ _).trans (by simp)
+      rw [toWeightedSignedProgram, Program.lines_gate_last]
+      dsimp only [Line.mapWires, toWeightedSignedLine]
+      refine ⟨fun a => by split_ifs <;> simp,
+        ⟨(j : ℤ) - (#{a : Fin r | isNegInput (wires a) = true} : ℤ), ?_, by omega⟩⟩
+      push_cast
+      rfl
+    | cast i =>
+      rw [toWeightedSignedProgram, Program.lines_gate_castSucc]
+      exact lines_toWeightedSignedProgram_spec p (fun k => by
+        simpa only [Program.lines_gate_castSucc, Line.mapWires_op] using hspec k.castSucc) i
+
 /-- **Golden-ratio all-depth weighted threshold circuit upper bound for parity**
 ([PaturiSaks1994], Section 3, Theorem 1, pp. 260–262; [PaturiSaks1990], Section 2, Theorem 1,
 p. 399): for every `D ≥ 2` and `m : ℕ`, there is a `WeightedThreshold.signature` circuit computing
-`parity m` with exact depth at most `D` (eliminating Layer-0 negations via `±1` input weights) and
-active wire count at most `66 * D * m ^ (1 + 1 / (F_{D+1} - 1))`.
+`parity m` with exact depth at most `D`, syntactic fan-in `totalFanIn` and active `wireCount` both
+at most `66 * D * m ^ (1 + 1 / (F_{D+1} - 1))`, `size ≤ totalFanIn + 2`, syntactic per-slot weights
+in `{-1, 1}`, and integer thresholds `t` with `|t| ≤ arity + 1`.
 
 Compared with Paturi–Saks Theorem 1, this formalization holds for all `D ≥ 2` and `m : ℕ` (without
-a `D = O(log log m)` cutoff), uses `±1` weights under the `≥ threshold` convention (instead of
-`O(log m)`-bit integer weights under strict `> 0`), carries an explicit `66 * D` factor and exact
-Fibonacci excess `1 / (F_{D+1} - 1)` (cf. `inv_fib_sub_one_le_goldenRatio_pow`), and omits a
-separate `O(m)` node-count conjunct. -/
+a `D = O(log log m)` cutoff), uses `±1` per-slot weights and integer thresholds under the
+`≥ threshold` convention (parallel wires on duplicated `nbWire`/`bWire` slots merge to aggregated
+`lineWeight = 2` in `wireCount`, instead of `O(log m)`-bit integer weights under strict `> 0`),
+carries an explicit `66 * D` factor and exact Fibonacci excess `1 / (F_{D+1} - 1)` (cf.
+`inv_fib_sub_one_le_goldenRatio_pow`), and certifies `size ≤ totalFanIn + 2` without a separate
+`O(m)` node-count conjunct. -/
 theorem exists_goldenRatio_parity_circuit {D m : ℕ} (hD : 2 ≤ D) :
     ∃ C : Circuit signature m 1,
       C.Computes interpretation (single (parity m)) ∧
       C.depth ≤ D ∧
-      (C.wireCount : ℝ) ≤ 66 * (D : ℝ) * (m : ℝ) ^ (1 + 1 / ((Nat.fib (D + 1) : ℝ) - 1)) := by
+      (C.totalFanIn : ℝ) ≤ 66 * (D : ℝ) * (m : ℝ) ^ (1 + 1 / ((Nat.fib (D + 1) : ℝ) - 1)) ∧
+      (C.wireCount : ℝ) ≤ 66 * (D : ℝ) * (m : ℝ) ^ (1 + 1 / ((Nat.fib (D + 1) : ℝ) - 1)) ∧
+      C.size ≤ C.totalFanIn + 2 ∧
+      (∀ g a, (C.program.lines g).op.weight a = 1 ∨ (C.program.lines g).op.weight a = -1) ∧
+      (∀ g, ∃ t : ℤ, (C.program.lines g).op.threshold = t ∧
+        t.natAbs ≤ (C.program.lines g).op.arity + 1) := by
   have hinv := Threshold.goldenRatioNetOfBlocks_inv Threshold.fibBlockSize D m
   set net := Threshold.goldenRatioNetOfBlocks Threshold.fibBlockSize D m
   let C := toWeightedSigned net.toParityCircuit
   obtain ⟨g, hg⟩ := hinv.parPos_isGate
-  refine ⟨C, fun x => funext fun o => ?_, ?_, ?_⟩
+  have hfan_eq : C.totalFanIn = net.program.cost Threshold.Op.arity :=
+    cost_arity_toWeightedSignedProgram net.program
+  have hfan_le :
+      (C.totalFanIn : ℝ) ≤ 66 * (D : ℝ) * (m : ℝ) ^ (1 + 1 / ((Nat.fib (D + 1) : ℝ) - 1)) := by
+    rw [hfan_eq]
+    rcases eq_or_ne m 0 with rfl | hm0
+    · suffices net.program.cost Threshold.Op.arity = 0 by
+        rw [this, Nat.cast_zero]
+        positivity
+      suffices ∀ d, (Threshold.goldenRatioNetOfBlocks Threshold.fibBlockSize d 0).program.cost
+          Threshold.Op.arity = 0 from this D
+      rintro (_ | _ | _ | d) <;>
+        simp [Threshold.goldenRatioNetOfBlocks, Threshold.closeBundle_fanIn,
+          Threshold.inputBundle, Threshold.buildBlockBundlePrefix_cost,
+          Threshold.buildBlockBundlePrefix_linCount]
+    · exact Threshold.totalFanIn_goldenRatioNet_le hD (Nat.pos_of_ne_zero hm0)
+  have hlines := lines_toWeightedSignedProgram_spec net.program hinv.thresh_bound
+  refine ⟨C, fun x => funext fun o => ?_, ?_, hfan_le,
+    (Nat.cast_le.mpr C.wireCount_le_cost_arity).trans hfan_le,
+    hfan_eq.symm ▸ hinv.size_le_fanIn_add_two, fun g => (hlines g).1, fun g => (hlines g).2⟩
   · have heval := eval_toWeightedSignedProgram (fun l z h => eval_toWeightedSignedLine l h x z)
       net.program hinv.no_not
     rw [Subsingleton.elim o 0, single_apply, ← hinv.par_pos x]
@@ -1123,19 +1232,31 @@ theorem exists_goldenRatio_parity_circuit {D m : ℕ} (hD : 2 ≤ D) :
     refine (Circuit.depth_le_iff _).2 fun _ => ?_
     simpa only [C, toWeightedSigned, Threshold.DualParityNet.toParityCircuit, Circuit.outputDepths,
       Program.wireDepths, Function.comp_apply, hg, collapseWire, Wire.elim_gate, hdep] using hpar
-  · refine (Nat.cast_le.mpr (C.wireCount_le_cost_arity.trans_eq
-      (cost_arity_toWeightedSignedProgram net.program))).trans ?_
-    rcases eq_or_ne m 0 with rfl | hm0
-    · suffices net.program.cost Threshold.Op.arity = 0 by
-        rw [this, Nat.cast_zero]
-        positivity
-      suffices ∀ d, (Threshold.goldenRatioNetOfBlocks Threshold.fibBlockSize d 0).program.cost
-          Threshold.Op.arity = 0 from this D
-      rintro (_ | _ | _ | d) <;>
-        simp [Threshold.goldenRatioNetOfBlocks, Threshold.closeBundle_fanIn,
-          Threshold.inputBundle, Threshold.buildBlockBundlePrefix_cost,
-          Threshold.buildBlockBundlePrefix_linCount]
-    · exact Threshold.totalFanIn_goldenRatioNet_le hD (Nat.pos_of_ne_zero hm0)
+
+/-- Positive and negative witnesses for `WeightedThreshold.exists_goldenRatio_parity_circuit`:
+at `D = 2, m = 2`, the existential certifies `±1` per-slot weights, bounded integer thresholds,
+and `size ≤ totalFanIn + 2`; conversely, a rescaled gate with weight `2` fails the `±1` slot-weight
+predicate, and two parallel `+1` slots on the same wire have aggregated `lineWeight = 2`. -/
+private example :
+    (∃ C : Circuit signature 2 1,
+      C.Computes interpretation (single (parity 2)) ∧
+      C.depth ≤ 2 ∧
+      C.size ≤ C.totalFanIn + 2 ∧
+      (∀ g a, (C.program.lines g).op.weight a = 1 ∨ (C.program.lines g).op.weight a = -1) ∧
+      (∀ g, ∃ t : ℤ, (C.program.lines g).op.threshold = t ∧
+        t.natAbs ≤ (C.program.lines g).op.arity + 1)) ∧
+    (¬ ∀ a : Fin 1, (⟨1, fun _ => (2 : ℝ), 1⟩ : Op).weight a = 1 ∨
+      (⟨1, fun _ => (2 : ℝ), 1⟩ : Op).weight a = -1) ∧
+    lineWeight (⟨⟨2, fun _ => (1 : ℝ), 1⟩, fun _ => .input 0⟩ : Line signature 1 0) (.input 0) =
+      2 := by
+  refine ⟨?_, ?_, ?_⟩
+  · obtain ⟨C, hcomp, hdep, -, -, hsz, hw, ht⟩ :=
+      exists_goldenRatio_parity_circuit (D := 2) (m := 2) le_rfl
+    exact ⟨C, hcomp, hdep, hsz, hw, ht⟩
+  · intro h
+    rcases h 0 with h1 | h1 <;> norm_num at h1
+  · dsimp only [lineWeight]
+    norm_num [Fin.sum_univ_two]
 
 end WeightedThreshold
 

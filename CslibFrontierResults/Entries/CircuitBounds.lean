@@ -255,12 +255,14 @@ register_result "hastad-tal-multi-switching-fourier-tail-and-fooling" where
     E_ν; isSandwiched_ac0_linearExp follows via Bazzi LP duality, cf. App. C p. 15:26 for DNFs). \
     Moved paywalled/unreachable originating credits (Braverman2010, LinialMansourNisan1993, \
     Hastad1986) to scope."
-  scope := "Unconditional. Formalizes whole-term 8k-alphabet multi-switching for families of \
-    width-k DNFs and deduces optimal-exponent (O(log M)^(d-1)) AC⁰ parity correlation and \
-    high-degree L² Fourier tail bounds by AND/OR depth d ≥ 1, plus linear-in-d exponent \
-    k-wise independent fooling ((65536 * q)^(4 * d + 14) for depth ≤ d, size ≤ 2^q, fan-in ≤ \
-    2^q - 1) and matching sandwiching polynomials. Numerical constants (32k+1, 68, 272, 340, \
-    65536) are explicit formalization bounds rather than tightest literature constants. \
+  scope := "Unconditional. Formalizes whole-term 8k-alphabet multi-switching (with (a - 1)-round \
+    common tree depth (a - 1) * (m + k - 1)) for families of width-k DNFs and deduces \
+    optimal-exponent AC⁰ parity correlation (≤ d / 2^r under 68 * (340 * max 1 ⌈log₂ M⌉)^(d-1) * \
+    max 1 r ≤ n) and high-degree L² Fourier tail bounds (≤ 2 * d / 2^r under \
+    272 * (340 * max 1 ⌈log₂ M⌉)^(d-1) * max 1 r ≤ t + 1) by AND/OR depth d ≥ 1, plus linear-in-d \
+    exponent k-wise independent fooling ((65536 * q)^(4 * d + 14) for depth ≤ d, size ≤ 2^q, \
+    fan-in ≤ 2^q - 1) and matching sandwiching polynomials. Numerical constants (32k+1, 68, 272, \
+    340, 65536) are explicit formalization bounds rather than tightest literature constants. \
     Originating credits (paywalled/unreachable): Håstad (1986/2014), Linial–Mansour–Nisan \
     (1993), and Braverman (2010)."
 

@@ -324,9 +324,7 @@ section Disk
 
 local notation "ℚi" => QuadraticAlgebra ℚ (-1) 0
 
-/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field (local, as in `Enclosure`). -/
-local instance : Fact (¬ IsSquare (-1 : ℚ)) :=
-  ⟨by rintro ⟨r, hr⟩; nlinarith [mul_self_nonneg r]⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 /-- The **measurement disk** of an OSL-corrected reading `w`: centered at the value corrected
 with the OSL solve on the definitions `c` and the readings `m` of the standards, with radius

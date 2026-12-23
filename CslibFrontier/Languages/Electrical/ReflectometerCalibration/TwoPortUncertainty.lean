@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Algorithms.LinearAlgebra.GaussianRational
 public import CslibFrontier.Foundations.Analysis.Complex.RationalBox
 public import CslibFrontier.Languages.Electrical.ReflectometerCalibration
+import CslibFrontier.Foundations.Analysis.Normed.Perturbation
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 
@@ -66,7 +67,7 @@ tracking and isolation through `reflErr` off the diagonal.
 ## Rational evaluation
 
 At one frequency the estimate and the reading are Gaussian rationals. `TwoPortMag.ofData` rounds
-the computed magnitudes outward (`Cslib.sqrtAbove`, `Cslib.sqrtBelow`), `twoPortCheck` decides
+the computed magnitudes outward (`gaussNormAbove`, `gaussNormBelow`), `twoPortCheck` decides
 the side conditions, and `norm_correct_sub_le_twoPortBound` certifies the bound for every regular
 true model over `ℂ` and every device within the tolerances.
 
@@ -105,7 +106,9 @@ public section
 
 namespace Cslib.Electrical.Reflectometer
 
-open Cslib.LinearAlgebra (toComplex normSq_toComplex norm_toComplex_le_sqrtAbove)
+open Cslib.ForMathlib (norm_div_le_of_le norm_le_add_of_le sub_le_norm_of_le)
+open Cslib.LinearAlgebra
+  (gaussNormAbove gaussNormBelow toComplex norm_toComplex_le_sqrtAbove sqrtBelow_le_norm_toComplex)
 
 namespace TwoPortError
 
@@ -296,22 +299,6 @@ structure TwoPortMag.Holds (m : TwoPortMag ℝ) (Ê : TwoPortError 𝕜)
 variable {E Ê : TwoPortError 𝕜} {A M : Matrix (Fin 2) (Fin 2) 𝕜} {u : TwoPortTol ℝ}
   {m : TwoPortMag ℝ}
 
-/-- `|x / y| ≤ n / τ` from `|x| ≤ n` and `0 < τ ≤ |y|`. -/
-private theorem norm_div_le_of_le {x y : 𝕜} {n τ : ℝ} (hx : ‖x‖ ≤ n) (hτ : 0 < τ)
-    (hy : τ ≤ ‖y‖) : ‖x / y‖ ≤ n / τ := by
-  rw [norm_div]
-  exact div_le_div₀ ((norm_nonneg _).trans hx) hx hτ hy
-
-/-- `τ - d ≤ |y|` from `τ ≤ |ŷ|` and `|ŷ - y| ≤ d`. -/
-private theorem sub_le_norm_of_le {y ŷ : 𝕜} {τ d : ℝ} (hŷ : τ ≤ ‖ŷ‖) (hd : ‖ŷ - y‖ ≤ d) :
-    τ - d ≤ ‖y‖ := by
-  linarith [norm_sub_norm_le ŷ y]
-
-/-- `|y| ≤ σ + d` from `|ŷ| ≤ σ` and `|ŷ - y| ≤ d`. -/
-private theorem norm_le_add_of_le {y ŷ : 𝕜} {σ d : ℝ} (hŷ : ‖ŷ‖ ≤ σ) (hd : ‖ŷ - y‖ ≤ d) :
-    ‖y‖ ≤ σ + d := by
-  linarith [norm_sub_norm_le y ŷ, norm_sub_rev ŷ y]
-
 /-- The error of each reflected wave is within `reflErr`. -/
 private theorem norm_reflected_sub_le (hE : E.Regular A) (hu : u.Holds E Ê A M)
     (hm : m.Holds Ê M) (hτ : ∀ i, u.dR i < m.R i ∧ u.dT i < m.T i) (r i : Fin 2) :
@@ -429,19 +416,18 @@ section Rational
 
 local notation "ℚi" => QuadraticAlgebra ℚ (-1) 0
 
-/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field (local, as in `Enclosure`). -/
-local instance : Fact (¬ IsSquare (-1 : ℚ)) := ⟨not_isSquare_of_neg neg_one_lt_zero⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 /-- The magnitudes of the correction of a Gaussian-rational reading `M` with a
 Gaussian-rational estimate `Ê`, rounded outward by `Cslib.sqrtAbove` and `Cslib.sqrtBelow`. -/
 @[expose] def TwoPortMag.ofData (Ê : TwoPortError ℚi) (M : Matrix (Fin 2) (Fin 2) ℚi) :
     TwoPortMag ℚ :=
-  ⟨Matrix.of fun r i => sqrtAbove (QuadraticAlgebra.norm (Ê.reflected M r i)),
-    fun i => sqrtAbove (QuadraticAlgebra.norm (Ê.port i).S),
-    fun i => sqrtAbove (QuadraticAlgebra.norm (Ê.L i)),
-    fun i => sqrtBelow (QuadraticAlgebra.norm (Ê.port i).R),
-    fun i => sqrtBelow (QuadraticAlgebra.norm (Ê.T i)),
-    Matrix.of fun i j => sqrtAbove (QuadraticAlgebra.norm (inv2 (Ê.incident M) i j))⟩
+  ⟨Matrix.of fun r i => gaussNormAbove (Ê.reflected M r i),
+    fun i => gaussNormAbove (Ê.port i).S,
+    fun i => gaussNormAbove (Ê.L i),
+    fun i => gaussNormBelow (Ê.port i).R,
+    fun i => gaussNormBelow (Ê.T i),
+    Matrix.of fun i j => gaussNormAbove (inv2 (Ê.incident M) i j)⟩
 
 /-- The side conditions of `TwoPortError.norm_correct_sub_le` that the data decide: the
 incident-wave matrix is invertible and each outward-rounded tracking lower bound strictly exceeds
@@ -450,10 +436,6 @@ its error bound (`u.dR i < m.R i`, `u.dT i < m.T i`). -/
     (u : TwoPortTol ℚ) : Bool :=
   decide (Ê.incident M 0 0 * Ê.incident M 1 1 - Ê.incident M 0 1 * Ê.incident M 1 0 ≠ 0) &&
     decide (∀ i, u.dR i < (TwoPortMag.ofData Ê M).R i ∧ u.dT i < (TwoPortMag.ofData Ê M).T i)
-
-private theorem sqrtBelow_le_norm_toComplex (q : ℚi) :
-    (sqrtBelow (QuadraticAlgebra.norm q) : ℝ) ≤ ‖toComplex q‖ :=
-  sqrtBelow_le (norm_nonneg _) (by rw [Complex.sq_norm, normSq_toComplex])
 
 /-- The rounded magnitudes bound the exact ones. -/
 private theorem ofData_holds (Ê : TwoPortError ℚi) (M : Matrix (Fin 2) (Fin 2) ℚi) :

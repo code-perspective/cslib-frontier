@@ -89,8 +89,10 @@ register_result "depth-preserving-bfnw-capp" where
   scope := "Formalizes the Babai–Fortnow–Nisan–Wigderson (1993) P/poly hardness-to-CAPP transfer \
     and extends it in a depth-preserving manner to De Morgan NCᵏ (k ≥ 1) and polynomial-fan-in \
     TC⁰ (constant depth, polynomial gate count, and polynomial per-gate fan-in over \
-    Unbounded.extSignature with majority): EXP ⊄ 𝒞 implies zero-advice infinitely-often \
-    subexponential deterministic ±1/12-CAPP in time O(2 ^ Nat.nthRoot r m) on native MultiTapeTM \
-    for every r ≥ 1, via a four-stage basis-parametric reconstruction (Nisan–Wigderson hybrid, \
-    Yao XOR with abstract Impagliazzo hard-core boosting, Hadamard self-correction, and char-2 \
-    Lagrange interpolation with Adleman majority)."
+    Unbounded.extSignature with majority): EXP ⊄ 𝒞 implies zero-advice deterministic \
+    ±1/12-CAPP on native MultiTapeTM where, for all class parameters (d, and Δ or c_d) and root \
+    r ≥ 1, there is a single estimator running in time O(2 ^ Nat.nthRoot r m) on all admitted \
+    circuits at all sufficiently large input arities (∀ᶠ m in atTop) and succeeding within ±1/12 \
+    at infinitely many input arities (∃ᶠ m in atTop), via a four-stage basis-parametric \
+    reconstruction (Nisan–Wigderson hybrid, Yao XOR with abstract Impagliazzo hard-core boosting, \
+    Hadamard self-correction, and char-2 Lagrange interpolation with Adleman majority)."

@@ -36,6 +36,8 @@ positions deleted, where any `l` consecutive positions contain at most `m` posit
 * `Channel.isOmegaCorrecting_deletion_zeros`, `Channel.not_isCorrecting_deletion_zeros`: the
   remark after Proposition 4.1: `{000000}` is `(δ(1, 6), ω)`-correcting but not
   `(δ(1, 6), *)`-correcting, so the hypothesis `|K| > 1` of Proposition 4.1 is needed.
+* `length_eraseFrom_add_ncard`, `IsWindowed.ncard_inter_Ico_le`: deleting the positions of `D`
+  shortens a word by their number, and at most `m q` positions lie in `q l` consecutive ones.
 * `Channel.isStationary_deletion`, `Channel.preservesFiniteness_deletion`,
   `Channel.emptyToEmpty_deletion`, `Channel.mem_outputs_deletion_self`: `δ(m, l)` is stationary,
   satisfies `𝒫₃`, accepts every input, and satisfies `𝒫₀` when `m < l`; for `m ≥ l` it can
@@ -126,6 +128,81 @@ theorem isWindowed_one_iff {l : ℕ} {D : Set ℕ} :
     · have := h i hi j hj hij; omega
     · rfl
     · have := h j hj i hi hij; omega
+
+/-- Deleting letters gives a sublist. -/
+theorem eraseFrom_sublist (D : Set ℕ) : ∀ (k : ℕ) (w : List α), (eraseFrom D k w).Sublist w
+  | _, [] => List.Sublist.slnil
+  | k, a :: w => by
+    by_cases hk : k ∈ D
+    · rw [eraseFrom_cons_of_mem a w hk]
+      exact (eraseFrom_sublist D (k + 1) w).cons a
+    · rw [eraseFrom_cons_of_notMem a w hk]
+      exact (eraseFrom_sublist D (k + 1) w).cons_cons a
+
+/-- Deleting letters from a concatenation deletes them from both factors. -/
+theorem eraseFrom_append (D : Set ℕ) :
+    ∀ (k : ℕ) (u w : List α), eraseFrom D k (u ++ w) = eraseFrom D k u ++
+      eraseFrom D (k + u.length) w
+  | _, [], _ => by simp
+  | k, a :: u, w => by
+    by_cases hk : k ∈ D
+    · rw [List.cons_append, eraseFrom_cons_of_mem a _ hk, eraseFrom_cons_of_mem a _ hk,
+        eraseFrom_append D (k + 1) u w, List.length_cons, Nat.add_assoc, Nat.add_comm 1]
+    · rw [List.cons_append, eraseFrom_cons_of_notMem a _ hk, eraseFrom_cons_of_notMem a _ hk,
+        eraseFrom_append D (k + 1) u w, List.length_cons, Nat.add_assoc, Nat.add_comm 1,
+        List.cons_append]
+
+/-- Deleting the letters at the positions of `D` shortens a word by the number of those
+positions. -/
+theorem length_eraseFrom_add_ncard (D : Set ℕ) : ∀ (k : ℕ) (w : List α),
+    (eraseFrom D k w).length + (D ∩ Set.Ico k (k + w.length)).ncard = w.length
+  | k, [] => by simp
+  | k, a :: w => by
+    have ih := length_eraseFrom_add_ncard D (k + 1) w
+    have hfin : (D ∩ Set.Ico (k + 1) (k + 1 + w.length)).Finite :=
+      (Set.finite_Ico _ _).subset Set.inter_subset_right
+    have hnot : k ∉ D ∩ Set.Ico (k + 1) (k + 1 + w.length) := fun h => by
+      simp only [Set.mem_inter_iff, Set.mem_Ico] at h; omega
+    by_cases hk : k ∈ D
+    · have hset : D ∩ Set.Ico k (k + (a :: w).length) =
+          insert k (D ∩ Set.Ico (k + 1) (k + 1 + w.length)) := by
+        ext i
+        simp only [Set.mem_inter_iff, Set.mem_Ico, Set.mem_insert_iff, List.length_cons]
+        constructor
+        · rintro ⟨hi, h₁, h₂⟩
+          rcases Nat.eq_or_lt_of_le h₁ with rfl | h₁
+          · exact .inl rfl
+          · exact .inr ⟨hi, h₁, by omega⟩
+        · rintro (rfl | ⟨hi, h₁, h₂⟩)
+          · exact ⟨hk, le_rfl, by omega⟩
+          · exact ⟨hi, by omega, by omega⟩
+      rw [eraseFrom_cons_of_mem a w hk, hset, Set.ncard_insert_of_notMem hnot hfin,
+        List.length_cons]
+      omega
+    · have hset : D ∩ Set.Ico k (k + (a :: w).length) =
+          D ∩ Set.Ico (k + 1) (k + 1 + w.length) := by
+        ext i
+        simp only [Set.mem_inter_iff, Set.mem_Ico, List.length_cons]
+        constructor
+        · rintro ⟨hi, h₁, h₂⟩
+          rcases Nat.eq_or_lt_of_le h₁ with rfl | h₁
+          · exact absurd hi hk
+          · exact ⟨hi, h₁, by omega⟩
+        · rintro ⟨hi, h₁, h₂⟩
+          exact ⟨hi, by omega, by omega⟩
+      rw [eraseFrom_cons_of_notMem a w hk, hset, List.length_cons, List.length_cons]
+      omega
+
+/-- A set of positions with at most `m` elements in any `l` consecutive positions has at most
+`m q` elements in `q l` consecutive positions. -/
+theorem IsWindowed.ncard_inter_Ico_le {m l : ℕ} {D : Set ℕ} (h : IsWindowed m l D) (a : ℕ) :
+    ∀ q : ℕ, (D ∩ Set.Ico a (a + l * q)).ncard ≤ m * q
+  | 0 => by simp
+  | q + 1 => by
+    rw [Nat.mul_succ, ← Nat.add_assoc, ← Set.Ico_union_Ico_eq_Ico (Nat.le_add_right a (l * q))
+      (Nat.le_add_right _ l), Set.inter_union_distrib_left, Nat.mul_succ]
+    exact (Set.ncard_union_le _ _).trans
+      (Nat.add_le_add (IsWindowed.ncard_inter_Ico_le h a q) (h (a + l * q)))
 
 namespace Channel
 

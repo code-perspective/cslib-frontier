@@ -73,11 +73,14 @@ concrete reductions `succProbability_batchSchnorrSmallGame_le`,
 ## Scope
 
 * Concrete machine-time reductions (`ComputesOracleInTime`, `MultiTapePTM.runOracle`) inherit the
-  standard resource-model note from `CslibFrontier.Crypto.Computational.SchnorrSignature.Concrete`
-  and `CslibFrontier.Crypto.Game.Concrete` (`#5285`: halting step counts without finite-control
-  size bounds), and require unary polynomial-time computable (`ComputableInPolyTime _ encUnary
-  encUnary`, hence polynomially bounded in `n`) clock schedules `clockFn` / `cap`; query-budget and
-  `0`-query soundness lower bounds are unconditional.
+  resource-model note from `CslibFrontier.Crypto.Computational.SchnorrSignature.Concrete` and
+  `CslibFrontier.Crypto.Game.Concrete` (`#5285`: `ComputesInControlTimeOn` and
+  `WithinDiscreteLogControl` fix finite-control dimensions `(tapes, states)` uniformly across
+  parameter triples / security parameters, while the resulting `(tapes, states, C_d, D_d)` and
+  `ControlProfile` are existential depending on `(machine, F, width)` and raise `clock'` to `D_d`),
+  and require unary polynomial-time computable (`ComputableInPolyTime _ encUnary encUnary`, hence
+  polynomially bounded in `n`) schedules (`clockFn`, or `cap`, `q`, `bound`, `pkLen` in the
+  schedule-uniform theorems); query-budget and `0`-query soundness lower bounds are unconditional.
 * Pointwise concrete batch-to-single reductions (`succProbability_batch*_le`) and asymptotic
   `Negligible` EUF-CMA theorems live in `CslibFrontier.Crypto.Computational.BatchVerify.Security`.
 
@@ -273,7 +276,16 @@ private theorem exists_batchToSingleSchnorr_discreteLog_of_clockFn
     (hclockFn : ComputableInPolyTime clockFn encUnary encUnary)
     {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ),
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encSchnorrConcreteForkInput encBits
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
       ∀ (n q bound pkLen : ℕ) (d : F.Desc), 2 ^ width n ≤ F.order d →
         (∀ u : F.Carrier d, (F.encode d u).length ≤ pkLen) →
         ∀ (adv : List Bool → FunctionOracleComp Bool (List WordSchnorrBatchEntry)),
@@ -290,11 +302,6 @@ private theorem exists_batchToSingleSchnorr_discreteLog_of_clockFn
             entries.length ≤ bound) →
         let clock' := c₁ * (n + pkLen + 1) ^ d₁
         let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q + bound) pkLen
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') => C_d * (n' + (F.encDesc d').length + pk'.length +
-            clock' + (q + bound) + pkLen + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability (wordEufCmaGame (encBitString (width n))
             (F.schnorrNativeROMScheme n d (width n))
             (batchToSingleSchnorrForger (fun _ => adv) n)) ≤
@@ -305,23 +312,22 @@ private theorem exists_batchToSingleSchnorr_discreteLog_of_clockFn
     WordSchnorrBatchEntry.msg WordSchnorrBatchEntry.sig WordSchnorrBatchEntry.hashKey
     (by realize_ppt) (by realize_ppt) (by realize_ppt [WordSchnorrBatchEntry.hashKey])
     machine hclockFn
-  obtain ⟨C_d, D_d, htime⟩ :=
-    F.toPrimeOrderGroupFamily.exists_computesInTimeOn_schnorrConcreteForkingAdversary m' hwidth
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁,
+  obtain ⟨tapes, states, C_d, D_d, htime⟩ :=
+    F.toPrimeOrderGroupFamily.exists_computesInControlTimeOn_schnorrConcreteForkingAdversary
+      m' hwidth
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime,
+    F.toPrimeOrderGroupFamily.isPPTOn_schnorrConcreteForkingAdversary_uncurried m' hwidth,
     fun n q bound pkLen d hm hpk adv hq hadv hbound => ?_⟩
   let clock' := c₁ * (n + pkLen + 1) ^ d₁
-  refine ⟨htime clock' (q + bound) pkLen,
-    F.toPrimeOrderGroupFamily.isPPTOn_schnorrConcreteForkingAdversary m' hwidth clock' (q + bound)
-      pkLen,
-    F.toPrimeOrderGroupFamily.succProbability_wordEufCmaGame_schnorrNativeROMScheme_le
-      m' width n clock' (q + bound) pkLen d hm hpk
-      (batchToSingleSchnorrForger (fun _ => adv) n)
-      (fun pk hpk_len => isQueryBounded_batchToSingleSchnorrForger (fun _ => adv)
-        (hq pk hpk_len) (fun State oracle s s' entries hmem =>
-          hbound pk hpk_len State oracle s s' entries hmem))
-      (fun pk hpk_len State oracle s => by
-        simpa [batchToSingleSchnorrForger] using
-          hm' n pkLen adv hadv pk hpk_len State oracle s)⟩
+  exact F.toPrimeOrderGroupFamily.succProbability_wordEufCmaGame_schnorrNativeROMScheme_le
+    m' width n clock' (q + bound) pkLen d hm hpk
+    (batchToSingleSchnorrForger (fun _ => adv) n)
+    (fun pk hpk_len => isQueryBounded_batchToSingleSchnorrForger (fun _ => adv)
+      (hq pk hpk_len) (fun State oracle s s' entries hmem =>
+        hbound pk hpk_len State oracle s s' entries hmem))
+    (fun pk hpk_len State oracle s => by
+      simpa [batchToSingleSchnorrForger] using
+        hm' n pkLen adv hadv pk hpk_len State oracle s)
 
 private theorem schnorrKeyGen_length_le_and_logged_bound
     (F : DecodablePrimeOrderGroupFamily) {n m bound pkLen : ℕ} {d : F.Desc}
@@ -345,8 +351,10 @@ private theorem schnorrKeyGen_length_le_and_logged_bound
 
 /-- **End-to-end non-uniform concrete Schnorr small-exponent batch → DiscreteLog reduction**:
 given any oracle `MultiTapePTM` `machine` with unary polynomial-time computable (hence polynomially
-bounded in `n`) clock schedule `clockFn`, produces one fixed `MultiTapePTM` `machine'` and
-parameter-independent constants `(C_d, D_d, c₁, d₁)` such that for every
+bounded in `n`) clock schedule `clockFn`, produces one fixed compiled forger `MultiTapePTM`
+`machine'` and existential finite-control constants `(tapes, states, C_d, D_d, c₁, d₁)` (with
+`clock'` raised to `D_d`) certifying one uncurried finite-control solver
+(`ComputesInControlTimeOn` and `IsPPTOn` on `F.encSchnorrConcreteForkInput`), such that for every
 `(n, q, bound, pkLen, ℓ, d)` and batch forger `adv` realized by `machine` in `clockFn n` steps with
 `q` queries and batch length `bound`, `dlAdv` reduces `batchSchnorrSmallGame` to `F.discreteLogGame`
 in `clock' := c₁ * (n + pkLen + 1) ^ d₁` steps with advantage bound
@@ -357,7 +365,16 @@ theorem exists_batchSchnorrSmall_concreteDiscreteLogReduction
     (hclockFn : ComputableInPolyTime clockFn encUnary encUnary)
     {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ),
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encSchnorrConcreteForkInput encBits
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
       ∀ (n q bound pkLen ℓ : ℕ) (d : F.Desc), 2 ^ width n ≤ F.order d →
         (∀ u : F.Carrier d, (F.encode d u).length ≤ pkLen) →
         ∀ (adv : List Bool → FunctionOracleComp Bool (List WordSchnorrBatchEntry)),
@@ -374,32 +391,29 @@ theorem exists_batchSchnorrSmall_concreteDiscreteLogReduction
             entries.length ≤ bound) →
         let clock' := c₁ * (n + pkLen + 1) ^ d₁
         let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q + bound) pkLen
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') => C_d * (n' + (F.encDesc d').length + pk'.length +
-            clock' + (q + bound) + pkLen + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability (F.batchSchnorrSmallGame n d (width n) ℓ adv) ≤
           ((2 * bound : ℕ) : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError
               (q + bound) n (width n)
             (Game.succProbability (F.discreteLogGame (fun _ => PMF.pure d) dlAdv n)) +
             ((F.order d : ℝ≥0)⁻¹ + (2 ^ ℓ : ℝ≥0)⁻¹) := by
-  obtain ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, hcore⟩ :=
+  obtain ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime, hppt, hcore⟩ :=
     F.exists_batchToSingleSchnorr_discreteLog_of_clockFn machine hclockFn hwidth
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁,
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime, hppt,
     fun n q bound pkLen ℓ d hm hpk adv hq hadv hbound => ?_⟩
-  obtain ⟨htime, hppt, hsingle⟩ := hcore n q bound pkLen d hm hpk adv hq hadv hbound
+  have hsingle := hcore n q bound pkLen d hm hpk adv hq hadv hbound
   have hbatch := F.succProbability_batchSchnorrSmallGame_le n d (width n) ℓ bound adv
     fun keys hk entries st hmem =>
       F.schnorrKeyGen_length_le_and_logged_bound hpk hbound hk hmem
-  exact ⟨htime, hppt,
-    hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)⟩
+  exact hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)
 
 private theorem exists_batchToSingleSchnorr_uniform_discreteLog
     (F : DecodablePrimeOrderGroupFamily)
     {description : ℕ → F.Desc} {width cap q bound pkLen : ℕ → ℕ}
     (hwidth : ComputableInPolyTime width encUnary encUnary)
     (hcap : ComputableInPolyTime cap encUnary encUnary)
+    (hqPoly : ComputableInPolyTime q encUnary encUnary)
+    (hboundPoly : ComputableInPolyTime bound encUnary encUnary)
+    (hpkLenPoly : ComputableInPolyTime pkLen encUnary encUnary)
     (hwq : ∀ n, 2 ^ width n ≤ F.order (description n))
     (hpk : ∀ n (u : F.Carrier (description n)), (F.encode (description n) u).length ≤ pkLen n)
     {t : ℕ → ℕ → ℕ}
@@ -413,27 +427,41 @@ private theorem exists_batchToSingleSchnorr_uniform_discreteLog
       (entries, s') ∈ (ProbOracleComp.runWith oracle (adv n pk) s).support →
         entries.length ≤ bound n) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ)
+        (B : ControlTime.ControlProfile),
+      let clock' : ℕ → ℕ := fun n => c₁ * (n + pkLen n + 1) ^ d₁
+      let dlAdv : ℕ → F.Desc × List Bool → ProbComp (List Bool) :=
+        fun n input =>
+          F.schnorrConcreteForkingAdversary machine' width (clock' n) (q n + bound n) (pkLen n) n
+            input
+      PolynomiallyBounded B.profile ∧
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
+      (∀ n : ℕ, F.toPrimeOrderGroupFamily.WithinDiscreteLogControl n B dlAdv) ∧
       ∀ n : ℕ,
-        let clock' := c₁ * (n + pkLen n + 1) ^ d₁
-        let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q n + bound n)
-          (pkLen n)
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C_d * (n' + (F.encDesc d').length + pk'.length + clock' + (q n + bound n) +
-              pkLen n + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability (wordEufCmaGame (encBitString (width n))
             (F.schnorrNativeROMScheme n (description n) (width n))
             (batchToSingleSchnorrForger (fun _ => adv n) n)) ≤
           PrimeOrderGroupFamily.schnorrConcreteError (q n + bound n) n (width n)
             (Game.succProbability
-              (F.discreteLogGame (fun _ => PMF.pure (description n)) dlAdv n)) := by
+              (F.discreteLogGame (fun m => PMF.pure (description m)) dlAdv n)) := by
   obtain ⟨_, k, Control, hfin, machine, hmach⟩ := hcomp
-  obtain ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, hcore⟩ :=
+  obtain ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime, -, hcore⟩ :=
     F.exists_batchToSingleSchnorr_discreteLog_of_clockFn machine hcap hwidth
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, fun n => ?_⟩
+  have hclock' : ComputableInPolyTime (fun n => c₁ * (n + pkLen n + 1) ^ d₁) encUnary encUnary := by
+    fun_prop
+  have hqb : ComputableInPolyTime (fun n => q n + bound n) encUnary encUnary := by fun_prop
+  obtain ⟨B, hBpoly, hBwithin⟩ :=
+    F.toPrimeOrderGroupFamily.exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary
+      m' hwidth hclock' hqb hpkLenPoly
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, B, hBpoly, htime,
+    F.toPrimeOrderGroupFamily.isPPTOn_schnorrConcreteForkingAdversary m' hwidth hclock' hqb
+      hpkLenPoly, hBwithin, fun n => ?_⟩
   have hadv_n : ∀ pk : List Bool, pk.length ≤ pkLen n → ∀ (State : Type)
       (oracle : Bool × List Bool → StateT State PMF (List Bool)) (s : State),
       ProbOracleComp.runWith oracle ((encList encWordSchnorrBatchEntry) <$> adv n pk) s =
@@ -449,15 +477,20 @@ private theorem exists_batchToSingleSchnorr_uniform_discreteLog
     (hbound n)
 
 /-- **Uniform end-to-end concrete Schnorr small-exponent batch → DiscreteLog reduction**: given a
-batch forger `adv` realized by `ComputesOracleInTime` within a unary polynomial-time computable
-(hence polynomially bounded in `n`) step cap `cap n`, yields one fixed `MultiTapePTM` `machine'`
-and parameter-independent constants `(C_d, D_d, c₁, d₁)` valid for every security parameter `n` and
-group description `description n`. -/
+batch forger `adv` realized by `ComputesOracleInTime` within unary polynomial-time computable
+(hence polynomially bounded in `n`) schedules `(cap, q, bound, pkLen)`, yields one fixed compiled
+forger `MultiTapePTM` `machine'`, existential finite-control constants
+`(tapes, states, C_d, D_d, c₁, d₁)` (raising `clock'` to `D_d`), a single polynomially bounded
+`ControlProfile` `B`, and a single schedule-uniform discrete-logarithm adversary `dlAdv` certified
+`IsPPTOn` and `WithinDiscreteLogControl n B` across all security parameters `n`. -/
 theorem exists_batchSchnorrSmall_uniformConcreteDiscreteLogReduction
     (F : DecodablePrimeOrderGroupFamily)
     {description : ℕ → F.Desc} {width cap q bound pkLen weightBits : ℕ → ℕ}
     (hwidth : ComputableInPolyTime width encUnary encUnary)
     (hcap : ComputableInPolyTime cap encUnary encUnary)
+    (hqPoly : ComputableInPolyTime q encUnary encUnary)
+    (hboundPoly : ComputableInPolyTime bound encUnary encUnary)
+    (hpkLenPoly : ComputableInPolyTime pkLen encUnary encUnary)
     (hwq : ∀ n, 2 ^ width n ≤ F.order (description n))
     (hpk : ∀ n (u : F.Carrier (description n)), (F.encode (description n) u).length ≤ pkLen n)
     {t : ℕ → ℕ → ℕ}
@@ -471,40 +504,50 @@ theorem exists_batchSchnorrSmall_uniformConcreteDiscreteLogReduction
       (entries, s') ∈ (ProbOracleComp.runWith oracle (adv n pk) s).support →
         entries.length ≤ bound n) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ)
+        (B : ControlTime.ControlProfile),
+      let clock' : ℕ → ℕ := fun n => c₁ * (n + pkLen n + 1) ^ d₁
+      let dlAdv : ℕ → F.Desc × List Bool → ProbComp (List Bool) :=
+        fun n input =>
+          F.schnorrConcreteForkingAdversary machine' width (clock' n) (q n + bound n) (pkLen n) n
+            input
+      PolynomiallyBounded B.profile ∧
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
+      (∀ n : ℕ, F.toPrimeOrderGroupFamily.WithinDiscreteLogControl n B dlAdv) ∧
       ∀ n : ℕ,
-        let clock' := c₁ * (n + pkLen n + 1) ^ d₁
-        let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q n + bound n)
-          (pkLen n)
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C_d * (n' + (F.encDesc d').length + pk'.length + clock' + (q n + bound n) +
-              pkLen n + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability
             (F.batchSchnorrSmallGame n (description n) (width n) (weightBits n) (adv n)) ≤
           ((2 * bound n : ℕ) : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError
               (q n + bound n) n (width n)
             (Game.succProbability
-              (F.discreteLogGame (fun _ => PMF.pure (description n)) dlAdv n)) +
+              (F.discreteLogGame (fun m => PMF.pure (description m)) dlAdv n)) +
             ((F.order (description n) : ℝ≥0)⁻¹ + (2 ^ weightBits n : ℝ≥0)⁻¹) := by
-  obtain ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, hcore⟩ :=
-    F.exists_batchToSingleSchnorr_uniform_discreteLog hwidth hcap hwq hpk hcomp hcap_le hq hbound
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, fun n => ?_⟩
-  obtain ⟨htime, hppt, hsingle⟩ := hcore n
+  obtain ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, B,
+      hBpoly, htime, hppt, hBwithin, hcore⟩ :=
+    F.exists_batchToSingleSchnorr_uniform_discreteLog hwidth hcap hqPoly hboundPoly hpkLenPoly
+      hwq hpk hcomp hcap_le hq hbound
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, B,
+    hBpoly, htime, hppt, hBwithin, fun n => ?_⟩
+  have hsingle := hcore n
   have hbatch := F.succProbability_batchSchnorrSmallGame_le n (description n) (width n)
     (weightBits n) (bound n) (adv n) fun keys hk entries st hmem =>
       F.schnorrKeyGen_length_le_and_logged_bound (hpk n) (hbound n) hk hmem
-  exact ⟨htime, hppt,
-    hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)⟩
+  exact hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)
 
 /-- **End-to-end non-uniform concrete Schnorr full-scalar batch → DiscreteLog reduction**:
 given any oracle `MultiTapePTM` `machine` with unary polynomial-time computable (hence polynomially
-bounded in `n`) clock schedule `clockFn`, produces one fixed `MultiTapePTM` `machine'` and
-parameter-independent constants `(C_d, D_d, c₁, d₁)` such that for every `(n, q, bound, pkLen, d)`
-and batch forger `adv` realized by `machine` in `clockFn n` steps with `q` queries and batch length
-`bound`, `dlAdv` reduces `batchSchnorrGame` to `F.discreteLogGame` in
+bounded in `n`) clock schedule `clockFn`, produces one fixed compiled forger `MultiTapePTM`
+`machine'` and existential finite-control constants `(tapes, states, C_d, D_d, c₁, d₁)` (with
+`clock'` raised to `D_d`) certifying one uncurried finite-control solver
+(`ComputesInControlTimeOn` and `IsPPTOn` on `F.encSchnorrConcreteForkInput`), such that for every
+`(n, q, bound, pkLen, d)` and batch forger `adv` realized by `machine` in `clockFn n` steps with
+`q` queries and batch length `bound`, `dlAdv` reduces `batchSchnorrGame` to `F.discreteLogGame` in
 `clock' := c₁ * (n + pkLen + 1) ^ d₁` steps with advantage bound
 `(2 * bound) * schnorrConcreteError (q + bound) n (width n) ε_DL +`
 `((F.order d)⁻¹ + bound / 2 ^ n)`. -/
@@ -514,7 +557,16 @@ theorem exists_batchSchnorr_concreteDiscreteLogReduction
     (hclockFn : ComputableInPolyTime clockFn encUnary encUnary)
     {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ),
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encSchnorrConcreteForkInput encBits
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
       ∀ (n q bound pkLen : ℕ) (d : F.Desc), 2 ^ width n ≤ F.order d →
         (∀ u : F.Carrier d, (F.encode d u).length ≤ pkLen) →
         ∀ (adv : List Bool → FunctionOracleComp Bool (List WordSchnorrBatchEntry)),
@@ -531,37 +583,36 @@ theorem exists_batchSchnorr_concreteDiscreteLogReduction
             entries.length ≤ bound) →
         let clock' := c₁ * (n + pkLen + 1) ^ d₁
         let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q + bound) pkLen
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') => C_d * (n' + (F.encDesc d').length + pk'.length +
-            clock' + (q + bound) + pkLen + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability (F.batchSchnorrGame n d (width n) adv) ≤
           ((2 * bound : ℕ) : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError
               (q + bound) n (width n)
             (Game.succProbability (F.discreteLogGame (fun _ => PMF.pure d) dlAdv n)) +
             ((F.order d : ℝ≥0)⁻¹ + (bound : ℝ≥0) / (2 ^ n : ℝ≥0)) := by
-  obtain ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, hcore⟩ :=
+  obtain ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime, hppt, hcore⟩ :=
     F.exists_batchToSingleSchnorr_discreteLog_of_clockFn machine hclockFn hwidth
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁,
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, htime, hppt,
     fun n q bound pkLen d hm hpk adv hq hadv hbound => ?_⟩
-  obtain ⟨htime, hppt, hsingle⟩ := hcore n q bound pkLen d hm hpk adv hq hadv hbound
+  have hsingle := hcore n q bound pkLen d hm hpk adv hq hadv hbound
   have hbatch := F.succProbability_batchSchnorrGame_le n d (width n) bound adv
     fun keys hk entries st hmem =>
       F.schnorrKeyGen_length_le_and_logged_bound hpk hbound hk hmem
-  exact ⟨htime, hppt,
-    hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)⟩
+  exact hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)
 
 /-- **Uniform end-to-end concrete Schnorr full-scalar batch → DiscreteLog reduction**: given a
-batch forger `adv` realized by `ComputesOracleInTime` within a unary polynomial-time computable
-(hence polynomially bounded in `n`) step cap `cap n`, yields one fixed `MultiTapePTM` `machine'`
-and parameter-independent constants `(C_d, D_d, c₁, d₁)` valid for every security parameter `n` and
-group description `description n`. -/
+batch forger `adv` realized by `ComputesOracleInTime` within unary polynomial-time computable
+(hence polynomially bounded in `n`) schedules `(cap, q, bound, pkLen)`, yields one fixed compiled
+forger `MultiTapePTM` `machine'`, existential finite-control constants
+`(tapes, states, C_d, D_d, c₁, d₁)` (raising `clock'` to `D_d`), a single polynomially bounded
+`ControlProfile` `B`, and a single schedule-uniform discrete-logarithm adversary `dlAdv` certified
+`IsPPTOn` and `WithinDiscreteLogControl n B` across all security parameters `n`. -/
 theorem exists_batchSchnorr_uniformConcreteDiscreteLogReduction
     (F : DecodablePrimeOrderGroupFamily)
     {description : ℕ → F.Desc} {width cap q bound pkLen : ℕ → ℕ}
     (hwidth : ComputableInPolyTime width encUnary encUnary)
     (hcap : ComputableInPolyTime cap encUnary encUnary)
+    (hqPoly : ComputableInPolyTime q encUnary encUnary)
+    (hboundPoly : ComputableInPolyTime bound encUnary encUnary)
+    (hpkLenPoly : ComputableInPolyTime pkLen encUnary encUnary)
     (hwq : ∀ n, 2 ^ width n ≤ F.order (description n))
     (hpk : ∀ n (u : F.Carrier (description n)), (F.encode (description n) u).length ≤ pkLen n)
     {t : ℕ → ℕ → ℕ}
@@ -575,32 +626,40 @@ theorem exists_batchSchnorr_uniformConcreteDiscreteLogReduction
       (entries, s') ∈ (ProbOracleComp.runWith oracle (adv n pk) s).support →
         entries.length ≤ bound n) :
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : MultiTapePTM k' Bool Control' Bool) (tapes states C_d D_d c₁ d₁ : ℕ)
+        (B : ControlTime.ControlProfile),
+      let clock' : ℕ → ℕ := fun n => c₁ * (n + pkLen n + 1) ^ d₁
+      let dlAdv : ℕ → F.Desc × List Bool → ProbComp (List Bool) :=
+        fun n input =>
+          F.schnorrConcreteForkingAdversary machine' width (clock' n) (q n + bound n) (pkLen n) n
+            input
+      PolynomiallyBounded B.profile ∧
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (F.encDesc d').length + pk'.length + clock0 + queryBound0 + pkLen0 + 1) ^
+            D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine' width clock0 queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
+      (∀ n : ℕ, F.toPrimeOrderGroupFamily.WithinDiscreteLogControl n B dlAdv) ∧
       ∀ n : ℕ,
-        let clock' := c₁ * (n + pkLen n + 1) ^ d₁
-        let dlAdv := F.schnorrConcreteForkingAdversary machine' width clock' (q n + bound n)
-          (pkLen n)
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C_d * (n' + (F.encDesc d').length + pk'.length + clock' + (q n + bound n) +
-              pkLen n + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
         Game.succProbability (F.batchSchnorrGame n (description n) (width n) (adv n)) ≤
           ((2 * bound n : ℕ) : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError
               (q n + bound n) n (width n)
             (Game.succProbability
-              (F.discreteLogGame (fun _ => PMF.pure (description n)) dlAdv n)) +
+              (F.discreteLogGame (fun m => PMF.pure (description m)) dlAdv n)) +
             ((F.order (description n) : ℝ≥0)⁻¹ + (bound n : ℝ≥0) / (2 ^ n : ℝ≥0)) := by
-  obtain ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, hcore⟩ :=
-    F.exists_batchToSingleSchnorr_uniform_discreteLog hwidth hcap hwq hpk hcomp hcap_le hq hbound
-  refine ⟨k', Control', hfin', m', C_d, D_d, c₁, d₁, fun n => ?_⟩
-  obtain ⟨htime, hppt, hsingle⟩ := hcore n
+  obtain ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, B,
+      hBpoly, htime, hppt, hBwithin, hcore⟩ :=
+    F.exists_batchToSingleSchnorr_uniform_discreteLog hwidth hcap hqPoly hboundPoly hpkLenPoly
+      hwq hpk hcomp hcap_le hq hbound
+  refine ⟨k', Control', hfin', m', tapes, states, C_d, D_d, c₁, d₁, B,
+    hBpoly, htime, hppt, hBwithin, fun n => ?_⟩
+  have hsingle := hcore n
   have hbatch := F.succProbability_batchSchnorrGame_le n (description n) (width n) (bound n)
     (adv n) fun keys hk entries st hmem =>
       F.schnorrKeyGen_length_le_and_logged_bound (hpk n) (hbound n) hk hmem
-  exact ⟨htime, hppt,
-    hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)⟩
+  exact hbatch.trans (add_le_add (mul_le_mul_of_nonneg_left hsingle (by positivity)) le_rfl)
 
 end DecodablePrimeOrderGroupFamily
 

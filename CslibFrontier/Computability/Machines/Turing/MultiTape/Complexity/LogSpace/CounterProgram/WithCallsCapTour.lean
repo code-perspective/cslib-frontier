@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.LogSpace.CounterProgram.PredecessorTour
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.LogSpace.CounterProgram.WithCallsTriple
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.LogSpace.CounterProgram.WithCallsTour
 
 /-!
 # Moves of levels as the move of a nested capped digit
@@ -28,6 +28,8 @@ held there makes a different move at each level, for example the capped move
 
 * `Turing.CounterProgram.WithCalls.MovesAs`: a procedure makes the moves `Mv d` at level `d`.
 * `Turing.CounterProgram.WithCalls.legalUp`: the forward moves on legal cursors.
+* `Turing.CounterProgram.WithCalls.Tour.levelMoveSpec`: the capped move of the tour of the level
+  held in a global register.
 
 ## Main results
 
@@ -36,6 +38,9 @@ held there makes a different move at each level, for example the capped move
   `Turing.CounterProgram.WithCalls.MovesAs.down_pre`,
   `Turing.CounterProgram.WithCalls.MovesAs.down_post`: the fields `up_pre`, `up_post`, `down_pre`
   and `down_post` of `Turing.CounterProgram.WithCalls.CapHyp`.
+* `Turing.CounterProgram.WithCalls.Tour.levelMove_movesAs`: the move procedure of a tour
+  (`Turing.CounterProgram.WithCalls.Tour.moveBody`) whose edge procedure runs the tour of the
+  level makes the capped moves of these tours as `Turing.CounterProgram.WithCalls.MovesAs`.
 -/
 
 public section
@@ -113,5 +118,56 @@ theorem down_post {d : ℕ} {g : List ℕ} {x y : σ} {p q : ℕ} {g' : List ℕ
   · simp [legalUp, hx] at hu
 
 end MovesAs
+
+namespace Tour
+
+variable {κ : Type*}
+
+/-- The capped move `Turing.CounterProgram.WithCalls.Tour.moveSpec` of the tour `T d` of the
+level `d` held in the global register `l`. A procedure with body `moveBody E K` meets it by
+`Turing.CounterProgram.WithCalls.Tour.move_holdsAt` if `E` meets
+`Turing.CounterProgram.WithCalls.Tour.EdgeHyp` for every tour `T d`, at the global registers
+that hold the level `d`. -/
+@[expose] def levelMoveSpec (l : ℕ) (T : ℕ → Tour σ κ) (h : ℕ → ℕ) (K : ℕ) (Lb : σ → Prop)
+    (Rb : ℕ → List ℕ → σ → Prop) (start : ℕ → ℕ → κ) (sink : ℕ → κ) (n : ℕ) : Spec where
+  pre p g := (moveSpec (T (g.getD l 0)) (h (g.getD l 0)) K Lb (Rb (g.getD l 0))
+    (start (g.getD l 0)) (sink (g.getD l 0)) n).pre p g
+  post p g := (moveSpec (T (g.getD l 0)) (h (g.getD l 0)) K Lb (Rb (g.getD l 0))
+    (start (g.getD l 0)) (sink (g.getD l 0)) n).post p g
+  need _ _ _ := n
+
+/-- The move procedure meets `levelMoveSpec` by `move_holdsAt` at the level of `g`. -/
+private example {S : Spec} {P : WithCalls} {w : List Bool} {W G n s l : ℕ} {T : ℕ → Tour σ κ}
+    {L : ℕ → σ × κ → Prop} {Lb : σ → Prop} {R : ℕ → List ℕ → σ × κ → Prop}
+    {Rb : ℕ → List ℕ → σ → Prop} {start : ℕ → ℕ → κ} {sink : ℕ → κ} {port : ℕ → κ → ℕ}
+    {h Nc : ℕ → ℕ} {K E M : ℕ}
+    (hT : ∀ d, (T d).Hyp (L d) Lb (start d) (sink d) (port d) K (Nc d) (h d))
+    (hE : ∀ d, EdgeHyp S P w W G (T d) (L d) Lb (R d) (Rb d) (start d) (sink d) (port d) K E n)
+    (hW : 16 * (2 * s + 1) ≤ W) (hs : ∀ d, 2 * K + Nc d + 6 ≤ 2 ^ s)
+    (hRb : ∀ {d g x x'}, Rb d g x → Rb d g x' → x = x') (hb : P.body M = moveBody E K)
+    (g args : List ℕ) :
+    (levelMoveSpec l T h K Lb Rb start sink (16 * (2 * s + 1) + 1 + n)).HoldsAt P w W G M g
+      args :=
+  move_holdsAt (hT _) (hE _) hW (hs _) hRb hb g args
+
+/-- **The capped moves of the levels as `Turing.CounterProgram.WithCalls.MovesAs`.** If a cursor
+`x` at level `d` holds `d` in register `l` and is a legal shared part held as `Rb d`, and a legal
+shared part held as `Rb d` after a move from a cursor at level `d` is a cursor at level `d`, the
+capped move of the level makes the moves `(T d).capMove (h d) K (start d) (sink d)`. -/
+theorem levelMove_movesAs {l : ℕ} {T : ℕ → Tour σ κ} {h : ℕ → ℕ} {K : ℕ} {Lb : σ → Prop}
+    {Rb : ℕ → List ℕ → σ → Prop} {start : ℕ → ℕ → κ} {sink : ℕ → κ} {n M J : ℕ}
+    {Cur : ℕ → List ℕ → σ → Prop}
+    (hCur : ∀ {d g x}, Cur d g x → g.getD l 0 = d ∧ Rb d g x ∧ Lb x)
+    (hback : ∀ {d g x g' y}, Cur d g x → Rb d g' y → Lb y → Cur d g' y) :
+    MovesAs (levelMoveSpec l T h K Lb Rb start sink n) M J K n Cur Lb
+      fun d => (T d).capMove (h d) K (start d) (sink d) := by
+  intro d g x e a hx _ he ha
+  obtain ⟨hl, hR, hL⟩ := hCur hx
+  refine ⟨⟨⟨⟨x, hl ▸ hR, hL⟩, e, a, rfl, he, ha⟩, le_rfl⟩, fun {g' v} hpost => ?_⟩
+  obtain ⟨hR', hv⟩ := hpost x (hl ▸ hR)
+  rw [hl] at hR' hv
+  exact ⟨hback hx hR', hv⟩
+
+end Tour
 
 end Turing.CounterProgram.WithCalls

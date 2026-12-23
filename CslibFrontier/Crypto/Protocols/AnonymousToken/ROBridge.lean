@@ -99,17 +99,8 @@ theorem bind_tsum_add_voleithKSBound_toNNReal {Keys : Type}
   have hprob_le :
       ProbComp.eval romGame true ≤ ProbComp.eval extGame true + (bound : ℝ≥0∞) := by
     rw [hlhs, hrhs, PMF.bind_apply, PMF.bind_apply]
-    calc
-      (∑' k, keyDist k * (lhs k) true)
-        ≤ ∑' k, keyDist k * ((rhs k) true + (bound : ℝ≥0∞)) := by
-          refine tsum_le_tsum fun k => ?_
-          gcongr
-          exact hkey_le k
-      _ = (∑' k, keyDist k * (rhs k) true) + ∑' k, keyDist k * (bound : ℝ≥0∞) := by
-          simp_rw [mul_add]
-          rw [tsum_add]
-      _ = _ := by
-          rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
+    refine (tsum_le_tsum fun k => mul_le_mul_right (hkey_le k) _).trans_eq ?_
+    simp only [mul_add, tsum_add, ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
   ennreal_to_nnreal [Experiment.succProbability, Game.succProbability] using hprob_le
 
 section ROMBridgeHelpers
@@ -169,12 +160,11 @@ private theorem isQueryBounded_romInner
   refine ProbOracleComp.IsCostBounded.run_interpret_map_fst (fun q roSt => ?_) hm ([], [])
   rcases q with req | qRO
   · simp only [StateT.run, hInnerReq, romExtractReqStep, Sum.elim_inl]
-    exact ProbOracleComp.isCostBounded_sample_bind fun (ok, _) => by
-      cases ok
-      · exact .pure _ 1
-      · exact (ProbOracleComp.IsQueryBounded.query _).bind_pure
+    exact ProbOracleComp.isCostBounded_sample_bind fun
+      | (false, _) => .pure _ 1
+      | (true, _) => (ProbOracleComp.IsQueryBounded.query _).bind_pure
   · simp only [StateT.run, hInnerRO, romExtractROStep, Sum.elim_inr]
-    exact ProbOracleComp.isCostBounded_sample_bind fun _ => OracleComp.IsCostBounded.pure _ 0
+    exact ProbOracleComp.isCostBounded_sample_bind fun _ => .pure _ 0
 
 /-- Shared per-key ROM-to-extracted advantage bound for unconditional `verifyGatedHandlerProg`
 bridges (`AnonymousToken.Basic` and `AnonymousToken.Conservation`). -/
@@ -253,17 +243,14 @@ private theorem unextractedROMBridge_succProbability_le
       (fun roSt el => (roSt, projLog el))
       (fun q roSt el => by
         rcases q with req | qRO
-        · simp only [StateT.run, hInnerReq, romExtractReqStep, runWith_norm, pmf_norm, gate,
-            verifyGatedHandler]
-          erw [ProbOracleComp.eval_runState]
-          rw [show (fun q s => ProbComp.eval (voleithMemoizeProg q s)) = voleithMemoize from
-            funext₂ eval_voleithMemoizeProg]
+        · simp only [StateT.run, hInnerReq]
+          simp only [romExtractReqStep, runWith_norm, pmf_norm, gate, verifyGatedHandler,
+            ProbOracleComp.eval_runState, eval_voleithMemoizeProg]
           congr 1 with ⟨ok, roSt'⟩ : 1
           cases ok
-          · simp only [Bool.false_eq_true, ↓reduceIte, runWith_norm, pmf_norm]
-          · simp only [↓reduceIte, runWith_norm, pmf_norm]
-            rw [← hExtStep keys roSt.1 req el]
-            simp only [PMF.map, pmf_norm, Function.comp_def]
+          · simp [runWith_norm, pmf_norm]
+          · simp only [↓reduceIte, runWith_norm, pmf_norm, ← hExtStep keys roSt.1 req el,
+              PMF.map, Function.comp_def]
         · simp only [StateT.run, hInnerRO, romExtractROStep, runWith_norm, pmf_norm, PMF.map,
             Function.comp_def, verifyGatedHandler, eval_voleithMemoizeProg])
       (prog keys) ([], []) extLog₀
@@ -547,10 +534,10 @@ theorem unextractedTokenExperiment_succProbability_le {d sdLen comLen rowLen : �
           (extractedForgerOfROM expand decWit chalToIdx checkRel A))).succProbability +
         (bindingExperiment S targetFn
           (extractedForgerOfROM expand decWit chalToIdx checkRel A)).succProbability +
-        voleithKSBound d comLen (Q_leaf + m * (2 ^ d - 1)) (Q_FS + m) ε_rel := by
-  refine (unextractedTokenExperiment_succProbability_le_extracted expand decWit chalToIdx S
-    targetFn checkRel hSound A hm hleaf hfs).trans ?_
-  exact add_le_add_left (extracted_succProbability_le S targetFn _) _
+        voleithKSBound d comLen (Q_leaf + m * (2 ^ d - 1)) (Q_FS + m) ε_rel :=
+  (unextractedTokenExperiment_succProbability_le_extracted expand decWit chalToIdx S targetFn
+    checkRel hSound A hm hleaf hfs).trans
+    (add_le_add_left (extracted_succProbability_le S targetFn _) _)
 
 end AnonymousTokenBridge
 
@@ -1169,12 +1156,11 @@ theorem unextractedConservationExperiment_succProbability_le_prod_mk
             (extractedAdversaryOfROM expand decWit chalToIdx checkRel A)))).succProbability +
         (CS.bindingExperiment (Conservation.commitmentBindingReduction com S
           (extractedAdversaryOfROM expand decWit chalToIdx checkRel A))).succProbability +
-        voleithKSBound d comLen (Q_leaf + m * (2 ^ d - 1)) (Q_FS + m) ε_rel := by
-  refine (unextractedConservationExperiment_succProbability_le_extracted expand decWit chalToIdx
-    com Prod.mk S checkRel hSound A hm hleaf hfs).trans ?_
-  exact add_le_add_left
-    (Conservation.extractedConservationExperiment_succProbability_le_prod_mk
-      com CS hverify S _) _
+        voleithKSBound d comLen (Q_leaf + m * (2 ^ d - 1)) (Q_FS + m) ε_rel :=
+  (unextractedConservationExperiment_succProbability_le_extracted expand decWit chalToIdx com
+    Prod.mk S checkRel hSound A hm hleaf hfs).trans
+    (add_le_add_left (Conservation.extractedConservationExperiment_succProbability_le_prod_mk
+      com CS hverify S _) _)
 
 end ConservationBridge
 

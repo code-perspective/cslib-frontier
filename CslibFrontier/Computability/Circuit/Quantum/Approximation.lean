@@ -36,13 +36,18 @@ one. Statements mentioning `‖(U : Matrix _ _ ℂ)‖` refer to it and need
 * `Cslib.Quantum.norm_mul_sub_mul_le_of_mem_unitary`: `‖a u - b v‖ ≤ ‖u - v‖ + ‖a - b‖` for
   unitaries `a` and `v` of a C⋆-ring.
 * `Cslib.Quantum.norm_place_sub_smul_le`: wire placement does not increase `‖U - z • V‖`.
+* `Cslib.Quantum.Circuit.norm_matrix_append_sub_smul_le`,
+  `Cslib.Quantum.Circuit.norm_matrix_append_sub_le`: hybrid composition bounds for concatenated
+  circuits (with or without scalar phase factors).
 * `Cslib.Quantum.Circuit.norm_matrix_sub_matrix_le`: gate by gate, the distances add up.
 * `Cslib.Quantum.Circuit.norm_matrix_flatten_sub_matrix_flatten_le`: block by block, the distances
   add up.
 * `Cslib.Quantum.Circuit.norm_matrix_sub_matrix_le_mul`: gates `ε`-close give unitaries `m ε`-close.
-* `Cslib.Quantum.Circuit.norm_eval_sub_eval_le`,
-  `Cslib.Quantum.Circuit.abs_measureProb_eval_sub_le`: nearby unitaries give nearby final states
-  and nearby measurement probabilities.
+* `Cslib.Quantum.Circuit.norm_eval_sub_smul_eval_le`,
+  `Cslib.Quantum.Circuit.norm_eval_sub_eval_le`,
+  `Cslib.Quantum.Circuit.abs_measureProb_eval_sub_le_of_smul`,
+  `Cslib.Quantum.Circuit.abs_measureProb_eval_sub_le`: nearby unitaries (exact or up to a scalar
+  multiple) give nearby final states and nearby measurement probabilities.
 * `Cslib.Quantum.Circuit.abs_measureProb_run_sub_le`: the measurement probabilities of circuits
   whose gates are `ε`-close differ by at most `m ε`.
 * `Cslib.Quantum.Circuit.measureProb_eval_smul_unit`,
@@ -100,13 +105,40 @@ theorem norm_place_sub_smul_le {k n : ℕ} (e : Fin k ↪ Fin n) (U V : Gate k) 
 
 namespace Circuit
 
+/-- **Hybrid argument with scalar phases**: composing two circuit approximations with scalar
+factors `z₁` (`‖z₁‖ ≤ 1`) and `z₂` adds their `ℓ²` operator-norm errors and multiplies the scalar
+factors. -/
+theorem norm_matrix_append_sub_smul_le (C₁ C₂ D₁ D₂ : Circuit n)
+    {z₁ : ℂ} (hz₁ : ‖z₁‖ ≤ 1) (z₂ : ℂ) :
+    ‖(matrix (C₁ ++ C₂) : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+        (z₁ * z₂) • (matrix (D₁ ++ D₂) : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)‖ ≤
+      ‖(matrix C₁ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+          z₁ • (matrix D₁ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)‖ +
+        ‖(matrix C₂ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+          z₂ • (matrix D₂ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)‖ := by
+  set U₁ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ := (matrix C₁).val
+  set U₂ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ := (matrix C₂).val
+  set V₁ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ := (matrix D₁).val
+  set V₂ : Matrix (Fin n → Bool) (Fin n → Bool) ℂ := (matrix D₂).val
+  rw [matrix_append, matrix_append, Submonoid.coe_mul, Submonoid.coe_mul]
+  have hsplit : U₂ * U₁ - (z₁ * z₂) • (V₂ * V₁) =
+      U₂ * (U₁ - z₁ • V₁) + z₁ • ((U₂ - z₂ • V₂) * V₁) := by
+    simp only [mul_sub, sub_mul, Matrix.mul_smul, Matrix.smul_mul, smul_sub, smul_smul,
+      mul_comm z₁ z₂]
+    abel
+  rw [hsplit]
+  refine (norm_add_le _ _).trans (add_le_add ?_ ?_)
+  · rw [CStarRing.norm_mem_unitary_mul (U₁ - z₁ • V₁) (matrix C₂).property]
+  · rw [norm_smul, CStarRing.norm_mul_mem_unitary (U₂ - z₂ • V₂) (matrix D₁).property]
+    exact mul_le_of_le_one_left (norm_nonneg _) hz₁
+
 /-- Running `C ++ C'` instead of `D ++ D'` moves the unitary by at most the two distances. -/
 theorem norm_matrix_append_sub_le (C C' D D' : Circuit n) :
     ‖(matrix (C ++ C') : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) - matrix (D ++ D')‖ ≤
       ‖(matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) - matrix D‖ +
         ‖(matrix C' : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) - matrix D'‖ := by
-  rw [matrix_append, matrix_append, Submonoid.coe_mul, Submonoid.coe_mul]
-  exact norm_mul_sub_mul_le_of_mem_unitary (matrix C').property (matrix D).property
+  have h := norm_matrix_append_sub_smul_le C C' D D' (norm_one (α := ℂ)).le 1
+  rwa [one_mul, one_smul, one_smul, one_smul] at h
 
 /-- **Approximating a circuit gate by gate**: for circuits of the same length,
 `‖U_m ⋯ U_1 - V_m ⋯ V_1‖ ≤ ∑ ‖U_i - V_i‖`. -/
@@ -164,17 +196,42 @@ theorem norm_matrix_sub_matrix_le_mul {C D : Circuit n} {ε : ℝ}
       add_comm _ ε]
     exact add_le_add hgg' ih
 
+/-- **Nearby unitaries up to scalar multiple give nearby final states**:
+`‖C ψ - z • D ψ‖ ≤ ‖U(C) - z • U(D)‖ ‖ψ‖`. -/
+theorem norm_eval_sub_smul_eval_le (C D : Circuit n) (z : ℂ) (ψ : Qubits n) :
+    ‖eval C ψ - z • eval D ψ‖ ≤
+      ‖(matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+        z • (matrix D : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)‖ * ‖ψ‖ := by
+  have e : eval C ψ - z • eval D ψ = (EuclideanSpace.equiv (Fin n → Bool) ℂ).symm
+      (((matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+        z • (matrix D : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)) *ᵥ ψ.ofLp) := by
+    ext y
+    simp [eval, sub_mulVec, Matrix.smul_mulVec]
+  rw [e]
+  exact l2_opNorm_mulVec _ ψ
+
 /-- **Nearby unitaries give nearby final states**: `‖C ψ - D ψ‖ ≤ ‖U(C) - U(D)‖ ‖ψ‖`. -/
 theorem norm_eval_sub_eval_le (C D : Circuit n) (ψ : Qubits n) :
     ‖eval C ψ - eval D ψ‖ ≤
       ‖(matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) - matrix D‖ * ‖ψ‖ := by
-  have e : eval C ψ - eval D ψ = (EuclideanSpace.equiv (Fin n → Bool) ℂ).symm
-      (((matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
-        (matrix D : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)) *ᵥ ψ.ofLp) := by
-    ext y
-    simp [eval, sub_mulVec]
-  rw [e]
-  exact l2_opNorm_mulVec _ ψ
+  have h := norm_eval_sub_smul_eval_le C D 1 ψ
+  rwa [one_smul, one_smul] at h
+
+/-- **Phase-invariant measurement-probability transport**: for any state `ψ`, any scalar `z : ℂ`
+(in particular any global phase `Complex.exp (Complex.I * φ)`), and any outcome set `S`,
+`|P_{C ψ}(S) - P_{D ψ}(S)| ≤ ‖ψ‖² ‖U(C) - z • U(D)‖`. -/
+theorem abs_measureProb_eval_sub_le_of_smul (C D : Circuit n) (z : ℂ)
+    (ψ : Qubits n) (S : Finset (Fin n → Bool)) :
+    |measureProb (eval C ψ) S - measureProb (eval D ψ) S| ≤
+      ‖ψ‖ ^ 2 *
+        ‖(matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) -
+          z • (matrix D : Matrix (Fin n → Bool) (Fin n → Bool) ℂ)‖ := by
+  refine (abs_measureProb_sub_le_norm_sub_smul_of_norm_eq
+    (by rw [norm_eval, norm_eval]) z S).trans ?_
+  rw [norm_eval]
+  refine (mul_le_mul_of_nonneg_left (norm_eval_sub_smul_eval_le C D z ψ)
+    (norm_nonneg _)).trans_eq ?_
+  rw [mul_comm _ ‖ψ‖, ← mul_assoc, ← sq]
 
 /-- **Nearby unitaries give nearby measurement probabilities**: started in a unit state, two
 circuits give every set of outcomes probabilities differing by at most `‖U(C) - U(D)‖`. -/
@@ -182,9 +239,8 @@ theorem abs_measureProb_eval_sub_le (C D : Circuit n) {ψ : Qubits n} (hψ : ‖
     (S : Finset (Fin n → Bool)) :
     |measureProb (eval C ψ) S - measureProb (eval D ψ) S| ≤
       ‖(matrix C : Matrix (Fin n → Bool) (Fin n → Bool) ℂ) - matrix D‖ := by
-  refine (abs_measureProb_sub_le_norm_sub (by rw [norm_eval, hψ]) (by rw [norm_eval, hψ])
-    S).trans ?_
-  simpa [hψ] using norm_eval_sub_eval_le C D ψ
+  have h := abs_measureProb_eval_sub_le_of_smul C D 1 ψ S
+  rwa [hψ, one_pow, one_mul, one_smul] at h
 
 /-- **Measuring circuits with `ε`-close gates**: if corresponding gates of two circuits of length
 `m` are `ε`-close, then from every basis state they give every set of outcomes probabilities

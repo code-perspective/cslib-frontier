@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Computability.Languages.Code.Hierarchy
 public import Cslib.Foundations.Data.OmegaSequence.Flatten
+import CslibFrontier.Foundations.Data.OmegaSequence.Flatten
 import Mathlib.Data.Fintype.Pigeonhole
 import Mathlib.Data.Set.Finite.List
 import Mathlib.Order.KonigLemma
@@ -113,23 +114,10 @@ private theorem le_length_flatten_take {K : Set (List α)} (hK : [] ∉ K) {ls :
     rintro _ ⟨w, hw, rfl⟩
     exact List.length_pos_iff.mpr fun h0 => hK (h0 ▸ mem_of_mem_take hls n w hw))
 
-private theorem flatten_append {L : List (List α)} {s : ωSequence (List α)}
-    (hs : ∀ k, 0 < (s k).length) (hL : ∀ w ∈ L, w ≠ []) :
-    (L ++ω s).flatten = L.flatten ++ω s.flatten := by
-  have hpos : ∀ k, 0 < ((L ++ω s) k).length := by
-    intro k
-    rcases lt_or_ge k L.length with hk | hk
-    · rw [get_append_left _ _ _ hk]
-      exact List.length_pos_iff.mpr (hL _ (List.getElem_mem hk))
-    · rw [get_append_right' hk]
-      exact hs _
-  rw [← append_flatten hpos L.length, take_append_of_le_length (h := le_rfl), List.take_length,
-    drop_append_ωSequence]
-
 private theorem flatten_append_const {L : List (List α)} {v : List α} (hv : v ≠ [])
     (hL : ∀ w ∈ L, w ≠ []) :
     (L ++ω ωSequence.const v).flatten = L.flatten ++ω (ωSequence.const v).flatten :=
-  flatten_append (fun k => by simpa [get_const] using List.length_pos_iff.mpr hv) hL
+  flatten_appendωSequence hL fun _ => hv
 
 omit [Inhabited α] in
 private theorem forall_mem_append {K : Set (List α)} {L : List (List α)} {s : ωSequence (List α)}
@@ -363,7 +351,8 @@ private theorem injective_factorizations_of_ne {K : Set (List α)} (hK : [] ∉ 
     exact h₁ w (List.eq_of_mem_replicate hl ▸ hwl)
   have hcflat : c.flatten = (ωSequence.const L₁.flatten).flatten :=
     eq_flatten_const_of_eq_append hu (by
-      rw [← flatten_append (length_pos_of_forall_mem hK hcK) fun w hw => hnK w (h₁ w hw), ← hc])
+      rw [← flatten_appendωSequence (fun w hw => hnK w (h₁ w hw)) fun k h0 => hK (h0 ▸ hcK k),
+        ← hc])
   have hX : ∀ k, (L₂ ++ω c) k ∈ K := forall_mem_append h₂ hcK
   refine ⟨fun n n' heq => ?_, fun n => ⟨forall_mem_append (hRK n) hX, ?_⟩⟩
   · by_contra hnn
@@ -375,8 +364,8 @@ private theorem injective_factorizations_of_ne {K : Set (List α)} (hK : [] ∉ 
     have h' := (append_left_right_injective _ _ _ _ heq rfl).2
     rw [List.replicate_succ, List.flatten_cons, append_append_ωSequence] at h'
     exact hne (eq_of_append_eq_of_flatten_eq hK h₂ h₁ hflat.symm h').symm
-  · rw [flatten_append (length_pos_of_forall_mem hK hX) fun w hw => hnK w (hRK n w hw),
-      flatten_append (length_pos_of_forall_mem hK hcK) fun w hw => hnK w (h₂ w hw), hcflat,
+  · rw [flatten_appendωSequence (fun w hw => hnK w (hRK n w hw)) fun k h0 => hK (h0 ▸ hX k),
+      flatten_appendωSequence (fun w hw => hnK w (h₂ w hw)) fun k h0 => hK (h0 ▸ hcK k), hcflat,
       ← hflat, ← flatten_const_eq_append hu]
     have : (List.replicate n L₁).flatten.flatten = (List.replicate n L₁.flatten).flatten := by
       simp [List.flatten_flatten, List.map_replicate]
@@ -452,7 +441,8 @@ private theorem exists_periodic_cut {K : Set (List α)} (hK : [] ∉ K) {x v : L
       = (ls.drop j).flatten := (flatten_drop_eq_drop hK hls j).symm
     _ = B.flatten ++ω (x ++ω (ωSequence.const v).flatten).drop
           (ls.take (j + d)).flatten.length := by
-      rw [hD, flatten_append hX fun w hw => hnK w (hBK w hw), flatten_drop_eq_drop hK hls]
+      rw [hD, flatten_appendωSequence (fun w hw => hnK w (hBK w hw))
+        fun k => List.length_pos_iff.mp (hX k), flatten_drop_eq_drop hK hls]
     _ = _ := by
       rw [hPB, List.flatten_append, List.length_append, ht, Nat.mul_comm,
         drop_append_const_add_mul hv hpj]
@@ -999,8 +989,8 @@ private theorem flatten_eq_flatten_const_of_shift {K : Set (List α)} (hK : [] �
         using this.symm
   have hfix : s.flatten = (List.replicate m v).flatten ++ω s.flatten := by
     conv_lhs => rw [hflat, hs',
-      flatten_append (fun k => List.length_pos_iff.mpr fun h0 => hK (h0 ▸ hs k))
-      (fun w hw => (List.eq_of_mem_replicate hw) ▸ hv)]
+      flatten_appendωSequence (fun w hw => (List.eq_of_mem_replicate hw) ▸ hv)
+        fun k h0 => hK (h0 ▸ hs k)]
   have hvm : (List.replicate m v).flatten ≠ [] := by
     simpa [List.flatten_eq_nil_iff, List.replicate_eq_nil_iff] using
       (⟨by omega, hv⟩ : m ≠ 0 ∧ v ≠ [])

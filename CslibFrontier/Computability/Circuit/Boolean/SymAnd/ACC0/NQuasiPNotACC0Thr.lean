@@ -18,7 +18,7 @@ import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
 /-!
-# Murray–Williams Theorem 1.3: `NQP ⊄ quasiPoly(ACC⁰ ∘ THR)`
+# Murray–Williams Thm. 1.3: `NQuasiP` lacks fixed-exponent quasi-polynomial `ACC⁰ ∘ THR` circuits
 
 This module proves [MurrayWilliams2018], Theorem 1.3 (MIT CSAIL full version, Section 1.1, p. 3
 and Section 5, p. 17): for every `κ`, some language in nondeterministic quasi-polynomial time

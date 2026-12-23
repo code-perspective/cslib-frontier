@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import Mathlib.Data.Nat.Size
+import CslibFrontier.Foundations.Data.Nat.Bits
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -69,20 +70,6 @@ def drop : ℕ → ℕ → ℕ
 /-- The number `j` of the encoded list `E`. -/
 def nth (j E : ℕ) : ℕ := hd (drop j E)
 
-/-- A positive number has one binary digit more than its half. -/
-private theorem size_div_two {v : ℕ} (h : v ≠ 0) : Nat.size v = Nat.size (v / 2) + 1 := by
-  refine le_antisymm (Nat.size_le.mpr ?_) (Nat.succ_le_of_lt (Nat.lt_size.mpr ?_))
-  · have := Nat.lt_size_self (v / 2)
-    rw [pow_succ]
-    omega
-  · rcases Nat.eq_zero_or_pos (v / 2) with h0 | h0
-    · rw [h0, Nat.size_zero]
-      omega
-    · have := Nat.lt_size.mp (Nat.sub_one_lt (Nat.size_pos.mpr h0).ne')
-      rw [show Nat.size (v / 2) = Nat.size (v / 2) - 1 + 1 from
-        (Nat.sub_add_cancel (Nat.size_pos.mpr h0)).symm, pow_succ]
-      omega
-
 theorem code_pos {v : ℕ} (h : v ≠ 0) : code v = (2 + v % 2) + 4 * code (v / 2) := by
   rw [code]; simp [h]
 
@@ -91,7 +78,7 @@ theorem code_pos {v : ℕ} (h : v ≠ 0) : code v = (2 + v % 2) + 4 * code (v / 
 theorem cons_zero (E : ℕ) : cons 0 E = 1 + 4 * E := by simp [cons, Nat.size_zero]
 
 theorem cons_pos {v : ℕ} (h : v ≠ 0) (E : ℕ) : cons v E = (2 + v % 2) + 4 * cons (v / 2) E := by
-  rw [cons, cons, code_pos h, size_div_two h, pow_succ]
+  rw [cons, cons, code_pos h, (Nat.size_div_two_add_one h).symm, pow_succ]
   ring
 
 private theorem hd_tl_cons (v E : ℕ) : hd (cons v E) = v ∧ tl (cons v E) = E := by
@@ -153,7 +140,7 @@ theorem code_lt_pow_size (v : ℕ) : code v < 4 ^ Nat.size v := by
   | _ v ih =>
     rcases Nat.eq_zero_or_pos v with rfl | hv
     · simp
-    · rw [code_pos hv.ne', size_div_two hv.ne', pow_succ]
+    · rw [code_pos hv.ne', (Nat.size_div_two_add_one hv.ne').symm, pow_succ]
       have := ih (v / 2) (by omega)
       omega
 

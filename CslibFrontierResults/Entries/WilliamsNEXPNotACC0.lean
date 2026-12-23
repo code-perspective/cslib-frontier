@@ -115,7 +115,8 @@ register_result "ikw-easy-witness-lemma" where
     exponent common to all verifiers, which is not proved here."
 
 register_result "murray-williams-nqp-not-in-acc0-thr" where
-  title := "Murray–Williams: NQP does not have quasi-polynomial-size ACC⁰ ∘ THR circuits"
+  title := "Murray–Williams: for every κ, NQuasiP has no ACC⁰ ∘ THR circuits of size \
+    2^(O((log n)^κ))"
   topic := "circuit complexity"
   sources := [
     { paper := MurrayWilliams2018, theorem := "Theorem 1.3",
@@ -135,7 +136,9 @@ register_result "murray-williams-nqp-not-in-acc0-thr" where
     quasi-polynomial time (NQuasiP encBits) has, for no modulus m, top depth d, and constant c, \
     RealAccThrCircuit families (arbitrary real-weight linear threshold gates at the bottom \
     feeding a depth-at-most-d Unbounded.extSignature circuit with modGate m above) of total gate \
-    count at most 2 ^ (c * (log₂ n + 1) ^ kappa). Taking kappa = k + 1 excludes size \
+    count at most 2 ^ (c * (log₂ n + 1) ^ kappa). The language L depends on the fixed exponent \
+    kappa; the swapped-quantifier separation (a single language in NQuasiP failing for all kappa \
+    simultaneously) is not proved. Taking kappa = k + 1 excludes size \
     n ^ (log₂ n) ^ k; the proof uses the decision (SAT) form of Williams's ACC⁰[m] ∘ THR \
     algorithm (after Williams2014Thr, Theory of Computing 14(17):1-25, 2018, Theorem 1.2, p. 3 \
     and Section 2.1, pp. 10-11, where Theorem 1.2 proves #SAT counting while decision SAT \

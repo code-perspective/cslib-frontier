@@ -30,15 +30,13 @@ import CslibFrontier.Foundations.Data.Nat.Quasipolynomial
 import CslibFrontier.Tactic.EncLen
 import CslibFrontier.Tactic.PolyTime
 import Mathlib.Analysis.SpecialFunctions.Pow.NthRootLemmas
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
 /-!
 # Native `MultiTapeTM` deterministic BFNW `CAPP` estimator (internal)
 
 Certifies the padded seed-averaging BFNW estimator in `ComputableInPolyTime`, bounds its unpadded
-runtime by `2 ^ Nat.nthRoot r m` via `bfnwPadExp_pow_le` (`exists_bfnw_det_estimator`), and
-provides the shared polynomial circuit-encoding length envelopes
+runtime by `2 ^ Nat.nthRoot r m` for all sufficiently large `m` via `bfnwPadExp_le`
+(`exists_bfnw_det_estimator`), and provides the shared polynomial circuit-encoding length envelopes
 (`length_encBooleanCircuit_le_poly`, `length_encExtCircuit_le_poly`).
 -/
 
@@ -449,7 +447,8 @@ theorem computableInPolyTime_bfnwPaddedEst {σ : Signature} {encOp : σ.Op ↪ L
 public section
 
 /-- Unpadded deterministic BFNW estimator running in time `O(2 ^ Nat.nthRoot r m)` on circuits of
-polynomial encoding length at all sufficiently large `m = (K + 2) ^ E`. -/
+polynomial encoding length for all sufficiently large `m ≥ (K_time + 2) ^ E`, and matching the
+BFNW seed average at every `m = (K + 2) ^ E` (`K ≥ K_time`). -/
 theorem exists_bfnw_det_estimator {σ : Signature} {I : Interpretation σ Bool}
     {encOp : σ.Op ↪ List Bool}
     {evalC : (Σ n, Circuit σ n 1) → List Bool → Bool}
@@ -463,9 +462,10 @@ theorem exists_bfnw_det_estimator {σ : Signature} {I : Interpretation σ Bool}
     let E := r * (max c_E 13 + 1)
     ∃ (est : (Σ n, Circuit σ n 1) → ℚ) (T S : (Σ n, Circuit σ n 1) → ℕ) (K_time : ℕ),
       ComputableInOWithOutput est (Circuit.encCircuit encOp 1) encRat T S ∧
-      ∀ (K m : ℕ), K ≥ K_time → m = (K + 2) ^ E → ∀ c : Circuit σ m 1,
+      (∀ (m : ℕ), (K_time + 2) ^ E ≤ m → ∀ c : Circuit σ m 1,
         (Circuit.encCircuit encOp 1 ⟨m, c⟩).length ≤ C_enc * (m + 1) ^ d_enc →
-        T ⟨m, c⟩ ≤ 2 ^ Nat.nthRoot r m ∧
+        T ⟨m, c⟩ ≤ 2 ^ Nat.nthRoot r m) ∧
+      ∀ (K m : ℕ), K ≥ K_time → m = (K + 2) ^ E → ∀ c : Circuit σ m 1,
         (est ⟨m, c⟩ : ℝ) =
           (#{z : BitString (bfnwSeed K m) |
               c.eval I
@@ -474,6 +474,7 @@ theorem exists_bfnw_det_estimator {σ : Signature} {I : Interpretation σ Bool}
             2 ^ bfnwSeed K m := by
   intro E
   have hE1 : 1 ≤ E := Nat.mul_pos hr (Nat.succ_pos _)
+  have hE0 : E ≠ 0 := by omega
   obtain ⟨gL, hgL, hgLO⟩ := exists_computableInO_of_mem_DTIME hL
   obtain ⟨_, _, _, _, _, _, _, hPadExp⟩ := computableInPolyTime_bfnwParams c_E E hE1
   obtain ⟨C_pad, D_pad, hpadO⟩ :=
@@ -482,42 +483,46 @@ theorem exists_bfnw_det_estimator {σ : Signature} {I : Interpretation σ Bool}
         (hPadExp.comp (Circuit.computableInPolyTime_arity_code encOp 1).fst')
   set M := max c_E 13
   obtain ⟨cF, hcF⟩ := (show PolynomiallyBounded
-      (fun K => C_pad * (C_enc * ((K + 2) ^ E + 1) ^ d_enc + 1) ^ D_pad) by
+      (fun K => C_pad * (C_enc * ((K + 3) ^ E) ^ d_enc + 1) ^ D_pad) by
     fun_prop).exists_le_two_pow_log
   let C_pad_coef : ℕ := 10 * (576 * (E + 7)) ^ 2 + 12
   refine ⟨fun c => bfnwPaddedEst evalC gL c_E E (c, 2 ^ bfnwPadExp c_E E c.1),
-    _, _, D_pad * C_pad_coef + 2 * cF, hpadO, fun K m hK hm_eq c hclen => ?_⟩
-  subst hm_eq
-  let m := (K + 2) ^ E
-  constructor
+    _, _, D_pad * C_pad_coef + 2 * cF, hpadO, fun m hm c hclen => ?_, fun K m _ hm_eq c => ?_⟩
   · change C_pad * 2 ^ (D_pad * bfnwPadExp c_E E m) *
         ((Circuit.encCircuit encOp 1 ⟨m, c⟩).length + 1) ^ D_pad ≤ 2 ^ Nat.nthRoot r m
-    have hnr_m : Nat.nthRoot r m = (K + 2) ^ (M + 1) := by
-      dsimp only [m]
-      rw [show E = (M + 1) * r from Nat.mul_comm r (M + 1), pow_mul,
-        Nat.nthRoot_pow (by omega : r ≠ 0)]
+    set K := bfnwKOf E m
+    have hnr_ge : D_pad * C_pad_coef + 2 * cF + 2 ≤ Nat.nthRoot E m :=
+      (Nat.le_nthRoot_iff hE0).2 hm
+    have hK2 : K + 2 = Nat.nthRoot E m := Nat.sub_add_cancel (by omega)
+    have hm_succ : m + 1 ≤ (K + 3) ^ E := by
+      rw [show K + 3 = Nat.nthRoot E m + 1 by omega]
+      exact Nat.lt_pow_nthRoot_add_one hE0 m
+    have hnr_m : (K + 2) ^ (M + 1) ≤ Nat.nthRoot r m :=
+      (Nat.le_nthRoot_iff (by omega : r ≠ 0)).2 <| by
+        rw [← pow_mul, mul_comm (M + 1) r, hK2]
+        exact Nat.pow_nthRoot_le (Or.inl hE0)
+    have hclen_K : (Circuit.encCircuit encOp 1 ⟨m, c⟩).length ≤ C_enc * ((K + 3) ^ E) ^ d_enc :=
+      hclen.trans (Nat.mul_le_mul_left C_enc (Nat.pow_le_pow_left hm_succ d_enc))
     have hF_bd := (Nat.mul_le_mul_left C_pad
-      (Nat.pow_le_pow_left (Nat.add_le_add_right hclen 1) D_pad)).trans (hcF K)
-    rw [hnr_m, show C_pad * 2 ^ (D_pad * bfnwPadExp c_E E m) *
-        ((Circuit.encCircuit encOp 1 ⟨m, c⟩).length + 1) ^ D_pad =
-        2 ^ (D_pad * bfnwPadExp c_E E m) *
-          (C_pad * ((Circuit.encCircuit encOp 1 ⟨m, c⟩).length + 1) ^ D_pad) by ring]
+      (Nat.pow_le_pow_left (Nat.add_le_add_right hclen_K 1) D_pad)).trans (hcF K)
+    rw [mul_comm C_pad, mul_assoc]
     refine ((Nat.mul_le_mul_left _ hF_bd).trans_eq (pow_add _ _ _).symm).trans
-      (Nat.pow_le_pow_right Nat.two_pos ?_)
-    have hDpad := Nat.mul_le_mul_left D_pad (bfnwPadExp_pow_le c_E E K hE1)
+      (Nat.pow_le_pow_right Nat.two_pos (le_trans ?_ hnr_m))
+    have hDpad := Nat.mul_le_mul_left D_pad (bfnwPadExp_le c_E E m hE1)
     have hlog_pow : cF * Nat.log 2 (K + 2) + cF ≤ 2 * cF * (K + 2) ^ M := by
       have hlogK := Nat.log_lt_self 2 (show K + 2 ≠ 0 by omega)
-      have hK2 : K + 2 ≤ (K + 2) ^ M := Nat.le_self_pow (by omega) _
+      have hK2_pow : K + 2 ≤ (K + 2) ^ M := Nat.le_self_pow (by omega) _
       have h1p : 1 ≤ (K + 2) ^ M := Nat.one_le_pow _ _ (by omega)
-      nlinarith only [hlogK, hK2, h1p]
+      nlinarith only [hlogK, hK2_pow, h1p]
     have h1 := Nat.mul_le_mul_right ((K + 2) ^ M)
       (show D_pad * C_pad_coef + 2 * cF ≤ K + 2 by omega)
     rw [Nat.add_mul, Nat.mul_assoc] at h1
     rw [pow_succ']
-    dsimp only [m, M, C_pad_coef] at hDpad h1 hlog_pow ⊢
+    dsimp only [K, M, C_pad_coef] at hDpad h1 hlog_pow ⊢
     omega
-  · have hEq := bfnwPaddedEst_eq_seedAvg hevalC_eq hgL c_E E ⟨m, c⟩ K (bfnwKOf_pow hE1 K)
-    dsimp only [m] at hEq ⊢
+  · subst hm_eq
+    have hEq := bfnwPaddedEst_eq_seedAvg hevalC_eq hgL c_E E ⟨(K + 2) ^ E, c⟩ K (bfnwKOf_pow hE1 K)
+    dsimp only at hEq ⊢
     rw [hEq]
     push_cast
     rfl

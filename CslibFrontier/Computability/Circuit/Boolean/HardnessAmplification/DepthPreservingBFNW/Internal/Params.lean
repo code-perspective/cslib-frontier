@@ -15,8 +15,6 @@ public import CslibFrontier.Foundations.FieldTheory.Finite.BinaryField.Bits
 public import Mathlib.Data.Nat.NthRoot.Defs
 import CslibFrontier.Tactic.NatLog
 import Mathlib.Analysis.SpecialFunctions.Pow.NthRootLemmas
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
 /-!
 # BFNW schedule parameters and amplified hard function (internal)
@@ -173,12 +171,18 @@ theorem bfnwW_le (K : ℕ) : bfnwW K ≤ 4 * (K + 2) := by
 theorem bfnwNDelta_le (K : ℕ) : bfnwNDelta K ≤ 144 * (K + 2) ^ 3 :=
   (Nat.mul_le_mul (Nat.mul_le_mul_left 12 (bfnwW_le K)) (bfnwD_add_one_le K)).trans_eq (by ring)
 
-/-- Explicit polynomial bound on `bfnwPadExp c_E E ((K + 2) ^ E)` for `E ≥ 1`. -/
-theorem bfnwPadExp_pow_le (c_E E K : ℕ) (hE : 1 ≤ E) :
-    bfnwPadExp c_E E ((K + 2) ^ E) ≤
-      (10 * (576 * (E + 7)) ^ 2 + 12) * (K + 2) ^ max c_E 13 := by
-  set m := (K + 2) ^ E
+/-- Explicit polynomial bound on `bfnwPadExp c_E E m` for all `m : ℕ` (`E ≥ 1`). -/
+theorem bfnwPadExp_le (c_E E m : ℕ) (hE : 1 ≤ E) :
+    bfnwPadExp c_E E m ≤
+      (10 * (576 * (E + 7)) ^ 2 + 12) * (bfnwKOf E m + 2) ^ max c_E 13 := by
+  set K := bfnwKOf E m
   set P := (K + 2) ^ max c_E 13
+  have hE0 : E ≠ 0 := by omega
+  have hnr_le : Nat.nthRoot E m ≤ K + 2 := by
+    dsimp only [K, bfnwKOf]
+    omega
+  have hm_lt : m < (K + 3) ^ E :=
+    (Nat.lt_pow_nthRoot_add_one hE0 m).trans_le (Nat.pow_le_pow_left (by omega) E)
   have hN0 : bfnwN0 K ≤ 4 * (K + 2) ^ 2 := by
     have h0 : bfnwN0 K = (bfnwU K + 1) * bfnwW K := by
       dsimp only [bfnwN0]
@@ -186,13 +190,17 @@ theorem bfnwPadExp_pow_le (c_E E K : ℕ) (hE : 1 ≤ E) :
     exact h0.trans_le <|
       (Nat.mul_le_mul (Nat.add_le_add_right (bfnwU_le K) 1) (bfnwW_le K)).trans_eq (by ring)
   have hlog24m : Nat.log 2 (24 * m) + 2 ≤ (E + 7) * (K + 2) := by
+    have hK3_le : K + 3 ≤ 2 ^ (K + 2) := Nat.lt_two_pow_self
     have hm2 : m ≤ 2 ^ (E * (K + 2)) :=
-      (Nat.pow_le_pow_left Nat.lt_two_pow_self.le E).trans_eq (by rw [← pow_mul, mul_comm])
+      hm_lt.le.trans <|
+        (Nat.pow_le_pow_left hK3_le E).trans_eq (by rw [← pow_mul, mul_comm])
     have h1 : 24 * m < 2 ^ (E * (K + 2) + 5) := by
       rw [pow_add]
       nlinarith only [hm2, Nat.one_le_two_pow (n := E * (K + 2))]
-    have hlog := (Nat.log_lt_iff_lt_pow Nat.one_lt_two
-      (Nat.mul_ne_zero (by decide) (pow_ne_zero E (by omega)))).2 h1
+    have hlog : Nat.log 2 (24 * m) < E * (K + 2) + 5 := by
+      rcases eq_or_ne m 0 with rfl | hm0
+      · simp
+      · exact (Nat.log_lt_iff_lt_pow Nat.one_lt_two (by omega)).2 h1
     nlinarith only [hlog]
   have hNg : bfnwNg K m ≤ 576 * (E + 7) * (K + 2) ^ 6 :=
     (Nat.mul_le_mul (Nat.mul_le_mul (bfnwNDelta_le K) hlog24m) hN0).trans_eq (by ring)
@@ -212,7 +220,6 @@ theorem bfnwPadExp_pow_le (c_E E K : ℕ) (hE : 1 ≤ E) :
     (bfnwW_le K).trans (Nat.mul_le_mul_left 4 (Nat.le_self_pow (by omega) _))
   have h1p : 1 ≤ P := Nat.one_le_pow _ _ (by omega)
   dsimp only [bfnwPadExp]
-  rw [bfnwKOf_pow hE K]
   nlinarith only [h1, hub, hW, h1p, hSeed]
 
 end Cslib.Complexity.DepthPreservingBFNW.Internal

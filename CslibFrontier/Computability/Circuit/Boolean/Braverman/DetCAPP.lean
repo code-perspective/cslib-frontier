@@ -245,11 +245,12 @@ private theorem ac0CappPad_err_le_one_twelfth {d Δ m : ℕ} (c : Circuit Unboun
 
 The exported Lean conclusion (`HasIOSubexpDetCAPPForAC0`) gives, for every `d, Δ` and root `r ≥ 1`,
 a zero-advice deterministic `±1/12`-`CAPP` algorithm running in time `O(2 ^ Nat.nthRoot r m)` on
-infinitely many input arities `m` (`∃ᶠ m in atTop`) for all `AC⁰` circuits of size `≤ (m + 1) ^ d`,
+all sufficiently large input arities (`∀ᶠ m in atTop`) and succeeding with error `≤ 1 / 12` on
+infinitely many input arities (`∃ᶠ m in atTop`) for all `AC⁰` circuits of size `≤ (m + 1) ^ d`,
 depth `≤ Δ`, and fan-in `≤ (m + 1) ^ d`. Internally, the proof establishes the stronger
 almost-everywhere (`∀ᶠ m in atTop`) quasipolynomial time bound
-`2 ^ polylog(m) ≤ 2 ^ Nat.nthRoot r m` via `eventually_ac0_braverman_time` and weakens it to the
-`HasIOSubexpDetCAPPForAC0` interface. -/
+`2 ^ polylog(m) ≤ 2 ^ Nat.nthRoot r m` via `eventually_ac0_braverman_time` and `±1/12` accuracy for
+all `m ≥ 1`, and weakens the accuracy quantifier to `HasIOSubexpDetCAPPForAC0`. -/
 theorem hasIOSubexpDetCAPP_AC0_unconditional : HasIOSubexpDetCAPPForAC0 := by
   intro d Δ r hr
   have hr0 : r ≠ 0 := by omega
@@ -265,13 +266,14 @@ theorem hasIOSubexpDetCAPP_AC0_unconditional : HasIOSubexpDetCAPPForAC0 := by
     2 * m + 1 + 32 * ((m + 1) ^ d + 1) * (m + (m + 1) ^ d + 1) * ((m + 1) ^ d + 2)
   have htime_ev := eventually_ac0_braverman_time (d := d) (Δ := Δ) (C_pad := C_pad) (D_pad := D_pad)
     hr0 (E := E_ac0) (by dsimp only [E_ac0]; fun_prop)
-  refine ⟨fun p => ac0CappPad d Δ (p, 2 ^ ν p), _, _, 1, hpadO, ?_⟩
-  refine (htime_ev.and (eventually_ge_atTop 1)).frequently.mono fun m ⟨htime_m, _⟩ c hc => ?_
+  refine ⟨fun p => ac0CappPad d Δ (p, 2 ^ ν p), _, _, 1, hpadO, ?_,
+    (eventually_ge_atTop 1).frequently.mono fun m _ c hc =>
+      ac0CappPad_err_le_one_twelfth c ⟨hc.1, hc.2.1⟩⟩
+  refine htime_ev.mono fun m htime_m c hc => ?_
   have hclen : (Unbounded.encCircuit 1 ⟨m, c⟩).length ≤ E_ac0 m :=
     (Unbounded.length_encCircuit_le_of_fanInAtMost c hc.2.2).trans (Nat.add_le_add_left
       (Nat.mul_le_mul (Nat.mul_le_mul_left _ (by have := hc.1; omega))
         (by have := hc.1; omega)) _)
-  refine ⟨?_, ac0CappPad_err_le_one_twelfth c ⟨hc.1, hc.2.1⟩⟩
   have hstep :=
     (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right hclen 1) D_pad)).trans htime_m
   dsimp only [ν] at hstep ⊢; omega

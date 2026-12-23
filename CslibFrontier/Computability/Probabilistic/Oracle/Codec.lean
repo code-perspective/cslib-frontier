@@ -508,18 +508,20 @@ theorem IsOraclePPTOn.run_functionOracle_open
     rw [← hreq]
     exact hpreserve a q state hinv raw hraw
 
-/-- Open stateful bounded-growth substitution through a `PolyCodec`: certifies running an
-`IsOraclePPTOn` single-channel word program `AWord` against `pcIn.codec.functionOracle
-(typed caller)` from `init`, checking invariant preservation and per-call additive state growth
-only on decoded typed queries `q : Q`. -/
+/-- Open stateful bounded-growth substitution through a `PolyCodec`: certifies preprocessing
+`caller` with `prepare` and running an `IsOraclePPTOn` single-channel word program `AWord` against
+`pcIn.codec.functionOracle (typed caller)` from `init`, checking invariant preservation and
+per-call additive state growth only on decoded typed queries `q : Q`. -/
 theorem IsOraclePPTOn.run_polyCodec_open_of_bounded_growth
-    {External Caller Q R α State : Type} [DecidableEq External]
-    {input : Caller ↪ List Bool}
+    {External Caller Q R α β State : Type} [DecidableEq External]
+    {source : α ↪ List Bool} {input : Caller ↪ List Bool}
     {encQ : Q ↪ List Bool} {encR : R ↪ List Bool}
-    {encOut : α ↪ List Bool} {encSt : State ↪ List Bool}
+    {encOut : β ↪ List Bool} {encSt : State ↪ List Bool}
     (pcIn : PolyCodec Q R encQ encR)
-    {AWord : FunctionOracleComp Unit α}
-    (hA : IsOraclePPTOn encUnit encOut fun _ => AWord)
+    {AWord : α → FunctionOracleComp Unit β}
+    (hA : IsOraclePPTOn source encOut AWord)
+    {prepare : Caller → α}
+    (hprepare : ComputableInPolyTime prepare input source)
     {typed : Caller → Q → StateT State (FunctionOracleComp External) R}
     (htyped : IsOraclePPTOn (encStatefulQuery input encQ encSt) (encProd encR encSt)
       fun p => typed p.1 p.2.1 p.2.2)
@@ -534,13 +536,13 @@ theorem IsOraclePPTOn.run_polyCodec_open_of_bounded_growth
     IsOraclePPTOn input (encProd encOut encSt) fun caller =>
       (OracleComp.interpret
         (OracleComp.sumHandler (fun m => StateT.lift (ProbOracleComp.sample (ProbComp.unifFin m)))
-          (pcIn.codec.functionOracle (typed caller))) AWord).run init := by
+          (pcIn.codec.functionOracle (typed caller))) (AWord (prepare caller))).run init := by
   have hhandler := IsOraclePPTOn.functionOracle_state (Caller := Caller)
     (input := input) (opEncoding := encUnit) (typed := typed)
     pcIn.codec pcIn.defaultQuery pcIn.hDecodeQuery pcIn.hEncodeReply htyped
   refine hA.run_interpret_preprocess_open_of_bounded_growth
-    (input := input) (prepare := fun _ => ()) (initial := fun _ => init)
-    (growth := growth) (.const ()) hhandler (.const init) inv hinit hgrowth ?_
+    (input := input) (prepare := prepare) (initial := fun _ => init)
+    (growth := growth) hprepare hhandler (.const init) inv hinit hgrowth ?_
   intro caller req st hinv res hres
   unfold OracleCodec.functionOracle at hres
   cases hd : pcIn.codec.decodeQuery req with

@@ -84,11 +84,12 @@ The windowed circuits of `AndreevWindowed` reuse the same two staircase forms
   `Cslib.Circuits.Boolean.WeightedThreshold.abs_weight_andreevTopOp_le`: explicit bottom and top
   weight bounds.
 * `Cslib.Circuits.Boolean.WeightedThreshold.lines_andreevCircuit_bottom_or_top`: gate by gate, every
-  gate of `andreevCircuit b m` reads only original inputs with integer weights of absolute value at
-  most `2`, or reads only gates with odd integer weights of absolute value below
-  `2 * (2 ^ b + b * m)`.
+  gate of `andreevCircuit b m` has injective wire connections and integer threshold, and either
+  reads only original inputs with integer weights of absolute value at most `2`, or reads only gates
+  with odd integer weights of absolute value below `2 * (2 ^ b + b * m)`.
 * `Cslib.Circuits.Boolean.WeightedThreshold.exists_depthTwo_computes_andreev`: the bundled
-  existence statement.
+  existence statement certifying injective bottom wire maps, integer weights in `{-2, -1, 0, 1, 2}`,
+  odd integer top weights bounded by `2 * (2 ^ b + b * m) - 1`, and integer thresholds.
 
 ## References
 
@@ -584,30 +585,37 @@ theorem abs_weight_andreevTopOp_le (b m : ℕ) (j : Fin (2 * 4 ^ b + b * m * 2 ^
   dsimp only [andreevTopOp]
   exact_mod_cast abs_andreevTopWeightInt_le b m ((andreevBottomEquiv b m).symm j)
 
-/-- Gate by gate, every gate of `andreevCircuit b m` is either a bottom gate, reading only original
-inputs with integer weights of absolute value at most `2`, or a top gate, reading only gates with
-odd integer weights of absolute value below `2 * (2 ^ b + b * m)`. -/
+/-- Gate by gate, every gate of `andreevCircuit b m` has injective wire connections and an integer
+threshold, and is either a bottom gate, reading only original inputs with integer weights of
+absolute value at most `2`, or a top gate, reading only gates with odd integer weights of absolute
+value below `2 * (2 ^ b + b * m)`. -/
 theorem lines_andreevCircuit_bottom_or_top (b m : ℕ) (k : Fin (andreevCircuit b m).size) :
-    ((∀ a, ∃ i, ((andreevCircuit b m).program.lines k).wires a = .input i) ∧
-      ∀ a, ∃ z : ℤ, |z| ≤ 2 ∧ ((andreevCircuit b m).program.lines k).op.weight a = z) ∨
-    ((∀ a, ∃ g, ((andreevCircuit b m).program.lines k).wires a = .gate g) ∧
-      ∀ a, ∃ z : ℤ, Odd z ∧ |z| < 2 * ((2 ^ b + b * m : ℕ) : ℤ) ∧
-        ((andreevCircuit b m).program.lines k).op.weight a = z) := by
-  dsimp only [andreevCircuit]
+    (Function.Injective ((andreevCircuit b m).program.lines k).wires ∧
+      (∀ a, ∃ i, ((andreevCircuit b m).program.lines k).wires a = .input i) ∧
+      (∀ a, ∃ z : ℤ, |z| ≤ 2 ∧ ((andreevCircuit b m).program.lines k).op.weight a = z) ∧
+      (∃ t : ℤ, ((andreevCircuit b m).program.lines k).op.threshold = t)) ∨
+    (Function.Injective ((andreevCircuit b m).program.lines k).wires ∧
+      (∀ a, ∃ g, ((andreevCircuit b m).program.lines k).wires a = .gate g) ∧
+      (∀ a, ∃ z : ℤ, Odd z ∧ |z| < 2 * ((2 ^ b + b * m : ℕ) : ℤ) ∧
+        ((andreevCircuit b m).program.lines k).op.weight a = z) ∧
+      (∃ t : ℤ, ((andreevCircuit b m).program.lines k).op.threshold = t)) := by
   rcases lines_depthTwo_bottom_or_top (andreevTopOp b m) (andreevBottomOp b m) (fun _ => id) k with
-    ⟨j, hj⟩ | ⟨ws, hws⟩
-  · rw [hj]
-    exact .inl ⟨fun a => ⟨a, rfl⟩, fun a => ⟨_, abs_andreevStairWeightInt_le b m _ _ a, rfl⟩⟩
-  · rw [hws]
-    exact .inr ⟨fun a => ⟨ws a, rfl⟩, fun a => ⟨_,
-      Int.odd_iff.mpr (Int.emod_two_ne_zero.mp (andreevTopWeightInt_emod_two_ne_zero b m _)),
-      (abs_andreevTopWeightInt_le b m _).trans_lt (by push_cast; omega), rfl⟩⟩
+    ⟨j, hk⟩ | ⟨ws, hinj, hk⟩
+  · rw [show (andreevCircuit b m).program.lines k = _ from hk]
+    exact .inl ⟨fun _ _ h => Wire.input.inj h, fun a => ⟨a, rfl⟩,
+      fun a => ⟨_, abs_andreevStairWeightInt_le b m _ _ a, rfl⟩, ⟨_, rfl⟩⟩
+  · rw [show (andreevCircuit b m).program.lines k = _ from hk]
+    exact .inr ⟨fun _ _ h => hinj (Wire.gate.inj h), fun a => ⟨ws a, rfl⟩,
+      fun a => ⟨_,
+        Int.odd_iff.mpr (Int.emod_two_ne_zero.mp (andreevTopWeightInt_emod_two_ne_zero b m _)),
+        (abs_andreevTopWeightInt_le b m _).trans_lt (by push_cast; omega), rfl⟩,
+      ⟨_, rfl⟩⟩
 
 /-- **Exact quadratic depth-two threshold circuit upper bound for Andreev's function**:
 for all `b, m : ℕ`, there is a depth-two weighted threshold circuit with
-`2 * 4 ^ b + b * m * 2 ^ b` bottom gates computing `Boolean.andreev b m`, with bottom weights in
-`{-2, -1, 0, 1, 2}` and odd integer top weights of absolute value at most
-`2 * (2 ^ b + b * m) - 1`. -/
+`2 * 4 ^ b + b * m * 2 ^ b` bottom gates computing `Boolean.andreev b m`, with injective bottom
+wire maps, integer bottom weights in `{-2, -1, 0, 1, 2}`, odd integer top weights of absolute
+value at most `2 * (2 ^ b + b * m) - 1`, and integer thresholds. -/
 theorem exists_depthTwo_computes_andreev (b m : ℕ) :
     ∃ (top : Op) (bottom : Fin top.arity → Op)
       (args : ∀ j, Fin (bottom j).arity → Fin (2 ^ b + b * m)),
@@ -615,12 +623,20 @@ theorem exists_depthTwo_computes_andreev (b m : ℕ) :
       (depthTwo top bottom args).Computes interpretation (single (andreev b m)) ∧
       (depthTwo top bottom args).size = 2 * 4 ^ b + b * m * 2 ^ b + 1 ∧
       (depthTwo top bottom args).depth ≤ 2 ∧
-      (∀ j a, |(bottom j).weight a| ≤ 2) ∧
-      (∀ j, |(top.weight j)| ≤ 2 * (2 ^ b + b * m : ℝ) - 1) :=
+      (∀ j, Function.Injective (args j)) ∧
+      (∀ j a, ∃ z : ℤ, |z| ≤ 2 ∧ (bottom j).weight a = z) ∧
+      (∀ j, ∃ t : ℤ, (bottom j).threshold = t) ∧
+      (∀ j, ∃ z : ℤ, Odd z ∧ |z| ≤ 2 * (2 ^ b + b * m : ℤ) - 1 ∧ top.weight j = z) ∧
+      (∃ t : ℤ, top.threshold = t) :=
   ⟨andreevTopOp b m, andreevBottomOp b m, fun _ => id, rfl,
     computes_andreevCircuit b m, size_andreevCircuit b m, depth_andreevCircuit_le b m,
-    fun j a => abs_weight_andreevBottomOp_le b m j a,
-    fun j => abs_weight_andreevTopOp_le b m j⟩
+    fun _ => Function.injective_id,
+    fun _ a => ⟨_, abs_andreevStairWeightInt_le b m _ _ a, rfl⟩,
+    fun _ => ⟨_, rfl⟩,
+    fun _ => ⟨_,
+      Int.odd_iff.mpr (Int.emod_two_ne_zero.mp (andreevTopWeightInt_emod_two_ne_zero b m _)),
+      abs_andreevTopWeightInt_le b m _, rfl⟩,
+    ⟨_, rfl⟩⟩
 
 /-! ### Checked small-parameter example (`b = 2, m = 2`, `n = 8`) -/
 

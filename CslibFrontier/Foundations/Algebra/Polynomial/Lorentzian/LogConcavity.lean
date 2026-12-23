@@ -13,6 +13,7 @@ import CslibFrontier.Tactic.SumRing
 import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.Matrix.Spectrum
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+import Mathlib.RingTheory.MvPolynomial.EulerIdentity
 
 /-!
 # ALOV Local-to-Global Theorem and Log-Concavity of Lorentzian Polynomials
@@ -41,6 +42,7 @@ public section
 namespace Cslib.Lorentzian
 
 open Finset Matrix MvPolynomial
+open Cslib.ForMathlib.MvPolynomial.IsHomogeneous (dotProduct_gradient hessian_mulVec_self)
 open scoped BigOperators
 
 section LogConcavity
@@ -212,14 +214,16 @@ private lemma sum_hessian_pderiv_quad {m : ℕ} {P : MvPolynomial σ ℝ}
   simp only [dotProduct, mulVec, MvPolynomial.hessian, Finset.mul_sum]
   rw [Finset.sum_comm]
   trans ∑ j : σ, ∑ k : σ, v j * v k *
-      ∑ i : σ, w i * eval w (pderiv i (pderiv j (pderiv k P)))
+      dotProduct (gradient w (pderiv j (pderiv k P))) w
   · refine Finset.sum_congr rfl fun j _ => Finset.sum_comm.trans <|
       Finset.sum_congr rfl fun k _ => by
-        rw [Finset.mul_sum]
+        rw [dotProduct, Finset.mul_sum]
         refine Finset.sum_congr rfl fun i _ => ?_
+        simp only [gradient]
         rw [MvPolynomial.pderiv_comm k i, MvPolynomial.pderiv_comm j i]
         ring
-  · simp_rw [fun j k => euler_identity (isHomogeneous_pderiv (isHomogeneous_pderiv hdeg k) j) w]
+  · simp_rw [fun j k =>
+      dotProduct_gradient (d := m) ((hdeg.pderiv (i := k)).pderiv (i := j)) w]
     sum_ring
 
 /-- ALOV local-to-global theorem: every Lorentzian polynomial has a Hessian with at most one
@@ -250,7 +254,8 @@ private lemma isLorentzian_hessian_posOrthant :
       hsumS (fun j => H i j * f j) fun j hj =>
         mul_eq_zero_of_left ((hHsym.apply i j).symm.trans (hH_zero hj i)) _
     have heuler (i : σ) : ∑ j : σ, H i j * w j = p i := by
-      simpa [H, p, mulVec, dotProduct] using hessian_mulVec_self hP.isHomogeneous w i
+      simpa [H, p, mulVec, dotProduct, gradient] using
+        congrFun (hessian_mulVec_self hP.isHomogeneous w) i
     let HS : Matrix S S ℝ := H.submatrix Subtype.val Subtype.val
     refine hasAtMostOnePosEig_of_orth_nonpos hHsym (w := w) fun y hy => not_lt.mp fun hy_pos => ?_
     obtain ⟨uStar, lam, hu_pos, hu_orth, hlam_pos, hSeig⟩ :=
@@ -285,17 +290,16 @@ private lemma isLorentzian_hessian_posOrthant :
         rw [mul_sum, mul_sum]
         refine sum_le_sum fun i _ => ?_
         have hHi := isLorentzian_hessian_posOrthant (hP.pderiv ↑i) w hw
-        have hdeg' := isHomogeneous_pderiv hP.isHomogeneous ↑i
+        have hdeg' : (pderiv ↑i P).IsHomogeneous (d + 2) := hP.isHomogeneous.pderiv
         have hwHiw : dotProduct w ((hessian w (pderiv ↑i P)).mulVec w) = (d + 1 : ℝ) * p ↑i := by
-          simpa [p, add_assoc, one_add_one_eq_two, mul_assoc, mul_left_comm] using
-            dotProduct_hessian_mulVec_self hdeg' w
+          simpa [p, dotProduct_smul, dotProduct_comm w, dotProduct_gradient hdeg' w, add_assoc,
+            one_add_one_eq_two] using congrArg (dotProduct w) (hessian_mulVec_self hdeg' w)
         have hwHiwu : dotProduct w ((hessian w (pderiv ↑i P)).mulVec wu) =
             (d + 1 : ℝ) * (lam * p ↑i * uStar i) := by
-          rw [dotProduct_mulVec_symm hHi.isSymm, dotProduct, ← hHeig i, mul_sum]
-          exact sum_congr rfl fun j _ => by
-            simp only [hessian_mulVec_self hdeg' w j, H, hessian, pderiv_comm j ↑i,
-              Nat.cast_add, Nat.cast_one]
-            ring
+          rw [dotProduct_mulVec_symm hHi.isSymm, hessian_mulVec_self hdeg' w, dotProduct_smul,
+            ← hHeig i, smul_eq_mul, show d + 2 - 1 = d + 1 by omega, Nat.cast_add, Nat.cast_one]
+          exact congrArg _ (Finset.sum_congr rfl fun j _ => by
+            simp only [gradient, H, hessian, pderiv_comm j ↑i, mul_comm])
         have hcs := hHi.cauchy_sylvester w wu (hwHiw ▸ mul_pos (by positivity) (hp_pos i))
         rw [hwHiw, hwHiwu] at hcs
         nlinarith [mul_pos (by positivity : (0 : ℝ) < d + 1) (hp_pos i), hw ↑i]
@@ -384,13 +388,15 @@ private lemma concaveOn_log_of_hessian_posOrthant
         have hHw := hhess (x + t • v) (hmem_orth htIcc)
         have hwHw : dotProduct (x + t • v) ((hessian (x + t • v) P).mulVec (x + t • v)) =
             (m + 2 : ℝ) * (m + 1 : ℝ) * φ t := by
-          simpa only [φ, Nat.cast_add, Nat.cast_one, add_assoc, one_add_one_eq_two] using
-            dotProduct_hessian_mulVec_self (m := m + 1) (add_comm 2 m ▸ hdeg) (x + t • v)
+          rw [hessian_mulVec_self hdeg, dotProduct_smul, dotProduct_comm, dotProduct_gradient hdeg]
+          simp only [φ, show 2 + m - 1 = m + 1 by omega, smul_eq_mul, Nat.cast_add, Nat.cast_ofNat,
+            Nat.cast_one]
+          ring
         have hwHv : dotProduct (x + t • v) ((hessian (x + t • v) P).mulVec v) =
             (m + 1 : ℝ) * φ' t := by
-          rw [dotProduct_mulVec_symm hHw.isSymm]
-          sum_ring [dotProduct, hessian_mulVec_self (m := m + 1) (add_comm 2 m ▸ hdeg) (x + t • v),
-            φ', Nat.cast_add, Nat.cast_one]
+          rw [dotProduct_mulVec_symm hHw.isSymm, hessian_mulVec_self hdeg, dotProduct_smul]
+          simp only [dotProduct, gradient, φ', show 2 + m - 1 = m + 1 by omega, smul_eq_mul,
+            Nat.cast_add, Nat.cast_one, mul_sum]
         have hcs : (m + 2 : ℝ) * (m + 1 : ℝ) * φ t * φ'' t ≤ ((m + 1 : ℝ) * φ' t) ^ 2 := by
           simpa only [hwHw, hwHv] using
             hHw.cauchy_sylvester (x + t • v) v (hwHw ▸ mul_pos (by positivity) (hφ_pos htIcc))

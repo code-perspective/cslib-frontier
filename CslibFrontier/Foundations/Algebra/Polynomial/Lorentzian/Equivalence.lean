@@ -12,6 +12,7 @@ public import CslibFrontier.Init
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.RingTheory.MvPolynomial.EulerIdentity
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -44,6 +45,7 @@ public section
 namespace Cslib.Lorentzian
 
 open Finset Matrix MvPolynomial
+open Cslib.ForMathlib.MvPolynomial.IsHomogeneous (dotProduct_gradient hessian_mulVec_self)
 open scoped BigOperators
 
 section Equivalence
@@ -118,9 +120,10 @@ private lemma isLorentzian_imp_isStronglyLogConcave
 private lemma eval_deg_two_eq_half_quad
     {Q : MvPolynomial σ ℝ} (hQ : Q.IsHomogeneous 2) (x : σ → ℝ) :
     MvPolynomial.eval x Q = (1 / 2 : ℝ) * dotProduct x ((MvPolynomial.hessian 0 Q).mulVec x) := by
-  have h := dotProduct_hessian_mulVec_self hQ x
-  rw [hessian_eq_zero_eval_of_deg_two hQ x] at h
-  cast_linarith
+  rw [← hessian_eq_zero_eval_of_deg_two hQ x, hessian_mulVec_self hQ, dotProduct_smul,
+    dotProduct_comm, dotProduct_gradient hQ]
+  simp only [Nat.reduceSub, Nat.cast_one, one_smul, Nat.cast_ofNat]
+  ring
 
 private lemma hasAtMostOnePosEig_of_deg_two_concaveOn_log
     {Q : MvPolynomial σ ℝ} (hQ : Q.IsHomogeneous 2) (hnn : ∀ α, 0 ≤ Q.coeff α)
@@ -343,7 +346,7 @@ private lemma finsupp_dist_dec {α γ : σ →₀ ℕ} {r j : σ}
 private lemma isStronglyLogConcave_pderiv
     {d : ℕ} {P : MvPolynomial σ ℝ} (hP : IsStronglyLogConcave (d + 1) P) (i : σ) :
     IsStronglyLogConcave d (MvPolynomial.pderiv i P) :=
-  ⟨isHomogeneous_pderiv hP.isHomogeneous i, isNonnegCoeff_pderiv hP.coeff_nonneg i, fun α => by
+  ⟨hP.isHomogeneous.pderiv, isNonnegCoeff_pderiv hP.coeff_nonneg i, fun α => by
     rw [iterPDeriv_pderiv, ← iterPDeriv_add_single]
     exact hP.concaveOn_log_iterPDeriv _⟩
 

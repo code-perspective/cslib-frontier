@@ -39,8 +39,12 @@ rules.
   `Turing.CounterProgram.WithCalls.Triple.search`: the rules of the loops, with an invariant
   indexed by the loop counter.
 * `Turing.CounterProgram.WithCalls.Triple.assign_of_small`,
-  `Turing.CounterProgram.WithCalls.Triple.assign_seq_of_small`: assignments from an exact start
-  whose registers stay small, so that their width side conditions are bounds on the values.
+  `Turing.CounterProgram.WithCalls.Triple.assign_seq_of_small`,
+  `Turing.CounterProgram.WithCalls.Triple.prim_seq_of_small`,
+  `Turing.CounterProgram.WithCalls.Triple.load_seq_of_small`,
+  `Turing.CounterProgram.WithCalls.Triple.store_seq_of_small`: assignments, primitives, loads and
+  stores from an exact start whose registers stay small, so that their width side conditions are
+  bounds on the values.
 * `Turing.CounterProgram.WithCalls.Triple.load_seq`,
   `Turing.CounterProgram.WithCalls.Triple.prim_seq`,
   `Turing.CounterProgram.WithCalls.Triple.assign_seq`,

@@ -209,7 +209,7 @@ theorem isOraclePPTOn_sivCPAToIV [DecidableEq N] [DecidableEq D] [DecidableEq M]
     pcOut valid validNonce hValid hValidNonce
   obtain ⟨cq, dq, hqLen⟩ := pcIn.exists_query_enc_length_le
   let growth (_ : Unit) (w : List Bool) : ℕ := 32 * (cq * (w.length + 1) ^ dq) + 32
-  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encUnit) pcIn
+  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encUnit) pcIn (.const ())
     (typed := fun _ q st => pcOut.codec.toWord pcOut.replyCap pcOut.decodeReply
       (sivCPAToIVHandler valid validNonce q st))
     hTyped (⟨true, [], []⟩ : MRAECPAState N D M) (fun _ _ => True) (fun _ => trivial)
@@ -294,7 +294,7 @@ theorem isOraclePPTOn_sivCPAToPRF [DecidableEq N] [DecidableEq D] [DecidableEq M
     hEnc hValid hValidNonce
   obtain ⟨cq, dq, hqLen⟩ := pcIn.exists_query_enc_length_le
   let growth (_ : K₂) (w : List Bool) : ℕ := 32 * (cq * (w.length + 1) ^ dq) + 32
-  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encK₂) pcIn
+  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encK₂) pcIn (.const ())
     (typed := fun k₂ q st => pcOut.codec.toWord pcOut.replyCap pcOut.decodeReply
       (sivCPAToPRFHandler enc valid validNonce k₂ b q st))
     hTyped (⟨true, [], []⟩ : MRAECPAState N D M) (fun _ _ => True) (fun _ => trivial)
@@ -442,7 +442,7 @@ theorem isOraclePPTOn_sivIntCtxtToPRF
   let growth (k₂ : K₂) (w : List Bool) : ℕ :=
     2 * (4 * qB w + 4 * (ct * (5 * qB w + 8) ^ dt) +
       2 * (ce * (2 * (encK₂ k₂).length + 2 * (ct * (5 * qB w + 8) ^ dt) + qB w + 4) ^ de) + 12) + 2
-  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encK₂) pcIn
+  have hRun := hA.run_polyCodec_open_of_bounded_growth (input := encK₂) pcIn (.const ())
     (typed := fun k₂ q log => pcOut.codec.toWord pcOut.replyCap pcOut.decodeReply
       (sivIntCtxtToPRFHandler enc validMsg validNonce k₂ q log))
     hTyped ([] : List (NonceCipher.Forgery (T × C') D N)) (fun _ _ => True) (fun _ => trivial)

@@ -407,11 +407,12 @@ theorem EdgeRb.unique {g : List ℕ} {x x' : ℕ} (h : EdgeRb (LayoutRb Lg cur Z
     (h' : EdgeRb (LayoutRb Lg cur Z) node g x') : x = x' :=
   h.1.unique h'.1
 
-/-- With an injective packing, the state in the layout is unique. -/
-theorem EdgeR.unique {pk : κ → ℕ} (hpk : Function.Injective pk) {g : List ℕ}
-    {z z' : ℕ × κ} (h : EdgeR (LayoutRb Lg cur Z) node pk g z)
-    (h' : EdgeR (LayoutRb Lg cur Z) node pk g z') : z = z' :=
-  Prod.ext (h.1.unique h'.1) (hpk (h.2.symm.trans h'.2))
+/-- With a unique shared part and an injective packing, the state in the global registers is
+unique; `LayoutRb.unique` gives the uniqueness of the layout. -/
+theorem EdgeR.unique {Rb' : List ℕ → σ → Prop} {pk : κ → ℕ} {g : List ℕ}
+    (hu : ∀ {x x'}, Rb' g x → Rb' g x' → x = x') (hpk : Function.Injective pk) {z z' : σ × κ}
+    (h : EdgeR Rb' node pk g z) (h' : EdgeR Rb' node pk g z') : z = z' :=
+  Prod.ext (hu h.1 h'.1) (hpk (h.2.symm.trans h'.2))
 
 /-- **The layout determines the global registers**: two global registers in the layout with the
 same cursor that agree outside the registers `St` that some procedure stores are equal, if

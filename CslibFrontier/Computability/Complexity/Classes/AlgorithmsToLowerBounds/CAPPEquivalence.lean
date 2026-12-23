@@ -75,7 +75,7 @@ private theorem HasIOSubexpDetCAPPAt.toNondet {σ : Signature} {I : Interpretati
       (Circuit.encCircuit encOp 1 ⟨m, c⟩).length ≤ E m) :
     HasIOSubexpNondetCAPPAt I encOp P_adm := by
   intro r hr
-  obtain ⟨est, T, S, C₀, hO, hfreq⟩ := hdet r hr
+  obtain ⟨est, T, S, C₀, hO, htime, hfreq⟩ := hdet r hr
   obtain ⟨E, hE_pb, hE⟩ := hpoly
   have hV := (ComputableInDegree.optionSome (enc₁ := encRat) (enc := encOption encRat)).inO_one
     |>.comp_linear (hO.comp (encNondetCAPPInput_circuit_inO σ encOp))
@@ -85,8 +85,10 @@ private theorem HasIOSubexpDetCAPPAt.toNondet {σ : Signature} {I : Interpretati
       |>.eventually_le_two_pow_nthRoot (by omega : 0 < r))
   refine ⟨fun inp => some (est inp.circuit), _, _, fun _ => [], C₀ + 4, hV,
     fun _ => Nat.zero_le _,
-    (hfreq.and_eventually (eventually_ge_atTop M₀)).mono fun m ⟨hgood, hm⟩ c hc => ?_⟩
-  obtain ⟨hT, herr⟩ := hgood c hc
+    (hfreq.and_eventually (htime.and (eventually_ge_atTop M₀))).mono
+      fun m ⟨hgood, htm, hm⟩ c hc => ?_⟩
+  have hT := htm c hc
+  have herr := hgood c hc
   refine ⟨⟨[], Nat.zero_le _, rfl⟩, fun π hπ => ⟨?_, fun μ hμ => Option.some.inj hμ ▸ herr⟩⟩
   have henc : (encNondetCAPPInput σ encOp ⟨m, [], ⟨m, c⟩, π⟩).length ≤
       2 * m + 2 * (Circuit.encCircuit encOp 1 ⟨m, c⟩).length + π.length + 5 := by

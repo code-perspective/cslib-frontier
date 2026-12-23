@@ -13,10 +13,8 @@ public import CslibFrontier.Crypto.Protocols.VOLE.ROExtractor
 import CslibFrontier.Crypto.Game.Order
 import CslibFrontier.Languages.Probabilistic.Oracle.Norm
 import CslibFrontier.Languages.Probabilistic.Oracle.QueryCount.Combinators
-import CslibFrontier.Languages.Probabilistic.Oracle.RunState
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation.Redundant
 import CslibFrontier.Probability.PMF.Bind
-import CslibFrontier.Probability.PMF.Map
 
 /-!
 # Unextracted ROM draft-issuer bridge to `IssuerBridge`
@@ -549,47 +547,43 @@ private theorem extractedDraftAdversaryOfROM_costBounded_general
     ∀ pk, IsCostBounded (Sum.elim (fun _ => 0) outCost)
       (extractedDraftAdversaryOfROM expand decWit chalToIdx checkRel bound A pk) m := by
   intro pk
+  have hfwd (dq : DraftQuery Nullifier Context Opening Commitment Sig IssueHint)
+      {α : Type} (k : draftReply Sig dq → ProbOracleComp (draftReply Sig) α)
+      (hk : ∀ ans, IsCostBounded (Sum.elim (fun _ => 0) outCost) (k ans) 0) :
+      IsCostBounded (Sum.elim (fun _ => 0) outCost)
+        (ProbOracleComp.query (spec := draftReply Sig) dq >>= k) 1 :=
+    ((ProbOracleComp.isCostBounded_query outCost dq).mono (hOutLe dq)).bind_zero_right hk
+  have hgate {α β : Type} (p : ProbComp (Bool × α))
+      (f : Bool × α → ProbOracleComp (draftReply Sig) β) (g : Bool × α → β)
+      (hf : ∀ x, IsCostBounded (Sum.elim (fun _ => 0) outCost) (f x) 1) :
+      IsCostBounded (Sum.elim (fun _ => 0) outCost)
+        (ProbOracleComp.sample p >>= fun x => if x.1 then f x else pure (g x)) 1 :=
+    ProbOracleComp.isCostBounded_sample_bind fun
+      | (false, _) => .pure _ 1
+      | (true, a) => hf (true, a)
   refine ProbOracleComp.IsCostBounded.run_interpret_map_fst (fun q ⟨roSt, sh⟩ => ?_) (hm pk) _
   rcases q with (⟨ctx, hint⟩ | req | req) | qRO <;>
     simp only [consDraftToExtractedInner, StateT.run, Sum.elim_inl, Sum.elim_inr]
-  · -- `.agreeIssue`: forwarded directly with cost `outCost (.agreeIssue ctx hint) ≤ inCost ...`.
-    exact ((ProbOracleComp.isCostBounded_query outCost (.agreeIssue ctx hint)).mono
+  · exact ((ProbOracleComp.isCostBounded_query outCost (.agreeIssue ctx hint)).mono
       (hAgree ctx hint)).bind_pure
-  · -- `.issue`: at most one forwarded `.issue` query after VOLEitH verification.
-    refine IsCostBounded.mono ?_ (hIssueOne req)
+  · refine IsCostBounded.mono ?_ (hIssueOne req)
     rcases sh.pending[req.ticket]? with _ | agreed
-    · exact OracleComp.IsCostBounded.pure _ 1
+    · exact .pure _ 1
     · dsimp only
       split_ifs
-      · refine ProbOracleComp.isCostBounded_sample_bind fun x => ?_
-        cases x.1
-        · exact OracleComp.IsCostBounded.pure _ 1
-        · cases extractWitnessFromTrace expand decWit roSt.1 req.proof with
-          | spend _ => exact OracleComp.IsCostBounded.pure _ 1
-          | issue w =>
-            exact ((ProbOracleComp.isCostBounded_query outCost
-                (.issue ⟨req.ticket, req.commitment, w.nullifier, w.opening⟩)).mono
-              (hOutLe _)).bind_zero_right fun ans => by
-              cases ans <;> exact OracleComp.IsCostBounded.pure _ 0
-      · exact OracleComp.IsCostBounded.pure _ 1
-  · -- `.spend`: at most one forwarded `.spend` query after VOLEitH verification.
-    refine IsCostBounded.mono ?_ (hSpendOne req)
+      · refine hgate _ _ _ fun _ => ?_
+        cases extractWitnessFromTrace expand decWit roSt.1 req.proof with
+        | spend _ => exact .pure _ 1
+        | issue w => exact hfwd _ _ fun ans => by cases ans <;> exact .pure _ 0
+      · exact .pure _ 1
+  · refine IsCostBounded.mono ?_ (hSpendOne req)
     split_ifs
-    · refine ProbOracleComp.isCostBounded_sample_bind fun x => ?_
-      cases x.1
-      · exact OracleComp.IsCostBounded.pure _ 1
-      · cases extractWitnessFromTrace expand decWit roSt.1 req.proof with
-        | issue _ => exact OracleComp.IsCostBounded.pure _ 1
-        | spend w =>
-          exact ((ProbOracleComp.isCostBounded_query outCost
-              (.spend ⟨req.ctx, req.nullifier, req.debit, req.changeCommitment,
-                w.oldCredit, w.oldOpening, w.oldRefund, w.signature,
-                w.newNullifier, w.newCredit, w.newOpening⟩)).mono
-            (hOutLe _)).bind_zero_right fun ans => by
-            cases ans <;> exact OracleComp.IsCostBounded.pure _ 0
-    · exact OracleComp.IsCostBounded.pure _ 1
-  · -- RO query: simulated locally via `voleithMemoizeProg` (`0` issuer queries).
-    exact ProbOracleComp.isCostBounded_sample_bind fun _ => OracleComp.IsCostBounded.pure _ 0
+    · refine hgate _ _ _ fun _ => ?_
+      cases extractWitnessFromTrace expand decWit roSt.1 req.proof with
+      | issue _ => exact .pure _ 1
+      | spend w => exact hfwd _ _ fun ans => by cases ans <;> exact .pure _ 0
+    · exact .pure _ 1
+  · exact ProbOracleComp.isCostBounded_sample_bind fun _ => .pure _ 0
 
 /-- `extractedDraftAdversaryOfROM` preserves sharp verification query budgets `m_proof`
 (`q_I + q_S`, charging `0` to `.agreeIssue` calls) under `IssuerBridge.draftVerifyCost`. -/
@@ -690,12 +684,10 @@ private theorem acceptDraftSpendPre_eq_and_romDraftConservationRel
         romDraftConservationRel com tag S bound
           ⟨pk, .spend ⟨req.ctx, req.nullifier, req.debit, req.changeCommitment⟩⟩ (.spend w)) := by
   refine Bool.eq_iff_iff.2 ?_
-  unfold acceptDraftSpendPre DraftSpendRequest.withinRange romDraftConservationRel
-  simp only [Conservation.acceptRequest, Conservation.acceptLocal,
-    Conservation.SpendRequest.inputNote, ← romHasSpentNullifier_map]
-  dsimp only [DraftSpendRequest.toSpendRequest]
-  simp only [Bool.and_eq_true, Bool.not_eq_true']
-  repeat erw [decide_eq_true_eq]
+  dsimp only [acceptDraftSpendPre, DraftSpendRequest.withinRange, romDraftConservationRel,
+    Conservation.acceptRequest, Conservation.acceptLocal, Conservation.SpendRequest.inputNote,
+    DraftSpendRequest.toSpendRequest]
+  simp only [← romHasSpentNullifier_map, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq]
   tauto
 
 section CouplingAndBounds
@@ -772,19 +764,16 @@ theorem unextractedDraftConservationExperiment_succProbability_le_extracted
       ist.accepted.map romConservationToPublicQuery⟩))
     (fun ((_, sh), _) => sh) (fun (_, srv) => ⟨srv.pending, srv.consumed, srv.accepted⟩)
     ?_ (A pk) ((([], []), ⟨[], [], []⟩), ⟨pst₀, [], [], []⟩) rfl
-  · erw [← hred]
-    simp only [pmf_norm, PMF.map, Function.comp_def, extractedDraftConservationAccept,
+  · simpa only [StateT.run, pmf_norm, PMF.map, Function.comp_def, extractedDraftConservationAccept,
       Conservation.extractedConservationAccept, romDraftAcceptPred,
-      ← romIssuedAmount_map, ← romGrantedRefund_map, ← romSpentDebit_map, List.map_map]
-    rfl
+      ← romIssuedAmount_map, ← romGrantedRefund_map, ← romSpentDebit_map, List.map_map,
+      List.map_nil] using congrArg (PMF.map romDraftAcceptPred) hred
   -- Step 3: per-query coupling across `.agreeIssue`, `.issue`, `.spend`, and RO queries.
   intro q ⟨⟨roSt, sh⟩, ist⟩ hs
   obtain rfl : sh = ⟨ist.pending, ist.consumed, ist.accepted.map _⟩ := hs
   rcases q with (⟨ctx, hint⟩ | req | req) | qRO <;>
     simp only [consDraftToExtractedInner, verifyGatedHandler, romDraftGate, pmf_norm]
-  · simp only [romDraftBypass, runWith_norm, pmf_norm]
-    erw [run_draftIssuerOracle_agreeIssue]
-    simp only [pmf_norm]
+  · simp only [romDraftBypass, runWith_norm, pmf_norm, run_draftIssuerOracle_agreeIssue]
     congr 1 with ⟨_ | amt, pst'⟩ : 1 <;> simp [runWith_norm, pmf_norm]
   · rcases hpen : ist.pending[req.ticket]? with _ | agreed
     · simp [romDraftBypass, runWith_norm, pmf_norm]
@@ -794,8 +783,8 @@ theorem unextractedDraftConservationExperiment_succProbability_le_extracted
       congr 1 with ⟨_ | _, roSt'⟩ : 1
       · simp [romDraftReject, runWith_norm, pmf_norm]
       rcases hwit : extractWitnessFromTrace expand decWit roSt.1 req.proof with w | _
-      · simp only [romDraftAcceptExt, hwit, ite_true, runWith_norm, pmf_norm]
-        erw [run_draftIssuerOracle_issue]
+      · simp only [romDraftAcceptExt, hwit, ite_true, runWith_norm, pmf_norm,
+          run_draftIssuerOracle_issue]
         by_cases hcom : com w.nullifier agreed.ctx agreed.amount w.opening = req.commitment <;>
           simp [acceptDraftIssue, hpen, hcond, hcom, romDraftConservationRel, romDraftAcceptReal,
             romDraftReject, Conservation.Request.signedMessage, romConservationToPublicQuery,
@@ -810,30 +799,27 @@ theorem unextractedDraftConservationExperiment_succProbability_le_extracted
       rcases hwit : extractWitnessFromTrace expand decWit roSt.1 req.proof with _ | w
       · simp [romDraftAcceptExt, hwit, romDraftConservationRel, romDraftReject, runWith_norm,
           pmf_norm]
-      · simp only [romDraftAcceptExt, hwit, ite_true, runWith_norm, pmf_norm]
-        erw [run_draftIssuerOracle_spend]
-        rw [acceptDraftSpendPre_eq_and_romDraftConservationRel, hcond, Bool.true_and]
+      · simp only [romDraftAcceptExt, hwit, ite_true, runWith_norm, pmf_norm,
+          run_draftIssuerOracle_spend, acceptDraftSpendPre_eq_and_romDraftConservationRel,
+          hcond, Bool.true_and]
+        refine Eq.trans (b := PMF.bind (α := Option (SpendReply Sig) × _)
+          (ProbComp.eval (α := Option (SpendReply Sig) × _) _)
+          (fun a : Option (SpendReply Sig) × _ => _)) rfl ?_
         cases romDraftConservationRel com tag S bound _ (.spend w)
-        · erw [ProbComp.eval_pure, PMF.pure_bind]
-          simp [romDraftReject, runWith_norm, pmf_norm]
+        · simp [romDraftReject, runWith_norm, pmf_norm]
         · simp only [↓reduceIte, romDraftAcceptReal, pmf_norm]
-          erw [ProbComp.eval_bind, PMF.bind_bind]
           congr 1 with ⟨_ | refund, pst'⟩ : 1
-          · erw [ProbComp.eval_pure, PMF.pure_bind]
-            simp [runWith_norm, pmf_norm]
+          · simp [runWith_norm, pmf_norm]
           · dsimp only
             split_ifs with hlt
             · simp only [Conservation.Request.signedMessage, DraftSpendRequest.toSpendRequest,
                 ProbComp.eval_freeMMap, pmf_norm, PMF.map, Function.comp_def]
-              erw [ProbComp.eval_bind, PMF.bind_bind]
               congr 1 with σ : 1
-              erw [ProbComp.eval_pure, PMF.pure_bind]
               simp [romConservationToPublicQuery, runWith_norm, pmf_norm]
-            · erw [ProbComp.eval_pure, PMF.pure_bind]
-              simp [runWith_norm, pmf_norm]
+            · simp [runWith_norm, pmf_norm]
     · simp [romDraftBypass, runWith_norm, pmf_norm]
-  · simp only [runWith_norm, pmf_norm, PMF.map, Function.comp_def]
-    erw [eval_voleithMemoizeProg]
+  · simp only [runWith_norm, pmf_norm, PMF.map, Function.comp_def, StateT.run,
+      eval_voleithMemoizeProg]
 
 /-- Concrete query-bounded unextracted ROM draft-issuer credit conservation at `tag = Prod.mk`:
 composes `unextractedDraftConservationExperiment_succProbability_le_extracted` with
@@ -874,12 +860,12 @@ theorem unextractedDraftConservationExperiment_succProbability_le_prod_mk
             (bridgeAdversary com Prod.mk S policy bound
               (extractedDraftAdversaryOfROM expand decWit chalToIdx checkRel bound A)))
           ).succProbability +
-        voleithKSBound d comLen (Q_leaf + m_proof * (2 ^ d - 1)) (Q_FS + m_proof) ε_rel := by
-  refine (unextractedDraftConservationExperiment_succProbability_le_extracted expand decWit
-    chalToIdx com Prod.mk S policy checkRel hSound A hm hleaf hfs).trans ?_
-  exact add_le_add_left
-    (extractedDraftConservationExperiment_succProbability_le_prod_mk com CS hverify S policy bound
-      _) _
+        voleithKSBound d comLen (Q_leaf + m_proof * (2 ^ d - 1)) (Q_FS + m_proof) ε_rel :=
+  (unextractedDraftConservationExperiment_succProbability_le_extracted expand decWit chalToIdx com
+    Prod.mk S policy checkRel hSound A hm hleaf hfs).trans
+    (add_le_add_left
+      (extractedDraftConservationExperiment_succProbability_le_prod_mk com CS hverify S policy bound
+        _) _)
 
 end CouplingAndBounds
 

@@ -27,11 +27,16 @@ it commutes with conjugation and turns the norm into the squared modulus, so exa
 ## Main definitions
 
 * `Cslib.LinearAlgebra.toComplex`
+* `Cslib.LinearAlgebra.gaussNormAbove`, `Cslib.LinearAlgebra.gaussNormBelow`: rational bounds on the
+  modulus of a Gaussian rational.
+* `Cslib.LinearAlgebra.GaussianRational.fact_not_isSquare_neg_one`: the scoped instance that makes
+  `ℚ(i)` a field.
 
 ## Main results
 
 * `Cslib.LinearAlgebra.toComplex_apply`, `Cslib.LinearAlgebra.toComplex_star`,
   `Cslib.LinearAlgebra.normSq_toComplex`, `Cslib.LinearAlgebra.norm_toComplex_le_sqrtAbove`,
+  `Cslib.LinearAlgebra.sqrtBelow_le_norm_toComplex`,
   `Cslib.LinearAlgebra.conjTranspose_map_toComplex`.
 -/
 
@@ -40,6 +45,17 @@ public section
 open Complex Matrix
 
 namespace Cslib.LinearAlgebra
+
+/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field. Activate it with
+`open scoped Cslib.LinearAlgebra.GaussianRational`. -/
+scoped instance GaussianRational.fact_not_isSquare_neg_one : Fact (¬ IsSquare (-1 : ℚ)) :=
+  ⟨not_isSquare_of_neg neg_one_lt_zero⟩
+
+/-- A rational upper bound on the modulus of a Gaussian rational. -/
+abbrev gaussNormAbove (z : QuadraticAlgebra ℚ (-1) 0) : ℚ := sqrtAbove (QuadraticAlgebra.norm z)
+
+/-- A rational lower bound on the modulus of a Gaussian rational. -/
+abbrev gaussNormBelow (z : QuadraticAlgebra ℚ (-1) 0) : ℚ := sqrtBelow (QuadraticAlgebra.norm z)
 
 private theorem I_mul_I_eq : (I : ℂ) * I = (-1 : ℚ) • (1 : ℂ) + (0 : ℚ) • I := by simp
 
@@ -67,8 +83,13 @@ theorem normSq_toComplex (z : QuadraticAlgebra ℚ (-1) 0) :
 
 /-- The modulus of a Gaussian rational is at most `Cslib.sqrtAbove` of its norm. -/
 theorem norm_toComplex_le_sqrtAbove (z : QuadraticAlgebra ℚ (-1) 0) :
-    ‖toComplex z‖ ≤ sqrtAbove (QuadraticAlgebra.norm z) :=
+    ‖toComplex z‖ ≤ gaussNormAbove z :=
   le_sqrtAbove (by rw [Complex.sq_norm, normSq_toComplex])
+
+/-- `Cslib.sqrtBelow` of the norm of a Gaussian rational is at most its modulus. -/
+theorem sqrtBelow_le_norm_toComplex (z : QuadraticAlgebra ℚ (-1) 0) :
+    gaussNormBelow z ≤ ‖toComplex z‖ :=
+  sqrtBelow_le (norm_nonneg _) (by rw [Complex.sq_norm, normSq_toComplex])
 
 /-- `toComplex` commutes with the conjugate transpose of a matrix. -/
 theorem conjTranspose_map_toComplex {m n : Type*}

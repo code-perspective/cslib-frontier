@@ -311,10 +311,17 @@ example (description : ℕ → schnorrGroups.Desc)
     (hpk : ∀ n (u : schnorrGroups.Carrier (description n)),
       (schnorrGroups.encode (description n) u).length ≤ pkLen n) :
     ∃ (t : ℕ → ℕ → ℕ) (k : ℕ) (Control : Type) (_ : Finite Control)
-        (machine : MultiTapePTM k Bool Control Bool),
+        (machine : MultiTapePTM k Bool Control Bool) (tapes states C D : ℕ),
       ComputesOracleInTime (encProd encBits encBits) t
         (schnorrGroups.knownWitnessPreSigToSigForger description
           (schnorrGroups.knownWitnessBruteForger 11 3)) ∧
+      ComputesInControlTimeOn schnorrGroups.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          C * (n' + (schnorrGroups.encDesc d').length + pk'.length +
+            clock + queryBound + pkLen' + 1) ^ D)
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          schnorrGroups.schnorrConcreteForkingAdversary machine (fun _ => 3) clock queryBound
+            pkLen' n' (d', pk')) ∧
       ∀ n clock : ℕ, (∀ m ≤ pkLen n, t n m ≤ clock) →
         Game.succProbability
             (schnorrGroups.knownWitnessPreSigEufCmaGame n (description n) 3
@@ -323,13 +330,13 @@ example (description : ℕ → schnorrGroups.Desc)
             (schnorrGroups.discreteLogGame (fun _ => PMF.pure (description n))
               (schnorrGroups.schnorrConcreteForkingAdversary machine (fun _ => 3) clock 1
                 (pkLen n)) n)) := by
-  obtain ⟨t, k, Control, hfin, machine, _, _, hcomp, hred⟩ :=
+  obtain ⟨t, k, Control, hfin, machine, tapes, states, C, D, hcomp, htime, -, hred⟩ :=
     schnorrGroups.exists_knownWitnessPreSig_concreteForkingReduction
       (width := fun _ => 3) (q := fun _ => 1) (pkLen := pkLen)
       hdesc (.const 3) hwq hpk
       (schnorrGroups.isOraclePPTOn_knownWitnessBruteForger 11 3)
       (fun n _ _ => schnorrGroups.isQueryBounded_knownWitnessBruteForger 11 3 n _)
-  exact ⟨t, k, Control, hfin, machine, hcomp, fun n clock hc => (hred n clock hc).2.2⟩
+  exact ⟨t, k, Control, hfin, machine, tapes, states, C, D, hcomp, htime, hred⟩
 
 example :
     Game.succProbability

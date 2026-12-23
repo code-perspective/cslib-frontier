@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.WordRAM.Trace.CheckedEvents
+public import CslibFrontier.Computability.WordRAM.Trace.CheckedPublicClock
 public import CslibFrontier.Computability.WordRAM.Trace.WriterTraceReplay
 
 /-!
@@ -42,8 +43,7 @@ memory. The probe wires are those of the physical circuit, including idle reads.
     Option (ℕ × (ℕ → ℕ)) :=
   let k := busWidth r w s.pc t
   let bits := (EventOutput.circuitry emit addr sel cmp family alu w k t
-    (word_le_busWidth _ _ _ _) p).eval interpretation
-      (Fin.append (Fin.append (packedRow (initialRow k s)) y) (slotBits xs))
+    (word_le_busWidth _ _ _ _) p).eval interpretation (graphInput s xs y)
   let events := BitString.block (bits ∘ Fin.natAdd (t * ((r + 2) * 1)))
   if PublicClock.Accepts addr sel cmp family alu w p t s xs y then
     match readRow (terminalRow (initialRow k s) (rowBits r k t y)) with
@@ -69,8 +69,7 @@ theorem clockHaltMemory_eq (emit : EventOutput.Family) (addr : AddressFamily)
   let ys := rowBits r k t y
   let events := BitString.block
     ((EventOutput.circuitry emit addr sel cmp family alu w k t (word_le_busWidth _ _ _ _) p).eval
-      interpretation (Fin.append (Fin.append (packedRow start) y) (slotBits xs)) ∘
-        Fin.natAdd (t * ((r + 2) * 1)))
+      interpretation (graphInput s xs y) ∘ Fin.natAdd (t * ((r + 2) * 1)))
   classical
   unfold clockHaltMemory
   refine if_ctx_congr Iff.rfl (fun hc => ?_) fun _ => rfl

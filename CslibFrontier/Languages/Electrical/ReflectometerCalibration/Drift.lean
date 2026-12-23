@@ -193,8 +193,7 @@ section Disk
 
 local notation "ℚi" => QuadraticAlgebra ℚ (-1) 0
 
-/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field (local, as in `Enclosure`). -/
-local instance : Fact (¬ IsSquare (-1 : ℚ)) := ⟨not_isSquare_of_neg neg_one_lt_zero⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 /-- **Certified OSL measurement under drift, temperature and repeatability.** The standards are
 within `rᵢ` of their definitions `cᵢ`; as connected they are `x' i`, within `repStd` of `x i`,

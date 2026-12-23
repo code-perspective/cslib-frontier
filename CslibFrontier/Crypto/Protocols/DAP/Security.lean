@@ -57,7 +57,8 @@ protocol-level security reductions for the Distributed Aggregation Protocol
    passive static-batch distinguisher `D`) satisfying a fixed-instance concrete privacy bound for
    all valid single-upload inputs and distinguishers (concrete bound lemma matching
    `HPKE.BaseSecurity`; not an asymptotic `Negligible` theorem). `dap_prio3_endToEnd_privacy_le`
-   instantiates this concrete bound lemma for `VDAF.prio3VDAF` + `HPKE.BaseSecurity` with `sim`
+   instantiates this concrete bound lemma for `VDAF.prio3SingleChallengeCore` + `HPKE.BaseSecurity`
+   with `sim`
    likewise quantified before the HPKE primitives, upload pool, batch plan, and distinguisher.
 
 ## Main definitions and theorems
@@ -1691,8 +1692,10 @@ theorem dap_endToEnd_privacy_le
           resolvedPlan hValidRes)
   simpa only [hHop2Eq] using hHop1
 
-/-- **Fixed-instance concrete end-to-end `Prio3` + `HPKE` single-upload DAP privacy bound (lemma):**
-composes `VDAF.prio3_privacy` (`VDAF.Prio3`) and `dap_reportConf_adv_le` (`HPKE.BaseSecurity`) via
+/-- **Fixed-instance concrete end-to-end single-challenge `Prio3` IT core + `HPKE` single-upload
+DAP privacy bound (lemma):** composes `VDAF.prio3SingleChallengeCore_semiHonest_privacy`
+(`VDAF.Prio3`, intermediate single-challenge IT core under `#18077`, not full computational CFRG
+`Prio3`) and `dap_reportConf_adv_le` (`HPKE.BaseSecurity`) via
 `dap_endToEnd_privacy_le` on the single-upload pool model (`dapSingleUploadMultiBatchTranscript`),
 genuinely consuming `hDisjoint : BatchCollectionValid minBatchSize (batchPlan.map Prod.snd)`.
 The simulator `sim` is quantified immediately after `(flp, truncate, I, j₀, hj₀)` and is independent
@@ -1737,7 +1740,8 @@ theorem dap_prio3_endToEnd_privacy_le
         (_hValidMeas : ∀ bp ∈ batchPlan, ∀ r ∈ uploads, r.reportId ∈ bp.2 →
           flp.circuit.Valid r.measurement)
         (D : (List Bool × List Bool × List (List Bool × List Bool)) → ProbComp Bool),
-      let realTr := dapSingleUploadMultiBatchTranscript (prio3VDAF flp truncate 2) I j₀ taskId
+      let realTr := dapSingleUploadMultiBatchTranscript (prio3SingleChallengeCore flp truncate 2)
+        I j₀ taskId
         (fun _ => []) encodeShare encodeBatchViews uploads batchPlan
       let resolvedPlan := batchPlan.map fun bp => (bp.1, dapResolveBatch uploads bp.2)
       let idealTr := dapIdealMultiBatchTranscript I (fun _ ms => (ms.map truncate).sum) sim taskId
@@ -1765,8 +1769,9 @@ theorem dap_prio3_endToEnd_privacy_le
               (aeadIndCcaExperiment aead sampleKN validShare
                 (dapAeadRed E ks sampleKN aead labelBits (Role.ofAggIndex j₀) pad A) true)) := by
   obtain ⟨sim, hE2E⟩ := dap_endToEnd_privacy_le
-    (prio3VDAF flp truncate 2) (fun _ x => flp.circuit.Valid x)
-    (fun _ ms => (ms.map truncate).sum) (prio3_privacy flp truncate 2) I j₀ hj₀
+    (prio3SingleChallengeCore flp truncate 2) (fun _ x => flp.circuit.Valid x)
+    (fun _ ms => (ms.map truncate).sum)
+    (prio3SingleChallengeCore_semiHonest_privacy flp truncate 2) I j₀ hj₀
   refine ⟨sim, fun E hCorr sampleSS sampleKN ks aead labelBits dummyShare validShare
     {ssLen knCap pad} hSSLen hKnCap hKnSupp hPtLen taskId encodeShare hValidShare
     encodeBatchViews minBatchSize uploads hPoolNodup batchPlan hInPool hDisjoint
@@ -1780,7 +1785,8 @@ theorem dap_prio3_endToEnd_privacy_le
   have hRep := dap_reportConf_adv_le E hCorr sampleSS sampleKN ks aead labelBits
     (Role.ofAggIndex j₀) validShare
     (dapMultiReportHpkeRed E ks aead labelBits (Role.ofAggIndex j₀) dummyShare
-      (dapSingleUploadMultiBatchTranscript (prio3VDAF flp truncate 2) I j₀ taskId (fun _ => [])
+      (dapSingleUploadMultiBatchTranscript (prio3SingleChallengeCore flp truncate 2) I j₀ taskId
+        (fun _ => [])
         encodeShare encodeBatchViews uploads batchPlan) idx.val D)
     (isQueryBounded_dapMultiReportHpkeRed_choose E ks aead labelBits (Role.ofAggIndex j₀)
       dummyShare _ idx.val D)
@@ -1849,8 +1855,8 @@ private example :
 
 -- Non-vacuity check 2: `isOraclePPTOn_dapMultiReportHpkeRed_{choose,guess}` on a non-constant
 -- 2-report probabilistic transcript sampler and a ciphertext-reading distinguisher `D` (note:
--- `prio3VDAF` over odd-prime `ZMod 17` is not fair-coin realizable via `IsPPTOn`, so the PPT
--- multi-report reduction certificates apply to fair-coin transcripts).
+-- `prio3SingleChallengeCore` over odd-prime `ZMod 17` is not fair-coin realizable via `IsPPTOn`,
+-- so the PPT multi-report reduction certificates apply to fair-coin transcripts).
 private example :
     let E : KEM (List Bool) (List Bool) (List Bool) (List Bool) :=
       { keyGen := pure ([false], [true])
@@ -1987,7 +1993,7 @@ private example [Fact (Nat.Prime 17)] (flp : FLP (ZMod 17) 1 1)
     let D : (List Bool × List Bool × List (List Bool × List Bool)) → ProbComp Bool :=
       fun v => pure (xor (v.2.1.headD false) (((v.2.2.headD ([], [])).2).headD false))
     let realTr (u : List (DAPBatchReport (Fin 1 → ZMod 17) Unit)) :=
-      dapSingleUploadMultiBatchTranscript (prio3VDAF flp trunc 2) {0} 1 [true]
+      dapSingleUploadMultiBatchTranscript (prio3SingleChallengeCore flp trunc 2) {0} 1 [true]
         (fun _ => []) encSh encViews u plan
     let bound (u : List (DAPBatchReport (Fin 1 → ZMod 17) Unit)) : ℝ≥0 :=
       ∑ idx : Fin (plan.map fun bp => bp.2.length).sum,

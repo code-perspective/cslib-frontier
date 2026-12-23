@@ -39,8 +39,9 @@ with matching boundary refutations complementing
    * `succProbability_knownWitnessPreSigEufCmaGame_le`: direct `(machine, clock, q, pkLen)`
      concrete ROM forking reduction yielding `schnorrConcreteError q n (width n)` against
      `F.schnorrConcreteForkingAdversary`.
-   * `exists_knownWitnessPreSig_concreteForkingReduction`: parameter-independent `(C, D)`
-     `MultiTapePTM` concrete forking reduction certificate (`ComputesInTimeOn`, `IsPPTOn`, and
+   * `exists_knownWitnessPreSig_concreteForkingReduction`: existential finite-control
+     `(tapes, states, C, D)` `MultiTapePTM` concrete forking reduction certificate
+     (`ComputesInControlTimeOn` and `IsPPTOn` uncurried over `F.encSchnorrConcreteForkInput`, plus
      `schnorrConcreteError`) for every computable `description` and `IsOraclePPTOn` forger with
      query budget `q n` on public keys of length `≤ pkLen n`.
    * `knownWitnessBruteForger` and `succProbability_knownWitnessPreSigEufCmaGame_brute_eq_one`:
@@ -235,10 +236,12 @@ theorem succProbability_knownWitnessPreSigEufCmaGame_le
 for every computable group-description family `description`, challenge width `width` satisfying
 `2 ^ width n ≤ F.order (description n)`, public-key length cap `pkLen n`, and uniform strict
 oracle-PPT known-witness forger `forger` making at most `q n` queries on keys up to `pkLen n`,
-there exist a single `MultiTapePTM` and uniform constants `(C, D)` giving explicit
-`ComputesInTimeOn` runtime, uniform `IsPPTOn`, and the concrete `schnorrConcreteError` bound
-against `discreteLogGame` across all `n` and all clocks bounding the reduced forger's runtime
-schedule `t n`. -/
+there exist a single forger `MultiTapePTM` `machine` and existential finite-control constants
+`(tapes, states, C, D)` (depending on `(machine, F, width)` and raising `clock` to `D`) certifying
+one uncurried finite-control solver (`ComputesInControlTimeOn` and `IsPPTOn` on
+`F.encSchnorrConcreteForkInput`), together with the concrete `schnorrConcreteError` bound against
+`discreteLogGame` across all `n` and all clocks bounding the reduced forger's runtime schedule
+`t n`. -/
 theorem exists_knownWitnessPreSig_concreteForkingReduction
     {description : ℕ → F.Desc} {width q pkLen : ℕ → ℕ}
     (hdesc : ComputableInPolyTime description encUnary F.encDesc)
@@ -253,19 +256,18 @@ theorem exists_knownWitnessPreSig_concreteForkingReduction
     (hq : ∀ n (pk : List Bool), pk.length ≤ pkLen n →
       (forger n (description n, pk)).IsQueryBounded (q n)) :
     ∃ (t : ℕ → ℕ → ℕ) (k : ℕ) (Control : Type) (_ : Finite Control)
-        (machine : MultiTapePTM k Bool Control Bool) (C D : ℕ),
+        (machine : MultiTapePTM k Bool Control Bool) (tapes states C D : ℕ),
       ComputesOracleInTime (encProd encBits encBits) t
         (F.knownWitnessPreSigToSigForger description forger) ∧
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          C * (n' + (F.encDesc d').length + pk'.length + clock + queryBound + pkLen' + 1) ^ D)
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen' n' (d', pk')) ∧
+      IsPPTOn F.encSchnorrConcreteForkInput encBits
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen' n' (d', pk')) ∧
       ∀ n clock : ℕ, (∀ m ≤ pkLen n, t n m ≤ clock) →
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C * (n' + (F.encDesc d').length + pk'.length + clock + q n + pkLen n + 1) ^ D)
-          (fun (n', d', pk') =>
-            F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n) n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits
-          (fun input =>
-            F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n)
-              input.1 input.2) ∧
         Game.succProbability
             (F.knownWitnessPreSigEufCmaGame n (description n) (width n) (forger n)) ≤
           schnorrConcreteError (q n) n (width n) (Game.succProbability
@@ -273,13 +275,12 @@ theorem exists_knownWitnessPreSig_concreteForkingReduction
               (F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n)) n)) := by
   obtain ⟨t, _, hcomp⟩ := isOraclePPT_iff_exists_polyBounded_computesOracleInTime.mp
     (F.isOraclePPT_knownWitnessPreSigToSigForger hdesc hforger)
-  obtain ⟨k, Control, hfin, machine, C, D, hred⟩ :=
+  obtain ⟨k, Control, hfin, machine, tapes, states, C, D, htime, hppt, hred⟩ :=
     F.exists_schnorrConcreteForkingReduction_of_computesOracleInTime (q := q)
       hwidth hwq hpk hcomp fun n pk hp => ((hq n pk hp).bind fun _ => .pure _ 0).mono (by simp)
-  exact ⟨t, k, Control, hfin, machine, C, D, hcomp, fun n clock hclock =>
-    let ⟨htime, hppt, hle⟩ := hred n clock hclock
-    ⟨htime, hppt, (F.succProbability_knownWitnessPreSigEufCmaGame_le_wordEufCmaGame
-      description (width n) forger n).trans hle⟩⟩
+  exact ⟨t, k, Control, hfin, machine, tapes, states, C, D, hcomp, htime, hppt,
+    fun n clock hclock => (F.succProbability_knownWitnessPreSigEufCmaGame_le_wordEufCmaGame
+      description (width n) forger n).trans (hred n clock hclock)⟩
 
 /-- Explicit `1`-`Hash`-query, `0`-`Sign`-query pre-signature forger recovering `sk` by
 brute-forcing group exponents up to `M` (capping the random-oracle reply to `m` bits): uses witness

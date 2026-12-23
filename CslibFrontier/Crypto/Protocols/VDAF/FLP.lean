@@ -59,8 +59,9 @@ BBCGI19.
   `Cslib.Crypto.Protocols.VDAF.FLPVerifierMsg`: FLP instance, proof record, and linear verifier
   message record.
 * `Cslib.Crypto.Protocols.VDAF.FLP.prove`, `Cslib.Crypto.Protocols.VDAF.FLP.query`,
-  `Cslib.Crypto.Protocols.VDAF.FLP.decide`, `Cslib.Crypto.Protocols.VDAF.FLP.simVerifier`: FLP
-  proof generation, linear query evaluation, decision predicate, and zero-knowledge simulator.
+  `Cslib.Crypto.Protocols.VDAF.FLP.decide`, `Cslib.Crypto.Protocols.VDAF.FLP.simVerifier`,
+  `Cslib.Crypto.Protocols.VDAF.FLP.forgeProof`: FLP proof generation, linear query evaluation,
+  decision predicate, zero-knowledge simulator, and known-challenge forgery construction.
 * `Cslib.Crypto.Protocols.VDAF.FLP.soundnessError`,
   `Cslib.Crypto.Protocols.VDAF.FLP.verifyGame`,
   `Cslib.Crypto.Protocols.VDAF.FLP.honestVerifyGame`: FLP soundness error and verification games.
@@ -698,6 +699,44 @@ private theorem decide_query_proveWithBlinds [DecidableEq F] (flp : FLP F inputL
   simp only [decide, decide_eq_true_eq]
   exact flp.query_proveWithBlinds_eq hx b_f b_g r
 
+/-- Construct a cheating FLP proof tailored to a known field element `r` using a constant quotient
+polynomial. When `r : flp.Challenge`, `flp.decide r.val` accepts this proof for any measurement
+`x`, valid or invalid (`FLP.decide_query_forgeProof`). -/
+noncomputable def forgeProof (flp : FLP F inputLen numMul)
+    (x : Fin inputLen → F) (r : F) : FLPProof F numMul where
+  blindLeft := 0
+  blindRight := 0
+  quotCoeffs := fun d =>
+    if d.val = 0 then
+      ((flp.leftPoly x 0 * flp.rightPoly x 0 - flp.targetPoly x).eval r) /
+        flp.vanishingPoly.eval r
+    else
+      0
+
+/-- Knowing the verifier challenge `r : flp.Challenge` suffices for `flp.forgeProof x r.val` to
+pass `flp.decide r.val` on any measurement `x` (including invalid `x`). -/
+theorem decide_query_forgeProof [DecidableEq F] (flp : FLP F inputLen numMul)
+    (x : Fin inputLen → F) (r : flp.Challenge) :
+    flp.decide r.val (flp.query r.val x (flp.forgeProof x r.val)) = true := by
+  rw [decide_query_iff]
+  have hz : flp.vanishingPoly.eval r.val ≠ 0 := by
+    simp only [vanishingPoly, Lagrange.eval_nodal, Finset.prod_ne_zero_iff]
+    intro k _
+    exact sub_ne_zero.mpr (r.property k)
+  have hq : flp.quotPoly (flp.forgeProof x r.val) =
+      C (((flp.leftPoly x 0 * flp.rightPoly x 0 - flp.targetPoly x).eval r.val) /
+        flp.vanishingPoly.eval r.val) := by
+    simp only [quotPoly, forgeProof]
+    rw [Finset.sum_eq_single (0 : Fin (numMul + 1))]
+    · simp only [Fin.val_zero, ↓reduceIte, pow_zero, mul_one]
+    · intro d _ hd
+      simp only [Fin.val_eq_zero_iff.not.mpr hd, ↓reduceIte, map_zero, zero_mul]
+    · intro hmem
+      exact absurd (Finset.mem_univ 0) hmem
+  rw [hq]
+  simp only [forgeProof, eval_add, eval_mul, eval_C, mul_div_cancel₀ _ hz, eval_sub,
+    add_sub_cancel]
+
 end Construction
 
 /-! ### Probabilistic FLP algorithms, completeness, soundness, and zero-knowledge -/
@@ -892,6 +931,32 @@ theorem flp_zk (flp : FLP F inputLen numMul)
   · rfl
   · rfl
   · exact hcheck
+
+/-- For any `1`-gate FLP, the honest prover's support on `x = 0` contains a proof `π` whose
+`leftEval` linearly reveals the verifier challenge `r`:
+`flp.pts 1 + (flp.pts 0 - flp.pts 1) * (flp.query r 0 π).leftEval = r` for every `r : F`. -/
+theorem exists_mem_support_prove_zero_recover_challenge (flp : FLP F inputLen 1) :
+    ∃ π ∈ (ProbComp.eval (flp.prove 0)).support,
+      ∀ r : F, flp.pts 1 + (flp.pts 0 - flp.pts 1) * (flp.query r 0 π).leftEval = r := by
+  refine ⟨flp.proveWithBlinds 0 1 0, ?_, fun r => ?_⟩
+  · simp only [prove, pmf_norm, ProbComp.eval_uniform]
+    rw [PMF.mem_support_bind_iff]
+    refine ⟨1, ?_, ?_⟩
+    · simp only [PMF.mem_support_iff, PMF.uniformOfFintype_apply, ne_eq, ENNReal.inv_eq_zero,
+        ENNReal.natCast_ne_top, not_false_eq_true]
+    · rw [PMF.mem_support_bind_iff]
+      refine ⟨0, ?_, by simp only [PMF.support_pure, Set.mem_singleton_iff]⟩
+      simp only [PMF.mem_support_iff, PMF.uniformOfFintype_apply, ne_eq, ENNReal.inv_eq_zero,
+        ENNReal.natCast_ne_top, not_false_eq_true]
+  · have hne : flp.pts 0 - flp.pts 1 ≠ 0 :=
+      sub_ne_zero.mpr fun h => Fin.zero_ne_one (flp.pts_injective h)
+    have hbasis : (flp.wireBasis 0).eval r = (flp.pts 0 - flp.pts 1)⁻¹ * (r - flp.pts 1) := by
+      have herase : (Finset.univ : Finset (Fin 2)).erase 0 = {1} := by decide
+      simp only [wireBasis, Lagrange.basis, Lagrange.basisDivisor, herase, Finset.prod_singleton,
+        eval_mul, eval_C, eval_sub, eval_X]
+    simp only [query, proveWithBlinds, ValidityCircuit.leftLin_zero, zero_mul,
+      Finset.sum_const_zero, add_zero, one_mul, hbasis, ← mul_assoc, mul_inv_cancel₀ hne,
+      add_sub_cancel]
 
 end Probabilistic
 

@@ -23,12 +23,9 @@ import CslibFrontier.Foundations.Data.BitString.Support.Equiv
 import CslibFrontier.Foundations.Data.Finset.Expect
 import CslibFrontier.Foundations.Data.Finset.Sampling
 import CslibFrontier.Foundations.Data.Nat.Choose.Central
+import CslibFrontier.Probability.SmallBias.DeterministicPRG
 import CslibFrontier.Tactic.LinarithCast
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 
 /-!
 # Constant-depth Goldreich–Levin local list decoding and Nisan–Wigderson CSD
@@ -649,21 +646,20 @@ private theorem exists_dnfCoreExt (φ : extSignature.Hom σ)
 open scoped Classical in
 /-- **Constant-depth Nisan–Wigderson plus Goldreich–Levin `CSD` reconstructor**
 [NisanWigderson1994], [GoldreichLevin1989]: over any basis extending `Unbounded.extSignature` with
-majority gates, a circuit distinguisher `D : Circuit σ M 1` achieving advantage `ε ∈ (0, 1 / 2]`
-against the Nisan–Wigderson generator instantiated with `(x, r) ↦ f x ⬝ᵥ r` yields a circuit
-`Rec : Circuit σ n t` of depth at most `D.depth + 7` (counting all gates including constants and
-negations) and size at most `2 + t * ((2 ^ k - 1) * (S_nw + 1) + 1)` recovering `f x` on at least
-an `ε ^ 3 / (10 * t * M ^ 3)` fraction of inputs. -/
+majority gates, a circuit distinguisher `D : Circuit σ M 1` achieving two-sided advantage `ε > 0`
+(`Cslib.Crypto.PRG.Generator.advantage`) against the Nisan–Wigderson generator instantiated with
+`(x, r) ↦ f x ⬝ᵥ r` yields a circuit `Rec : Circuit σ n t` of depth at most `D.depth + 7` (counting
+all gates including constants and negations) and size at most
+`2 + t * ((2 ^ k - 1) * (S_nw + 1) + 1)` recovering `f x` on at least an
+`ε ^ 3 / (10 * t * M ^ 3)` fraction of inputs. -/
 theorem exists_constDepth_nw_gl_reconstructor {σ : Signature} {I : Interpretation σ Bool}
     (φ : extSignature.Hom σ) [φ.Preserves (extInterpretation Cslib.majority) I]
     {ℓ n t a M : ℕ} (ht : 1 ≤ t) (hM : 1 ≤ M) (des : Design ℓ (n + t) a M)
     (f : BitString n → BitString t) (D : Cslib.Circuits.Circuit σ M 1)
-    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 2)
-    (hdist : ε ≤ ((generator des (fun z : BitString (n + t) =>
-        f (fun i => z (Fin.castAdd t i)) ⬝ᵥ (fun j => z (Fin.natAdd n j)))).realExperiment
-          (fun y => PMF.pure (D.eval I y 0)) true).toReal -
-      (Cslib.Crypto.PRG.Generator.idealExperiment
-        (fun y => PMF.pure (D.eval I y 0)) true).toReal) :
+    {ε : ℝ} (hε0 : 0 < ε)
+    (hdist : ε ≤ (generator des (fun z : BitString (n + t) =>
+        f (fun i => z (Fin.castAdd t i)) ⬝ᵥ (fun j => z (Fin.natAdd n j)))).advantage
+          (fun y => PMF.pure (D.eval I y 0))) :
     let k := Nat.clog 2 (Nat.ceil (2 * (t : ℝ) * (M : ℝ) ^ 2 / ε ^ 2) + 1)
     let S_nw := D.size + (n + t) + M * (2 ^ a + 1) + 2
     ∃ Rec : Cslib.Circuits.Circuit σ n t, Rec.depth ≤ D.depth + 7 ∧
@@ -673,8 +669,11 @@ theorem exists_constDepth_nw_gl_reconstructor {σ : Signature} {I : Interpretati
   intro k S_nw
   let g : BitString (n + t) → Bool := fun z =>
     f (fun i => z (Fin.castAdd t i)) ⬝ᵥ (fun j => z (Fin.natAdd n j))
+  let test : BitString M → Bool := fun y => D.eval I y 0
+  obtain ⟨flipT, hflip⟩ := (generator des g).exists_xor_advantage_pure_eq test
   obtain ⟨i, s, bit, r, u, hscard, hdep, hagree_nw⟩ :=
-    exists_dependsOn_half_add_div_le_card_nextBitGuess_eq des g (fun y => D.eval I y 0) hM hdist
+    exists_dependsOn_half_add_div_le_card_nextBitGuess_eq des g (fun y => test y ^^ flipT)
+      hM (hdist.trans_eq hflip)
   have : (φ.comp Unbounded.toExt).Preserves Unbounded.interpretation I :=
     Signature.Hom.Preserves.comp ‹_› (Unbounded.preserves_toExt Cslib.majority)
   have hinput (j : Fin M) :
@@ -692,34 +691,36 @@ theorem exists_constDepth_nw_gl_reconstructor {σ : Signature} {I : Interpretati
         (Unbounded.depth_constCircuit_le (φ := φ.comp Unbounded.toExt) _).trans (by decide)⟩
   choose inC hinC using hinput
   let Cnw : Circuit σ (n + t) 1 :=
-    (negIfExt φ (!r)).comp (D.comp ((Circuit.pi inC).comp (litLayerExt φ (n + t))))
+    (negIfExt φ (flipT ^^ !r)).comp (D.comp ((Circuit.pi inC).comp (litLayerExt φ (n + t))))
   have hCnw_eval (z : BitString (n + t)) :
       Cnw.eval I z 0 =
-        Cslib.Crypto.PRG.nextBitGuess (fun y => D.eval I y 0) i r u (fun j => bit j z) := by
+        Cslib.Crypto.PRG.nextBitGuess (fun y => test y ^^ flipT) i r u (fun j => bit j z) := by
     simp only [Cnw, Circuit.eval_comp, eval_negIfExt, Cslib.Crypto.PRG.nextBitGuess,
-      Circuit.eval_pi, fun j => (hinC j).1 z]
-    cases D.eval I _ 0 <;> cases r <;> rfl
+      Circuit.eval_pi, fun j => (hinC j).1 z, test]
+    cases D.eval I _ 0 <;> cases flipT <;> cases r <;> rfl
   have hCnw_size : Cnw.size ≤ S_nw := by
     have hsum : ∑ j : Fin M, (inC j).size ≤ M * (2 ^ a + 1) :=
       (sum_le_sum fun j _ => (hinC j).2.1).trans_eq (by simp)
-    have := size_negIfExt_le φ (!r)
+    have := size_negIfExt_le φ (flipT ^^ !r)
     simp only [circuit_simps, Cnw, S_nw, size_litLayerExt]
     omega
   have hCnw_depth : Cnw.depth ≤ D.depth + 4 := by
-    have := depth_negIfExt_le φ (!r)
+    have := depth_negIfExt_le φ (flipT ^^ !r)
     have := fun j => (hinC j).2.2
     have := depth_litLayerExt_le φ (n + t)
     circuit_bound [Cnw]
   have hη0 : 0 < ε / (M : ℝ) := by positivity
-  have hη1 : ε / (M : ℝ) ≤ 1 / 2 := (div_le_self hε0.le (by exact_mod_cast hM)).trans hε1
-  have hpair_agree : 1 / 2 + ε / (M : ℝ) ≤
-      ((univ.filter fun p : BitString n × BitString t =>
-        Cnw.eval I (Fin.append p.fst p.snd) 0 = (f p.fst ⬝ᵥ p.snd)).card : ℝ) /
-        (2 : ℝ) ^ (n + t) := by
+  set good := univ.filter fun p : BitString n × BitString t =>
+    Cnw.eval I (Fin.append p.fst p.snd) 0 = (f p.fst ⬝ᵥ p.snd)
+  have hpair_agree : 1 / 2 + ε / (M : ℝ) ≤ (good.card : ℝ) / (2 : ℝ) ^ (n + t) := by
     convert hagree_nw using 3
     refine card_equiv (Fin.appendEquiv n t) fun p => ?_
-    simp only [mem_filter, mem_univ, true_and, ← hCnw_eval, g, Fin.appendEquiv, Equiv.coe_fn_mk,
-      Fin.append_left, Fin.append_right]
+    simp only [good, mem_filter, mem_univ, true_and, ← hCnw_eval, g, Fin.appendEquiv,
+      Equiv.coe_fn_mk, Fin.append_left, Fin.append_right]
+  have hη1 : ε / (M : ℝ) ≤ 1 / 2 := by
+    have hcard_le : (good.card : ℝ) ≤ (2 : ℝ) ^ (n + t) := by
+      exact_mod_cast (card_filter_le _ _).trans_eq (by simp [pow_add])
+    linarith [(div_le_one (by positivity : (0 : ℝ) < (2 : ℝ) ^ (n + t))).2 hcard_le]
   obtain ⟨Rec, hRd, hRs, hRagree⟩ :=
     exists_glInverter_general (I := I) φ ht id f Cnw hη0 hη1 hpair_agree
   refine ⟨Rec, by omega, ?_, ?_⟩

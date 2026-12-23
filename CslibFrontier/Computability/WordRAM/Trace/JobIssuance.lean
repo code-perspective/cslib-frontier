@@ -107,6 +107,11 @@ the public checker. Halting stops the output stream. -/
       | .fault => none
     return head ++ tail
 
+/-- A program of ordinary instructions emits no job command. -/
+theorem emit_map_native (p : Program B r) (s : Registers r) : emit (p.map .native) s = some [] := by
+  rw [emit, List.getElem?_map]
+  cases p[s.pc]? <;> rfl
+
 /-- One instruction emits at most one private job command. -/
 theorem emit_length (p : List (Instruction B r)) (s : Registers r) {cs : List Command}
     (h : emit p s = some cs) : cs.length ≤ 1 := by

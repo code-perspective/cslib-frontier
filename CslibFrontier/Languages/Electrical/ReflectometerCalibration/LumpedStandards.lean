@@ -92,10 +92,7 @@ open Cslib.LinearAlgebra (toComplex toComplex_apply)
 
 local notation "ℚi" => QuadraticAlgebra ℚ (-1) 0
 
-/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field (a local instance, as in
-`CslibFrontier.Languages.Electrical.ReflectometerCalibration.Enclosure`). -/
-local instance : Fact (¬ IsSquare (-1 : ℚ)) :=
-  ⟨by rintro ⟨r, hr⟩; nlinarith [mul_self_nonneg r]⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 /-- The real polynomial with rational coefficient list `l`, at `ω`. -/
 local notation "rpoly " l:max ω:max => aeval ω (ofCoeffList l)

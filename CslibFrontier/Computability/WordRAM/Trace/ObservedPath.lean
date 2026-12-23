@@ -7,8 +7,7 @@ Authors: Vincent Liew
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.WordRAM.Trace.EventClock
-public import CslibFrontier.Computability.WordRAM.Trace.EventMemory
+public import CslibFrontier.Computability.WordRAM.Trace.CheckedPublicClock
 public import CslibFrontier.Computability.WordRAM.Trace.GeneratedEvents
 
 /-!
@@ -34,10 +33,8 @@ physical state and memory outputs. The starting row and advice are fixed by the 
     (y : BitString (t * rowWidth r (busWidth r w s.pc t))) : Option (JobPath r) :=
   let k := busWidth r w s.pc t
   let start := initialRow k s
-  let x := Fin.append (Fin.append (packedRow start) y) (slotBits xs)
-  let out := EventOutput.checkMemory advice
-    (EventOutput.circuitry emit addr sel cmp family alu w k t (word_le_busWidth _ _ _ _) p)
-  let bits := out.eval interpretation x
+  let bits := (graphCircuit emit addr sel cmp family alu w p t s advice).eval interpretation
+    (graphInput s xs y)
   let retained := bits ∘ Fin.castSucc
   let checks := retained ∘ Fin.castAdd (t * outputWidth w)
   let events := BitString.block (retained ∘ Fin.natAdd (t * ((r + 2) * 1)))

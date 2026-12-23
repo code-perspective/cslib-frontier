@@ -8,12 +8,12 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Probabilistic.Oracle.Time
+public import CslibFrontier.Crypto.Computational.DiscreteLog.Concrete
 public import CslibFrontier.Crypto.Computational.SchnorrSignature.Security
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Structure
-import CslibFrontier.Crypto.Computational.DiscreteLog.Concrete
 import CslibFrontier.Crypto.Computational.Signature.WordRandomOracle.Concrete
 import CslibFrontier.Crypto.Game.Order
 import CslibFrontier.Probability.PMF.Bind
+import CslibFrontier.Tactic.EncLen
 import CslibFrontier.Tactic.RealizePPT
 
 /-!
@@ -28,36 +28,57 @@ group-element encodings `F.encode d u`, we define the explicit concrete forking 
 `Cslib.Crypto.PrimeOrderGroupFamily.schnorrConcreteForkingAdversary` (which samples `clock` private
 bits, `2 * q` simulated transcripts, and two banks of `q + 1` uniform challenges) and establish:
 
-* `exists_computesInTimeOn_schnorrConcreteForkingAdversary`: parameter-independent constants
-  `(C, D)` depending only on `(machine, F, width)` such that `schnorrConcreteForkingAdversary`
-  halts within `C * (n + (F.encDesc d).length + pk.length + clock + q + pkLen + 1) ^ D` steps.
-* `isPPTOn_schnorrConcreteForkingAdversary`: uniform `IsPPTOn` certificate for any fixed
-  `(clock, q, pkLen)`.
+* `isPPTOn_schnorrConcreteForkingAdversary_uncurried`: uniform single-machine `IsPPTOn`
+  certificate for `schnorrConcreteForkingAdversary` uncurried over unary-encoded
+  `(clock, q, pkLen)` and `F.encDiscreteLogInput` (`F.encSchnorrConcreteForkInput`).
+* `exists_computesInControlTimeOn_schnorrConcreteForkingAdversary`: uniform single-machine
+  finite-control `ComputesInControlTimeOn` bound on `F.encSchnorrConcreteForkInput`, yielding
+  existential `(tapes, states, C, D)` depending only on `(machine, F, width)` such that one
+  fixed finite-control machine halts within
+  `C * (n + (F.encDesc d).length + pk.length + clock + q + pkLen + 1) ^ D` steps (raising `clock`
+  to `D`) across all `(clock, q, pkLen)` and `(n, d, pk)`.
+* `isPPTOn_schnorrConcreteForkingAdversary` and
+  `exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary`: schedule-uniform `IsPPTOn`
+  and `WithinDiscreteLogControl` certificates across all `n` whenever `(width, clock, q, pkLen)`
+  are unary polynomial-time computable in `n`.
 * `succProbability_wordEufCmaGame_schnorrNativeROMScheme_le`: explicit concrete advantage bound
   `schnorrConcreteError q n (width n) (Game.succProbability (F.discreteLogGame ...))` for any word
   forger realized by `machine.runOracle clock` on keys up to `pkLen`.
 * `exists_schnorrConcreteForkingReduction_of_computesOracleInTime`: unpacked reduction certificate
-  from `ComputesOracleInTime`, fixing one machine and uniform constants `(C, D)` across all `n` and
-  all clocks bounding the adversary's halting schedule up to `pkLen n`.
+  from `ComputesOracleInTime`, fixing one forger `machine` and one finite-control uncurried
+  reduction machine (with existential `(tapes, states, C, D)` raising `clock` to `D`) over
+  `F.encSchnorrConcreteForkInput`, plus the concrete ROM EUF-CMA inequality for every `n` and
+  `clock` bounding `t n` up to `pkLen n`.
+* `exists_uniformSchnorrConcreteForkingReduction_of_computesOracleInTime`: schedule-uniform
+  reduction certificate from `ComputesOracleInTime` for unary polynomial-time computable
+  `(clock, q, pkLen)`, exporting a single discrete-logarithm adversary certified `IsPPTOn` (ready
+  for `F.DiscreteLog`) and `WithinDiscreteLogControl` across all `n`.
 
-Note on resource model (tracked under `#5285`): `ComputesOracleInTime` and `ComputesInTimeOn`
-charge halting step counts on an explicit `MultiTapePTM` without bounding finite-control size
-`(k, |Control|)`. Accordingly, this module states explicit-time concrete reduction certificates and
-advantage inequalities rather than quantifying over `Game.SuccWithin` resource predicates.
-Asymptotic `ROMSignature.EUFCMA` under `F.DiscreteLog` is proved in
+Note on resource model (tracked under `#5285`): `ComputesInControlTimeOn` and
+`WithinDiscreteLogControl` fix finite-control dimensions `(tapes, states)` uniformly across all
+parameter triples `(clock, q, pkLen)` and security parameters `n`. The resulting `(tapes, states,
+C, D)` and `ControlProfile` are existential depending on `(machine, F, width)` rather than an
+explicit overhead function of the input forger's control size, because `ComputesOracleInTime` does
+not expose `(k, |Control|)`. Asymptotic `ROMSignature.EUFCMA` under `F.DiscreteLog` is proved in
 `CslibFrontier.Crypto.Computational.SchnorrSignature.Security`.
 
 ## Main definitions
 
+* `Cslib.Crypto.PrimeOrderGroupFamily.encSchnorrConcreteForkInput`: unary-triple plus
+  discrete-logarithm input encoding.
 * `Cslib.Crypto.PrimeOrderGroupFamily.schnorrConcreteForkingAdversary`: concrete forking solver.
 * `Cslib.Crypto.PrimeOrderGroupFamily.schnorrConcreteError`: concrete `(q, n, m, ε_DL)` error term.
 
 ## Main results
 
-* `Cslib.Crypto.PrimeOrderGroupFamily.exists_computesInTimeOn_schnorrConcreteForkingAdversary`
+* `Cslib.Crypto.PrimeOrderGroupFamily.isPPTOn_schnorrConcreteForkingAdversary_uncurried`
+* `PrimeOrderGroupFamily.exists_computesInControlTimeOn_schnorrConcreteForkingAdversary`
 * `Cslib.Crypto.PrimeOrderGroupFamily.isPPTOn_schnorrConcreteForkingAdversary`
+* `PrimeOrderGroupFamily.exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary`
+* `Cslib.Crypto.PrimeOrderGroupFamily.schnorrConcreteError_mono`
 * `Cslib.Crypto.PrimeOrderGroupFamily.succProbability_wordEufCmaGame_schnorrNativeROMScheme_le`
 * `PrimeOrderGroupFamily.exists_schnorrConcreteForkingReduction_of_computesOracleInTime`
+* `PrimeOrderGroupFamily.exists_uniformSchnorrConcreteForkingReduction_of_computesOracleInTime`
 
 ## References
 
@@ -198,17 +219,29 @@ private noncomputable def schnorrConcreteForkCore (F : PrimeOrderGroupFamily) {k
       ⟨transcripts, answers.take (first.1 - 1) ++ answers'.drop (first.1 - 1)⟩⟩
   return F.schnorrForkOutput d answers answers' first second
 
+/-- Encoding of a unary parameter triple `(clock, queryBound, pkLen)` paired with a
+discrete-logarithm input `(n, d, pk)`: framed right-nested unary triple
+`(clock, (queryBound, pkLen))` followed by `F.encDiscreteLogInput (n, d, pk)`. -/
+abbrev encSchnorrConcreteForkInput (F : PrimeOrderGroupFamily) :
+    ((ℕ × ℕ × ℕ) × (ℕ × F.Desc × List Bool)) ↪ List Bool :=
+  encProd (encProd encUnary (encProd encUnary encUnary)) F.encDiscreteLogInput
+
 /-- Concrete `(clock, queryBound, pkLen)`-bounded discrete-logarithm forking adversary. -/
 noncomputable def schnorrConcreteForkingAdversary (F : PrimeOrderGroupFamily)
     {k : ℕ} {Control : Type} (machine : MultiTapePTM k Bool Control Bool) (width : ℕ → ℕ)
     (clock queryBound pkLen : ℕ) (n : ℕ) (input : F.Desc × List Bool) : ProbComp (List Bool) :=
   F.schnorrConcreteForkCore machine width ((clock, queryBound, pkLen), (n, input))
 
-private theorem isPPTOn_schnorrConcreteForkCore (F : PrimeOrderGroupFamily) {k : ℕ} {Control : Type}
-    [Finite Control] (machine : MultiTapePTM k Bool Control Bool) {width : ℕ → ℕ}
-    (hwidth : ComputableInPolyTime width encUnary encUnary) :
-    IsPPTOn (encProd (encProd encUnary (encProd encUnary encUnary)) F.encDiscreteLogInput)
-      encBits (F.schnorrConcreteForkCore machine width) := by
+/-- **Uniform single-machine strict PPT certificate** for `schnorrConcreteForkingAdversary`
+uncurried over unary-encoded `(clock, queryBound, pkLen)` and `F.encDiscreteLogInput`:
+one fixed finite-control machine handles all parameter triples `(clock, queryBound, pkLen)` and
+all discrete-logarithm inputs `(n, d, pk)`. -/
+theorem isPPTOn_schnorrConcreteForkingAdversary_uncurried (F : PrimeOrderGroupFamily) {k : ℕ}
+    {Control : Type} [Finite Control] (machine : MultiTapePTM k Bool Control Bool)
+    {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
+    IsPPTOn F.encSchnorrConcreteForkInput encBits
+      (fun ((clock, queryBound, pkLen), (n, d, pk)) =>
+        F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen n (d, pk)) := by
   have _ : IsPPTOn F.encDiscreteLogInput (encProd encBits (encProd encBits encBits))
       (fun p : ℕ × F.Desc × List Bool =>
         F.schnorrSimulatedTranscript p.1 p.2.1 p.2.2 (width p.1)) :=
@@ -216,40 +249,82 @@ private theorem isPPTOn_schnorrConcreteForkCore (F : PrimeOrderGroupFamily) {k :
       (by realize_ppt)
   have _ := F.isPPTOn_schnorrConcreteForkPass machine
   have _ := F.computableInPolyTime_schnorrForkOutput
-  realize_ppt [schnorrConcreteForkCore]
+  realize_ppt [schnorrConcreteForkingAdversary, schnorrConcreteForkCore]
 
-/-- **Explicit parameter-independent runtime bound** for `schnorrConcreteForkingAdversary`:
-there exist constants `(C, D)` depending only on `(machine, F, width)` such that for every
-`(clock, queryBound, pkLen)`, `schnorrConcreteForkingAdversary` halts within
-`C * (n + (F.encDesc d).length + pk.length + clock + queryBound + pkLen + 1) ^ D` steps. -/
-theorem exists_computesInTimeOn_schnorrConcreteForkingAdversary (F : PrimeOrderGroupFamily)
-    {k : ℕ} {Control : Type} [Finite Control] (machine : MultiTapePTM k Bool Control Bool)
+/-- **Uniform finite-control explicit-time bound** for `schnorrConcreteForkingAdversary` uncurried
+over unary-encoded `(clock, queryBound, pkLen)`: there exist existential finite-control bounds
+`(tapes, states)` and polynomial constants `(C, D)` depending only on `(machine, F, width)` such
+that one fixed finite-control machine halts within
+`C * (n + (F.encDesc d).length + pk.length + clock + queryBound + pkLen + 1) ^ D` steps (raising
+`clock` to `D`) across all `(clock, queryBound, pkLen)` and `(n, d, pk)`. -/
+theorem exists_computesInControlTimeOn_schnorrConcreteForkingAdversary
+    (F : PrimeOrderGroupFamily) {k : ℕ} {Control : Type} [Finite Control]
+    (machine : MultiTapePTM k Bool Control Bool)
     {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
-    ∃ C D : ℕ, ∀ clock queryBound pkLen : ℕ,
-      ComputesInTimeOn F.encDiscreteLogInput encBits
-        (fun (n, d, pk) =>
+    ∃ tapes states C D : ℕ,
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock, queryBound, pkLen), (n, d, pk)) =>
           C * (n + (F.encDesc d).length + pk.length + clock + queryBound + pkLen + 1) ^ D)
-        (fun (n, d, pk) =>
-          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen n (d, pk)) :=
-  F.exists_computesInTimeOn_of_isPPTOn_tripleUnary _
-    (F.isPPTOn_schnorrConcreteForkCore machine hwidth)
+        (fun ((clock, queryBound, pkLen), (n, d, pk)) =>
+          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen n (d, pk)) := by
+  obtain ⟨tapes, states, c, d, -, -, hctrl⟩ := ControlTime.exists_computesInControlTimeOn_of_isPPTOn
+    (F.isPPTOn_schnorrConcreteForkingAdversary_uncurried machine hwidth)
+  refine ⟨tapes, states, c * 10 ^ d, d,
+    hctrl.mono le_rfl le_rfl fun ⟨⟨clock, q, pkLen⟩, n, desc, pk⟩ => ?_⟩
+  have hlen : (F.encSchnorrConcreteForkInput ((clock, q, pkLen), (n, desc, pk))).length + 1 ≤
+      10 * (n + (F.encDesc desc).length + pk.length + clock + q + pkLen + 1) := by
+    enc_len [encSchnorrConcreteForkInput, encDiscreteLogInput]
+  calc ControlTime.gluePoly c d
+        (F.encSchnorrConcreteForkInput ((clock, q, pkLen), (n, desc, pk))).length
+      ≤ c * (10 * (n + (F.encDesc desc).length + pk.length + clock + q + pkLen + 1)) ^ d :=
+        Nat.mul_le_mul_left c (Nat.pow_le_pow_left hlen d)
+    _ = c * 10 ^ d * (n + (F.encDesc desc).length + pk.length + clock + q + pkLen + 1) ^ d := by
+        rw [Nat.mul_pow, mul_assoc]
 
 end ConcreteAdversary
 
 section ConcreteSecurity
 
-/-- **The concrete forking adversary is uniform strict PPT** for any fixed
-`(clock, queryBound, pkLen)`. -/
+/-- **Schedule-uniform strict PPT certificate** for `schnorrConcreteForkingAdversary`:
+whenever `width`, `clock`, `queryBound`, and `pkLen` are unary polynomial-time computable in `n`
+(hence polynomially bounded in `n`), a single uniform strict PPT machine realizes
+`n ↦ F.schnorrConcreteForkingAdversary machine width (clock n) (queryBound n) (pkLen n) n` across
+all security parameters `n`. -/
 @[program_certificate]
 theorem isPPTOn_schnorrConcreteForkingAdversary (F : PrimeOrderGroupFamily) {k : ℕ}
     {Control : Type} [Finite Control] (machine : MultiTapePTM k Bool Control Bool)
-    {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary)
-    (clock queryBound pkLen : ℕ) :
+    {width clock queryBound pkLen : ℕ → ℕ}
+    (hwidth : ComputableInPolyTime width encUnary encUnary)
+    (hclock : ComputableInPolyTime clock encUnary encUnary)
+    (hq : ComputableInPolyTime queryBound encUnary encUnary)
+    (hpkLen : ComputableInPolyTime pkLen encUnary encUnary) :
     IsPPTOn F.encDiscreteLogInput encBits
-      (fun input => F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen
-        input.1 input.2) := by
-  have _ := F.isPPTOn_schnorrConcreteForkCore machine hwidth
-  realize_ppt [schnorrConcreteForkingAdversary]
+      (fun input =>
+        F.schnorrConcreteForkingAdversary machine width
+          (clock input.1) (queryBound input.1) (pkLen input.1) input.1 input.2) :=
+  (F.isPPTOn_schnorrConcreteForkingAdversary_uncurried machine hwidth).preprocess
+    (prepare := fun input => ((clock input.1, queryBound input.1, pkLen input.1), input))
+    (by realize_ppt)
+
+/-- **Schedule-uniform finite-control certificate** for `schnorrConcreteForkingAdversary`:
+whenever `width`, `clock`, `queryBound`, and `pkLen` are unary polynomial-time computable in `n`,
+one fixed polynomially bounded `ControlProfile` certifies `F.WithinDiscreteLogControl` uniformly
+across all security parameters `n`. -/
+theorem exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary
+    (F : PrimeOrderGroupFamily) {k : ℕ} {Control : Type} [Finite Control]
+    (machine : MultiTapePTM k Bool Control Bool)
+    {width clock queryBound pkLen : ℕ → ℕ}
+    (hwidth : ComputableInPolyTime width encUnary encUnary)
+    (hclock : ComputableInPolyTime clock encUnary encUnary)
+    (hq : ComputableInPolyTime queryBound encUnary encUnary)
+    (hpkLen : ComputableInPolyTime pkLen encUnary encUnary) :
+    ∃ B : ControlTime.ControlProfile, PolynomiallyBounded B.profile ∧
+      ∀ n : ℕ, F.WithinDiscreteLogControl n B
+        (fun m input =>
+          F.schnorrConcreteForkingAdversary machine width
+            (clock m) (queryBound m) (pkLen m) m input) :=
+  ControlTime.exists_withinControlProfile_of_isPPTOn
+    (F.isPPTOn_schnorrConcreteForkingAdversary machine hwidth hclock hq hpkLen)
 
 /-- Concrete ROM EUF-CMA security error bound for Schnorr signatures with query budget `q`,
 scalar-sampling parameter `n`, challenge bit-width `m`, and discrete-logarithm bound `ε_DL`:
@@ -274,6 +349,12 @@ private theorem coe_schnorrConcreteError (q n m : ℕ) (ε_DL : ℝ≥0) :
   simp only [schnorrConcreteError, NNReal.coe_add, NNReal.coe_div, NNReal.coe_natCast,
     NNReal.coe_pow, NNReal.coe_ofNat, hsq]
 
+/-- Monotonicity of `schnorrConcreteError` in the discrete-logarithm advantage `ε_DL`. -/
+theorem schnorrConcreteError_mono (q n m : ℕ) {ε₁ ε₂ : ℝ≥0} (hε : ε₁ ≤ ε₂) :
+    schnorrConcreteError q n m ε₁ ≤ schnorrConcreteError q n m ε₂ := by
+  rw [← NNReal.coe_le_coe, coe_schnorrConcreteError, coe_schnorrConcreteError]
+  gcongr
+
 private theorem keyGen_length_le_of_encode_le (F : PrimeOrderGroupFamily) (n m pkLen : ℕ)
     (d : F.Desc) (hpk : ∀ u : F.Carrier d, (F.encode d u).length ≤ pkLen) :
     ∀ keys ∈ (F.schnorrNativeROMScheme n d m).keyGen.support, keys.1.length ≤ pkLen := by
@@ -287,8 +368,13 @@ private theorem keyGen_length_le_of_encode_le (F : PrimeOrderGroupFamily) (n m p
 forger `adv` realized on public keys of length at most `pkLen` by `machine.runOracle clock` and
 making at most `q` queries, its success probability against `F.schnorrNativeROMScheme n d (width n)`
 is bounded by `schnorrConcreteError q n (width n)` applied to the discrete-logarithm advantage of
-`F.schnorrConcreteForkingAdversary machine width clock q pkLen` (certified uniform strict PPT by
-`isPPTOn_schnorrConcreteForkingAdversary`). -/
+`F.schnorrConcreteForkingAdversary machine width clock q pkLen`. As a function of unary-encoded
+`(clock, q, pkLen)` and `(n, d, pk)`, one fixed finite-control machine realizes this solver
+(`isPPTOn_schnorrConcreteForkingAdversary_uncurried`,
+`exists_computesInControlTimeOn_schnorrConcreteForkingAdversary`); for unary polynomial-time
+schedules `(clock, q, pkLen)` across `n`, `isPPTOn_schnorrConcreteForkingAdversary` and
+`exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary` certify a single uniform
+discrete-logarithm solver. -/
 theorem succProbability_wordEufCmaGame_schnorrNativeROMScheme_le (F : PrimeOrderGroupFamily)
     {k : ℕ} {Control : Type} (machine : MultiTapePTM k Bool Control Bool)
     (width : ℕ → ℕ) (n clock q pkLen : ℕ) (d : F.Desc) (hm : 2 ^ width n ≤ F.order d)
@@ -332,10 +418,14 @@ theorem succProbability_wordEufCmaGame_schnorrNativeROMScheme_le (F : PrimeOrder
       (F.schnorrDecodedForger d A) (F.callBounded_schnorrDecodedForger d hcall))
 
 /-- **Concrete reduction certificate from `ComputesOracleInTime`.** Unpacking
-`ComputesOracleInTime` once yields a single machine and uniform runtime constants `(C, D)` valid
-for all security parameters `n` and all clocks `clock` bounding the adversary's schedule `t n` on
-keys up to `pkLen n`, simultaneously certifying explicit `ComputesInTimeOn` runtime, `IsPPTOn`,
-and the concrete ROM EUF-CMA inequality. -/
+`ComputesOracleInTime` fixes one forger machine `machine` and yields existential finite-control
+bounds `(tapes, states)` and polynomial constants `(C, D)` (depending on `(machine, F, width)` and
+raising `clock` to `D`) for a single uncurried reduction machine over
+`F.encSchnorrConcreteForkInput` (with `(clock, queryBound, pkLen)` in unary), together with the
+concrete ROM EUF-CMA inequality for every `n` and `clock` bounding `t n` on keys up to `pkLen n`.
+For a single `IsPPTOn` and `WithinDiscreteLogControl` discrete-logarithm adversary across all `n`
+under unary polynomial-time schedules `(clock, q, pkLen)`, see
+`exists_uniformSchnorrConcreteForkingReduction_of_computesOracleInTime`. -/
 theorem exists_schnorrConcreteForkingReduction_of_computesOracleInTime
     (F : PrimeOrderGroupFamily) {description : ℕ → F.Desc} {width q pkLen : ℕ → ℕ}
     (hwidth : ComputableInPolyTime width encUnary encUnary)
@@ -345,32 +435,83 @@ theorem exists_schnorrConcreteForkingReduction_of_computesOracleInTime
     (hcomp : ComputesOracleInTime (encProd encBits encBits) t adv)
     (hq : ∀ n (pk : List Bool), pk.length ≤ pkLen n → (adv n pk).IsQueryBounded (q n)) :
     ∃ (k : ℕ) (Control : Type) (_ : Finite Control)
-        (machine : MultiTapePTM k Bool Control Bool) (C D : ℕ),
+        (machine : MultiTapePTM k Bool Control Bool) (tapes states C D : ℕ),
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          C * (n' + (F.encDesc d').length + pk'.length + clock + queryBound + pkLen' + 1) ^ D)
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen' n' (d', pk')) ∧
+      IsPPTOn F.encSchnorrConcreteForkInput encBits
+        (fun ((clock, queryBound, pkLen'), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine width clock queryBound pkLen' n' (d', pk')) ∧
       ∀ n clock : ℕ, (∀ m ≤ pkLen n, t n m ≤ clock) →
-        ComputesInTimeOn F.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C * (n' + (F.encDesc d').length + pk'.length + clock + q n + pkLen n + 1) ^ D)
-          (fun (n', d', pk') =>
-            F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n) n' (d', pk')) ∧
-        IsPPTOn F.encDiscreteLogInput encBits
-          (fun input =>
-            F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n) input.1 input.2) ∧
         Game.succProbability (wordEufCmaGame (encBitString (width n))
             (F.schnorrNativeROMScheme n (description n) (width n)) (adv n)) ≤
           schnorrConcreteError (q n) n (width n) (Game.succProbability
             (F.discreteLogGame (fun _ => PMF.pure (description n))
               (F.schnorrConcreteForkingAdversary machine width clock (q n) (pkLen n)) n)) := by
   obtain ⟨_, k, Control, hfin, machine, hmach⟩ := hcomp
-  obtain ⟨C, D, htime⟩ := F.exists_computesInTimeOn_schnorrConcreteForkingAdversary machine hwidth
-  refine ⟨k, Control, hfin, machine, C, D, fun n clock hclock => ?_⟩
-  refine ⟨htime clock (q n) (pkLen n),
-    F.isPPTOn_schnorrConcreteForkingAdversary machine hwidth clock (q n) (pkLen n),
-    F.succProbability_wordEufCmaGame_schnorrNativeROMScheme_le machine width n clock (q n)
-      (pkLen n) (description n) (hwq n) (hpk n) (adv n) (hq n)
+  obtain ⟨tapes, states, C, D, htime⟩ :=
+    F.exists_computesInControlTimeOn_schnorrConcreteForkingAdversary machine hwidth
+  refine ⟨k, Control, hfin, machine, tapes, states, C, D, htime,
+    F.isPPTOn_schnorrConcreteForkingAdversary_uncurried machine hwidth,
+    fun n clock hclock => F.succProbability_wordEufCmaGame_schnorrNativeROMScheme_le machine width
+      n clock (q n) (pkLen n) (description n) (hwq n) (hpk n) (adv n) (hq n)
       fun pk hpk_len State oracle s => ?_⟩
   obtain ⟨hlaw, hhalt⟩ := hmach (n, pk) State oracle s
   rw [hlaw, ← run_interpret_runOracle_eq_of_halted machine oracle _ (hclock pk.length hpk_len) s
     hhalt]
+
+/-- **Schedule-uniform concrete reduction certificate from `ComputesOracleInTime`.**
+When the clock cap `clock`, query budget `q`, and public-key length cap `pkLen` are unary
+polynomial-time computable in `n` (hence polynomially bounded in `n`), unpacking
+`ComputesOracleInTime` yields one forger machine `machine`, existential finite-control runtime
+constants `(tapes, states, C, D)` (depending on `(machine, F, width)` and raising `clock` to `D`)
+for the uncurried solver on `F.encSchnorrConcreteForkInput`, a single polynomially bounded
+`ControlProfile` `B`, and a single schedule-uniform discrete-logarithm adversary
+`dlAdv n input := F.schnorrConcreteForkingAdversary machine width (clock n) (q n) (pkLen n) n input`
+certified both `IsPPTOn` (for `F.DiscreteLog`) and `WithinDiscreteLogControl n B` across all `n`,
+satisfying the concrete `schnorrConcreteError` inequality at every `n`. -/
+theorem exists_uniformSchnorrConcreteForkingReduction_of_computesOracleInTime
+    (F : PrimeOrderGroupFamily) {description : ℕ → F.Desc} {width clock q pkLen : ℕ → ℕ}
+    (hwidth : ComputableInPolyTime width encUnary encUnary)
+    (hclock : ComputableInPolyTime clock encUnary encUnary)
+    (hqPoly : ComputableInPolyTime q encUnary encUnary)
+    (hpkLen : ComputableInPolyTime pkLen encUnary encUnary)
+    (hwq : ∀ n, 2 ^ width n ≤ F.order (description n))
+    (hpk : ∀ n (u : F.Carrier (description n)), (F.encode (description n) u).length ≤ pkLen n)
+    {t : ℕ → ℕ → ℕ} {adv : ℕ → List Bool → FunctionOracleComp Bool (List Bool × List Bool)}
+    (hcomp : ComputesOracleInTime (encProd encBits encBits) t adv)
+    (ht : ∀ n m, m ≤ pkLen n → t n m ≤ clock n)
+    (hq : ∀ n (pk : List Bool), pk.length ≤ pkLen n → (adv n pk).IsQueryBounded (q n)) :
+    ∃ (k : ℕ) (Control : Type) (_ : Finite Control)
+        (machine : MultiTapePTM k Bool Control Bool) (tapes states C D : ℕ)
+        (B : ControlTime.ControlProfile),
+      let dlAdv : ℕ → F.Desc × List Bool → ProbComp (List Bool) :=
+        fun n input =>
+          F.schnorrConcreteForkingAdversary machine width (clock n) (q n) (pkLen n) n input
+      PolynomiallyBounded B.profile ∧
+      ComputesInControlTimeOn F.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock', queryBound', pkLen'), (n', d', pk')) =>
+          C * (n' + (F.encDesc d').length + pk'.length + clock' + queryBound' + pkLen' + 1) ^ D)
+        (fun ((clock', queryBound', pkLen'), (n', d', pk')) =>
+          F.schnorrConcreteForkingAdversary machine width clock' queryBound' pkLen' n'
+            (d', pk')) ∧
+      IsPPTOn F.encDiscreteLogInput encBits (fun input => dlAdv input.1 input.2) ∧
+      (∀ n : ℕ, F.WithinDiscreteLogControl n B dlAdv) ∧
+      ∀ n : ℕ,
+        Game.succProbability (wordEufCmaGame (encBitString (width n))
+            (F.schnorrNativeROMScheme n (description n) (width n)) (adv n)) ≤
+          schnorrConcreteError (q n) n (width n) (Game.succProbability
+            (F.discreteLogGame (fun m => PMF.pure (description m)) dlAdv n)) := by
+  obtain ⟨k, Control, hfin, machine, tapes, states, C, D, htime, -, hred⟩ :=
+    F.exists_schnorrConcreteForkingReduction_of_computesOracleInTime hwidth hwq hpk hcomp hq
+  obtain ⟨B, hBpoly, hBwithin⟩ :=
+    F.exists_withinDiscreteLogControl_schnorrConcreteForkingAdversary machine hwidth hclock hqPoly
+      hpkLen
+  exact ⟨k, Control, hfin, machine, tapes, states, C, D, B, hBpoly, htime,
+    F.isPPTOn_schnorrConcreteForkingAdversary machine hwidth hclock hqPoly hpkLen,
+    hBwithin, fun n => hred n (clock n) (ht n)⟩
 
 end ConcreteSecurity
 

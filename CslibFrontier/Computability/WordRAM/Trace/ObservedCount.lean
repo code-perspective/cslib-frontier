@@ -45,15 +45,14 @@ theorem observed_eq (emit : EventOutput.Family) (addr : AddressFamily) (sel : Se
         (verifyJobs w p t xs s (Probe.adviceMemory advice)) none := by
   classical
   let k := busWidth r w s.pc t
-  let start := initialRow k s
-  let x := Fin.append (Fin.append (packedRow start) y) (slotBits xs)
+  let x := graphInput s xs y
   let run := EventOutput.circuitry emit addr sel cmp family alu w k t (word_le_busWidth _ _ _ _) p
   let output := (checkMemory advice run).eval interpretation x
   let events := BitString.block (run.eval interpretation x ∘ Fin.natAdd (t * ((r + 2) * 1)))
   have hchecks := eval_circuitry_checks emit addr sel cmp family alu (word_le_busWidth r w s.pc t)
     p x
   have hmemory := eval_checkMemory_outputs advice run x
-  unfold observed
+  unfold observed graphCircuit
   dsimp only
   rw [hmemory, hchecks]
   refine if_ctx_congr Iff.rfl (fun hc => ?_) fun _ => rfl

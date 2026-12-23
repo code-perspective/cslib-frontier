@@ -23,15 +23,9 @@ import CslibFrontier.Foundations.Data.BitString.ListParity
 import CslibFrontier.Foundations.Data.BitString.MajorityVote
 import CslibFrontier.Foundations.Data.List.Lookup
 import CslibFrontier.Foundations.FieldTheory.Finite.BinaryField.Bits
-import CslibFrontier.Probability.PMF.Bool
-import CslibFrontier.Tactic.ENNRealToReal
+import CslibFrontier.Probability.SmallBias.DeterministicPRG
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 
 /-!
 # Constant-depth threshold-circuit Nisan–Wigderson reconstruction
@@ -597,29 +591,10 @@ theorem exists_thrComputable_of_nw_distinguisher {ℓ_seed n_xor a M d₀ W : �
       1 / 2 + ε / M ≤ (#{x | g' x = g x} : ℝ) / 2 ^ n_xor := by
   classical
   let test : (Fin M → Bool) → Bool := fun y => T.eval Threshold.interpretation y 0
-  obtain ⟨flipT, hsigned⟩ : ∃ flipT : Bool,
-      ε ≤ ((NisanWigderson.generator D g).realExperiment
-            (fun y => PMF.pure (test y ^^ flipT)) true).toReal -
-          (Generator.idealExperiment (fun y => PMF.pure (test y ^^ flipT)) true).toReal := by
-    rw [Generator.advantage] at hε
-    rcases le_abs.1 hε with hpos | hneg
-    · exact ⟨false, by simpa only [Bool.xor_false] using hpos⟩
-    · refine ⟨true, ?_⟩
-      have hflip (μ : PMF (Fin M → Bool)) :
-          ((μ.bind fun y => PMF.pure (!test y)) true).toReal =
-            1 - ((μ.bind fun y => PMF.pure (test y)) true).toReal := by
-        have hle := PMF.coe_le_one (μ.map test) true
-        rw [show (μ.bind fun y => PMF.pure (!test y)) = μ.map (fun y => !test y) from
-            PMF.bind_pure_comp _ _,
-          show (μ.bind fun y => PMF.pure (test y)) = μ.map test from PMF.bind_pure_comp _ _,
-          Cslib.Probability.PMF.map_not_true]
-        ennreal_to_real
-      simp only [Bool.xor_true, Generator.realExperiment, Generator.idealExperiment] at hneg ⊢
-      rw [hflip, hflip]
-      linarith
+  obtain ⟨flipT, hflip⟩ := (NisanWigderson.generator D g).exists_xor_advantage_pure_eq test
   obtain ⟨i, s, bit, r, u, hscard, hdep, hagree⟩ :=
     NisanWigderson.exists_dependsOn_half_add_div_le_card_nextBitGuess_eq
-      D g (fun y => test y ^^ flipT) hM hsigned
+      D g (fun y => test y ^^ flipT) hM (hε.trans_eq hflip)
   refine ⟨_, ?_, hagree⟩
   convert (thrComputable_comp_pi
     (thrComputable_xor_const ⟨T, Circuit.computes_single_iff.2 fun _ => rfl, hd₀, hW⟩

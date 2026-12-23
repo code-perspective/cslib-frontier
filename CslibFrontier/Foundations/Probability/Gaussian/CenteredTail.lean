@@ -27,6 +27,10 @@ import Mathlib.MeasureTheory.Measure.Real
   radius `s * sqrt dim`, including dimension zero.
 * `ZLattice.gaussianMass_dual_sub_one_le_of_gap`: a quantitative sufficient width criterion
   bounding the nonzero dual Gaussian mass from an explicit dual norm gap.
+* `Cslib.ForMathlib.ZLattice.le_sum_gaussianWeight_ball`: lower bound on the Gaussian mass of a
+  `Finset` covering a closed Euclidean ball in any full-rank lattice `L`.
+* `Cslib.ForMathlib.ZLattice.gaussianMass_dual_sub_one_le_two_mul_exp`: `2 * t` explicit dual
+  Gaussian mass bound under a dual norm gap when `t ≤ 1 / 2`.
 
 ## References
 
@@ -158,3 +162,100 @@ theorem gaussianMass_dual_sub_one_le_of_gap (s : ℝ) (hs : 0 < s) (a : ℝ) (ha
   nlinarith
 
 end ZLattice
+
+namespace Cslib.ForMathlib.ZLattice
+
+/-- Lower bound on the Gaussian mass of any `Finset` covering a closed Euclidean ball around `c`
+in a full-rank discrete lattice `L`, bounding the exterior tail via
+`ProbabilityTheory.gaussianWeight_mul_exp` and `ZLattice.gaussianMass_zero_div_le`. -/
+theorem le_sum_gaussianWeight_ball {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] (L : Submodule ℤ E) [DiscreteTopology L] [IsZLattice ℝ L]
+    {r R : ℝ} (hr : 0 < r) (hR : 0 ≤ R) (c : E) (F : Finset L)
+    (hF : ∀ q : L, ‖(q : E) - c‖ ≤ R → q ∈ F) :
+    _root_.ZLattice.gaussianMass L r c -
+        (2 : ℝ) ^ finrank ℝ E * Real.exp (-3 * Real.pi * R ^ 2 / (4 * r ^ 2)) *
+          _root_.ZLattice.gaussianMass L r 0 ≤
+      ∑ q ∈ F, gaussianWeight r ((q : E) - c) := by
+  let _ : MeasurableSpace E := borel E
+  have _ : BorelSpace E := ⟨rfl⟩
+  have hs1 := _root_.ZLattice.summable_gaussianWeight L r hr c
+  have hs2 := _root_.ZLattice.summable_gaussianWeight L (2 * r) (by linarith) c
+  have hsplit1 : (∑ q ∈ F, gaussianWeight r ((q : E) - c)) +
+      (∑' q : ↥(↑F : Set L)ᶜ, gaussianWeight r ((q : E) - c)) =
+      _root_.ZLattice.gaussianMass L r c := hs1.sum_add_tsum_compl
+  have hsplit2 : (∑ q ∈ F, gaussianWeight (2 * r) ((q : E) - c)) +
+      (∑' q : ↥(↑F : Set L)ᶜ, gaussianWeight (2 * r) ((q : E) - c)) =
+      _root_.ZLattice.gaussianMass L (2 * r) c := hs2.sum_add_tsum_compl
+  have hpt (q : ↥(↑F : Set L)ᶜ) : gaussianWeight r ((q : E) - c) ≤
+      Real.exp (-3 * Real.pi * R ^ 2 / (4 * r ^ 2)) *
+        gaussianWeight (2 * r) ((q : E) - c) := by
+    have hgt : R < ‖(q.val : E) - c‖ := not_le.mp (mt (hF q.val) q.property)
+    have hκ : Real.pi * (1 / r ^ 2 - 1 / (2 * r) ^ 2) = 3 * Real.pi / (4 * r ^ 2) := by
+      field_simp [hr.ne']
+      ring
+    rw [← gaussianWeight_mul_exp r (2 * r), hκ, mul_left_comm, ← Real.exp_add]
+    refine le_mul_of_one_le_right (gaussianWeight_pos _ _).le (Real.one_le_exp ?_)
+    have hm := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hR hgt.le 2)
+      (by positivity : 0 ≤ 3 * Real.pi / (4 * r ^ 2))
+    linarith [show -3 * Real.pi * R ^ 2 / (4 * r ^ 2) = -(3 * Real.pi / (4 * r ^ 2) * R ^ 2) by
+      ring]
+  have hdiv := _root_.ZLattice.gaussianMass_zero_div_le L r hr (2 * r) (by linarith)
+  rw [show 2 * r / r = 2 by field_simp [hr.ne'],
+    div_le_iff₀ (_root_.ZLattice.gaussianMass_pos L r hr 0)] at hdiv
+  have hsub2 : (∑' q : ↥(↑F : Set L)ᶜ, gaussianWeight (2 * r) ((q : E) - c)) ≤
+      (2 : ℝ) ^ finrank ℝ E * _root_.ZLattice.gaussianMass L r 0 := by
+    have hF0 : 0 ≤ ∑ q ∈ F, gaussianWeight (2 * r) ((q : E) - c) :=
+      Finset.sum_nonneg fun _ _ => (gaussianWeight_pos _ _).le
+    have hmax : _root_.ZLattice.gaussianMass L (2 * r) c ≤
+        _root_.ZLattice.gaussianMass L (2 * r) 0 := by
+      let D := LinearMap.BilinForm.dualSubmodule (innerₗ E) L
+      have : DiscreteTopology D := _root_.ZLattice.discreteTopology_dualSubmodule L
+      have h2r : (0 : ℝ) < 2 * r := by linarith
+      have hsumD : Summable (fun w : D => gaussianWeight (1 / (2 * r)) (w : E)) := by
+        simpa only [sub_zero] using
+          _root_.ZLattice.summable_gaussianWeight D (1 / (2 * r)) (one_div_pos.mpr h2r) 0
+      have hsumCos : Summable (fun w : D =>
+          gaussianWeight (1 / (2 * r)) (w : E) * Real.cos (2 * Real.pi * ⟪c, (w : E)⟫)) := by
+        refine Summable.of_norm_bounded hsumD fun w => ?_
+        rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (gaussianWeight_pos _ _).le]
+        exact mul_le_of_le_one_right (gaussianWeight_pos _ _).le (Real.abs_cos_le_one _)
+      rw [_root_.ZLattice.gaussianMass_eq_tsum_dual_cos L (2 * r) h2r c,
+        _root_.ZLattice.gaussianMass_zero_poisson_eq L (2 * r) h2r, _root_.ZLattice.gaussianMass]
+      simp only [sub_zero]
+      exact mul_le_mul_of_nonneg_left
+        (hsumCos.tsum_le_tsum (fun w => mul_le_of_le_one_right (gaussianWeight_pos _ _).le
+          (Real.cos_le_one _)) hsumD)
+        (div_nonneg (pow_nonneg h2r.le _) (_root_.ZLattice.covolume_pos L volume).le)
+    exact (by linarith : _ ≤ _root_.ZLattice.gaussianMass L (2 * r) c).trans (hmax.trans hdiv)
+  have htail := (hs1.subtype _).tsum_le_tsum hpt ((hs2.subtype _).mul_left _)
+  rw [tsum_mul_left] at htail
+  have htail' := htail.trans (mul_le_mul_of_nonneg_left hsub2 (Real.exp_pos _).le)
+  linarith
+
+/-- Explicit `2 * t` upper bound on the nonzero dual Gaussian mass from a dual norm gap `a > 0`
+whenever `t = 2 ^ finrank ℝ E * Real.exp (-3 * Real.pi * a ^ 2 / (4 * r ^ 2)) ≤ 1 / 2`. -/
+theorem gaussianMass_dual_sub_one_le_two_mul_exp {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    (L : Submodule ℤ E) [DiscreteTopology L] [IsZLattice ℝ L]
+    {r a : ℝ} (hr : 0 < r) (ha : 0 < a)
+    (hgap : ∀ w : LinearMap.BilinForm.dualSubmodule (innerₗ E) L, w ≠ 0 → a ≤ ‖(w : E)‖)
+    (ht : (2 : ℝ) ^ finrank ℝ E * Real.exp (-3 * Real.pi * a ^ 2 / (4 * r ^ 2)) ≤ 1 / 2) :
+    _root_.ZLattice.gaussianMass (LinearMap.BilinForm.dualSubmodule (innerₗ E) L) r 0 - 1 ≤
+      2 * (2 : ℝ) ^ finrank ℝ E * Real.exp (-3 * Real.pi * a ^ 2 / (4 * r ^ 2)) := by
+  let _ : MeasurableSpace E := borel E
+  have _ : BorelSpace E := ⟨rfl⟩
+  set t := (2 : ℝ) ^ finrank ℝ E * Real.exp (-3 * Real.pi * a ^ 2 / (4 * r ^ 2))
+  have htpos : 0 < t := by positivity
+  have hwidth : (2 : ℝ) ^ finrank ℝ E *
+      Real.exp (-3 * Real.pi * (1 / r) ^ 2 * a ^ 2 / 4) ≤ 2 * t / (1 + 2 * t) := by
+    rw [show -3 * Real.pi * (1 / r) ^ 2 * a ^ 2 / 4 = -3 * Real.pi * a ^ 2 / (4 * r ^ 2) by
+      field_simp [hr.ne']]
+    change t ≤ 2 * t / (1 + 2 * t)
+    rw [le_div_iff₀ (by positivity)]
+    nlinarith
+  have h := _root_.ZLattice.gaussianMass_dual_sub_one_le_of_gap L (1 / r) (one_div_pos.mpr hr)
+    a ha hgap (2 * t) (by positivity) hwidth
+  rw [one_div_one_div] at h
+  exact h.trans_eq (by ring)
+
+end Cslib.ForMathlib.ZLattice

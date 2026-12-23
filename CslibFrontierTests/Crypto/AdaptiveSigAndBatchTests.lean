@@ -1048,76 +1048,86 @@ private abbrev d37 : PrimeDesc := ⟨37, by decide⟩
 -- Concrete `< 1` regime check for the uniform Schnorr batch -> DiscreteLog reduction on `d37`
 -- (`width = 5`, `weightBits = 3`, `n = 6`, `q = 0`, `bound = 1`): additive concrete error is
 -- `39 / 74 < 1`, and for any `ε_DL ≤ 1 / 128` the full concrete bound is `≤ 115 / 148 < 1`.
+example (εDL : ℝ≥0) (hε : εDL ≤ 1 / 128) :
+    (2 : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError 1 6 5 εDL +
+      ((37 : ℝ≥0)⁻¹ + (8 : ℝ≥0)⁻¹) < 1 := by
+  have hsqrt : NNReal.sqrt (((1 : ℕ) + 1 : ℝ≥0) * εDL) ≤ (1 / 8 : ℝ≥0) := by
+    have hsq : ((1 : ℕ) + 1 : ℝ≥0) * εDL ≤ (1 / 8 : ℝ≥0) * (1 / 8 : ℝ≥0) := by
+      have h1 : (2 : ℝ≥0) * εDL ≤ 2 * (1 / 128 : ℝ≥0) :=
+        mul_le_mul_of_nonneg_left hε (by positivity)
+      have h2 : (2 : ℝ≥0) * (1 / 128 : ℝ≥0) = (1 / 8 : ℝ≥0) * (1 / 8 : ℝ≥0) := by
+        ext; norm_num
+      simpa [one_add_one_eq_two] using h1.trans_eq h2
+    simpa [NNReal.sqrt_mul_self] using NNReal.sqrt_le_sqrt.mpr hsq
+  have hlt : (2 : ℝ≥0) * ((1 / 8 : ℝ≥0) +
+      ((3 * 1 + 1 : ℕ) : ℝ≥0) / (2 ^ 6 : ℝ≥0) +
+      ((2 * 1 ^ 2 + 1 + 1 : ℕ) : ℝ≥0) / (2 ^ 5 : ℝ≥0)) +
+      ((37 : ℝ≥0)⁻¹ + (8 : ℝ≥0)⁻¹) < 1 := by
+    rw [← NNReal.coe_lt_coe]; norm_num
+  refine lt_of_le_of_lt ?_ hlt
+  unfold PrimeOrderGroupFamily.schnorrConcreteError
+  gcongr
+
 example :
-    (∀ εDL : ℝ≥0, εDL ≤ 1 / 128 →
-      (2 : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError 1 6 5 εDL +
-        ((37 : ℝ≥0)⁻¹ + (8 : ℝ≥0)⁻¹) < 1) ∧
     ∃ (k' : ℕ) (Control' : Type) (_ : Finite Control')
-        (machine' : _root_.Turing.MultiTapePTM k' Bool Control' Bool) (C_d D_d c₁ d₁ : ℕ),
+        (machine' : _root_.Turing.MultiTapePTM k' Bool Control' Bool)
+        (tapes states C_d D_d c₁ d₁ : ℕ) (B : ControlTime.ControlProfile),
+      let clock' : ℕ → ℕ := fun n => c₁ * (n + 7) ^ d₁
+      let dlAdv : ℕ → primeDecodableFields.Desc × List Bool → ProbComp (List Bool) :=
+        fun n input =>
+          primeDecodableFields.schnorrConcreteForkingAdversary machine' (fun _ => 5) (clock' n) 1 6
+            n input
+      PolynomiallyBounded B.profile ∧
+      ComputesInControlTimeOn primeDecodableFields.encSchnorrConcreteForkInput encBits tapes states
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          C_d * (n' + (primeDecodableFields.encDesc d').length + pk'.length +
+            clock0 + queryBound0 + pkLen0 + 1) ^ D_d)
+        (fun ((clock0, queryBound0, pkLen0), (n', d', pk')) =>
+          primeDecodableFields.schnorrConcreteForkingAdversary machine' (fun _ => 5) clock0
+            queryBound0 pkLen0 n' (d', pk')) ∧
+      IsPPTOn primeDecodableFields.encDiscreteLogInput encBits (fun x => dlAdv x.1 x.2) ∧
+      (∀ n : ℕ, primeDecodableFields.toPrimeOrderGroupFamily.WithinDiscreteLogControl n B dlAdv) ∧
       ∀ n : ℕ,
-        let clock' := c₁ * (n + 7) ^ d₁
-        let dlAdv := primeDecodableFields.schnorrConcreteForkingAdversary machine'
-          (fun _ => 5) clock' 1 6
-        ComputesInTimeOn primeDecodableFields.encDiscreteLogInput encBits
-          (fun (n', d', pk') =>
-            C_d * (n' + (primeDecodableFields.encDesc d').length + pk'.length +
-              clock' + 1 + 6 + 1) ^ D_d)
-          (fun (n', d', pk') => dlAdv n' (d', pk')) ∧
-        IsPPTOn primeDecodableFields.encDiscreteLogInput encBits (fun x => dlAdv x.1 x.2) ∧
         Game.succProbability (primeDecodableFields.batchSchnorrSmallGame n d37 5 3
             (batchSchnorrZeroSigForger [] [true] n)) ≤
           (2 : ℝ≥0) * PrimeOrderGroupFamily.schnorrConcreteError 1 n 5 (Game.succProbability
             (primeDecodableFields.discreteLogGame (fun _ => PMF.pure d37) dlAdv n)) +
             ((37 : ℝ≥0)⁻¹ + (8 : ℝ≥0)⁻¹) := by
-  refine ⟨fun εDL hε => ?_, ?_⟩
-  · have hsqrt : NNReal.sqrt (((1 : ℕ) + 1 : ℝ≥0) * εDL) ≤ (1 / 8 : ℝ≥0) := by
-      have hsq : ((1 : ℕ) + 1 : ℝ≥0) * εDL ≤ (1 / 8 : ℝ≥0) * (1 / 8 : ℝ≥0) := by
-        have h1 : (2 : ℝ≥0) * εDL ≤ 2 * (1 / 128 : ℝ≥0) :=
-          mul_le_mul_of_nonneg_left hε (by positivity)
-        have h2 : (2 : ℝ≥0) * (1 / 128 : ℝ≥0) = (1 / 8 : ℝ≥0) * (1 / 8 : ℝ≥0) := by
-          ext; norm_num
-        simpa [one_add_one_eq_two] using h1.trans_eq h2
-      simpa [NNReal.sqrt_mul_self] using NNReal.sqrt_le_sqrt.mpr hsq
-    have hlt : (2 : ℝ≥0) * ((1 / 8 : ℝ≥0) +
-        ((3 * 1 + 1 : ℕ) : ℝ≥0) / (2 ^ 6 : ℝ≥0) +
-        ((2 * 1 ^ 2 + 1 + 1 : ℕ) : ℝ≥0) / (2 ^ 5 : ℝ≥0)) +
-        ((37 : ℝ≥0)⁻¹ + (8 : ℝ≥0)⁻¹) < 1 := by
-      rw [← NNReal.coe_lt_coe]; norm_num
-    refine lt_of_le_of_lt ?_ hlt
-    unfold PrimeOrderGroupFamily.schnorrConcreteError
-    gcongr
-  · have hppt : IsOraclePPT (encList encWordSchnorrBatchEntry)
-        (batchSchnorrZeroSigForger [] [true]) :=
-      isOraclePPT_batchSchnorrZeroSigForger [] [true]
-    obtain ⟨t, ht, hcomp⟩ := isOraclePPT_iff_exists_polyBounded_computesOracleInTime.mp hppt
-    obtain ⟨c, deg, hle⟩ := ht.exists_le
-    have hle' : ∀ n m, m ≤ 6 → t n m ≤ c * (n + 7) ^ deg := fun n m hm =>
-      (hle (n, m)).trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (by dsimp; omega) deg))
-    have hpk : ∀ u : primeDecodableFields.Carrier d37,
-        (primeDecodableFields.encode d37 u).length ≤ 6 := fun u => by
-      let u' : ZMod d37.val := u
-      have hsz : u'.val.size ≤ 6 :=
-        Nat.size_le.mpr (lt_of_lt_of_le (ZMod.val_lt u') (by norm_num [d37]))
-      simpa [primeDecodableFields, primeFields, u', Nat.size_eq_bits_len] using hsz
-    obtain ⟨k', C', hfin, m', C_d, D_d, c₁, d₁, hred⟩ :=
-      primeDecodableFields.exists_batchSchnorrSmall_uniformConcreteDiscreteLogReduction
-        (description := fun _ => d37) (width := fun _ => 5)
-        (cap := fun n => c * (n + 7) ^ deg) (q := fun _ => 0) (bound := fun _ => 1)
-        (pkLen := fun _ => 6) (weightBits := fun _ => 3)
-        (by fun_prop) (by fun_prop) (fun _ => by norm_num [d37, primeDecodableFields, primeFields])
-        (fun _ => hpk) hcomp hle'
-        (fun n pk _ => isQueryBounded_batchSchnorrZeroSigForger [] [true] n pk)
-        (fun n pk _ _ _ _ _ entries hmem => by
-          simp only [batchSchnorrZeroSigForger, ProbOracleComp.runWith_pure,
-            PMF.mem_support_pure_iff, Prod.mk.injEq] at hmem
-          simp [hmem.1])
-    refine ⟨k', C', hfin, m', C_d, D_d, c₁, d₁, fun n => ?_⟩
-    have hn := hred n
-    dsimp only at hn
-    have hord : primeDecodableFields.order d37 = 37 := rfl
-    have hadd : n + 6 + 1 = n + 7 := by omega
-    have hpow : (2 ^ 3 : ℝ≥0) = 8 := by norm_num
-    simpa only [Nat.mul_one, Nat.zero_add, Nat.add_zero, Nat.cast_ofNat, hadd, hord, hpow] using hn
+  obtain ⟨t, ht, hcomp⟩ := isOraclePPT_iff_exists_polyBounded_computesOracleInTime.mp
+    (isOraclePPT_batchSchnorrZeroSigForger [] [true])
+  obtain ⟨c, deg, hle⟩ := ht.exists_le
+  have hle' : ∀ n m, m ≤ 6 → t n m ≤ c * (n + 7) ^ deg := fun n m hm =>
+    (hle (n, m)).trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (by dsimp; omega) deg))
+  have hpk : ∀ u : primeDecodableFields.Carrier d37,
+      (primeDecodableFields.encode d37 u).length ≤ 6 := fun u => by
+    let u' : ZMod d37.val := u
+    have hsz : u'.val.size ≤ 6 :=
+      Nat.size_le.mpr (lt_of_lt_of_le (ZMod.val_lt u') (by norm_num [d37]))
+    simpa [primeDecodableFields, primeFields, u', Nat.size_eq_bits_len] using hsz
+  obtain ⟨k', C', hfin, m', tapes, states, C_d, D_d, c₁, d₁, B,
+      hBpoly, htime, hpptDL, hBwithin, hred⟩ :=
+    primeDecodableFields.exists_batchSchnorrSmall_uniformConcreteDiscreteLogReduction
+      (description := fun _ => d37) (width := fun _ => 5)
+      (cap := fun n => c * (n + 7) ^ deg) (q := fun _ => 0) (bound := fun _ => 1)
+      (pkLen := fun _ => 6) (weightBits := fun _ => 3)
+      (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
+      (fun _ => by norm_num [d37, primeDecodableFields, primeFields])
+      (fun _ => hpk) hcomp hle'
+      (fun n pk _ => isQueryBounded_batchSchnorrZeroSigForger [] [true] n pk)
+      (fun n pk _ _ _ _ _ entries hmem => by
+        simp only [batchSchnorrZeroSigForger, ProbOracleComp.runWith_pure,
+          PMF.mem_support_pure_iff, Prod.mk.injEq] at hmem
+        simp [hmem.1])
+  have hadd : ∀ n : ℕ, n + 6 + 1 = n + 7 := fun n => by omega
+  have hord : primeDecodableFields.order d37 = 37 := rfl
+  have hpow : (2 ^ 3 : ℝ≥0) = 8 := by norm_num
+  refine ⟨k', C', hfin, m', tapes, states, C_d, D_d, c₁, d₁, B, hBpoly, htime, ?_, ?_, ?_⟩
+  · simpa only [Nat.zero_add, hadd] using hpptDL
+  · intro n
+    simpa only [Nat.zero_add, hadd] using hBwithin n
+  · intro n
+    simpa only [Nat.mul_one, Nat.zero_add, Nat.add_zero, Nat.cast_ofNat, hadd, hord, hpow] using
+      hred n
 
 example :
     (1 / 4 : ℝ≥0) ≤ Game.succProbability (primeDecodableFields.batchSchnorrSmallGame 4 d7 2 2

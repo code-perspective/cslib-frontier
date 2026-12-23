@@ -12,6 +12,7 @@ public import CslibFrontier.Foundations.Data.MvPolynomial.LinearSubstitution
 public import CslibFrontier.Init
 public import Mathlib.Algebra.MvPolynomial.Rename
 import CslibFrontier.Foundations.Data.MvPolynomial.PDerivConst
+import Mathlib.RingTheory.MvPolynomial.EulerIdentity
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
@@ -51,6 +52,7 @@ namespace Cslib.Lorentzian
 
 open Finset Matrix MvPolynomial
 open Cslib.ForMathlib.MvPolynomial (linearSubst pderiv_linearSubst)
+open Cslib.ForMathlib.MvPolynomial.IsHomogeneous (dotProduct_gradient)
 open scoped BigOperators
 
 /-! ### Directional Derivatives -/
@@ -63,7 +65,7 @@ private lemma dirDeriv_isHomogeneous {d : ℕ}
     {P : MvPolynomial σ ℝ} (hP : P.IsHomogeneous (d + 1)) (w : σ → ℝ) :
     (dirDeriv w P).IsHomogeneous d :=
   IsHomogeneous.sum _ _ _ fun i _ => by
-    simpa only [zero_add] using (isHomogeneous_C σ (w i)).mul (isHomogeneous_pderiv hP i)
+    simpa only [zero_add, Nat.add_sub_cancel] using (isHomogeneous_C σ (w i)).mul hP.pderiv
 
 private lemma dirDeriv_isNonnegCoeff
     {P : MvPolynomial σ ℝ} (hP : ∀ α, 0 ≤ P.coeff α) {w : σ → ℝ} (hw : ∀ i, 0 ≤ w i) :
@@ -134,11 +136,13 @@ private lemma dirDeriv_isLorentzian_of_posOrthant
       simpa only [show d + 1 - ∑ i : σ, α i = 3 by omega] using hP.iterPDeriv α (by omega)
     simpa only [show hessian 0 (dirDeriv w (iterPDeriv α P)) = hessian w (iterPDeriv α P) from
       Matrix.ext fun i j => by
-        have hdeg1 := isHomogeneous_pderiv (isHomogeneous_pderiv hQ.isHomogeneous j) i
+        have hdeg1 : (pderiv i (pderiv j (iterPDeriv α P))).IsHomogeneous 1 :=
+          (hQ.isHomogeneous.pderiv (i := j)).pderiv
         rw [hessian, hessian, dirDeriv_pderiv, dirDeriv_pderiv]
-        simpa only [dirDeriv, map_sum, map_mul, eval_C, Nat.cast_one, one_mul,
-          eval_eq_eval_zero_of_isHomogeneous_zero (isHomogeneous_pderiv hdeg1 _) w] using
-          euler_identity hdeg1 w] using hQ.concaveOn_log_and_hessian.2 w hw
+        simpa only [dirDeriv, dotProduct, gradient, map_sum, map_mul, eval_C, Nat.cast_one,
+          one_mul, mul_comm (w _),
+          eval_eq_eval_zero_of_isHomogeneous_zero (hdeg1.pderiv (i := _)) w] using
+          dotProduct_gradient hdeg1 w] using hQ.concaveOn_log_and_hessian.2 w hw
 
 /-- Nonnegative directional derivatives `∂_w` (`w ≥ 0`) preserve `IsLorentzian`. -/
 theorem IsLorentzian.dirDeriv

@@ -23,6 +23,8 @@ the command stream is malformed.
 
 ## Main results
 
+* `WriterFits.writerInput_fits` places the writer's command tape within the word, and
+  `WriterFits.writerInput_le` widens it to the address bound of `writerMemory`.
 * `writer_initial_fit` bounds all forty initial registers from the tape layout.
 * `native_writer_verdict` runs the compiled writer through its final halt.
 * `native_writer_halted` identifies all written bits on successful decoding.
@@ -49,6 +51,18 @@ abbrev writerInitial (r w n t : ℕ) : Registers 40 :=
 abbrev WriterFits (r w n t : ℕ) : Prop :=
   Fits w (writerBase r w t + max ((t + 2) * (n / 8) + 1) (StreamPipeline.bitCount w n t))
 
+/-- The writer's command-tape region ends within the word. -/
+theorem WriterFits.writerInput_fits {r w n t : ℕ} (h : WriterFits r w n t) :
+    Fits w (writerInput r w t) := by
+  unfold WriterFits writerBase at h
+  fits
+
+/-- The writer's command-tape region ends within the word bound of the next width, as
+`writerSource` and `writerMemory` require. -/
+theorem WriterFits.writerInput_le {r w n t : ℕ} (h : WriterFits r w n t) :
+    writerInput r w t ≤ 2 ^ (w + 1) :=
+  (h.writerInput_fits.mono (Nat.le_succ w)).le
+
 /-- Every initial register of the actual native writer fits the chosen word width. -/
 theorem writer_initial_fit {r w n t : ℕ}
     (h : WriterFits r w n t) : ∀ i, Fits w ((writerInitial r w n t).regs i) := by
@@ -61,7 +75,7 @@ theorem writer_initial_fit {r w n t : ℕ}
   have hsource : Fits w (commandSource r w t 0) := hb.of_le (by
     unfold writerBase writerInput
     omega)
-  have hin : Fits w (writerInput r w t) := hb.of_le (Nat.le_add_right ..)
+  have hin := h.writerInput_fits
   have ht : Fits w t := hb.of_le (by unfold writerBase; omega)
   have hout := stride_fit (w := w) (hsource.of_le (by unfold commandSource; omega))
   have hconst : Fits w 3 := hout.of_le (Nat.le_add_left ..)
@@ -102,19 +116,18 @@ theorem native_writer_verdict (emit : EventOutput.Family) (addr : AddressFamily)
     (dst : Fin 23) (hn : 4096 ≤ n) (h : WriterFits r w n t) :
     let bits := physicalOutputs emit addr sel cmp family alu w p t s advice xs y
     let commands := bits ∘ writerSourceIndex r w t
-    let bound : Fits w (writerBase r w t) := h.of_le (Nat.le_add_right _ _)
-    let hb : writerInput r w t ≤ 2 ^ (w + 1) :=
-      (Nat.le_add_right _ _).trans (bound.mono (Nat.le_succ w)).le
-    let mem := writerMemory r w t hb commands
+    let mem := writerMemory r w t h.writerInput_le commands
     ∃ result : Data 40,
       runRand w (erase (writerInstructions dst)) (writerTicks w n t)
         (.running ((writerInitial r w n t).attach mem)) =
         pure (.halted (Jobs.decode n.sqrt z.commands).isSome.toNat result) := by
-  intro bits commands bound hb mem
+  intro bits commands mem
   let input := writerInput r w t
   let base := writerBase r w t
   obtain ⟨tape, htape, hlit, _⟩ := install_writerMemory emit addr sel cmp family alu w t
-    p s advice xs y bound
+    p s advice xs y (by
+      unfold WriterFits at h
+      fits)
   let slots := physicalSlots emit addr sel cmp family alu w p t s advice xs y
   have hlen : slots.length = t :=
     physicalSlots_length emit addr sel cmp family alu w p t s advice xs y
@@ -150,22 +163,20 @@ theorem native_writer_halted (emit : EventOutput.Family) (addr : AddressFamily)
     (ha : Jobs.decode n.sqrt z.commands = some js) :
     let bits := physicalOutputs emit addr sel cmp family alu w p t s advice xs y
     let commands := bits ∘ writerSourceIndex r w t
-    let bound : Fits w (writerBase r w t) := h.of_le (Nat.le_add_right _ _)
-    let hb : writerInput r w t ≤ 2 ^ (w + 1) :=
-      (Nat.le_add_right _ _).trans (bound.mono (Nat.le_succ w)).le
-    let mem := writerMemory r w t hb commands
+    let mem := writerMemory r w t h.writerInput_le commands
     ∃ result : Data 40,
       runRand w (erase (writerInstructions dst)) (writerTicks w n t)
         (.running ((writerInitial r w n t).attach mem)) =
         pure (.halted 1 result) ∧
       ∀ i : Fin (StreamPipeline.bitCount w n t),
         result.mem (writerBase r w t + i.val) = (writer w n t js i).toNat := by
-  intro bits commands bound hb mem
+  intro bits commands mem
   obtain ⟨result, hr, hv, hout⟩ :=
     observed_pipeline emit addr sel cmp family alu w p t s advice xs y z hz n 0
       (writerInput r w t) (writerBase r w t) mem dst js hn le_rfl le_rfl h
-      (fun i j => by rw [Nat.zero_add]; exact writerMemory_command hb bits i j)
-      (fun a h => writerMemory_zero_at hb commands a ((Nat.le_add_right _ _).trans h)) ha
+      (fun i j => by rw [Nat.zero_add]; exact writerMemory_command h.writerInput_le bits i j)
+      (fun a hle => writerMemory_zero_at h.writerInput_le commands a
+        ((Nat.le_add_right _ _).trans hle)) ha
   refine ⟨result, ?_, fun i => (hout i).1⟩
   rw [← hv]
   simpa only [writerInitial, Registers.attach, StreamPipeline.initial, Data.banks,

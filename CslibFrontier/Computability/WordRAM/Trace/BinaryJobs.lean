@@ -419,9 +419,7 @@ theorem erase_map_native (p : Program B r) : erase (p.map .native) = p := by
 private theorem emitAt_map_native (p : Program B r) (u : Result r) :
     emitAt (p.map .native) u = some [] := by
   cases u with
-  | next s =>
-    simp only [emitAt, emit, List.getElem?_map]
-    cases p[s.pc]? <;> rfl
+  | next s => exact emit_map_native p s
   | halt | fault => rfl
 
 private theorem replayJobs_map_native (w : ℕ) (p : Program B r) (t : ℕ) (xs : Fin t → Slot w)

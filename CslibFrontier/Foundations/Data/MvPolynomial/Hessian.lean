@@ -12,6 +12,8 @@ public import Mathlib.Algebra.MvPolynomial.PDeriv
 public import Mathlib.Data.ENat.Lattice
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.LinearAlgebra.Matrix.Rank
+public import Mathlib.RingTheory.MvPolynomial.Homogeneous
+import Mathlib.RingTheory.MvPolynomial.EulerIdentity
 
 /-!
 # Point-evaluated gradients and Hessians
@@ -33,6 +35,9 @@ The coefficients are chosen at the given point, not uniformly over all points.
 
 ## Main results
 
+* `Cslib.ForMathlib.MvPolynomial.IsHomogeneous.dotProduct_gradient`,
+  `Cslib.ForMathlib.MvPolynomial.IsHomogeneous.hessian_mulVec_self`: Euler's gradient and Hessian
+  identities for homogeneous polynomials.
 * `MvPolynomial.hessian_add`, `MvPolynomial.hessian_C`, `MvPolynomial.hessian_X`.
 * `MvPolynomial.hessian_mul`: the product rule for Hessians.
 * `MvPolynomial.hessian_sum_X_mul_X`: the pairing polynomial has a block-swap Hessian.
@@ -99,6 +104,32 @@ theorem hessian_sum_X_mul_X [Fintype ι] [DecidableEq ι] (point : (ι ⊕ ι) �
     simp [hessian, Matrix.submatrix_apply, Matrix.one_apply, Pi.single_apply, eq_comm]
 
 end MvPolynomial
+
+namespace Cslib.ForMathlib.MvPolynomial
+
+open _root_.MvPolynomial
+
+variable {ι R : Type*} [CommSemiring R]
+
+/-- Euler's homogeneous function identity for the gradient: `∇p(x) · x = d · p(x)`. -/
+theorem IsHomogeneous.dotProduct_gradient [Fintype ι] {d : ℕ} {p : MvPolynomial ι R}
+    (hp : p.IsHomogeneous d) (x : ι → R) :
+    dotProduct (gradient x p) x = (d : R) * eval x p := by
+  have h := congrArg (eval x) hp.sum_X_mul_pderiv
+  simpa only [dotProduct, gradient, map_sum, map_mul, eval_X, map_nsmul, nsmul_eq_mul,
+    map_natCast, mul_comm (x _)] using h
+
+/-- Euler's homogeneous function identity for the Hessian: `H_p(x) · x = (d - 1) · ∇p(x)`. -/
+theorem IsHomogeneous.hessian_mulVec_self [Fintype ι] {d : ℕ} {p : MvPolynomial ι R}
+    (hp : p.IsHomogeneous d) (x : ι → R) :
+    (hessian x p).mulVec x = ((d - 1 : ℕ) : R) • gradient x p := by
+  ext i
+  have h := congrArg (eval x) (hp.pderiv (i := i)).sum_X_mul_pderiv
+  simpa only [Matrix.mulVec, dotProduct, hessian, gradient, Pi.smul_apply, smul_eq_mul,
+    map_sum, map_mul, eval_X, map_nsmul, nsmul_eq_mul, map_natCast, mul_comm (x _),
+    pderiv_comm i] using h
+
+end Cslib.ForMathlib.MvPolynomial
 
 namespace MvPolynomial
 

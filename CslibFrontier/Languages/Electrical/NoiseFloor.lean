@@ -83,8 +83,7 @@ the netlist itself (`Cslib.Electrical.ParamCert.holds_portPSD_of_floorCheck`).
   `Cslib.Electrical.NoiseSource`, `NoiseSource.psd`, `NoiseSource.psdLo`.
 * `Cslib.Electrical.PsdFloor`, `PsdFloor.Holds`, `Cslib.Electrical.portPSD`.
 * `Cslib.Electrical.NoiseTerm`, `Cslib.Electrical.floorCheck`.
-* `Cslib.LinearAlgebra.SymPoly.ofBi`, `Cslib.Electrical.ParamNetlist.acResponse`,
-  `Cslib.Electrical.ParamCert.tfMatch`.
+* `Cslib.LinearAlgebra.SymPoly.ofBi`, `Cslib.Electrical.ParamCert.tfMatch`.
 
 ## Main results
 
@@ -280,15 +279,6 @@ theorem PsdFloor.holds_of_floorCheck {m : ℕ} {T : Fin m → NoiseTerm} {B : Fr
 
 /-! ### From netlist text -/
 
-/-- **The AC response** of a parametric netlist at the point `v` (with `s` in variable `0` and the
-parameters after it, `ParamNetlist.pt`): entry `(o, k)` of `H (s E - F)⁻¹ G` for the symbolic
-pencil, the probe rows `H` and the input matrix `G`. -/
-@[expose] noncomputable def ParamNetlist.acResponse (c : ParamNetlist) (probes : List Probe)
-    (v : ℕ → ℂ) (o : Fin probes.length) (k : Fin c.netlist.inputs) : ℂ :=
-  ((ofLists probes.length c.netlist.size (c.netlist.probeRows probes)).map (algebraMap ℚ ℂ) *
-      (SymPoly.evalRows v c.netlist.size c.netlist.size c.pencilRows)⁻¹ *
-    (ofLists c.netlist.size c.netlist.inputs c.netlist.gRows).map (algebraMap ℚ ℂ)) o k
-
 namespace ParamCert
 
 variable {cert : ParamCert} {c : ParamNetlist}
@@ -313,7 +303,7 @@ theorem acResponse_eq_eval (hc : cert.check c = true) {probes : List Probe}
   have hnum := SymPoly.eval_eq_of_isZero_sub v hm.1
   have hden := SymPoly.eval_eq_of_isZero_sub v hm.2
   rw [SymPoly.eval_ofBi _ κ s h₀ h₁] at hnum hden
-  rw [ParamNetlist.acResponse, (transferFunction_pencil hc (hden ▸ h) probes o k).2, ParamTF.eval,
+  rw [(transferFunction_pencil hc (hden ▸ h) probes o k).2, ParamTF.eval,
     hnum, hden]
 
 /-- **The floor of the port density of a netlist.** If the adjugate certificate of a netlist with

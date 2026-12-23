@@ -36,9 +36,18 @@ This is an original pull-based UC protocol wrapper for RFC 9807 OPAQUE-3DH shari
 `(Fin 2, APAKEInput, APAKEOutput Key)` party port. Randomness schedules (OPRF blinds, nonces, and
 3DH ephemeral private scalars) are supplied deterministically by `OPAQUEUCConfig`, and the state
 projection `OPAQUEUCState.toAPAKEState pwOf` takes an external ghost password map `pwOf` used only
-in state-coupling theorems (never stored in server state or read by protocol transitions). Full
-computational UC emulation of `fapake` in the random-oracle model (with a black-box simulator
-across all static corruption sets and polynomial-time reductions) is not proved here (`#18437`).
+in state-coupling theorems (never stored in server state or read by protocol transitions):
+* `opaqueUC_mismatch_aborts_matches_fapake_of_noCollision` is a deterministic single-execution
+  non-collision step (`WrongPasswordNoCollision`), not a computational/ROM wrong-password security
+  proof.
+* `opaqueUC_unrestricted_net_preserves_uncompromised` and
+  `opaqueUC_compromise_isolation_matches_fapake` prove state-flag gating of `stealRecord` and
+  `offlineCheck` only (not password secrecy from online `KE1`/`KE2`/`KE3` wire transcripts).
+* Under static server corruption (`0 ∈ C`), `storePwdFile` from honest client `1` currently runs
+  `runRegistration` non-interactively with the fixed `cfg.setup` without exposing corrupt-server
+  setup secrets or interactive `RegistrationResponse` choice; generalizing corrupt-server
+  registration and proving full computational UC emulation of `fapake` in the random-oracle model
+  remain open (`#18437`).
 
 ## Main definitions
 
@@ -48,7 +57,8 @@ across all static corruption sets and polynomial-time reductions) is not proved 
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCState`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCState.toAPAKEState`: protocol configuration, runtime
   state, and ghost projection to `APAKEState Key`.
-* `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCNetQ`,
+* `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCStolenRecord`,
+  `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCNetQ`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.OPAQUEUCNetR`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUCOnInput`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUCOnNet`,
@@ -65,13 +75,13 @@ across all static corruption sets and polynomial-time reductions) is not proved 
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUCOnInput_toAPAKEState`: clean rejection of invalid
   `oprfH1 pw = 0` registrations and exact party-port commutation with `fapakeOnInput`.
 * `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_honest_key_agreement`,
-  `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_mismatch_aborts_matches_fapake`,
+  `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_mismatch_aborts_matches_fapake_of_noCollision`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_tampered_ke2_aborts`: real-key honest registered
-  key agreement (paired with `fapake_honest_registered_key_agreement`'s matching-key output shape)
-  and exact wrong-password / tampered-`KE2` abort bridges to `fapake`.
+  key agreement (paired with `fapake_honest_registered_key_agreement`'s matching-key output shape),
+  deterministic single-execution non-collision wrong-password abort step, and tampered-`KE2` abort.
 * `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_unrestricted_net_preserves_uncompromised`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_compromise_isolation_matches_fapake`: pre-compromise
-  protection and cross-user compromise isolation bridged to `fapake`.
+  state-flag gating of `stealRecord`/`offlineCheck` and cross-user isolation bridged to `fapake`.
 * `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_session_outcome_writeOnce`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_deliverKE1_writeOnce`,
   `Cslib.Crypto.Protocols.PAKE.OPAQUE.opaqueUC_deliverKE2_writeOnce`,
@@ -391,7 +401,9 @@ inductive OPAQUEUCNetQ (G Nonce Mask Tag : Type) : Type
   /-- Deliver `KE3` (defaulting to the honest client's message when `none`) to server `0`, running
   `serverFinish` and latching the real 3DH `sessionKey` or `abort` write-once. -/
   | deliverKE3 (sid : PAKESessionId) (ke3? : Option (KE3 Tag))
-  /-- Steal `uid`'s stored `RegistrationRecord` (allowed ONLY when `s.serverCorrupt = true`). -/
+  /-- Steal `uid`'s stored `RegistrationRecord` and per-user `oprfKey`: marks the file compromised
+  and returns its record material when `s.serverCorrupt = true`, reads an already-compromised file
+  when `file.compromised = true`, and returns `none` otherwise. -/
   | stealRecord (uid : APAKEUserId)
   /-- Run offline `offlineVerifyRecord` against `uid`'s compromised record. -/
   | offlineCheck (uid : APAKEUserId) (pwGuess : List Bool)
@@ -399,8 +411,17 @@ inductive OPAQUEUCNetQ (G Nonce Mask Tag : Type) : Type
   | abortSession (sid : PAKESessionId) (p : Fin 2)
   deriving DecidableEq
 
+/-- Per-user server-side credential material returned by `stealRecord`: both the stored
+`RegistrationRecord` and the per-user derived `oprfKey` required for local `offlineVerifyRecord`. -/
+@[ext] structure OPAQUEUCStolenRecord (q : ℕ) (G Nonce Key Tag : Type) : Type where
+  /-- Stored RFC 9807 `RegistrationRecord` (`clientPublicKey`, `maskingKey`, `envelope`). -/
+  record : RegistrationRecord G Nonce Key Tag
+  /-- Per-user derived OPRF key `deriveOprfKey oprfSeed uid`. -/
+  oprfKey : ZMod q
+  deriving DecidableEq
+
 /-- Network-port replies of `opaqueUCProtocol`. -/
-inductive OPAQUEUCNetR (G Nonce Mask Key Tag : Type) : Type
+inductive OPAQUEUCNetR (q : ℕ) (G Nonce Mask Key Tag : Type) : Type
   /-- Metadata snapshot of registered files. -/
   | fileList (files : List (APAKEUserId × Bool))
   /-- Metadata snapshot of active sessions. -/
@@ -415,8 +436,9 @@ inductive OPAQUEUCNetR (G Nonce Mask Key Tag : Type) : Type
   | ke2Msg (msg : Option (KE2 G Nonce Mask Tag))
   /-- Wire `KE3` message (`none` if not yet generated). -/
   | ke3Msg (msg : Option (KE3 Tag))
-  /-- Stolen registration record (`none` if uncorrupted or unregistered). -/
-  | stolenRecord (rec : Option (RegistrationRecord G Nonce Key Tag))
+  /-- Stolen registration record and per-user OPRF key (`none` if unregistered or neither
+  server-corrupted nor compromised). -/
+  | stolenRecord (rec : Option (OPAQUEUCStolenRecord q G Nonce Key Tag))
   /-- Boolean result of `offlineCheck`. -/
   | checkResult (matched : Bool)
   /-- Post-step session view after delivery or abort. -/
@@ -500,7 +522,7 @@ failure or missing state/message. -/
     (verify : OPAQUEUCSessionRecord q G Nonce Mask Key Tag → St → Msg → Option Out)
     (keyOf : Out → Key)
     (ke3Of : OPAQUEUCSessionRecord q G Nonce Mask Key Tag → Option Out → Option (KE3 Tag)) :
-    OPAQUEUCNetR G Nonce Mask Key Tag × OPAQUEUCState q G Nonce Mask Key Tag :=
+    OPAQUEUCNetR q G Nonce Mask Key Tag × OPAQUEUCState q G Nonce Mask Key Tag :=
   match s.getSession p sid with
   | none => (.delivered none, s)
   | some rec =>
@@ -526,7 +548,7 @@ cryptographically derived OPAQUE-3DH session keys. -/
 @[expose] def opaqueUCOnNet [DecidableEq G] [DecidableEq Tag]
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (qNet : OPAQUEUCNetQ G Nonce Mask Tag)
     (s : OPAQUEUCState q G Nonce Mask Key Tag) :
-    OPAQUEUCNetR G Nonce Mask Key Tag × OPAQUEUCState q G Nonce Mask Key Tag :=
+    OPAQUEUCNetR q G Nonce Mask Key Tag × OPAQUEUCState q G Nonce Mask Key Tag :=
   match qNet with
   | .listFiles => (.fileList s.fileViews, s)
   | .listSessions => (.sessionList s.sessionViews, s)
@@ -565,12 +587,16 @@ cryptographically derived OPAQUE-3DH session keys. -/
       (ke3?.orElse fun () => (s.getSession 1 sid).bind OPAQUEUCSessionRecord.ke3)
       (fun _ sst ke3 => serverFinish sst ke3) id (fun srec _ => srec.ke3)
   | .stealRecord uid =>
-    if s.serverCorrupt then
-      match s.getFile uid with
-      | some file =>
-        (.stolenRecord (some file.record), s.setFile uid { file with compromised := true })
-      | none => (.stolenRecord none, s)
-    else (.stolenRecord none, s)
+    match s.getFile uid with
+    | some file =>
+      if s.serverCorrupt then
+        (.stolenRecord (some ⟨file.record, file.oprfKey⟩),
+          s.setFile uid { file with compromised := true })
+      else if file.compromised then
+        (.stolenRecord (some ⟨file.record, file.oprfKey⟩), s)
+      else
+        (.stolenRecord none, s)
+    | none => (.stolenRecord none, s)
   | .offlineCheck uid pwGuess =>
     (.checkResult <| match s.getFile uid with
       | some file =>
@@ -594,7 +620,7 @@ interface `(Fin 2, APAKEInput, APAKEOutput Key)`. -/
 @[expose] def opaqueUCProtocol [DecidableEq G] [DecidableEq Tag]
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) :
     UC.Protocol 2 APAKEInput (APAKEOutput Key)
-      (OPAQUEUCNetQ G Nonce Mask Tag) (OPAQUEUCNetR G Nonce Mask Key Tag) :=
+      (OPAQUEUCNetQ G Nonce Mask Tag) (OPAQUEUCNetR q G Nonce Mask Key Tag) :=
   fun κ C => {
     State := OPAQUEUCState q G Nonce Mask Key Tag
     init := pure {
@@ -608,11 +634,11 @@ interface `(Fin 2, APAKEInput, APAKEOutput Key)`. -/
   }
 
 /-- Program calling the routed party and network interface of `opaqueUCProtocol`. -/
-abbrev OPAQUEUCProg (G Nonce Mask Key Tag α : Type) : Type :=
+abbrev OPAQUEUCProg (q : ℕ) (G Nonce Mask Key Tag α : Type) : Type :=
   ProbOracleComp
     (protocolSpec 2 APAKEInput (APAKEOutput Key)
       (RoutedNetQ 2 APAKEInput (OPAQUEUCNetQ G Nonce Mask Tag))
-      (RoutedNetR (APAKEOutput Key) (OPAQUEUCNetR G Nonce Mask Key Tag))) α
+      (RoutedNetR (APAKEOutput Key) (OPAQUEUCNetR q G Nonce Mask Key Tag))) α
 
 /-- Query predicate excluding environment-authorized `compromiseFile uid` inputs on server port `0`,
 while admitting all other party inputs and all unrestricted `OPAQUEUCNetQ` queries (including
@@ -861,28 +887,26 @@ private theorem opaqueUC_mismatch_ke1_ke2 [Fact q.Prime] [DecidableEq G]
   obtain ⟨ke2Res, hke2⟩ := Option.isSome_iff_exists.mp hke2Some
   exact ⟨ke1Res, ke2Res, hke1, hke2⟩
 
-/-- **Wrong-password explicit abort bridge to `fapake`:** when the client runs login with
-`pwClient` satisfying `generateKE3_wrong_password_aborts` against registered password `pw`, the
-pull-based OPAQUE-3DH exchange (`deliverKE1` → `deliverKE2` → `deliverKE3`) deterministically
-delivers `(some .abort, some .abort)` — matching `fapake_honest_mismatch_aborts` identically for
-every `sampleKey` and every ghost password map `pwOf` with `pwOf uid = pw`. -/
-theorem opaqueUC_mismatch_aborts_matches_fapake [Fact q.Prime] [DecidableEq G] [DecidableEq Tag]
+/-- **Deterministic single-execution non-collision wrong-password abort step bridged to `fapake`
+(a deterministic step toward wrong-password abort emulation, not a computational/ROM security
+proof):** when the client runs login with `pwClient` against a registered password `pw` and the
+single concrete execution satisfies `WrongPasswordNoCollision` (which entails `pwClient ≠ pw` when
+`generator ≠ 0` and constrains only the actual unmasked tuple reached by `generateKE3`, rather than
+global injectivity), the pull-based OPAQUE-3DH exchange
+(`deliverKE1` → `deliverKE2` → `deliverKE3`) deterministically delivers
+`(some .abort, some .abort)`, matching `fapake_honest_mismatch_aborts` identically for every
+`sampleKey` and every ghost password map `pwOf` with `pwOf uid = pw`. Full computational/ROM
+wrong-password security remains open (`#18437`). -/
+theorem opaqueUC_mismatch_aborts_matches_fapake_of_noCollision [Fact q.Prime] [DecidableEq G]
+    [DecidableEq Tag]
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (κ : ℕ) (uid : APAKEUserId)
     (sid : PAKESessionId) (pw pwClient : List Bool) (pwOf : APAKEUserId → List Bool)
     (hpwOf : pwOf uid = pw) (sampleKey : ℕ → ProbComp Key) (chosen₁ chosen₂ : Option Key)
     (hg : cfg.params.envelope.generator ≠ 0) (hpw : cfg.params.oprfH1 pw ≠ 0)
     (hkey : cfg.params.deriveOprfKey cfg.setup.oprfSeed uid ≠ 0)
-    (hSkNe :
-      let oprfKey := cfg.params.deriveOprfKey cfg.setup.oprfSeed uid
-      let rpwd := cfg.params.deriveRandomizedPwd
-        (cfg.params.oprfH2 pw (oprfKey • cfg.params.oprfH1 pw))
-      let rpwd' := cfg.params.deriveRandomizedPwd
-        (cfg.params.oprfH2 pwClient (oprfKey • cfg.params.oprfH1 pwClient))
-      ∀ n' : Nonce, cfg.params.envelope.deriveClientSk rpwd' n' ≠
-        cfg.params.envelope.deriveClientSk rpwd (cfg.regEnvNonce uid))
-    (hKm2 : ∀ dh1 dh2 dh2' dh3 dh3' t t', dh3' ≠ dh3 →
-      (cfg.params.deriveKeys dh1 dh2' dh3' t').km2 ≠ (cfg.params.deriveKeys dh1 dh2 dh3 t).km2)
-    (hSMac : ∀ k₁ k₂ t₁ t₂, k₁ ≠ k₂ → cfg.params.serverMacFn k₁ t₁ ≠ cfg.params.serverMacFn k₂ t₂) :
+    (hNoColl : WrongPasswordNoCollision cfg.params cfg.setup pw pwClient uid cfg.serverId?
+      (cfg.clientIdOf uid) (cfg.regEnvNonce uid) (cfg.maskingNonce sid) (cfg.clientNonce sid)
+      (cfg.serverNonce sid) (cfg.loginBlind sid) (cfg.clientEphSk sid) (cfg.serverEphSk sid)) :
     let s₀ : OPAQUEUCState q G Nonce Mask Key Tag :=
       { secParam := κ, serverCorrupt := false, clientCorrupt := false }
     let s₁ := (opaqueUCOnInput cfg 0 (.storePwdFile uid pw) s₀).2
@@ -900,7 +924,6 @@ theorem opaqueUC_mismatch_aborts_matches_fapake [Fact q.Prime] [DecidableEq G] [
         return ((fapakeOnInput 0 (.poll sid) f₂).1,
           (fapakeOnInput 1 (.poll sid) f₂).1)).eval := by
   intro s₀ s₁ s₂ s₃ s₄ s₅ s₆
-  have hne : pwClient ≠ pw := fun heq => hSkNe (cfg.regEnvNonce uid) (by subst heq; rfl)
   have hreg := finalizeRegistration_eq_some cfg.params pw (cfg.regBlind uid)
     (cfg.setup.serverPublicKey cfg.params.envelope.generator) uid cfg.setup.oprfSeed
     cfg.serverId? (cfg.clientIdOf uid) (cfg.regEnvNonce uid) hpw hkey
@@ -917,14 +940,36 @@ theorem opaqueUC_mismatch_aborts_matches_fapake [Fact q.Prime] [DecidableEq G] [
         show (1 : Fin 2) ≠ 0 by decide, show (0 : Fin 2) ≠ 1 by decide]
     · obtain ⟨ke1Res, ke2Res, hke1, hke2⟩ :=
         opaqueUC_mismatch_ke1_ke2 cfg uid sid pw pwClient hg hpw' hkey
-      have hke3None := generateKE3_wrong_password_aborts cfg.params cfg.setup pw pwClient uid
-        cfg.serverId? (cfg.clientIdOf uid) (cfg.regEnvNonce uid) (cfg.maskingNonce sid)
+      have hke3None := generateKE3_wrong_password_aborts_of_noCollision cfg.params cfg.setup pw
+        pwClient uid cfg.serverId? (cfg.clientIdOf uid) (cfg.regEnvNonce uid) (cfg.maskingNonce sid)
         (cfg.clientNonce sid) (cfg.serverNonce sid) (cfg.loginBlind sid) (cfg.clientEphSk sid)
-        (cfg.serverEphSk sid) hSkNe hKm2 hSMac ke1Res ke2Res hke1 hke2
+        (cfg.serverEphSk sid) hNoColl ke1Res ke2Res hke1 hke2
       rw [hke1, Option.map_some, Option.map_some] at hs₃S1
       simp [s₆, s₅, s₄, opaqueUCOnNet, deliverSessionStep, hs₃S0, hs₃S1, hs₃File, hke2, hke3None,
         opaqueUCOnInput, OPAQUEUCState.isCorrupt, hs₃Cor0, hs₃Cor1,
         show (1 : Fin 2) ≠ 0 by decide, show (0 : Fin 2) ≠ 1 by decide]
+  have hne : pwClient ≠ pw := by
+    rintro rfl
+    let oprfKey := cfg.params.deriveOprfKey cfg.setup.oprfSeed uid
+    let serverPk := cfg.setup.serverPublicKey cfg.params.envelope.generator
+    let regOut := idealRegistrationOutput cfg.params oprfKey pwClient serverPk cfg.serverId?
+      (cfg.clientIdOf uid) (cfg.regEnvNonce uid)
+    let rpwd := cfg.params.deriveRandomizedPwd
+      (cfg.params.oprfH2 pwClient (oprfKey • cfg.params.oprfH1 pwClient))
+    have hdec : cfg.params.decodeMasked
+        (-cfg.params.deriveMaskingPad (cfg.params.envelope.deriveMaskingKey rpwd)
+            (cfg.maskingNonce sid) +
+          (cfg.params.deriveMaskingPad regOut.record.maskingKey (cfg.maskingNonce sid) +
+            cfg.params.encodeMasked serverPk regOut.record.envelope)) =
+        some (serverPk, regOut.record.envelope) := by
+      simp only [regOut, idealRegistrationOutput, createEnvelope_maskingKey, neg_add_cancel_left,
+        OPAQUEParams.decodeMasked_encodeMasked, rpwd]
+    have hrec := recoverEnvelope_createEnvelope cfg.params.envelope rpwd serverPk cfg.serverId?
+      (cfg.clientIdOf uid) (cfg.regEnvNonce uid)
+    have hsk := (hNoColl serverPk regOut.record.envelope _ hdec
+      ((smul_ne_zero_iff_ne _).mpr hg) hrec).1
+    simp only [regOut, idealRegistrationOutput, createEnvelope_envelopeNonce] at hsk
+    exact hsk rfl
   have hfapake := fapake_honest_mismatch_aborts sampleKey (s₃.toAPAKEState pwOf) sid uid
     (compromised := false) hne 0 hs₃Cor0 hs₃Cor1
     (by simp [OPAQUEUCState.toAPAKEState_getFile, hs₃File, OPAQUEUCFileRecord.toAPAKEFile, hpwOf])
@@ -1094,13 +1139,15 @@ private theorem opaqueUCOnNet_inv [DecidableEq G] [DecidableEq Tag]
       (fun _ sst ke3 => serverFinish sst ke3) id (fun srec _ => srec.ke3)
   | stealRecord uid =>
     dsimp only [opaqueUCOnNet]
-    cases hcor : s.serverCorrupt with
-    | false => exact hs
-    | true =>
-      simp only [↓reduceIte]
-      cases s.getFile uid with
-      | none => exact hs
-      | some f => exact hP.stealFile s uid f hcor hs
+    cases s.getFile uid with
+    | none => exact hs
+    | some f =>
+      cases hcor : s.serverCorrupt with
+      | true =>
+        simp only [↓reduceIte]
+        exact hP.stealFile s uid f hcor hs
+      | false =>
+        by_cases hc : f.compromised <;> simp [hc, hs]
   | abortSession sid p =>
     dsimp only [opaqueUCOnNet]
     cases hrec : s.getSession p sid with
@@ -1121,7 +1168,7 @@ private theorem opaqueUC_runFrom_inv [DecidableEq G] [DecidableEq Tag] {α : Typ
       x = .compromiseFile u → allowCompromise u)
     {P : OPAQUEUCState q G Nonce Mask Key Tag → Prop}
     (hP : OPAQUEUCInvClosure allowCompromise P)
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     (hprog : OracleComp.QueriesSatisfy (Sum.elim (fun _ => True) Q) prog)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag} (hs₀ : P s₀)
     {a : α} {s' : OPAQUEUCState q G Nonce Mask Key Tag}
@@ -1177,25 +1224,26 @@ private theorem opaqueUC_reject_of_uncompromised [DecidableEq G] [DecidableEq Ta
     (pwGuess : List Bool) :
     opaqueUCOnNet cfg (.stealRecord uid) s = (.stolenRecord none, s) ∧
     opaqueUCOnNet cfg (.offlineCheck uid pwGuess) s = (.checkResult false, s) := by
-  refine ⟨by simp [opaqueUCOnNet, hnc], ?_⟩
   cases hf : s.getFile uid with
   | none => simp [opaqueUCOnNet, hf]
   | some file =>
     have hcomp : file.compromised = false :=
       hu (file.toAPAKEFile (pwOf uid)) (by simp [OPAQUEUCState.toAPAKEState_getFile, hf])
-    simp [opaqueUCOnNet, hf, hcomp]
+    simp [opaqueUCOnNet, hf, hnc, hcomp]
 
-/-- **Unrestricted network pre-compromise protection for `opaqueUCProtocol`:** on an honest server
+/-- **Unrestricted network pre-compromise flag-gating for `opaqueUCProtocol`:** on an honest server
 (`s₀.serverCorrupt = false`) with `(s₀.toAPAKEState pwOf).IsUncompromised uid`, every unrestricted
 network program `prog` preserves `s'.serverCorrupt = false` and
 `(s'.toAPAKEState pwOf).IsUncompromised uid` (so
 `fapake_unrestricted_backdoor_preserves_uncompromised` applies directly on `s'.toAPAKEState pwOf`)
-and rejects `stealRecord` and `offlineCheck`. -/
+and gates `stealRecord` and `offlineCheck` off (returning `none` and `false` respectively). This
+proves state-flag gating of `stealRecord` and `offlineCheck` only, not password secrecy from
+online `KE1`/`KE2`/`KE3` wire transcripts (`#18437`). -/
 theorem opaqueUC_unrestricted_net_preserves_uncompromised [DecidableEq G] [DecidableEq Tag]
     {α : Type} (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id)
     (pwOf : APAKEUserId → List Bool) (uid : APAKEUserId)
     (prog : ProbOracleComp
-      (netSpec (OPAQUEUCNetQ G Nonce Mask Tag) (OPAQUEUCNetR G Nonce Mask Key Tag)) α)
+      (netSpec (OPAQUEUCNetQ G Nonce Mask Tag) (OPAQUEUCNetR q G Nonce Mask Key Tag)) α)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag}
     (hnc₀ : s₀.serverCorrupt = false) (hu₀ : (s₀.toAPAKEState pwOf).IsUncompromised uid)
     {a : α} {s' : OPAQUEUCState q G Nonce Mask Key Tag}
@@ -1224,17 +1272,19 @@ theorem opaqueUC_unrestricted_net_preserves_uncompromised [DecidableEq G] [Decid
   obtain ⟨hsteal, hoff⟩ := opaqueUC_reject_of_uncompromised cfg pwOf hinv.1 hinv.2 pwGuess
   exact ⟨hinv.1, hinv.2, hsteal, hoff⟩
 
-/-- **Cross-user compromise isolation bridged to `fapake`:** on an honest server
+/-- **Cross-user compromise flag-gating isolation bridged to `fapake`:** on an honest server
 (`s₀.serverCorrupt = false`), environment-driven breach `compromiseFile uid₁` for `uid₁ ≠ uid₂`
-commutes with `toAPAKEState pwOf`, preserves `uid₂`'s pre-compromise protection across every routed
+commutes with `toAPAKEState pwOf`, preserves `uid₂`'s uncompromised flag across every routed
 execution of `opaqueUCProtocol` satisfying `opaqueNoCompromiseInput uid₂` (with unrestricted
-network queries), rejects `stealRecord uid₂` and `offlineCheck uid₂ pwGuess`, and matches
-`fapake_compromise_isolation sampleKey` on `s₀.toAPAKEState pwOf`. -/
+network queries), gates `stealRecord uid₂` and `offlineCheck uid₂ pwGuess` off, and matches
+`fapake_compromise_isolation sampleKey` on `s₀.toAPAKEState pwOf`. This proves state-flag gating of
+`stealRecord` and `offlineCheck` only, not password secrecy from online `KE1`/`KE2`/`KE3` wire
+transcripts (`#18437`). -/
 theorem opaqueUC_compromise_isolation_matches_fapake [DecidableEq G] [DecidableEq Tag]
     {α β : Type} (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id)
     (pwOf : APAKEUserId → List Bool) (sampleKey : ℕ → ProbComp Key) (κ : ℕ) (C : Finset (Fin 2))
     {uid₁ uid₂ : APAKEUserId} (hne : uid₁ ≠ uid₂)
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     (hprog : OracleComp.QueriesSatisfy (Sum.elim (fun _ => True) (opaqueNoCompromiseInput uid₂))
       prog)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag}
@@ -1306,7 +1356,7 @@ reachable state `s₂`:
 theorem opaqueUC_session_outcome_writeOnce [DecidableEq G] [DecidableEq Tag] {α : Type}
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (pwOf : APAKEUserId → List Bool)
     (sampleKey : ℕ → ProbComp Key) (κ : ℕ) (C : Finset (Fin 2))
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     {s₁ : OPAQUEUCState q G Nonce Mask Key Tag} (p : Fin 2) (sid : PAKESessionId)
     {rec₁ : OPAQUEUCSessionRecord q G Nonce Mask Key Tag} {out : APAKEOutput Key}
     (hrec₁ : s₁.getSession p sid = some rec₁) (hout₁ : rec₁.outcome = some out)
@@ -1400,7 +1450,7 @@ execution of `opaqueUCProtocol`: every later `deliverKE1 sid ke1?₂` returns th
 and leaves the state unchanged. -/
 theorem opaqueUC_deliverKE1_writeOnce [DecidableEq G] [DecidableEq Tag] {α : Type}
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (κ : ℕ) (C : Finset (Fin 2))
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag} (sid : PAKESessionId)
     {rec₀ : OPAQUEUCSessionRecord q G Nonce Mask Key Tag}
     (hrec₀ : s₀.getSession 0 sid = some rec₀)
@@ -1466,7 +1516,7 @@ re-test or overwrite the session. -/
 theorem opaqueUC_deliverKE2_writeOnce [DecidableEq G] [DecidableEq Tag] {α : Type}
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (pwOf : APAKEUserId → List Bool)
     (sampleKey : ℕ → ProbComp Key) (κ : ℕ) (C : Finset (Fin 2))
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag} (sid : PAKESessionId)
     {rec₀ : OPAQUEUCSessionRecord q G Nonce Mask Key Tag}
     (hrec₀ : s₀.getSession 1 sid = some rec₀)
@@ -1501,7 +1551,7 @@ and cannot re-test or overwrite the session. -/
 theorem opaqueUC_deliverKE3_writeOnce [DecidableEq G] [DecidableEq Tag] {α : Type}
     (cfg : OPAQUEUCConfig q G Nonce Mask Key Tag Id) (pwOf : APAKEUserId → List Bool)
     (sampleKey : ℕ → ProbComp Key) (κ : ℕ) (C : Finset (Fin 2))
-    (prog : OPAQUEUCProg G Nonce Mask Key Tag α)
+    (prog : OPAQUEUCProg q G Nonce Mask Key Tag α)
     {s₀ : OPAQUEUCState q G Nonce Mask Key Tag} (sid : PAKESessionId)
     {rec₀ : OPAQUEUCSessionRecord q G Nonce Mask Key Tag}
     (hrec₀ : s₀.getSession 0 sid = some rec₀)

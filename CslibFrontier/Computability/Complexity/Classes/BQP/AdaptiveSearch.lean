@@ -9,10 +9,10 @@ module
 
 public import CslibFrontier.Computability.Complexity.Classes.BQP
 public import CslibFrontier.Computability.Circuit.Quantum.SearchAmplify
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder
 import CslibFrontier.Computability.Circuit.Quantum.Staged
 import CslibFrontier.Computability.Circuit.Quantum.ReversibleArith
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.ListSum
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Extension
 import CslibFrontier.Tactic.PolyTime
 
 /-!
@@ -389,14 +389,14 @@ theorem UniformCircuitFamily.exists_adaptiveSearch (F : UniformCircuitFamily)
       Q (p.2.take p.1.1, outs (p.1.1 + 1) (Wf p.1.1) (L p.1.1) p.1.2 p.2))
       (encProd (encProd encUnary encUnary) encBits) encBits := by
     polytime [outs]
-  obtain ⟨ws, Rs, -, hws, hRs, hwsle, -, hRscl, hRsrun⟩ :=
+  obtain ⟨ws, Rs, -, hws, hRs, -, -, hRscl, hRsrun⟩ :=
     exists_reversibleXorFamily_param (enc := encProd encUnary encUnary)
       (n := fun p => p.1 + 1 + p.2 * Wf p.1) (m := fun p => Wf p.1) (by polytime) (by polytime)
       hstage
   have hpost : ComputableInPolyTime (fun p : ℕ × List Bool =>
       post dec p.1 (p.1 + 1) (Wf p.1) (L p.1) (T p.1) p.2) (encProd encUnary encBits) encBits := by
     polytime [post, outs]
-  obtain ⟨wd, Rd, -, hwd, hRd, hwdle, -, hRdcl, hRdrun⟩ :=
+  obtain ⟨wd, Rd, -, hwd, hRd, -, -, hRdcl, hRdrun⟩ :=
     exists_reversibleXorFamily_param (enc := encUnary) (n := fun n => n + 1 + T n * Wf n)
       (m := fun _ => 1) (by polytime) (by polytime) hpost
   set V : ℕ → ℕ := fun n => n + 1 + T n * Wf n + 1 + wd n +
@@ -431,7 +431,7 @@ theorem UniformCircuitFamily.exists_adaptiveSearch (F : UniformCircuitFamily)
             wellFormed := fun n => wellFormed_codes (hS n) (le_trans (by omega) (hVd n))
               ((hRdcl n).mono (le_trans (by omega) (hVd n))) }, fun ok x b δ hδ hF hb => ?_⟩
   have hVx := hVd x.length
-  exact acceptProb_of_le_measureProb_readBit (m := V x.length) (by omega) _ _
+  exact acceptProb_of_le_measureProb_readBit (m := V x.length) _ _
     (le_measureProb (hS x.length) (by omega) ((hRdcl _).mono (by omega)) (hRdrun _ _ (by omega))
       rfl hδ (fun ys hs => by simpa only [searchProb_eq F ok (hQlen x ys)] using hF ys hs) hb)
 
@@ -445,7 +445,7 @@ open Quantum Turing.MultiTapeTM ComputableInPolyTime
 when a polynomial-time procedure decides it from the answers to `T` questions `Q (a, ys)` of
 length `L` asked in a row, as long as every question with an answer gets one, and a uniform family
 answers each such question with probability at least `1 - δ` for `T δ ≤ 1 / 3`. -/
-theorem mem_BQP_of_adaptiveSearch {α : Type} {enc : α ↪ List Bool} (D : Decoder enc)
+theorem mem_BQP_of_adaptiveSearch {α : Type} {enc : α ↪ List Bool}
     {A : Set α} (F : UniformCircuitFamily) {ok : List Bool × List Bool → Bool}
     {L T : ℕ → ℕ} (hL : ComputableInPolyTime L encUnary encUnary)
     (hT : ComputableInPolyTime T encUnary encUnary)
@@ -461,23 +461,33 @@ theorem mem_BQP_of_adaptiveSearch {α : Type} {enc : α ↪ List Bool} (D : Deco
       AdaptiveSearch.Valid ok (fun ys => Q (a, ys)) ys → (dec (a, ys) = true ↔ a ∈ A)) :
     A ∈ BQP enc := by
   classical
-  have hD := D.computableInPolyTime
+  obtain ⟨gQ, hgQ, hQa⟩ := hQ.exists_bits_extension
+  obtain ⟨gd, hgd, hda⟩ := hdec.exists_bool_extension
   set Q' : List Bool × List (List Bool) → List Bool := fun p =>
-    (Q (D.decode p.1, p.2) ++ List.replicate (L p.1.length) false).take (L p.1.length)
+    (gQ (encProd encBits (encList encBits) p) ++ List.replicate (L p.1.length) false).take
+      (L p.1.length)
+  have hpair : ComputableInPolyTime (fun p : List Bool × List (List Bool) =>
+      encProd encBits (encList encBits) p) (encProd encBits (encList encBits)) encBits :=
+    ComputableInPolyTime.of_eq fun _ => rfl
   have hQ' : ComputableInPolyTime Q' (encProd encBits (encList encBits)) encBits := by
+    have := hgQ.comp hpair
     polytime
   have hdec' : ComputableInPolyTime (fun p : List Bool × List (List Bool) =>
-      dec (D.decode p.1, p.2)) (encProd encBits (encList encBits)) encBool := by
-    polytime
+      gd (encProd encBits (encList encBits) p)) (encProd encBits (encList encBits)) encBool :=
+    hgd.comp hpair
   have hQ'a (a : α) (ys : List (List Bool)) : Q' (enc a, ys) = Q (a, ys) := by
-    simp only [Q', D.decode_enc, ← hQlen a ys, List.take_left']
+    simp only [Q', ← hQlen a ys]
+    rw [show encProd encBits (encList encBits) (enc a, ys) = encProd enc (encList encBits) (a, ys)
+      from rfl, hQa, encBits_apply, List.take_left' rfl]
   obtain ⟨G, hG⟩ := F.exists_adaptiveSearch (L := L) hT hQ' (fun x ys => by simp [Q']) hdec'
   refine ⟨G, fun a => ?_⟩
   have h := hG ok (enc a) (decide (a ∈ A)) (max (δ (enc a).length) 0) (le_max_right _ _)
     (fun ys hs => by
       simp only [hQ'a] at hs ⊢
       exact (sub_le_sub_left (le_max_left _ _) 1).trans (hF a ys hs)) (fun ys hl hy hv => by
-      simp only [hQ'a, D.decode_enc] at hv ⊢
+      simp only [hQ'a] at hv ⊢
+      rw [show encProd encBits (encList encBits) (enc a, ys) =
+        encProd enc (encList encBits) (a, ys) from rfl, hda]
       exact Bool.eq_iff_iff.mpr ((hA a ys hl hy hv).trans decide_eq_true_iff.symm))
   have : T (enc a).length * max (δ (enc a).length) 0 ≤ 1 / 3 := by
     rcases le_total (δ (enc a).length) 0 with h0 | h0

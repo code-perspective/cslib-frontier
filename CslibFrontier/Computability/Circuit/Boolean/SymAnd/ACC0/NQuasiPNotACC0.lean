@@ -14,13 +14,14 @@ import CslibFrontier.Computability.Circuit.Boolean.SymAnd.ACC0.ENPNotACC0
 import CslibFrontier.Computability.Complexity.Classes.EasyWitness.QuasiPoly.EasyWitnessLemma
 
 /-!
-# `NQuasiP` lacks quasi-polynomial-size `ACC⁰` circuits
+# `NQuasiP` lacks fixed-exponent quasi-polynomial-size `ACC⁰` circuits
 
-This module proves the quasi-polynomial lower bound for `NQuasiP` against `AC[m]` circuits without
-a bottom layer of linear threshold gates, with a single language failing for every depth and
-modulus. The full theorem of [MurrayWilliams2018], Theorem 1.3—ruling out quasi-polynomial-size
-constant-depth `AC[m]` circuits over a bottom layer of arbitrary real-weight linear threshold gates
-(`ACC⁰ ∘ THR`)—is proved in
+This module proves the fixed-exponent quasi-polynomial lower bound for `NQuasiP` against `AC[m]`
+circuits without a bottom layer of linear threshold gates: for each fixed exponent `κ`, a single
+language in `NQuasiP` fails for every depth, modulus, and size constant. The full theorem of
+[MurrayWilliams2018], Theorem 1.3 (ruling out fixed-exponent quasi-polynomial-size constant-depth
+`AC[m]` circuits over a bottom layer of arbitrary real-weight linear threshold gates,
+`ACC⁰ ∘ THR`) is proved in
 `CslibFrontier.Computability.Circuit.Boolean.SymAnd.ACC0.NQuasiPNotACC0Thr`.
 
 As for `NEXP ⊄ ACC⁰` ([Williams2014], Theorem 1.1;

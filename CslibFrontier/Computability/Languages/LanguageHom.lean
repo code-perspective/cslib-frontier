@@ -379,4 +379,29 @@ theorem subst_finite {τ : α → Language β} (hτ : ∀ a, (τ a).Finite) {L :
     (hL : L.Finite) : (subst τ L).Finite :=
   hL.biUnion fun u _ => substWord_finite hτ u
 
+
 end Language
+
+namespace Cslib.ForMathlib.Language
+
+open _root_.Language
+
+variable {α β : Type*}
+
+/-- Substituting into a concatenation substitutes into each factor. -/
+theorem substWord_flatten (τ : α → Language β) (C : List (List α)) :
+    substWord τ C.flatten = substWord (substWord τ) C := by
+  induction C with
+  | nil => rfl
+  | cons l C ih => rw [List.flatten_cons, substWord_append, ih, substWord_cons]
+
+/-- The singleton substitution of a map `g : α → List β` acts as the morphism it induces. -/
+theorem mem_substWord_singleton_iff {g : α → List β} {u : List α} {v : List β} :
+    v ∈ substWord (fun a => {g a}) u ↔ v = (u.map g).flatten := by
+  have h := substWord_singleton_hom (Hom.lift g) u
+  simp only [Hom.lift_eq_flatMap, List.flatMap_def, List.map_singleton, List.flatten_singleton]
+    at h
+  rw [h]
+  rfl
+
+end Cslib.ForMathlib.Language

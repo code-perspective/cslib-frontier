@@ -7,9 +7,8 @@ Authors: Vincent Liew
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.WordRAM.Trace.EventClock
+public import CslibFrontier.Computability.WordRAM.Trace.CheckedPublicClock
 public import CslibFrontier.Computability.WordRAM.Trace.EventDecode
-public import CslibFrontier.Computability.WordRAM.Trace.EventMemory
 public import CslibFrontier.Computability.WordRAM.Trace.PublicRowInputs
 public import CslibFrontier.Computability.WordRAM.Trace.SlotInstaller
 public import CslibFrontier.Computability.WordRAM.Trace.StreamTapeInput
@@ -104,12 +103,7 @@ open PublicWiring PublicBuses OutputBuses PublicClock EventOutput
     (advice : List (Fin (2 ^ (w + 1)) × Fin (2 ^ w))) (xs : Fin t → Slot w)
     (y : BitString (t * rowWidth r (busWidth r w s.pc t))) :
     BitString (t * ((r + 2) * 1) + t * outputWidth w + 1) :=
-  let k := busWidth r w s.pc t
-  let start := initialRow k s
-  let x := Fin.append (Fin.append (packedRow start) y) (slotBits xs)
-  let out := EventOutput.checkMemory advice
-    (EventOutput.circuitry emit addr sel cmp family alu w k t (word_le_busWidth _ _ _ _) p)
-  out.eval interpretation x
+  (graphCircuit emit addr sel cmp family alu w p t s advice).eval interpretation (graphInput s xs y)
 
 /-- Rows of actual physical event output wires, after the public state check prefix. -/
 @[expose] def physicalEvents (emit : EventOutput.Family) (addr : AddressFamily) (sel : SelectFamily)

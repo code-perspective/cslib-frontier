@@ -88,7 +88,7 @@ theorem count_events {R : Type*} [AddCommMonoid R] (emit : EventOutput.Family)
     have hm := EventOutput.eval_checkMemory_verdict advice run x
     have hr := EventOutput.eval_circuitry_checks emit addr sel cmp family alu
       (word_le_busWidth r w s.pc t) p x
-    unfold PublicCount.observed
+    unfold PublicCount.observed PublicCount.graphCircuit PublicCount.graphInput
     dsimp only
     rw [EventOutput.eval_checkMemory_outputs, hr, (rowBits r k t).apply_symm_apply ys]
     change f canonical = (if _ then if _ then _ else none else none).elim 0 _

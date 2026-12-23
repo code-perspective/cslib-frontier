@@ -36,7 +36,8 @@ register_result "const-depth-local-goldreich-levin-and-nw-reconstructor" where
     Goldreich–Levin candidate word circuit. For n ≥ 1 and ε ∈ (0, 1/2], exists_glLocalInverter \
     yields a depth ≤ d + 3 inverter recovering x from f x on at least an ε³ / (10 n) fraction \
     of inputs. For t, M ≥ 1, any (ℓ, n + t, a, M) Nisan–Wigderson design, and a depth-d \
-    distinguisher with advantage ε ∈ (0, 1/2], exists_constDepth_nw_gl_reconstructor yields a \
+    distinguisher with two-sided advantage ε > 0 (Generator.advantage), \
+    exists_constDepth_nw_gl_reconstructor yields a \
     depth ≤ d + 7 circuit recovering f x on at least an ε³ / (10 t M³) fraction of inputs. \
     Nonuniform circuit-level reductions only (not uniform PPT Turing machines); Shaltiel–Viola \
     (2010) is background motivation for using majority gates rather than a proved lower bound."

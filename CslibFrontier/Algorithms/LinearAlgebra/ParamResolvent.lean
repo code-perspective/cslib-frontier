@@ -355,11 +355,20 @@ theorem eval_eq_of_isZero_sub {P Q : SymPoly} (h : isZero (P ++ scale (-1) Q) = 
   rw [eval, eval, toMvPolynomial_eq_of_isZero_sub h]
 
 /-- The value of a sum of term lists. -/
-private theorem eval_flatMap {α : Type*} (l : List α) (f : α → SymPoly) :
+theorem eval_flatMap {α : Type*} (l : List α) (f : α → SymPoly) :
     eval v (l.flatMap f) = (l.map fun a => eval v (f a)).sum := by
   induction l with
   | nil => simp
   | cons a l ih => simp [ih]
+
+/-- The value of a multiple `x P` that is omitted when `x = 0`. -/
+theorem eval_ite_scale (x : ℚ) (P : SymPoly) :
+    eval v (if x = 0 then [] else scale x P) = algebraMap ℚ K x * eval v P := by
+  split_ifs with hx <;> simp [hx]
+
+/-- `normalize` keeps the value. -/
+@[simp] theorem eval_normalize (P : SymPoly) : eval v (normalize P) = eval v P := by
+  rw [eval, eval, toMvPolynomial_normalize]
 
 end Eval
 
@@ -430,10 +439,6 @@ and a rational `N × b` matrix `G` given by their rows. -/
   (List.range N).flatMap fun j => (List.range N).flatMap fun r =>
     let x := (H.getD o []).getD j 0 * (G.getD r []).getD k 0
     if x = 0 then [] else scale x (entry Y j r)
-
-private theorem eval_ite_scale (v : ℕ → K) (x : ℚ) (P : SymPoly) :
-    eval v (if x = 0 then [] else scale x P) = algebraMap ℚ K x * eval v P := by
-  split_ifs with hx <;> simp [hx]
 
 /-- `sandwich` computes the entries of `H Y G`. -/
 theorem eval_sandwich {a b : ℕ} (N : ℕ) (H : List (List ℚ)) (Y : List (List SymPoly))

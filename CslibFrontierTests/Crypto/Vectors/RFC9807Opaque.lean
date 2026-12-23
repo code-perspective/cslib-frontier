@@ -422,17 +422,6 @@ private theorem recoverEnvelope_none_of_tag_data_ne {rpwd : List Byte} {spk : Ri
     recoverEnvelope epR255Sha256Harness rpwd spk env sId? cId? = none :=
   (recoverEnvelope_eq_none_iff ..).mpr fun h => hne (congrArg Bytes.data h)
 
-private theorem offlineVerifyRecord_eq_false_of_recover_none {q : ℕ}
-    {G PW CredId Nonce Mask Key Tag Id : Type} [AddCommGroup G] [Module (ZMod q) G]
-    [AddCommGroup Mask] [DecidableEq G] [DecidableEq Tag]
-    {p : OPAQUEParams q G PW CredId Nonce Mask Key Tag Id} {k : ZMod q} {spk : G}
-    {rec : RegistrationRecord G Nonce Key Tag} {sId? cId? : Option Id} {pw : PW}
-    (hpw : p.oprfH1 pw ≠ 0)
-    (hnone : recoverEnvelope p.envelope (p.deriveRandomizedPwd (p.oprfH2 pw (k • p.oprfH1 pw)))
-      spk rec.envelope sId? cId? = none) :
-    offlineVerifyRecord p k spk rec sId? cId? pw = false := by
-  simp only [offlineVerifyRecord, RFC9497.evaluate, ite_eq_right hpw, hnone, Option.isSome_none]
-
 /-! ### Concrete harness fixtures and Python-verified expected digests -/
 
 private def pwGood : List Byte := asciiBytes "CorrectHorseBatteryStaple"
@@ -985,35 +974,51 @@ theorem rfc9807_wrong_password_aborts_via_envelope_tag :
         serverEphSk = some ke2Res ∧
       generateKE3 opR255Sha256ScalarMapParams ke1Res.state (some clientId) (some serverId)
         ke2Res.ke2 = none := by
-  obtain ⟨ke1Res, ke2Res, hke1, hke2, hst, hcr, _, _⟩ :=
+  obtain ⟨ke1Res, ke2Res, hke1, hke2, _, _, _, _⟩ :=
     ke1_ke2_exists h1Wrong_ne_zero oprfKey_ne_zero
   refine ⟨ke1Res, ke2Res, hke1, hke2, ?_⟩
-  have hoprf : RFC9497.finalize opR255Sha256ScalarMapParams.oprfH2 ke1Res.state.password
-      ke1Res.state.blind ke2Res.ke2.credentialResponse.evaluatedMessage = some eWOprf := by
-    rw [hst, hcr, oprf_finalize_login h1Wrong_ne_zero oprfKey_ne_zero, wrongOprfOut_eq]
   have hunmasked : (-opR255Sha256ScalarMapParams.deriveMaskingPad
       (opR255Sha256ScalarMapParams.envelope.deriveMaskingKey
         (opR255Sha256ScalarMapParams.deriveRandomizedPwd eWOprf))
-      ke2Res.ke2.credentialResponse.maskingNonce +
-      ke2Res.ke2.credentialResponse.maskedResponse).data = eWUnmask :=
-    unmask_data_eq (by rw [wrongRpwd_eq, op_pad_data, hcr])
-      (by
-        rw [hcr]
-        exact login_maskedResponse_eq)
+      maskingNonce +
+      (opR255Sha256ScalarMapParams.deriveMaskingPad regOut.record.maskingKey maskingNonce +
+        opR255Sha256ScalarMapParams.encodeMasked serverPk regOut.record.envelope)).data =
+      eWUnmask :=
+    unmask_data_eq (by rw [wrongRpwd_eq, op_pad_data]) login_maskedResponse_eq
       (by decide +kernel : xorBytes _ eMasked = eWUnmask)
   obtain ⟨pk', hpk'⟩ := Option.isSome_iff_exists.mp (show (decode (eWUnmask.take 32)).isSome by
     rw [Option.isSome_iff_ne_none, ne_eq, decode_eq_none_iff_isElemField_false (by decide),
       show isElemField (bytesToNatLE (eWUnmask.take 32)) = true by decide +kernel]
     decide)
-  have _ : pk' ≠ 0 := ristretto_ne_zero_of_encode (encode_of_decode_eq_some hpk') (by decide)
   have hdec := decodeMasked_eq_some_of_data ((eWUnmask.drop 32).take 32) (eWUnmask.drop 64)
     hunmasked hpk' rfl rfl (by decide) (by decide)
-  refine generateKE3_of_recoverEnvelope_none opR255Sha256ScalarMapParams ke1Res.state
-    (some clientId) (some serverId) ke2Res.ke2 eWOprf pk' _ hoprf hdec ?_
-  rw [op_envelope_eq, wrongRpwd_eq]
-  refine recoverEnvelope_none_of_tag_data_ne ?_
-  simp only [Option.getD_some, encode_of_decode_eq_some hpk']
-  decide +kernel
+  have hrecNone : recoverEnvelope epR255Sha256Harness eWRpwd pk'
+      ⟨⟨(eWUnmask.drop 32).take 32, by decide⟩, ⟨eWUnmask.drop 64, by decide⟩⟩
+      (some serverId) (some clientId) = none := by
+    refine recoverEnvelope_none_of_tag_data_ne ?_
+    simp only [Option.getD_some, encode_of_decode_eq_some hpk']
+    decide +kernel
+  have hNoColl : WrongPasswordNoCollision opR255Sha256ScalarMapParams serverSetup pwGood pwWrong
+      credId (some serverId) (some clientId) envNonce maskingNonce clientNonce serverNonce rLogin
+      clientEphSk serverEphSk := by
+    intro spk' env' rec hdec' _ hrec'
+    dsimp only [serverSetup] at hdec' hrec'
+    rw [wrongOprfOut_eq, show opR255Sha256ScalarMapParams.deriveRandomizedPwd eWOprf = eWRpwd
+      from wrongRpwd_eq] at hdec' hrec'
+    have hpair : (spk', env') = (pk', ⟨⟨(eWUnmask.drop 32).take 32, by decide⟩,
+        ⟨eWUnmask.drop 64, by decide⟩⟩) := by
+      have hdec'' : opR255Sha256ScalarMapParams.decodeMasked
+          (-opR255Sha256ScalarMapParams.deriveMaskingPad
+              (opR255Sha256ScalarMapParams.envelope.deriveMaskingKey eWRpwd) maskingNonce +
+            (opR255Sha256ScalarMapParams.deriveMaskingPad regOut.record.maskingKey maskingNonce +
+              opR255Sha256ScalarMapParams.encodeMasked serverPk regOut.record.envelope)) =
+          some (spk', env') := hdec'
+      exact Option.some.inj (hdec''.symm.trans (by simpa only [wrongRpwd_eq] using hdec))
+    rcases Prod.mk.inj hpair with ⟨rfl, rfl⟩
+    exact absurd (hrec'.symm.trans hrecNone) (by simp)
+  exact generateKE3_wrong_password_aborts_of_noCollision opR255Sha256ScalarMapParams serverSetup
+    pwGood pwWrong credId (some serverId) (some clientId) envNonce maskingNonce clientNonce
+    serverNonce rLogin clientEphSk serverEphSk hNoColl ke1Res ke2Res hke1 hke2
 
 private theorem good_login_tamper_setup :
     ∃ (ke1Res : OpKE1Res) (ke2Res : OpKE2Res) (clientOut : OpClientOut),
@@ -1232,10 +1237,19 @@ theorem rfc9807_wrong_credId_and_offline_verify :
     exact offlineVerifyRecord_honest_eq_true opR255Sha256ScalarMapParams
       (opR255Sha256ScalarMapParams.deriveOprfKey oprfSeed credId) pwGood serverPk
       (some serverId) (some clientId) envNonce h1Good_ne_zero
-  · refine offlineVerifyRecord_eq_false_of_recover_none h1Wrong_ne_zero ?_
-    rw [wrongOprfOut_eq, wrongRpwd_eq, op_envelope_eq]
-    refine recoverEnvelope_none_of_tag_data_ne ?_
-    simp only [Option.getD_some, regOut_authTag_eq, regOut_envNonce_eq, serverPk_encode]
-    decide +kernel
+  · rw [regOut]
+    refine offlineVerifyRecord_eq_false_of_expectedTag_ne opR255Sha256ScalarMapParams
+      (opR255Sha256ScalarMapParams.deriveOprfKey oprfSeed credId) pwGood pwWrong serverPk
+      (some serverId) (some clientId) envNonce ?_
+    intro h
+    have hd := congrArg Bytes.data h
+    have hgood : (expectedEnvelopeTag epR255Sha256Harness eRpwd serverPk envNonce
+        (some serverId) (some clientId)).data = eAuthTag := createEnvelope_authTag_eq
+    rw [wrongOprfOut_eq, wrongRpwd_eq, oprfOut_eq, rpwd_eq, op_envelope_eq, hgood,
+      expectedEnvelopeTag, ep_mac_data] at hd
+    simp only [createCleartextCredentials_serverPublicKey,
+      createCleartextCredentials_serverIdentity, createCleartextCredentials_clientIdentity,
+      Option.getD_some, serverPk_encode] at hd
+    exact absurd hd (by decide +kernel)
 
 end CslibFrontierTests.Crypto.Vectors.RFC9807Opaque

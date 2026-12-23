@@ -41,6 +41,11 @@ abbrev writeBank (i : Fin 23) : Fin 40 := Fin.natAdd 12 (Fin.castAdd 5 i)
 /-- The number of output bits reserved for readback by the public bounds. -/
 abbrev bitCount (w n t : ℕ) : ℕ := processorCount w n t * (n / 8)
 
+/-- The reserved readback bits exceed the stream budget `2 * (w + 1) * t` by at most one
+chunk of `n / 8` bits. -/
+theorem bitCount_le (w n t : ℕ) : bitCount w n t ≤ 2 * (w + 1) * t + n / 8 :=
+  Nat.div_mul_le_self _ _
+
 /-- Initialize all three disjoint register banks with one shared memory. -/
 @[expose] def initial (w n source stride input base t : ℕ) (m : ℕ → ℕ) : Data 40 :=
   (SlotInstaller.initial source input t stride m).banks
@@ -56,9 +61,7 @@ one rounded chunk. -/
 theorem clock_le (w n t : ℕ) (hwidth : Fits w n.sqrt) :
     clock w n t ≤ (16 * w + 54) * t + 5 * (n / 8) + 10 := by
   have hheader : headerWidth n ≤ w := headerWidth_le_iff.mpr hwidth
-  have hbits : bitCount w n t ≤ 2 * (w + 1) * t + n / 8 := by
-    unfold bitCount processorCount
-    exact Nat.div_mul_le_self _ _
+  have hbits := bitCount_le w n t
   have hwrite := Nat.mul_le_mul_right t
     (show 6 * headerWidth n + 23 ≤ 6 * w + 23 by omega)
   calc

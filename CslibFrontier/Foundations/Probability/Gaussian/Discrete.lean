@@ -35,6 +35,11 @@ the lattice, including lattices that do not span the ambient space.
 * `ZLattice.gaussianMass_zero_sub_one_eq_tsum` and `ZLattice.gaussianMass_zero_sub_one_nonneg`:
   the centered mass minus one equals the convergent sum over nonzero lattice points and is
   nonnegative.
+* `Cslib.ForMathlib.ProbabilityTheory.gaussianWeight_sq`,
+  `Cslib.ForMathlib.ProbabilityTheory.gaussianWeight_smul_eq`,
+  `Cslib.ForMathlib.ProbabilityTheory.gaussianWeight_le_one`, and
+  `Cslib.ForMathlib.ProbabilityTheory.gaussianWeight_neg`: elementary scaling, unit-bound, and
+  reflection identities for `ProbabilityTheory.gaussianWeight`.
 
 ## References
 
@@ -175,3 +180,38 @@ theorem gaussianMass_zero_sub_one_nonneg (s : ℝ) (hs : 0 < s) :
   exact tsum_nonneg fun z ↦ (gaussianWeight_pos s (z : E)).le
 
 end ZLattice
+
+namespace Cslib.ForMathlib.ProbabilityTheory
+
+open _root_.ProbabilityTheory
+
+/-- Squaring a Gaussian weight divides its width by `√2`. -/
+theorem gaussianWeight_sq {E : Type*} [NormedAddCommGroup E] (r : ℝ) (x : E) :
+    gaussianWeight r x ^ 2 = gaussianWeight (r / Real.sqrt 2) x := by
+  unfold gaussianWeight
+  rw [sq, ← Real.exp_add, div_pow, Real.sq_sqrt zero_le_two]
+  congr 1
+  ring
+
+/-- Scaling both the width and the vector by a nonzero scalar `c` preserves `gaussianWeight`. -/
+theorem gaussianWeight_smul_eq {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (r : ℝ) {c : ℝ} (hc : c ≠ 0) (x : E) :
+    gaussianWeight (c * r) (c • x) = gaussianWeight r x := by
+  unfold gaussianWeight
+  rw [norm_smul, Real.norm_eq_abs, mul_pow, sq_abs, mul_pow]
+  congr 1
+  field_simp [hc]
+
+/-- Every `gaussianWeight` is at most `1`. -/
+theorem gaussianWeight_le_one {E : Type*} [NormedAddCommGroup E] (r : ℝ) (x : E) :
+    gaussianWeight r x ≤ 1 := by
+  refine Real.exp_le_one_iff.mpr ?_
+  rw [neg_mul, neg_div]
+  exact neg_nonpos.mpr (by positivity)
+
+/-- Negating the vector preserves `gaussianWeight`. -/
+theorem gaussianWeight_neg {E : Type*} [NormedAddCommGroup E] (r : ℝ) (x : E) :
+    gaussianWeight r (-x) = gaussianWeight r x := by
+  simp only [gaussianWeight, norm_neg]
+
+end Cslib.ForMathlib.ProbabilityTheory

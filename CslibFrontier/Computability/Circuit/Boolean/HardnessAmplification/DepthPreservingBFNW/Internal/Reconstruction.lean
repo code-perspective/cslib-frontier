@@ -860,11 +860,14 @@ theorem exists_bfnw_det_capp_at_of_not_recon {σ : Signature} {I : Interpretatio
   have hE1 : 1 ≤ E := Nat.mul_pos hr (Nat.succ_pos _)
   let evalC : (Σ n, Circuit σ n 1) → List Bool → Bool :=
     fun c x => c.2.eval I (BitString.ofList c.1 x) 0
-  obtain ⟨est, T, S, K_time, hO, hspec⟩ :=
+  obtain ⟨est, T, S, K_time, hO, htime, hspec⟩ :=
     exists_bfnw_det_estimator (I := I) (encOp := encOp) (evalC := evalC) hevalC
       (fun c y => by simp only [evalC, BitString.ofList_ofFn]) hL_DTIME
       (r := r) (d_enc := d_enc) (C_enc := C_enc) hr
-  refine ⟨est, T, S, 1, hO, ?_⟩
+  refine ⟨est, T, S, 1, hO,
+    (eventually_ge_atTop ((K_time + 2) ^ E)).mono fun m hm c hc => by
+      have := htime m hm c (hclen m c hc)
+      omega, ?_⟩
   rw [frequently_atTop]
   intro M₀
   by_contra hnone
@@ -874,12 +877,8 @@ theorem exists_bfnw_det_capp_at_of_not_recon {σ : Signature} {I : Interpretatio
   have hm_ge : M₀ ≤ m :=
     ((le_max_right K_time M₀).trans hK).trans
       ((Nat.le_add_right K 2).trans (Nat.le_self_pow (by omega : E ≠ 0) (K + 2)))
-  obtain ⟨c, hc_adm, hfail⟩ := hnone m hm_ge
-  obtain ⟨hT_ok, hest_eq⟩ :=
-    hspec K m ((le_max_left K_time M₀).trans hK) rfl c (hclen m c hc_adm)
-  have hltQ : (1 : ℚ) / 12 < |est ⟨m, c⟩ - (c.satCount I : ℚ) / (2 : ℚ) ^ m| := hfail <| by
-    dsimp only [m, E] at hT_ok ⊢
-    omega
+  obtain ⟨c, hc_adm, hltQ⟩ := hnone m hm_ge
+  have hest_eq := hspec K m ((le_max_left K_time M₀).trans hK) rfl c
   have hltR : ((1 : ℚ) / 12 : ℝ) <
       ((|est ⟨m, c⟩ - (c.satCount I : ℚ) / (2 : ℚ) ^ m| : ℚ) : ℝ) := by exact_mod_cast hltQ
   simp only [Rat.cast_abs, Rat.cast_sub, Rat.cast_div, Rat.cast_natCast, Rat.cast_pow,

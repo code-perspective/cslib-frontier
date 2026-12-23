@@ -9,7 +9,6 @@ module
 
 import CslibFrontier.Languages.Electrical.ReflectometerCalibration
 import CslibFrontier.Languages.Electrical.ReflectometerCalibration.Drift
-import Mathlib.Algebra.QuadraticAlgebra.Basic
 import Mathlib.Tactic.Linarith
 
 /-! # Exact reflectometer calibration over the Gaussian rationals
@@ -67,8 +66,7 @@ open Cslib.Electrical Cslib.Electrical.Reflectometer
 /-- The Gaussian rationals, with `i² = -1`. -/
 abbrev QI := QuadraticAlgebra ℚ (-1) 0
 
-instance : Fact (¬ IsSquare (-1 : ℚ)) :=
-  ⟨by rintro ⟨r, hr⟩; nlinarith [mul_self_nonneg r]⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 /-- The one-port error terms of port 1. -/
 def port1 : OnePortError QI := ⟨⟨0.031, -0.012⟩, ⟨0.08, 0.045⟩, ⟨0.92, -0.21⟩⟩

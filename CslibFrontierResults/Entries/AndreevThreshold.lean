@@ -48,9 +48,10 @@ register_result "andreev-depth-two-threshold-quadratic-upper-bound" where
     andreevCircuit b m is a depth-two weighted threshold circuit (depthTwo, depth ≤ 2) computing \
     Boolean.andreev b m on every input with 2 * 4^b + b * m * 2^b bottom gates (total size \
     2 * 4^b + b * m * 2^b + 1, giving (3/4) n^2 + 1 at balance 2^b = b * m) and active wire \
-    count at most (2 * 4^b + b * m * 2^b) * (n + 1). Bottom gates read only original inputs with \
-    integer weights in {-2, -1, 0, 1, 2}; the top gate reads only bottom gates with odd integer \
-    weights of absolute value at most 2 * n - 1. Nonuniform, explicit finite bounds; improves \
+    count at most (2 * 4^b + b * m * 2^b) * (n + 1). Bottom gates read only original inputs via \
+    injective wire maps with integer weights in {-2, -1, 0, 1, 2} and integer thresholds; the top \
+    gate reads only bottom gates via an injective wire map with odd integer weights of absolute \
+    value at most 2 * n - 1 and an integer threshold. Nonuniform, explicit finite bounds; improves \
     Kane–Williams (2016, Theorem 1.2) O(n^3 / log n) background bound without claiming a cited \
     endpoint."
 

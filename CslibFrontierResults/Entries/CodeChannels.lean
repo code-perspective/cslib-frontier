@@ -63,7 +63,8 @@ register_result "p-channels-error-correcting-codes" where
     and detecting codes are exactly the codes and the ω-codes (our sanity check). Also: P2 and \
     P3 give y ∈ ⟨y⟩_γ, so correcting codes are detecting (not stated in the chapter). Not \
     formalized: −ω and ζ messages, hence the −ω case of Proposition 4.1 and its second \
-    statement (ζ), and Definition 4.4 with Remark 4.1."
+    statement (ζ). Definitions 4.2–4.4 and Remark 4.1 for η = * are in \
+    channel-synchronization-decodability."
 
 register_result "deletion-channel-correcting-examples" where
   title := "The deletion channel δ(m, l) and the examples of correcting codes for it"

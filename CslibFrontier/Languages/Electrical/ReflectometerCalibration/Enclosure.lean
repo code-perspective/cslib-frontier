@@ -88,7 +88,7 @@ public section
 
 namespace Cslib.Electrical.Reflectometer
 
-open Cslib.LinearAlgebra (toComplex norm_toComplex_le_sqrtAbove)
+open Cslib.LinearAlgebra (gaussNormAbove toComplex norm_toComplex_le_sqrtAbove)
 
 /-! ## A bound in terms of the standards' separation -/
 
@@ -295,10 +295,7 @@ section Disk
 
 local notation "ℚi" => QuadraticAlgebra ℚ (-1) 0
 
-/-- `-1` is not a square in `ℚ`, so `ℚ(i)` is a field. The instance is local: a global field
-structure on `ℚ(i)` would add a second `ℚ`-algebra structure (`DivisionRing.toRatAlgebra`) beside
-the one of `QuadraticAlgebra`. -/
-local instance : Fact (¬ IsSquare (-1 : ℚ)) := ⟨not_isSquare_of_neg neg_one_lt_zero⟩
+open scoped Cslib.LinearAlgebra.GaussianRational
 
 section Map
 
@@ -346,13 +343,13 @@ end Map
 /-- `Σᵢ rᵢ ⌈|κᵢ(g)|⌉`: the sum in the denominator of the OSL error bound at nodes `c` and point
 `g`, with each modulus rounded up by `Cslib.sqrtAbove`. -/
 @[expose] def oslNodeBound (c : Fin 3 → ℚi) (r : Fin 3 → ℚ) (g : ℚi) : ℚ :=
-  ∑ i, r i * sqrtAbove (QuadraticAlgebra.norm (nodeFactor c g i))
+  ∑ i, r i * gaussNormAbove (nodeFactor c g i)
 
 /-- The **radius** of the OSL error bound at nodes `c` and point `g`, with tolerances `r`:
 `Σᵢ (rᵢ ⌈|ℓᵢ(g)|⌉ + r (i+1) r (i+2) ⌈|κᵢ(g)|⌉) / (1 - oslNodeBound c r g)`. -/
 @[expose] def oslRadius (c : Fin 3 → ℚi) (r : Fin 3 → ℚ) (g : ℚi) : ℚ :=
-  (∑ i, (r i * sqrtAbove (QuadraticAlgebra.norm (lagrangeFactor c g i)) +
-      r (i + 1) * r (i + 2) * sqrtAbove (QuadraticAlgebra.norm (nodeFactor c g i)))) /
+  (∑ i, (r i * gaussNormAbove (lagrangeFactor c g i) +
+      r (i + 1) * r (i + 2) * gaussNormAbove (nodeFactor c g i))) /
     (1 - oslNodeBound c r g)
 
 /-- The **OSL disk** of a reading `w`: centered at the value corrected with the OSL solve on the
@@ -397,7 +394,7 @@ theorem oslDisk_contains {c m : Fin 3 → ℚi} {w : ℚi} {r : Fin 3 → ℚ}
     rw [hmx, hw, hg, map_correct_oslSolve]
   have hr (i : Fin 3) : (0 : ℝ) ≤ r i := (norm_nonneg _).trans (hx i)
   have hK (i : Fin 3) : ‖nodeFactor (fun j => toComplex (c j)) (toComplex g) i‖ ≤
-      sqrtAbove (QuadraticAlgebra.norm (nodeFactor c g i)) := by
+      gaussNormAbove (nodeFactor c g i) := by
     rw [← map_nodeFactor]
     exact norm_toComplex_le_sqrtAbove _
   have hs : ∑ i, (r i : ℝ) * ‖nodeFactor (fun j => toComplex (c j)) (toComplex g) i‖ ≤
@@ -416,7 +413,7 @@ theorem oslDisk_contains {c m : Fin 3 → ℚi} {w : ℚi} {r : Fin 3 → ℚ}
   rw [RatDisk.contains_iff]
   refine hb.trans ?_
   have hA (i : Fin 3) : ‖lagrangeFactor (fun j => toComplex (c j)) (toComplex g) i‖ ≤
-      sqrtAbove (QuadraticAlgebra.norm (lagrangeFactor c g i)) := by
+      gaussNormAbove (lagrangeFactor c g i) := by
     rw [← map_lagrangeFactor]
     exact norm_toComplex_le_sqrtAbove _
   change _ ≤ ((oslRadius c r g : ℚ) : ℝ)

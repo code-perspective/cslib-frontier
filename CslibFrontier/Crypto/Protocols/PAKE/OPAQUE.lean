@@ -20,8 +20,9 @@ the merged RFC 9497 `OPRF` specification (`CslibFrontier.Crypto.Protocols.OPRF.R
 the pull-based UC `fapake` bridge (`CslibFrontier.Crypto.Protocols.UC.Functionality.APAKE`):
 
 * `CslibFrontier.Crypto.Protocols.PAKE.OPAQUE.Envelope`: salted authenticated `Envelope` and
-  `CleartextCredentials` (RFC 9807, Section 4), round-trip recovery, and exact tampering-abort
-  characterizations.
+  `CleartextCredentials` (RFC 9807, Section 4), round-trip recovery, and exact tag-mismatch
+  authentication-abort characterizations (`recoverEnvelope_eq_none_iff`,
+  `recoverEnvelope_eq_some_iff`).
 * `CslibFrontier.Crypto.Protocols.PAKE.OPAQUE.Protocol`: registration (Section 5) and OPAQUE-3DH
   online AKE with explicit key confirmation (Section 6) directly consuming `RFC9497.blind`,
   `RFC9497.blindEvaluate`, `RFC9497.finalize`, `RFC9497.evaluate`, and
@@ -30,12 +31,12 @@ the pull-based UC `fapake` bridge (`CslibFrontier.Crypto.Protocols.UC.Functional
   `RegistrationRequest` and `KE1` (directly via `RFC9497.blind_uniform_nonzero` and
   `RFC9497.blind_distrib_eq_of_ne_zero`), coordinate independence of independent per-user secrets
   (RFC 9807, Section 10.11), and idealized input-less offline-oracle `Q / |D|` dictionary-guessing
-  bounds.
+  bounds conditioned on finite-dictionary `expectedEnvelopeTag` collision-freeness.
 * `CslibFrontier.Crypto.Protocols.PAKE.OPAQUE.UCBridge`: pull-based UC protocol wrapper
   `opaqueUCProtocol` sharing `fapake`'s `(Fin 2, APAKEInput, APAKEOutput Key)` interface, using
   actual OPAQUE-3DH session keys with constant polynomial call budgets and honest-agreement,
-  mismatch-abort, pre-compromise, cross-user isolation, and write-once `deliverKE1`/`deliverKE2`/
-  `deliverKE3` session terminalization bridges to `fapake`.
+  deterministic non-collision mismatch-abort, pre-compromise flag-gating, cross-user isolation, and
+  write-once `deliverKE1`/`deliverKE2`/`deliverKE3` session terminalization bridges to `fapake`.
 
 ## References
 

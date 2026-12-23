@@ -28,16 +28,16 @@ small-depth circuits*, 2014) and its consequences for `AC⁰` parity correlation
    DNFs (with variable-nodup terms) and `(32 * k + 1) * ℓ ≤ #ρ₀.free`, `a`-round whole-term
    encoding (in the encoding style of [Razborov1995]) over an alphabet of size `8 * k` shows that
    at most a `2 * M ^ a / (2 ^ m) ^ a` fraction of `ρ₀.extensions ℓ` fail to be
-   `(a * (m + k - 1), m)`-multi-shallow.
+   `((a - 1) * (m + k - 1), m)`-multi-shallow.
 2. **Optimal-exponent `AC⁰` parity correlation and Tal Fourier tail**
    (`abs_expect_signVal_mul_parity_le_hastad2014`, `sum_fourierCoeff_sq_le_tal`): for circuits of
    AND/OR depth (`Circuit.depthWith andOrCost`, negations free) at most `d ≥ 1`, iterating `d - 1`
    multi-switching stages (union-bounding over the at most `2 ^ D_{j-1}` leaves of the common tree
    partitioned by the leaf-compatible free intersection) followed by one single-gate top switching
    stage [Hastad1986] yields `|𝔼[signVal (C x) * signVal (parity n x)]| ≤ d / 2 ^ r` under
-   `68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ n`, and
+   `68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ n`, and
    `∑_{|U| > t} f̂(U)² ≤ 2 * d / 2 ^ r` under
-   `272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ t + 1`
+   `272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ t + 1`
    [Tal2017], [LinialMansourNisan1993]. The explicit numerical constants (`32 * k + 1`, `68`,
    `272`, `340`) are our own formalization bounds rather than the tightest literature constants.
 3. **Linear-depth-exponent Braverman fooling and sandwiching**
@@ -109,32 +109,31 @@ open scoped Classical in
 /-- **Håstad's whole-term `8k`-alphabet multi-switching lemma** (after J. Håstad, 2014): for `M`
 width-`k` DNFs with variable-nodup terms, `1 ≤ k`, `1 ≤ m`, `a * (m + k - 1) ≤ ℓ`, and
 `(32 * k + 1) * ℓ ≤ #ρ₀.free` (explicit formalization constant), at most a `2 * M ^ a / (2 ^ m) ^ a`
-fraction of `ρ₀.extensions ℓ` fail to be `(a * (m + k - 1), m)`-multi-shallow. -/
+fraction of `ρ₀.extensions ℓ` fail to be `((a - 1) * (m + k - 1), m)`-multi-shallow. -/
 theorem card_filter_not_multiShallow_le {m a ℓ : ℕ} (Fs : Fin M → DNF (Fin n))
     (ρ₀ : PartialAssignment (Fin n)) (_hk : 1 ≤ k) (_hm : 1 ≤ m)
     (hlen : ∀ i c, c ∈ Fs i → c.length ≤ k) (hnd : ∀ i c, c ∈ Fs i → (c.map Prod.fst).Nodup)
     (haℓ : a * (m + k - 1) ≤ ℓ) (hfree : (32 * k + 1) * ℓ ≤ #ρ₀.free) :
     (2 ^ m) ^ a * #((ρ₀.extensions ℓ).filter fun ρ =>
-      ¬ MultiShallow (a * (m + k - 1)) m ρ (fun i x => (Fs i).eval x)) ≤
+      ¬ MultiShallow ((a - 1) * (m + k - 1)) m ρ (fun i x => (Fs i).eval x)) ≤
       2 * M ^ a * #(ρ₀.extensions ℓ) := by
   open MultiSwitchingHastadTal.Internal in
   refine (Nat.mul_le_mul_left _ (card_le_card fun ρ hρ => ?_)).trans
     (card_filter_exists_not_shallow_multiTree_le Fs ρ₀ hlen hnd haℓ hfree)
   obtain ⟨hρext, hnotMS⟩ := mem_filter.1 hρ
-  exact mem_filter.2 ⟨hρext, not_forall.1 fun hgood => hnotMS ⟨multiTree Fs m a ρ,
-    depth_multiTree_le Fs hlen a ρ, fun x =>
-      ⟨(eval_multiTree_extends_and_fill Fs m a ρ x).1,
-       (eval_multiTree_extends_and_fill Fs m a ρ x).2, hgood x⟩⟩⟩
+  exact mem_filter.2 ⟨hρext, not_forall.1 fun hgood => hnotMS ⟨multiTree Fs m (a - 1) ρ,
+    depth_multiTree_le Fs hlen (a - 1) ρ, fun x =>
+      ⟨(eval_multiTree_extends_and_fill Fs m (a - 1) ρ x).1,
+       (eval_multiTree_extends_and_fill Fs m (a - 1) ρ x).2, hgood x⟩⟩⟩
 
 /-- **Optimal-exponent `AC⁰` parity correlation bound** (J. Håstad, 2014): a circuit of AND/OR
 depth (`Circuit.depthWith andOrCost`, negations free) at most `d ≥ 1` with at most `M` AND/OR gates
 has parity correlation at most `d / 2 ^ r` whenever
-`68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ n` (explicit
-formalization constants). -/
+`68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ n` (explicit formalization constants). -/
 theorem abs_expect_signVal_mul_parity_le_hastad2014 (C : Cslib.Circuits.Circuit signature n 1)
     (hd : 1 ≤ d) (hdepth : C.depthWith andOrCost ≤ d)
     (hcard : #(univ.filter fun g : Fin C.size => (C.program.lines g).op ≠ .not) ≤ M)
-    (hr : 68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ n) :
+    (hr : 68 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ n) :
     |𝔼 x, signVal (C.eval interpretation x 0) * signVal (Cslib.parity n x)| ≤ (d : ℝ) / 2 ^ r := by
   obtain ⟨Q, s, -, -, hsℓ, hℓn, -, hbad⟩ :=
     MultiSwitchingHastadTal.Internal.card_filter_not_shallow_ac0_le C hd hdepth hcard hr
@@ -150,12 +149,11 @@ theorem abs_expect_signVal_mul_parity_le_hastad2014 (C : Cslib.Circuits.Circuit 
 
 /-- **Tal's optimal-exponent `AC⁰` Fourier tail bound** [Tal2017]: for a circuit of AND/OR depth
 (`Circuit.depthWith andOrCost`, negations free) at most `d ≥ 1` and size at most `M`, whenever
-`272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ t + 1` (explicit
-formalization constants), the Fourier weight on sets of size greater than `t` is at most
-`2 * d / 2 ^ r`. -/
+`272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ t + 1` (explicit formalization constants),
+the Fourier weight on sets of size greater than `t` is at most `2 * d / 2 ^ r`. -/
 theorem sum_fourierCoeff_sq_le_tal (C : Cslib.Circuits.Circuit signature n 1) (hd : 1 ≤ d)
     (hdepth : C.depthWith andOrCost ≤ d) (hsize : C.size ≤ M)
-    (ht : 272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * (r + 2 * max 1 (Nat.clog 2 M)) ≤ t + 1) :
+    (ht : 272 * (340 * max 1 (Nat.clog 2 M)) ^ (d - 1) * max 1 r ≤ t + 1) :
     ∑ U with t < #U, fourierCoeff (fun x => signVal (C.eval interpretation x 0)) U ^ 2 ≤
       2 * d / 2 ^ r := by
   rcases le_or_gt n t with hnt | htn
@@ -238,8 +236,8 @@ theorem fools_ac0_of_isKWiseIndependent_linearExp {X : PMF (BitString n)} (hq : 
     sum_fourierCoeff_sq_le_tal W (by omega)
       ((W.depthWith_le_depth andOrCost_le_one).trans hWd) (hWs.trans hM_W_size) (by
         rw [Nat.clog_pow 2 (8 * q) (by norm_num), show max 1 (8 * q) = 8 * q by omega,
-          show d + 6 - 1 = d + 5 by omega, show 2 * (8 * q) = 16 * q by ring]
-        exact Nat.le_succ t_W)
+          show d + 6 - 1 = d + 5 by omega]
+        exact (Nat.mul_le_mul_left _ (by omega : max 1 r_W ≤ r_W + 16 * q)).trans (Nat.le_succ t_W))
   refine (Braverman.fools_of_isKWiseIndependent_of_tail (ℓ := q) (s := s) (r := 2 ^ q - 1)
     (d := d) (t := t_W) (k := k) (τ := 2 * ((d + 6 : ℕ) : ℝ) / (2 : ℝ) ^ r_W)
     (by nlinarith only [hq, show s = 8 * q + 16 from rfl]) (Nat.sub_lt hq2 one_pos) C hfan hdepth

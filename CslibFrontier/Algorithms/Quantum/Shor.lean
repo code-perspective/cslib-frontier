@@ -10,12 +10,12 @@ module
 public import CslibFrontier.Computability.Circuit.Quantum.Classical
 public import CslibFrontier.Computability.Circuit.Quantum.Uniform
 public import CslibFrontier.Foundations.Data.BitString.Counter
+public import CslibFrontier.Computability.Circuit.Quantum.SearchAmplify
 public import Mathlib.NumberTheory.Divisors
 import CslibFrontier.Algorithms.Quantum.KitaevRepeat
 import CslibFrontier.Algorithms.Quantum.ShorSelect
 import CslibFrontier.Computability.Circuit.Quantum.PhaseCode
 import CslibFrontier.Computability.Circuit.Quantum.ReversibleArith
-import CslibFrontier.Computability.Circuit.Quantum.SearchAmplify
 import CslibFrontier.Computability.Circuit.Quantum.Staged
 import CslibFrontier.Foundations.Data.Nat.Div
 import CslibFrontier.Foundations.Data.BitString.Binary
@@ -61,7 +61,9 @@ and zero output qubits, and the classical post-processing maps it to the selecte
 
 **Scope.** Step 5e of the Shor plan (issue 20506): factoring as a search problem, with an explicit
 input encoding and success probability, and with no gate-approximation cost. The `BQP` decision
-version and discrete logarithms are follow-ups. Registered as `shor-factoring`.
+version is `Cslib.Complexity.FACTORING_mem_BQP`
+(`CslibFrontier/Algorithms/Quantum/ShorDecision.lean`); discrete logarithms are a follow-up.
+Registered as `shor-factoring`.
 
 **Deviations from [Shor][Shor1997].** The circuit outputs one divisor other than `1` and `N`,
 not a full factorization. Order finding uses Kitaev's phase estimation with the phase gate `S`,
@@ -69,6 +71,10 @@ compiled exactly into Hadamard, NOT, CNOT and Toffoli gates by Aharonov's real e
 of Shor's quantum Fourier transform with approximated rotations. The polynomial bound on the
 circuit size is existential, not explicit. Inputs are binary numerals, least significant bit
 first, and may end in `false` padding. The classical post-processing runs inside the circuit.
+
+## Main definitions
+
+* `Cslib.Quantum.factorOk`: the check of Shor's search, a nontrivial divisor.
 
 ## Main results
 
@@ -553,6 +559,41 @@ theorem exists_uniformCircuitFamily_factor :
   rw [PhaseGateCode.measureProb_run_toRealCodes (P.wellFormed n) (P.le_width n)]
   exact hP x hN hp
 
+/-- **The check of Shor's search**: the number of `q.2` divides the number of `q.1` and lies
+strictly between `1` and it, both read as binary numerals (`Cslib.BitString.lsbValue`). -/
+@[expose] def factorOk (q : List Bool × List Bool) : Bool :=
+  decide (1 < lsbValue q.2 ∧ lsbValue q.2 < lsbValue q.1 ∧ lsbValue q.1 % lsbValue q.2 = 0)
+
+/-- `factorOk` accepts exactly the divisors of the number of `x` other than `1` and itself. -/
+theorem factorOk_eq_true {x y : List Bool} :
+    factorOk (x, y) = true ↔ lsbValue y ∈ (lsbValue x).properDivisors.erase 1 := by
+  simp only [factorOk, decide_eq_true_eq, mem_erase, Nat.mem_properDivisors,
+    Nat.dvd_iff_mod_eq_zero]
+  constructor
+  · rintro ⟨h1, hlt, hd⟩
+    exact ⟨by omega, hd, hlt⟩
+  · rintro ⟨h1, hd, hlt⟩
+    refine ⟨?_, hlt, hd⟩
+    by_contra h0
+    obtain h0 | h0 : lsbValue y = 0 ∨ lsbValue y = 1 := by omega
+    · rw [h0, Nat.mod_zero] at hd
+      omega
+    · exact h1 h0
+
+/-- `factorOk` is computable in polynomial time. -/
+theorem computableInPolyTime_factorOk :
+    ComputableInPolyTime factorOk (encProd encBits encBits) encBool := by
+  polytime [factorOk]
+
+/-- The success probability of a search with the check `factorOk`: the first `|x|` qubits hold a
+divisor of the number of `x` other than `1` and itself. -/
+theorem UniformCircuitFamily.searchProb_factorOk (G : UniformCircuitFamily) (x : List Bool) :
+    G.searchProb factorOk x =
+      measureProb (Circuit.run (Circuit.ofCodes (G.width x.length) (G.gates x.length))
+        (inputState (G.width x.length) x))
+      (univ.filter fun Y => lsbValue (List.ofFn fun i : Fin x.length => readBit Y i) ∈
+        (lsbValue x).properDivisors.erase 1) :=
+  congrArg (measureProb _) (filter_congr fun _ _ => factorOk_eq_true)
 
 open Turing.MultiTapeTM in
 /-- **Shor's algorithm with small error.** For every polynomial-time `c`, a uniform family of
@@ -568,39 +609,9 @@ theorem exists_uniformCircuitFamily_factor_pow {c : ℕ → ℕ}
         (univ.filter fun Y => lsbValue (List.ofFn fun i : Fin x.length => readBit Y i) ∈
           (lsbValue x).properDivisors.erase 1) := by
   obtain ⟨F, hF⟩ := exists_uniformCircuitFamily_factor
-  let ok (q : List Bool × List Bool) : Bool :=
-    decide (1 < lsbValue q.2 ∧ lsbValue q.2 < lsbValue q.1 ∧ lsbValue q.1 % lsbValue q.2 = 0)
-  have hok : ComputableInPolyTime ok (encProd encBits encBits) encBool := by
-    have hN := ComputableInPolyTime.bitsLsbValue (ComputableInPolyTime.fst encBits encBits)
-    have hd := ComputableInPolyTime.bitsLsbValue (ComputableInPolyTime.snd encBits encBits)
-    refine (ComputableInPolyTime.bool_and' (ComputableInPolyTime.binary_lt'
-      (ComputableInPolyTime.const 1) hd) (ComputableInPolyTime.bool_and'
-      (ComputableInPolyTime.binary_lt' hd hN) (ComputableInPolyTime.binary_le'
-      (ComputableInPolyTime.binary_mod' hN hd) (ComputableInPolyTime.const 0)))).of_enc_eq
-      fun q => congrArg encBool ?_
-    simp only [ok, Nat.le_zero, Bool.decide_and]
-  have hS (G : UniformCircuitFamily) (x : List Bool) : G.searchProb ok x =
-      measureProb (Circuit.run (Circuit.ofCodes (G.width x.length) (G.gates x.length))
-        (inputState (G.width x.length) x))
-      (univ.filter fun Y => lsbValue (List.ofFn fun i : Fin x.length => readBit Y i) ∈
-        (lsbValue x).properDivisors.erase 1) := by
-    refine congrArg (measureProb _) (filter_congr fun Y _ => ?_)
-    simp only [ok, decide_eq_true_eq, mem_erase, Nat.mem_properDivisors,
-      Nat.dvd_iff_mod_eq_zero]
-    constructor
-    · rintro ⟨h1, hlt, hd⟩
-      exact ⟨by omega, hd, hlt⟩
-    · rintro ⟨h1, hd, hlt⟩
-      refine ⟨?_, hlt, hd⟩
-      by_contra h0
-      obtain h0 | h0 : lsbValue (List.ofFn fun i : Fin x.length => readBit Y i) = 0 ∨
-          lsbValue (List.ofFn fun i : Fin x.length => readBit Y i) = 1 := by omega
-      · rw [h0, Nat.mod_zero] at hd
-        omega
-      · exact h1 h0
-  obtain ⟨G, hG⟩ := F.exists_searchAmplify hok hc
+  obtain ⟨G, hG⟩ := F.exists_searchAmplify computableInPolyTime_factorOk hc
   refine ⟨G, fun x hN hp => ?_⟩
-  have h := hG x (2 / 3) ((hF x hN hp).trans_eq (hS F x).symm)
-  rwa [hS, show (1 : ℝ) - 2 / 3 = 1 / 3 by norm_num] at h
+  have h := hG x (2 / 3) ((hF x hN hp).trans_eq (F.searchProb_factorOk x).symm)
+  rwa [G.searchProb_factorOk, show (1 : ℝ) - 2 / 3 = 1 / 3 by norm_num] at h
 
 end Cslib.Quantum

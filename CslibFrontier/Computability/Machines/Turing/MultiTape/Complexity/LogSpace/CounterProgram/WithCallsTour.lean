@@ -33,12 +33,15 @@ shared parts, so tours nest: the move of one tour is a step of the next.
 * `Turing.CounterProgram.WithCalls.Tour.moveBody`: both directions of the capped move.
 * `Turing.CounterProgram.WithCalls.Tour.EdgeHyp`: the hypotheses on the edge procedure.
 * `Turing.CounterProgram.WithCalls.Tour.moveSpec`: the specification of the move procedure.
+* `Turing.CounterProgram.WithCalls.Tour.countBody`: the number of starts at the sink, capped.
+* `Turing.CounterProgram.WithCalls.Tour.countSpec`: its specification.
 
 ## Main results
 
 * `Turing.CounterProgram.WithCalls.Tour.move_up`, `Turing.CounterProgram.WithCalls.Tour.move_down`:
   the procedure makes the capped move, or fails and restores the state.
 * `Turing.CounterProgram.WithCalls.Tour.move_holdsAt`: the capped move as a module.
+* `Turing.CounterProgram.WithCalls.Tour.count_holdsAt`: the count as a module.
 -/
 
 public section
@@ -176,6 +179,15 @@ move with token `q` from the `sink`. The value is one more than the token or the
 for a failure. -/
 @[expose] def moveBody (E K : ℕ) : Stmt :=
   .ite (.reg 0) (.const 1) (moveUp E K) (moveDown E K)
+
+/-- The number of starts at the sink of the shared part in the global registers, capped at
+`K + 1`: add the sink, search backward with cap `K + 1`, return to the sink if the cap was reached,
+and remove the node. The value is the number of starts met. -/
+@[expose] def countBody (E K : ℕ) : Stmt :=
+  .seq (.call 4 E [.const 7, .const 0]) <| .seq (walk E false .enter (.const (K + 1))) <|
+    .seq (.assign 0 (.div (.reg 2) (.const 2))) <|
+    .seq (.ite (.mod (.reg 2) (.const 2)) (.const 1) .skip (walk E true .exit (.const 0))) <|
+    .call 4 E [.const 8, .const 0]
 
 /-! ### Proofs -/
 
@@ -821,6 +833,60 @@ theorem move_down {g : List ℕ} {y : σ} {q : ℕ} (hRb : Rb g y) (hy : Lb y) (
     simp only [List.length_append, List.length_cons, List.length_reverse] at this
     omega
 
+/-- **The count.** From the legal shared part `y` held in the global registers, the procedure
+returns the number of starts of the tree of `(y, sink)`, capped at `K + 1`, and restores `y`. -/
+private theorem count_triple {g r : List ℕ} {y : σ} (hRb : Rb g y) (hy : Lb y) (hr : Small 16 s r) :
+    P.Triple w W G n (· = (g, r)) (countBody E K) fun x =>
+      Rb x.1 y ∧ x.2.getD 0 0 = min (t.marks true h (y, sink)).length (K + 1) := by
+  refine callB hT hE hW hs hn hRb hy hr (k := 7) (i := 0) (.inr ⟨rfl, rfl⟩) rfl rfl
+    fun g₁ v₁ hok hs₁ => ?_
+  obtain ⟨hR₁, rfl⟩ := (hok : EdgeOK t R Rb start sink port 7 0 g g₁ v₁) y hRb
+  have hy₀ : L (y, sink) := hT.sink_legal hy
+  have hst := hT.sink_step hy
+  have hb := hT.below hy₀ hst
+  have hlen : (marks t false h (y, sink)).length = (marks t true h (y, sink)).length := by
+    rw [marks_false, List.length_reverse]
+  set c := min (t.marks true h (y, sink)).length (K + 1) with hc
+  have hpop : P.Triple w W G n (fun x => Small 16 s x.2 ∧ R x.1 (y, sink) ∧ x.2.getD 0 0 = c)
+      (.call 4 E [.const 8, .const 0]) fun x => Rb x.1 y ∧ x.2.getD 0 0 = c :=
+    pop_of hT hE hW hs hn fun _ _ ⟨hs', hR', h0⟩ =>
+      ⟨(y, sink), hs', hR', hy₀, fun _ _ hRb' h0' => ⟨hRb', h0'.trans h0⟩⟩
+  refine Triple.seq (walk_triple hT hE hW hs hn (.inl rfl) (hT.sound.run_marks false hy₀ hb) hst
+    hy₀ hR₁ hs₁ (cap := K + 1) (by simp) le_rfl) ?_
+  rintro ⟨g₂, r₂⟩ hout
+  have hs₂ := hout.1
+  refine Triple.run ?_
+  by_cases htot : (marks t false h (y, sink)).length < K + 1
+  · obtain ⟨hR₂, h₂⟩ := out_done hout (.inr htot)
+    simp only [Nat.add_one_ne_zero, ↓reduceIte] at h₂
+    have hg₂ := hE.fits hR₂ hy₀
+    refine Triple.assign_seq_of_small hW hg₂ hs₂ (by omega) (by simp [h₂]; omega) fun hs₃ => ?_
+    refine Triple.seq (Triple.ite_of_lt (by simp [getD_write, h₂])
+      (Triple.skip fun x hx => ⟨hx ▸ fits_of_small hW hg₂ hs₃, hx ▸ ?_⟩)) hpop
+    refine ⟨hs₃, hR₂, ?_⟩
+    simp only [getD_write, ↓reduceIte, Expr.eval_div, Expr.eval_reg, Expr.eval_const, h₂, hc]
+    rw [Nat.mul_div_cancel_left _ two_pos, hlen, Nat.min_eq_left (by rw [← hlen]; exact htot.le)]
+  · obtain ⟨u, m', v, hsplit, hu⟩ := exists_split (l := marks t false h (y, sink)) (k := K)
+      (by omega)
+    obtain ⟨hR₂, h₂⟩ := out_stop hout hsplit (by omega)
+    have hm' := hT.sound.mem_marks (b := false) (x := m') hy₀ (by rw [hsplit]; simp)
+    have hT' : marks t true h (y, sink) = v.reverse ++ m' :: u.reverse := by
+      rw [← List.reverse_reverse (marks t true h _), ← marks_false, hsplit]
+      simp
+    have hg₂ := hE.fits hR₂ hm'.2.1
+    refine Triple.assign_seq_of_small hW hg₂ hs₂ (by omega) (by simp [h₂]; omega) fun hs₃ => ?_
+    refine Triple.seq (Triple.ite_of_ge (by simp [getD_write, h₂])
+      (walk_triple hT hE hW hs hn (.inr rfl)
+        (Run.split (by rw [← hT']; exact hT.sound.run_marks true hy₀ hb)).2 hst hm'.2.1 hR₂ hs₃
+        (cap := 0) (by simp) (by omega))) ?_
+    rintro x hout₄
+    obtain ⟨hR₄, -⟩ := out_done hout₄ (.inl rfl)
+    refine hpop x ⟨hout₄.1, hR₄, ?_⟩
+    rw [hout₄.2.1.1]
+    simp only [getD_write, ↓reduceIte, Expr.eval_div, Expr.eval_reg, Expr.eval_const, h₂, hc]
+    rw [Nat.min_eq_right (by rw [← hlen]; exact Nat.le_of_not_lt htot)]
+    omega
+
 end Proofs
 
 /-! ### The capped move as a module -/
@@ -857,6 +923,33 @@ theorem move_holdsAt {S : Spec} {P : WithCalls} {w : List Bool} {W G n s : ℕ} 
       fun y hy x' hx' => (hRb hx hx') ▸ UpPost.go hT hxl ha hy
   · exact (move_down hT hE hW hs le_rfl hx hxl ha).conseq (fun _ h => h)
       fun y hy x' hx' => (hRb hx hx') ▸ DownPost.go hT hxl hy
+
+/-- The specification of the count at the legal shared parts `Lb` held in the global registers
+as `Rb` says: without arguments, the procedure returns the number of starts of the tree of the
+sink, capped at `K + 1`, and keeps the shared part, within the budget `n`. -/
+@[expose] noncomputable def countSpec (t : Tour σ κ) (h K : ℕ) (Lb : σ → Prop)
+    (Rb : List ℕ → σ → Prop) (sink : κ) (n : ℕ) : Spec where
+  pre _ g args := (∃ y, Rb g y ∧ Lb y) ∧ args = []
+  post _ g _ g' v := ∀ y, Rb g y → Rb g' y ∧ v = min (t.marks true h (y, sink)).length (K + 1)
+  need _ _ _ := n
+
+/-- **The count as a module.** In every program that has `countBody E K` at `C` and a procedure
+`E` that meets `Turing.CounterProgram.WithCalls.Tour.EdgeHyp`, procedure `C` meets
+`Turing.CounterProgram.WithCalls.Tour.countSpec`, if the global registers hold at most one shared
+part. -/
+theorem count_holdsAt {S : Spec} {P : WithCalls} {w : List Bool} {W G n s : ℕ} {t : Tour σ κ}
+    {L : σ × κ → Prop} {Lb : σ → Prop} {R : List ℕ → σ × κ → Prop} {Rb : List ℕ → σ → Prop}
+    {start : ℕ → κ} {sink : κ} {port : κ → ℕ} {K Nc h E C : ℕ}
+    (hT : t.Hyp L Lb start sink port K Nc h)
+    (hE : EdgeHyp S P w W G t L Lb R Rb start sink port K E n)
+    (hW : 16 * (2 * s + 1) ≤ W) (hs : 2 * K + Nc + 6 ≤ 2 ^ s)
+    (hRb : ∀ {g x x'}, Rb g x → Rb g x' → x = x') (hb : P.body C = countBody E K)
+    (g args : List ℕ) :
+    (countSpec t h K Lb Rb sink (16 * (2 * s + 1) + 1 + n)).HoldsAt P w W G C g args := by
+  rintro ⟨⟨y, hy, hyl⟩, rfl⟩
+  rw [hb]
+  exact (count_triple hT hE hW hs le_rfl hy hyl ⟨by simp, by simp⟩).conseq (fun _ h => h)
+    fun x hx y' hy' => (hRb hy hy') ▸ hx
 
 end Tour
 

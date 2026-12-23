@@ -17,19 +17,19 @@ larger namespace (`Program.lines_append_castAdd`), and places after them the lin
 their input wires read from the feeding wires of `p` and their gate wires shifted past the gates of
 `p` (`Program.lines_append_natAdd`). Consequently every line of the side-by-side circuit
 `Circuit.pi cs` is a line of some `cs j` whose wires are renamed by a map that fixes original inputs
-and sends gates to gates (`Circuit.exists_lines_pi`), and its outputs are gates when those of every
-`cs j` are (`Circuit.outputs_pi_eq_gate`).
+and sends gates to gates (`Circuit.exists_lines_pi`), and its outputs are distinct gates when those
+of every `cs j` are (`Circuit.outputs_pi_eq_gate`).
 
 ## Main results
 
 * `Cslib.Circuits.Program.lines_append_castAdd`, `Cslib.Circuits.Program.lines_append_natAdd`: the
   lines of a continued program.
 * `Cslib.Circuits.Circuit.exists_lines_pi`: every line of `pi cs` is a renamed line of some `cs j`.
-* `Cslib.Circuits.Circuit.outputs_pi_eq_gate`: the outputs of `pi cs` are gates when the outputs of
-  the circuits `cs j` are.
+* `Cslib.Circuits.Circuit.outputs_pi_eq_gate`: the outputs of `pi cs` are distinct gates when the
+  outputs of the circuits `cs j` are gates.
 -/
 
-@[expose] public section
+public section
 
 namespace Cslib.Circuits
 
@@ -119,26 +119,39 @@ theorem exists_lines_pi {m : ℕ} (cs : Fin m → Circuit σ n 1) (k : Fin (pi c
       exact ⟨Fin.last m, k, Program.appendedWire Wire.input, fun i => rfl,
         fun g => ⟨_, rfl⟩, Program.lines_append_natAdd _ _ _ k⟩
 
-/-- If every circuit `cs j` outputs a gate, then every output of `pi cs` is a gate. -/
+/-- If every circuit `cs j` outputs a gate, then the outputs of `pi cs` are distinct gates. -/
 theorem outputs_pi_eq_gate {m : ℕ} (cs : Fin m → Circuit σ n 1)
-    (h : ∀ j, ∃ g, (cs j).outputs 0 = .gate g) (j : Fin m) :
-    ∃ g, (pi cs).outputs j = .gate g := by
+    (h : ∀ j, ∃ g, (cs j).outputs 0 = .gate g) :
+    ∃ ws : Fin m → Fin (pi cs).size,
+      Function.Injective ws ∧ ∀ j, (pi cs).outputs j = .gate (ws j) := by
   induction m with
-  | zero => exact j.elim0
+  | zero => exact ⟨Fin.elim0, fun a => a.elim0, fun j => j.elim0⟩
   | succ m ih =>
-    induction j using Fin.lastCases with
-    | last =>
-      obtain ⟨g, hg⟩ := h (Fin.last m)
-      refine ⟨Fin.natAdd _ g, ?_⟩
-      change ((pi fun i => cs i.castSucc).append (cs (Fin.last m))).outputs (Fin.natAdd m 0) = _
-      rw [outputs_append_natAdd, hg]
-      rfl
-    | cast j =>
-      obtain ⟨g, hg⟩ := ih (fun i => cs i.castSucc) (fun i => h i.castSucc) j
-      refine ⟨Fin.castAdd _ g, ?_⟩
-      change ((pi fun i => cs i.castSucc).append (cs (Fin.last m))).outputs (Fin.castAdd 1 j) = _
-      rw [outputs_append_castAdd, hg]
-      rfl
+    obtain ⟨ws, hinj, hws⟩ := ih (fun i => cs i.castSucc) (fun i => h i.castSucc)
+    obtain ⟨g, hg⟩ := h (Fin.last m)
+    let ws' : Fin (m + 1) →
+        Fin ((pi fun i => cs i.castSucc).size + (cs (Fin.last m)).size) :=
+      Fin.lastCases (Fin.natAdd _ g) (fun i => Fin.castAdd _ (ws i))
+    refine ⟨ws', fun a b hab => ?_, fun j => ?_⟩
+    · induction a using Fin.lastCases <;> induction b using Fin.lastCases <;>
+        simp only [ws', Fin.lastCases_last, Fin.lastCases_castSucc] at hab
+      · rfl
+      · exact absurd (congrArg Fin.val hab)
+          (Nat.ne_of_gt (Nat.lt_of_lt_of_le (ws _).isLt (Nat.le_add_right _ _)))
+      · exact absurd (congrArg Fin.val hab)
+          (Nat.ne_of_lt (Nat.lt_of_lt_of_le (ws _).isLt (Nat.le_add_right _ _)))
+      · exact congrArg Fin.castSucc (hinj (Fin.castAdd_injective _ _ hab))
+    · induction j using Fin.lastCases with
+      | last =>
+        change ((pi fun i => cs i.castSucc).append (cs (Fin.last m))).outputs
+          (Fin.natAdd m 0) = .gate (ws' (Fin.last m))
+        simp only [outputs_append_natAdd, hg, ws', Fin.lastCases_last]
+        rfl
+      | cast j =>
+        change ((pi fun i => cs i.castSucc).append (cs (Fin.last m))).outputs
+          (Fin.castAdd 1 j) = .gate (ws' j.castSucc)
+        simp only [outputs_append_castAdd, hws j, ws', Fin.lastCases_castSucc]
+        rfl
 
 end Circuit
 

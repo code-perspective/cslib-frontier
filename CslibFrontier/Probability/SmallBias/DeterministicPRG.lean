@@ -30,6 +30,8 @@ difference of the two counts, scaled by the numbers of seeds and strings
   test are densities.
 * `Cslib.Crypto.PRG.Generator.toReal_realExperiment_sub_toReal_idealExperiment_not`: a test that
   accepts no output of the generator gives its negation the advantage of its density.
+* `Cslib.Crypto.PRG.Generator.exists_xor_advantage_pure_eq`: every deterministic test admits a
+  `Bool` XOR flip whose signed bias equals its two-sided advantage.
 * `Cslib.Crypto.PRG.Generator.advantage_pure_eq`: the advantage of a deterministic test on bit
   strings as a difference of counts.
 
@@ -64,6 +66,11 @@ theorem Generator.toReal_idealExperiment_pure [Fintype Output] [Nonempty Output]
       dens {y | test y = true} := by
   simp [Generator.idealExperiment, ← toReal_uniformOfFintype_map_apply_true]
 
+private theorem dens_true_add_dens_false {α : Type*} [Fintype α] [Nonempty α] (p : α → Bool) :
+    (dens {a : α | p a = true} : ℝ) + dens {a : α | p a = false} = 1 := by
+  norm_cast
+  simpa using dens_filter_add_dens_filter_not_eq_dens (s := univ) fun a => p a = true
+
 /-- **Dense tests that avoid a generator.** If a deterministic test accepts no output of `G`, its
 negation accepts outputs of `G` with probability exceeding that of uniform strings by exactly the
 density of the strings the test accepts. -/
@@ -76,11 +83,25 @@ theorem Generator.toReal_realExperiment_sub_toReal_idealExperiment_not [Fintype 
   rw [Generator.toReal_realExperiment_pure, Generator.toReal_idealExperiment_pure]
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true, filter_true_of_mem fun z _ => havoid z,
     dens_univ, NNRat.cast_one]
-  have hsplit :
-      (dens {y : Output | test y = true} : ℝ) + dens {y : Output | test y = false} = 1 := by
-    norm_cast
-    simpa using dens_filter_add_dens_filter_not_eq_dens (s := univ) fun y => test y = true
-  linarith
+  linarith [dens_true_add_dens_false test]
+
+/-- **Sign selection for deterministic PRG tests.** Every deterministic test `test` against `G`
+admits a sign bit `b : Bool` such that the XOR-flipped test `fun y => test y ^^ b` realizes
+`G.advantage (fun y => PMF.pure (test y))` as its signed bias. -/
+theorem Generator.exists_xor_advantage_pure_eq [Fintype Seed] [Nonempty Seed]
+    [Fintype Output] [Nonempty Output] (G : Generator Seed Output) (test : Output → Bool) :
+    ∃ b : Bool, G.advantage (fun y => PMF.pure (test y)) =
+      (G.realExperiment (fun y => PMF.pure (test y ^^ b)) true).toReal -
+        (Generator.idealExperiment (fun y => PMF.pure (test y ^^ b)) true).toReal := by
+  rw [Generator.advantage]
+  rcases le_total 0 ((G.realExperiment (fun y => PMF.pure (test y)) true).toReal -
+      (Generator.idealExperiment (fun y => PMF.pure (test y)) true).toReal) with hpos | hneg
+  · exact ⟨false, by simpa only [Bool.xor_false] using abs_of_nonneg hpos⟩
+  · refine ⟨true, ?_⟩
+    rw [abs_of_nonpos hneg]
+    simp only [Bool.xor_true, Generator.toReal_realExperiment_pure,
+      Generator.toReal_idealExperiment_pure, Bool.not_eq_eq_eq_not, Bool.not_true]
+    linarith [dens_true_add_dens_false (fun z => test (G z)), dens_true_add_dens_false test]
 
 end Deterministic
 
