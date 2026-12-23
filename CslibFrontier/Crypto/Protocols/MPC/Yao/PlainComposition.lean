@@ -59,15 +59,15 @@ parts of Theorem 7 remain open (#6045):
   security (a DDH-based plain-model instantiation is in
   `CslibFrontier/Crypto/Protocols/MPC/Yao/PlainDDHOT/`, while an adapter for an arbitrary
   1-out-of-2 OT subprotocol remains open);
-* the full asymptotic statement `ProtocolFamily.SemiHonestSecure` for the composed family over an
-  arbitrary batched-OT subprotocol across all coalitions. Uniform strict-PPT certificates for the
-  batched-OT transfer reductions (`Yao.oneSidedTransferEnv`, `Yao.transferEnv`) and the asymptotic
-  garbler-corruption (`{0}`) composition steps
+* the full plain-model statement `ProtocolFamily.SemiHonestSecure` for the composed family over an
+  arbitrary fixed-length batched-OT subprotocol across all coalitions. Uniform strict-PPT
+  certificates for the fixed-length batched-OT transfer reductions (`Yao.oneSidedTransferEnv`,
+  `Yao.transferEnv`) and the asymptotic garbler-corruption (`{0}`) composition steps
   (`Yao.composedOneSidedFamily_semiHonestSecure_garbler`,
-  `Yao.composedFamily_semiHonestSecure_garbler`) live in
-  `CslibFrontier/Crypto/Protocols/MPC/Yao/BatchOTComposition.lean`; corrupted-evaluator (`{1}`)
-  asymptotic composition over an arbitrary batched-OT family remains open here (the uniform
-  reduction with a PPT certificate in the ideal hybrid model is `Yao.evaluatorToPrvSim`).
+  `Yao.composedFamily_semiHonestSecure_garbler`) over `batchOTFunctionality (c n).evaluatorLen
+  (BitString (msgLen n))` live in `CslibFrontier/Crypto/Protocols/MPC/Yao/BatchOTComposition.lean`,
+  with the matching `∅`, `{1}`, `Finset.univ`, and all-coalition steps in
+  `CslibFrontier/Crypto/Protocols/MPC/Yao/BatchOTComposition/Evaluator.lean`.
 
 The locators for [LindellPinkas2009] are those recorded in
 `CslibFrontier/Crypto/Protocols/MPC/Yao/Family.lean`.

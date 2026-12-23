@@ -132,8 +132,8 @@ Suppose that
 * every derived key `H (d, F.encode d r)` has length `msgLen n` for every group description `d`
   that the setup law can draw at `n`,
 * the simulators at the coalition `{0}` are `Yao.garblerSim Gs n (c n)` for Yao's protocol,
-  `maskedOTSenderSim` with the fair-coin pads for the masked transfer and
-  `F.ddhOTSenderSimProb n d` for the DDH transfer, and
+  `maskedOTSenderSimWith` with raw fair-coin pad-exponent bit strings `F.kdfPadBitsProb n d` for
+  the masked transfer and `F.ddhOTSenderSimProb n d` for the DDH transfer, and
 * the number of transfers `(c n).evaluatorLen` is polynomially bounded.
 
 Then the advantage of `Z` between `ProtocolFamily.realGame` and `ProtocolFamily.idealGame` with the
@@ -149,13 +149,13 @@ theorem negligible_advantage_kdfDDHProbFamily_garbler
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
     (Z : Environment (kdfDDHProbFamily Gs F H c) setup {0})
     (hT₁ : ∀ n, T₁ n {0} = garblerSim Gs n (c n))
-    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : ∀ n d, S₂ n d {0} = F.ddhOTSenderSimProb n d)
     (hH : ∀ n, ∀ d ∈ (setup n).support, ∀ r : F.Carrier d,
       (H (d, F.encode d r)).length = msgLen n)
@@ -223,17 +223,17 @@ private theorem advantage_ddhOTProb_roundGame_empty_nonpos
     (q₀ : (i : Fin 2) → OTIn (List Bool) i)
     (guess₀ : ((i : (∅ : Finset (Fin 2))) → PartyView (OTIn (List Bool))
       (Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-        (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))
       (Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
         (maskedOTSchedule (F.Carrier d) (List Bool))) i.val) ×
       ((i : Fin 2) → OTOut (List Bool) i) → ProbComp Bool) :
     Game.advantage
-      ((composeRoundEnv (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+      ((composeRoundEnv (F.kdfMaskedOTProb H n d)
           (otWorld (F.Carrier d)) noOracleWorld (fun _ => F.ddhOTProbProtocol n d)
           (fun _ => S₂) ∅ q₀ guess₀ 0).bind
         (Composition.roundGame fun op J q =>
           (idealJoint (otWorld (F.Carrier d) op) J (S₂ J) q).eval))
-      ((composeRoundEnv (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+      ((composeRoundEnv (F.kdfMaskedOTProb H n d)
           (otWorld (F.Carrier d)) noOracleWorld (fun _ => F.ddhOTProbProtocol n d)
           (fun _ => S₂) ∅ q₀ guess₀ 0).bind
         (Composition.roundGame fun _ J q =>
@@ -259,18 +259,17 @@ private theorem advantage_maskedOT_empty_nonpos
     (F : PrimeOrderGroupFamily) (H : F.Desc × List Bool → List Bool) (msgLen n : ℕ)
     (d : F.Desc) (hHd : ∀ r : F.Carrier d, (H (d, F.encode d r)).length = msgLen)
     (Sm : (J : Finset (Fin 2)) → CoalitionSimulator (maskedOTSchedule (F.Carrier d) (List Bool))
-      (OTIn (List Bool)) (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      (OTIn (List Bool)) MaskedOTBitCoins (OTOut (List Bool)) J)
     (q : (i : Fin 2) → OTIn (List Bool) i) (hq : (otOutputs q 1).length = msgLen)
     (guess : _ → ProbComp Bool) :
     Game.advantage ((idealJoint (otFunctionality (List Bool)) ∅ (Sm ∅) q).eval.bind
         fun r => (guess r).eval)
-      (((maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)).realJoint
-          (otWorld (F.Carrier d)) ∅ q).bind
+      (((F.kdfMaskedOTProb H n d).realJoint (otWorld (F.Carrier d)) ∅ q).bind
         fun r => (guess r).eval) ≤ 0 := by
   have hm := idealJoint_empty_of_eq (Sm ∅)
-    (idealJoint_maskedOT_sender (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d) q
-      fun r => F.kdfMask_kdfMask H d r (by rw [hHd r]; exact hq))
-  rw [hm, Game.advantage_self]
+    (idealJoint_maskedOTWith_sender (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) q fun r => F.kdfMask_kdfMask H d r (by rw [hHd r]; exact hq))
+  rw [hm, PrimeOrderGroupFamily.kdfMaskedOTProb, Game.advantage_self]
 
 /-- Exact `0` empty-coalition distinguishing advantage at each `n ≥ 1` for `Yao.kdfDDHProbFamily`
 with any simulator family `S₀` and any environment `Z`. -/
@@ -302,16 +301,18 @@ theorem advantage_realGame_idealGame_kdfDDHProbFamily_empty_eq_zero
       (composeSim (protocol Gs n (c n)) (Simulators.Internal.garblerT₁ c n ∅) fun _ J =>
         composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
           (seqBatchOTSim (c n).evaluatorLen (List Bool) J) fun _ J =>
-          composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+          composeSim (F.kdfMaskedOTProb H n d)
             (Simulators.Internal.garblerSm F n d J) fun _ => S₂) ch.inputs).symm]
-  have hmix := advantage_bind_compose_seqBatchOT_maskedOT_le_sum_roundGame
+  have hmix := advantage_bind_compose_seqBatchOT_maskedOTWith_le_sum_roundGame
     (m := fun _ : Unit => 2) (spec₂ := fun _ : Unit => noOracleSpec)
     (sc₂ := fun _ : Unit => ddhOTSchedule (F.Carrier d))
     (Coins₂ := fun _ : Unit => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-    (G := fun _ : Unit => F.Carrier d) (M := List Bool) (p := PMF.pure (Sum.inr ()))
+    (G := fun _ : Unit => F.Carrier d) (C := fun _ : Unit => List Bool × List Bool)
+    (M := List Bool) (p := PMF.pure (Sum.inr ()))
     (k := (c n).evaluatorLen) (sc₁ := fun _ => schedule (c n)) (In := fun _ => Input (c n))
     (Coins₁ := fun _ => Coins) (Out := fun _ _ => List Bool) (fun () => protocol Gs n (c n))
-    (fun () => F.kdfMask H d) (fun () => F.kdfMask H d) (fun () => F.kdfPadsProb n d)
+    (fun () => F.kdfMask H d) (fun () => F.kdfMask H d) (fun () => F.kdfPadsOfBits d)
+    (fun () => F.kdfPadBitsProb n d)
     (fun () => noOracleWorld) (fun () => F.ddhOTProbProtocol n d)
     (fun () => Simulators.Internal.garblerSm F n d) (fun () => S₂)
     (fun () => Yao.functionality Gs (c n)) (fun () => Simulators.Internal.garblerT₁ c n)
@@ -323,9 +324,8 @@ theorem advantage_realGame_idealGame_kdfDDHProbFamily_empty_eq_zero
   refine Finset.sum_nonpos fun i _ => Finset.sum_nonpos fun j _ => ?_
   have hE c_op c_coal c_q c_guess (hc' : Sum.inr ⟨c_op, c_coal, c_q, c_guess⟩ ∈
       (composeSeqBatchOTRoundEnv (c n).evaluatorLen (List Bool) (protocol Gs n (c n))
-        noOracleWorld ((maskedOT (F.kdfMask H d) (F.kdfMask H d)
-          (F.kdfPadsProb n d)).compose fun _ => F.ddhOTProbProtocol n d)
-        (fun J => composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+        noOracleWorld ((F.kdfMaskedOTProb H n d).compose fun _ => F.ddhOTProbProtocol n d)
+        (fun J => composeSim (F.kdfMaskedOTProb H n d)
           (Simulators.Internal.garblerSm F n d J) fun _ => S₂) ∅ ch.inputs
         (fun r => Z.guess n d ch.state r) i j).support) :=
     coalition_length_of_mem_support_composeSeqBatchOTRoundEnv _ _ _ _ _ _ _ _ _ _ ∅ (msgLen n)
@@ -493,8 +493,8 @@ private theorem negligible_advantage_kdfDDHProbFamily_evaluator_of_prvSim
           Z n) := by
   let L : ℕ → ℕ := fun n => Nat.log 2 (c n).evaluatorLen + 1
   obtain ⟨hL_pt, hL_le, hL_pb⟩ := evaluatorLen_log_poly_bounds hc hinLen
-  let E := kdfDDHDrawnTransferEnv F H c (Simulators.Internal.evaluatorSm F H msgLen)
-    (Simulators.Internal.evaluatorS₂ F) Z L
+  let E := F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c
+    (Simulators.Internal.evaluatorSm F H msgLen) (Simulators.Internal.evaluatorS₂ F) Z L)
   let Dkdf := F.roundEnvToKDFDistinguisher H
     (F.padHidingEnv H F.kdfPadsProb (Simulators.Internal.evaluatorS₂ F) E)
   let Dddh := F.roundEnvToDDHDistinguisher

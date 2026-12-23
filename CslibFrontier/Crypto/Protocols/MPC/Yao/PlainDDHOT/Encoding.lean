@@ -116,19 +116,18 @@ order of the rounds, with a group element written as its `F.encode d` word:
   one word of the party's coins for the batched transfer;
 * the batched transfer: the empty word, then one word for each of the `(c n).evaluatorLen`
   transfers;
-* a masked transfer: the sender's two pads as a pair of `F.encode d` words (`encProd`), the empty
-  word for the receiver, then the one word of the party's coins for the DDH transfer, which is
-  `encDDHOTSenderBitCoins` of the sender's five bit strings and the receiver's bit string
-  verbatim. -/
+* a masked transfer: the sender's two raw fair-coin pad-exponent bit strings as a pair of bit
+  strings (`encProd encBits encBits`), the empty word for the receiver, then the one word of the
+  party's coins for the DDH transfer, which is `encDDHOTSenderBitCoins` of the sender's five bit
+  strings and the receiver's bit string verbatim. -/
 @[expose] noncomputable def kdfDDHProbCoinsEnc (Gs : Scheme Fn) (F : PrimeOrderGroupFamily)
     (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs) (n : ℕ) (d : F.Desc) (i : Fin 2) :
     (kdfDDHProbFamily Gs F H c).Coins n d i ↪ List Bool :=
-  let g : F.Carrier d ↪ List Bool := ⟨F.encode d, F.encode_injective d⟩
   Schedule.encComposedCoins (Coins₁ := Coins)
     (Fin.cases (motive := fun i => Coins i ↪ List Bool) encBits (fun _ => encUnit) i)
     fun _ _ => Schedule.encComposedCoins (Coins₁ := fun _ => Unit) encUnit
-      fun _ (s : Fin 2) => Schedule.encComposedCoins (Coins₁ := MaskedOTCoins (F.Carrier d))
-        (Fin.cases (motive := fun s => MaskedOTCoins (F.Carrier d) s ↪ List Bool) (encProd g g)
+      fun _ (s : Fin 2) => Schedule.encComposedCoins (Coins₁ := MaskedOTBitCoins)
+        (Fin.cases (motive := fun s => MaskedOTBitCoins s ↪ List Bool) (encProd encBits encBits)
           (fun _ => encUnit) s)
         (fun _ => ddhOTSlotCoinsEnc)
 

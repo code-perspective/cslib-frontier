@@ -343,7 +343,7 @@ example {Fn : Type} {Gs : Scheme Fn} (F : PrimeOrderGroupFamily) (setup : ℕ �
           (ProbComp.eval (Z.choose n d hd)).bind fun ch =>
             (((protocol Gs n (c n)).compose fun _ =>
               (seqBatchOT (c n).evaluatorLen (List Bool)).compose fun _ =>
-                (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)).compose fun _ =>
+                (F.kdfMaskedOTProb H n d).compose fun _ =>
                   F.ddhOTProbProtocol n d).realJoint noOracleWorld I ch.inputs).bind fun r =>
               ProbComp.eval (Z.guess n d ch.state r)
         else PMF.pure false :=
@@ -359,14 +359,14 @@ example {Fn : Type} {Gs : Scheme Fn}
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
     (Z : Environment (kdfDDHProbFamily Gs F H c) setup {0})
     {n : ℕ} (hn : 0 < n)
     (hT₁ : T₁ n {0} = garblerSim Gs n (c n))
-    (hSm : ∀ d, Sm n d {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : ∀ d, Sm n d {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : ∀ d, S₂ n d {0} = F.ddhOTSenderSimProb n d)
     (hH : ∀ d ∈ (setup n).support, ∀ r : F.Carrier d, (H (d, F.encode d r)).length = msgLen n)
     (hlabel : Gs.HasTokenLength n (c n).fn (msgLen n)) :=

@@ -149,10 +149,9 @@ noncomputable abbrev otMsgEnc (F : PrimeOrderGroupFamily) (d : F.Desc) :
 /-- The coin encoding of party `s` in one masked-DDH transfer at group parameters `d`. -/
 noncomputable abbrev otCoinsEnc (F : PrimeOrderGroupFamily) (d : F.Desc) (s : Fin 2) :
     Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)) s ↪ List Bool :=
-  let g : F.Carrier d ↪ List Bool := ⟨F.encode d, F.encode_injective d⟩
-  Schedule.encComposedCoins (Coins₁ := MaskedOTCoins (F.Carrier d))
-    (Fin.cases (motive := fun s => MaskedOTCoins (F.Carrier d) s ↪ List Bool) (encProd g g)
+      MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)) s ↪ List Bool :=
+  Schedule.encComposedCoins (Coins₁ := MaskedOTBitCoins)
+    (Fin.cases (motive := fun s => MaskedOTBitCoins s ↪ List Bool) (encProd encBits encBits)
       (fun _ => encUnit) s)
     (fun _ => ddhOTSlotCoinsEnc)
 
@@ -173,7 +172,7 @@ theorem encView_kdfDDHProbEncoding_singleton {Fn : Type} {Gs : Scheme Fn}
     (subCoins : (s : subCoalition (Function.Embedding.refl (Fin 2)) ({j} : Finset (Fin 2))) →
       Schedule.ComposedCoins
         (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-          (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))
+          MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))
         (fun _ => Unit) (seqBatchOTSchedule (c n).evaluatorLen (List Bool)) s.val)
     (subRecv : (s : subCoalition (Function.Embedding.refl (Fin 2)) ({j} : Finset (Fin 2))) →
       Schedule.Received
@@ -248,7 +247,7 @@ theorem eval_expandSimSteps_kdfDDHProb_singleton {Fn : Type} {Gs : Scheme Fn}
     (F : PrimeOrderGroupFamily) (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -258,7 +257,7 @@ theorem eval_expandSimSteps_kdfDDHProb_singleton {Fn : Type} {Gs : Scheme Fn}
     (step : Fin (c n).evaluatorLen → ProbComp (List Bool × List (List Bool)))
     (hstep : ∀ t, ProbComp.eval ((fun v => transferWords (otMsgEnc F d) (otCoinsEnc F d) i
           (v ⟨i, mem_subCoalition.2 (mem_subCoalition.2 (Finset.mem_singleton_self i))⟩)) <$>
-        composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+        composeSim (F.kdfMaskedOTProb H n d)
           (Sm n d (subCoalition (Function.Embedding.refl (Fin 2))
             (subCoalition (Function.Embedding.refl (Fin 2)) {i})))
           (fun _ => S₂ n d)
@@ -279,8 +278,7 @@ theorem eval_expandSimSteps_kdfDDHProb_singleton {Fn : Type} {Gs : Scheme Fn}
         expandSimSteps
           (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
             (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-            (fun _ J => composeSim
-              (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)) (Sm n d J)
+            (fun _ J => composeSim (F.kdfMaskedOTProb H n d) (Sm n d J)
               (fun _ => S₂ n d)))
           {i} (protocol Gs n (c n)).steps (fun j => (xs j, (v₁ j).coins))
           (fun j => (v₁ j).received)) =
@@ -296,8 +294,7 @@ theorem eval_expandSimSteps_kdfDDHProb_singleton {Fn : Type} {Gs : Scheme Fn}
                 (if h : i = 0 then [rOut h] else [])⟩) <$>
         (List.finRange (c n).evaluatorLen).mapM step) := by
   let inner := fun (K : Finset (Fin 2)) =>
-    composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)) (Sm n d K)
-      (fun _ => S₂ n d)
+    composeSim (F.kdfMaskedOTProb H n d) (Sm n d K) (fun _ => S₂ n d)
   have hseq := eval_words_expandSimSteps_seqOTSteps inner (otMsgEnc F d) (otCoinsEnc F d)
     (subCoalition (Function.Embedding.refl (Fin 2)) ({i} : Finset (Fin 2)))
     ⟨i, mem_subCoalition.2 (Finset.mem_singleton_self i)⟩ (c n).evaluatorLen
@@ -339,7 +336,7 @@ private theorem eval_kdfDDHProbSim_singleton {Fn : Type} {Gs : Scheme Fn}
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -350,7 +347,7 @@ private theorem eval_kdfDDHProbSim_singleton {Fn : Type} {Gs : Scheme Fn}
       Fin (c n).evaluatorLen → ProbComp (List Bool × List (List Bool)))
     (hstep : ∀ v₁ t, ProbComp.eval ((fun v => transferWords (otMsgEnc F d) (otCoinsEnc F d) i
           (v ⟨i, mem_subCoalition.2 (mem_subCoalition.2 (Finset.mem_singleton_self i))⟩)) <$>
-        composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+        composeSim (F.kdfMaskedOTProb H n d)
           (Sm n d (subCoalition (Function.Embedding.refl (Fin 2))
             (subCoalition (Function.Embedding.refl (Fin 2)) {i})))
           (fun _ => S₂ n d)
@@ -394,17 +391,16 @@ section Garbler
 private abbrev garblerMem : ({0} : Finset (Fin 2)) := ⟨0, Finset.mem_singleton_self 0⟩
 
 /-- Deterministic word assembly for one simulated sender transfer from eight raw exponent bit
-strings: two pad exponents, five DDH sender bit strings and one receiver exponent. -/
+strings: two raw pad-exponent bit strings (retained verbatim), five DDH sender bit strings, and one
+receiver exponent. -/
 private def garblerTransferWordsDet (F : PrimeOrderGroupFamily) (d : F.Desc)
     (bs : List (List Bool)) : List Bool × List Bool :=
   let q := F.order d
   let g := F.generator d
-  let pad₀ := (BitString.binaryValue (bs.getD 0 []) : ZMod q) • g
-  let pad₁ := (BitString.binaryValue (bs.getD 1 []) : ZMod q) • g
   let u := (BitString.binaryValue (bs.getD 2 []) : ZMod q) • g
   let v := (BitString.binaryValue (bs.getD 7 []) : ZMod q) • g
   (encProd encBits (encList encBits)
-      (encProd encBits encBits (F.encode d pad₀, F.encode d pad₁),
+      (encProd encBits encBits (bs.getD 0 [], bs.getD 1 []),
         [encDDHOTSenderBitCoins ⟨bs.getD 2 [], bs.getD 3 [], bs.getD 4 [], bs.getD 5 [],
           bs.getD 6 []⟩]),
     encProd encBits encBits (F.encode d v, F.encode d (u - v)))
@@ -439,22 +435,22 @@ private theorem eval_transferWords_maskedOT_garbler (F : PrimeOrderGroupFamily)
     (H : F.Desc × List Bool → List Bool) (n : ℕ) (d : F.Desc)
     (Sm : (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (J : Finset (Fin 2)) → CoalitionSimulator (ddhOTSchedule (F.Carrier d))
       (OTIn (F.Carrier d)) (TwoPartyFamily DDHOTSenderBitCoins (List Bool))
       (OTOut (F.Carrier d)) J)
-    (hSm : Sm {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : Sm {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : S₂ {0} = F.ddhOTSenderSimProb n d) {J : Finset (Fin 2)} (hJ : J = {0})
     (qJ : (s : J) → OTIn (List Bool) s.val) (aJ : (s : J) → OTOut (List Bool) s.val) :
     ProbComp.eval ((fun v => transferWords (otMsgEnc F d) (otCoinsEnc F d) 0
           (v ⟨0, hJ.symm ▸ Finset.mem_singleton_self 0⟩)) <$>
-        composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+        composeSim (F.kdfMaskedOTProb H n d)
           (Sm J) (fun _ => S₂) qJ aJ) =
       ProbComp.eval ((fun p => (p.1, [p.2])) <$> garblerTransferWords F n d) := by
   subst hJ
-  simp only [composeSim, hSm, maskedOTSenderSim, maskedOT, expandSimSteps,
-    PrimeOrderGroupFamily.kdfPadsProb, garblerTransferWords, garblerTransferWordsDet,
-    OracleComp.replicate_succ, OracleComp.replicate_zero, pmf_norm]
+  simp only [composeSim, hSm, maskedOTSenderSimWith, PrimeOrderGroupFamily.kdfMaskedOTProb,
+    maskedOTWith, expandSimSteps, PrimeOrderGroupFamily.kdfPadBitsProb, garblerTransferWords,
+    garblerTransferWordsDet, OracleComp.replicate_succ, OracleComp.replicate_zero, pmf_norm]
   refine congrArg _ (funext fun p₀ => congrArg _ (funext fun p₁ => ?_))
   rw [eval_sim_of_eq S₂ (subCoalition_refl {0}) hS₂]
   simp only [PrimeOrderGroupFamily.ddhOTSenderSimProb,
@@ -498,12 +494,12 @@ private theorem eval_kdfDDHProbSim_garbler {Fn : Type} {Gs : Scheme Fn}
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
     (hT₁ : ∀ n, T₁ n {0} = garblerSim Gs n (c n))
-    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : ∀ n d, S₂ n d {0} = F.ddhOTSenderSimProb n d)
     (x : SimInput (kdfDDHProbFamily Gs F H c) {0}) :
     ProbComp.eval ((fun v => (encDPi fun i : ({0} : Finset (Fin 2)) =>
@@ -556,7 +552,7 @@ theorem isPPT_kdfDDHProbSim_garbler {Fn : Type} {Gs : Scheme Fn} {encFn : Fn ↪
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -564,7 +560,7 @@ theorem isPPT_kdfDDHProbSim_garbler {Fn : Type} {Gs : Scheme Fn} {encFn : Fn ↪
     (hinLen : ComputableInPolyTime Gs.inLen encFn encUnary)
     (hcoins : ComputableInPolyTime (fun (k, f) => Gs.coins k f) (encProd encUnary encFn) encUnary)
     (hT₁ : ∀ n, T₁ n {0} = garblerSim Gs n (c n))
-    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : ∀ n d, Sm n d {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : ∀ n d, S₂ n d {0} = F.ddhOTSenderSimProb n d) :
     (kdfDDHProbSim F H c T₁ Sm S₂ {0}).IsPPT (kdfDDHProbEncoding Gs F H c) := by
   let E := kdfDDHProbEncoding Gs F H c
@@ -714,17 +710,17 @@ theorem eval_transferWords_maskedOT_evaluator (F : PrimeOrderGroupFamily)
     (H : F.Desc × List Bool → List Bool) (msgLen : ℕ → ℕ) (n : ℕ) (d : F.Desc)
     (Sm : (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (J : Finset (Fin 2)) → CoalitionSimulator (ddhOTSchedule (F.Carrier d))
       (OTIn (F.Carrier d)) (TwoPartyFamily DDHOTSenderBitCoins (List Bool))
       (OTOut (F.Carrier d)) J)
-    (hSm : Sm {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : Sm {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : S₂ {1} = F.ddhOTReceiverSimProb n d) {J : Finset (Fin 2)} (hJ : J = {1})
     (qJ : (s : J) → OTIn (List Bool) s.val) (aJ : (s : J) → OTOut (List Bool) s.val) :
     ProbComp.eval ((fun v => transferWords (otMsgEnc F d) (otCoinsEnc F d) 1
           (v ⟨1, hJ.symm ▸ Finset.mem_singleton_self 1⟩)) <$>
-        composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+        composeSim (F.kdfMaskedOTProb H n d)
           (Sm J) (fun _ => S₂) qJ aJ) =
       ProbComp.eval (evaluatorTransferWords F H msgLen n d
         (qJ ⟨1, hJ.symm ▸ Finset.mem_singleton_self 1⟩,
@@ -743,8 +739,9 @@ theorem eval_transferWords_maskedOT_evaluator (F : PrimeOrderGroupFamily)
   clear hσ hy
   subst hq
   subst ha
-  simp only [composeSim, hSm, maskedOTReceiverSim, maskedOT, expandSimSteps,
-    PrimeOrderGroupFamily.kdfPadsProb, evaluatorTransferWords, evaluatorTransferWordsDet,
+  simp only [composeSim, hSm, maskedOTReceiverSimWith, PrimeOrderGroupFamily.kdfMaskedOTProb,
+    maskedOTWith, expandSimSteps, PrimeOrderGroupFamily.kdfPadBitsProb,
+    PrimeOrderGroupFamily.kdfPadsOfBits, evaluatorTransferWords, evaluatorTransferWordsDet,
     evaluatorTransferCT, PrimeOrderGroupFamily.kdfMask, OracleComp.replicate_succ,
     OracleComp.replicate_zero, pmf_norm]
   refine congrArg _ (funext fun p₀ => congrArg _ (funext fun p₁ => congrArg _ (funext fun u => ?_)))
@@ -830,13 +827,13 @@ private theorem eval_kdfDDHProbSim_evaluator {Fn Λ : Type} {Gs : Scheme Fn}
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
     (hT₁ : ∀ n, T₁ n {1} = evaluatorSim Gs Φ S n (c n))
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d)
     (x : SimInput (kdfDDHProbFamily Gs F H c) {1}) :
     ProbComp.eval ((fun v => (encDPi fun i : ({1} : Finset (Fin 2)) =>
@@ -887,7 +884,7 @@ theorem isPPT_kdfDDHProbSim_evaluator {Fn Λ : Type} {Gs : Scheme Fn}
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -899,8 +896,8 @@ theorem isPPT_kdfDDHProbSim_evaluator {Fn Λ : Type} {Gs : Scheme Fn}
     (hH : ComputableInPolyTime H (encProd F.encDesc encBits) encBits)
     (hmsgLen : ComputableInPolyTime msgLen encUnary encUnary)
     (hT₁ : ∀ n, T₁ n {1} = evaluatorSim Gs Φ S n (c n))
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d) :
     (kdfDDHProbSim F H c T₁ Sm S₂ {1}).IsPPT (kdfDDHProbEncoding Gs F H c) := by
   let E := kdfDDHProbEncoding Gs F H c
@@ -977,16 +974,17 @@ variable {Fn : Type} {Gs : Scheme Fn}
     | 0, x₀ => garblerView (c n) x₀ [] []
     | 1, x₁ => evaluatorView (c n) x₁ ⟨[], [], []⟩ fun _ => []
 
-/-- Closed default simulator family for `maskedOT` equal to `maskedOTSenderSim` at `{0}`. -/
+/-- Closed default simulator family for `F.kdfMaskedOTProb` equal to `maskedOTSenderSimWith` at
+`{0}`. -/
 @[expose] noncomputable def garblerSm (F : PrimeOrderGroupFamily) (n : ℕ) (d : F.Desc)
     (J : Finset (Fin 2)) :
     CoalitionSimulator (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J :=
-  if h : J = {0} then h ▸ maskedOTSenderSim (F.kdfPadsProb n d)
+      MaskedOTBitCoins (OTOut (List Bool)) J :=
+  if h : J = {0} then h ▸ maskedOTSenderSimWith (F.kdfPadBitsProb n d)
   else fun xI _ => pure fun i =>
     match i.val, xI i with
-    | 0, m => maskedOTSenderView m (F.generator d, F.generator d)
-    | 1, σ => maskedOTReceiverView σ (F.generator d) ([], [])
+    | 0, m => maskedOTSenderViewWith (G := F.Carrier d) m ([], [])
+    | 1, σ => maskedOTReceiverViewWith (C := List Bool × List Bool) σ (F.generator d) ([], [])
 
 /-- Closed default simulator family for `ddhOTProbProtocol` equal to `F.ddhOTSenderSimProb` at
 `{0}`. -/
@@ -1008,14 +1006,16 @@ variable {Fn : Type} {Gs : Scheme Fn}
   if h : I = {1} then h ▸ evaluatorSim Gs Φ S n (c n)
   else garblerT₁ c n I
 
-/-- Closed default simulator family for `maskedOT` equal to `maskedOTReceiverSim` at `{1}`. -/
+/-- Closed default simulator family for `F.kdfMaskedOTProb` equal to `maskedOTReceiverSimWith` at
+`{1}`. -/
 @[expose] noncomputable def evaluatorSm (F : PrimeOrderGroupFamily)
     (H : F.Desc × List Bool → List Bool) (msgLen : ℕ → ℕ) (n : ℕ) (d : F.Desc)
     (J : Finset (Fin 2)) :
     CoalitionSimulator (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J :=
+      MaskedOTBitCoins (OTOut (List Bool)) J :=
   if h : J = {1} then
-    h ▸ maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d) (BitString.sampleList (msgLen n))
+    h ▸ maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d)
+      (BitString.sampleList (msgLen n))
   else garblerSm F n d J
 
 /-- Closed default simulator family for `ddhOTProbProtocol` equal to `F.ddhOTReceiverSimProb` at
@@ -1091,7 +1091,7 @@ theorem isPPTOn_kdfDDHProbEnvToPrvSimGuessPrep {encFn : Fn ↪ List Bool}
 theorem eval_kdfDDHProbEnvToPrvSim_guess_factor (F : PrimeOrderGroupFamily)
     (setup : ℕ → ProbComp F.Desc) (H : F.Desc × List Bool → List Bool) (msgLen : ℕ → ℕ)
     (c : ℕ → Params Gs) (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
-      (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool)) (MaskedOTCoins (F.Carrier d))
+      (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool)) MaskedOTBitCoins
       (OTOut (List Bool)) J) (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -1101,8 +1101,8 @@ theorem eval_kdfDDHProbEnvToPrvSim_guess_factor (F : PrimeOrderGroupFamily)
       Z.guess x.secParam x.desc x.state (x.views, x.outputs) = W (x.secParam, x.desc, x.state,
         (kdfDDHProbEncoding Gs F H c).view.encCoalition x.secParam x.desc {1} x.views,
         (kdfDDHProbEncoding Gs F H c).output.encAll x.secParam x.desc x.outputs))
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d)
     (n : ℕ) (st : ComposedReductionState F.Desc) (optV : Option PrvView) :
     ProbComp.eval ((kdfDDHProbEnvToPrvSim F setup H c Sm S₂ Z n).guess st optV) =

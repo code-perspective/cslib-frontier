@@ -177,7 +177,7 @@ Uniform strict-PPT certificates for its induced KDF and DDH distinguishers are p
     (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -187,15 +187,13 @@ Uniform strict-PPT certificates for its induced KDF and DDH distinguishers are p
       (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
         (maskedOTSchedule (F.Carrier d) (List Bool)))
       (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-        (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))) := do
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))) := do
   let j ← ProbComp.sampleBinaryNat (L n)
   let ch ← DrawnTransfer.Internal.kdfDDHChooseTotal F H c Z n d
   composeSeqBatchOTRoundEnvProg (c n).evaluatorLen (List Bool) (protocol Gs n (c n))
     noOracleWorld
-    ((maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)).compose fun _ =>
-      F.ddhOTProbProtocol n d)
-    (fun J => composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
-      (Sm n d J) (fun _ => S₂ n d))
+    ((F.kdfMaskedOTProb H n d).compose fun _ => F.ddhOTProbProtocol n d)
+    (fun J => composeSim (F.kdfMaskedOTProb H n d) (Sm n d J) (fun _ => S₂ n d))
     {1} ch.inputs (Z.guess n d ch.state) 0 j
 
 /-- Step towards [LindellPinkas2009], Theorem 7 for a corrupted evaluator, not the cited result
@@ -212,8 +210,9 @@ when the garbling scheme `Gs` is correct with a projective encoding and tokens o
 `msgLen n` (`Gs.HasTokenLength`), every derived key `H (d, F.encode d r)` has length `msgLen n`
 for every group description `d` that the setup program can draw at `n`, and the simulators at the
 coalition `{1}` are `Yao.evaluatorSim Gs Φ S n (c n)` for Yao's protocol,
-`maskedOTReceiverSim` with the fair-coin pads and a uniform `msgLen n`-bit word for the masked
-transfer and `F.ddhOTReceiverSimProb n d` for the DDH transfer, the advantage of `Z` between
+`maskedOTReceiverSimWith` with `F.kdfPadsOfBits`, raw fair-coin pad-exponent bit strings
+`F.kdfPadBitsProb`, and a uniform `msgLen n`-bit word for the masked transfer and
+`F.ddhOTReceiverSimProb n d` for the DDH transfer, the advantage of `Z` between
 `ProtocolFamily.idealGame` with the composed simulator family `Yao.kdfDDHProbSim` and
 `ProtocolFamily.realGame` is at most
 
@@ -244,7 +243,7 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -252,8 +251,8 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
     (L : ℕ → ℕ)
     {n : ℕ} (hn : 0 < n)
     (hT₁ : T₁ n {1} = evaluatorSim Gs Φ S n (c n))
-    (hSm : ∀ d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (Cslib.BitString.sampleList (msgLen n)))
+    (hSm : ∀ d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (Cslib.BitString.sampleList (msgLen n)))
     (hS₂ : ∀ d, S₂ n d {1} = F.ddhOTReceiverSimProb n d)
     (hH : ∀ d ∈ (ProbComp.eval (setup n)).support, ∀ r : F.Carrier d,
       (H (d, F.encode d r)).length = msgLen n)
@@ -271,21 +270,25 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
           (Game.advantage
               (F.kdfIdealGame (fun n => ProbComp.eval (setup n)) msgLen
                 (F.roundEnvToKDFDistinguisher H
-                  (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n)
+                  (F.padHidingEnv H F.kdfPadsProb S₂
+                    (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n)
               (F.kdfRealGame (fun n => ProbComp.eval (setup n)) H
                 (F.roundEnvToKDFDistinguisher H
-                  (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n) +
+                  (F.padHidingEnv H F.kdfPadsProb S₂
+                    (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n) +
             (Game.advantage
                 (F.ddhRealGame (fun n => ProbComp.eval (setup n))
                   (F.roundEnvToDDHDistinguisher
                     (F.padTransferEnv H F.kdfPadsProb S₂
-                      (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n)
+                      (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n)
                 (F.ddhRandomGame (fun n => ProbComp.eval (setup n))
                   (F.roundEnvToDDHDistinguisher
                     (F.padTransferEnv H F.kdfPadsProb S₂
-                      (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n) +
+                      (F.castMaskedOTDDHProbRoundEnv
+                        (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n) +
               18 / 2 ^ n)) := by
-  let mkMasked (d : F.Desc) := maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)
+  let mkMasked (d : F.Desc) :=
+    maskedOTWith (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d)
   let e : ProbComp (Σ d : F.Desc, InputChoice (kdfDDHProbFamily Gs F H c) n d) :=
     open scoped Classical in do
       let d ← setup n
@@ -301,20 +304,23 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
         (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
         (fun _ J => composeSim (mkMasked a.1) (Sm n a.1 J) (fun _ => S₂ n a.1)))
       {1} a.2.inputs (Z.guess n a.1 a.2.state)
-  have h := (advantage_bind_compose_seqBatchOT_maskedOT_le_add_mul_roundGame
+  have h := (advantage_bind_compose_seqBatchOT_maskedOTWith_le_add_mul_roundGame
     ((ProbComp.eval e).map Sum.inr) (c n).evaluatorLen (fun _ => protocol Gs n (c n))
-    (fun a => F.kdfMask H a.1) (fun a => F.kdfMask H a.1) (fun a => F.kdfPadsProb n a.1)
-    (fun _ => noOracleWorld) (fun a => F.ddhOTProbProtocol n a.1) (fun a => Sm n a.1)
-    (fun a => S₂ n a.1) (fun _ => functionality Gs (c n)) (fun _ => T₁ n) (fun _ => {1})
-    (fun a => a.2.inputs) (fun a => Z.guess n a.1 a.2.state) 1 (fun _ => le_rfl) (L n) hL)
+    (C := fun _ => List Bool × List Bool)
+    (fun a => F.kdfMask H a.1) (fun a => F.kdfMask H a.1) (fun a => F.kdfPadsOfBits a.1)
+    (fun a => F.kdfPadBitsProb n a.1) (fun _ => noOracleWorld) (fun a => F.ddhOTProbProtocol n a.1)
+    (fun a => Sm n a.1) (fun a => S₂ n a.1) (fun _ => functionality Gs (c n)) (fun _ => T₁ n)
+    (fun _ => {1}) (fun a => a.2.inputs) (fun a => Z.guess n a.1 a.2.state) 1
+    (fun _ => le_rfl) (L n) hL)
   simp only [PMF.bind_map, Function.comp_def, Sum.elim_inr, Finset.sum_range_one, hT₁] at h
   have hideal := bind_idealJoint_evaluatorSim_eq_prvSimExperiment n (c n) Φ S e
     (fun a => a.2.inputs) D_comp
   simp only [ProbComp.eval_bind] at hideal
+  have hp0 := eval_prvSimExperiment_kdfDDHProbEnvToPrvSim F setup H c Φ (S n) Sm S₂ Z n false
+  have hp1 := eval_prvSimExperiment_kdfDDHProbEnvToPrvSim F setup H c Φ (S n) Sm S₂ Z n true
+  simp only [PrimeOrderGroupFamily.kdfMaskedOTProb] at hp0 hp1
   rw [hideal, bind_realJoint_protocol_evaluator_eq_prvSimExperiment hproj hcorrect hn (c n) Φ S e
-      (fun a => a.2.inputs) D_comp,
-    ← eval_prvSimExperiment_kdfDDHProbEnvToPrvSim F setup H c Φ (S n) Sm S₂ Z n false,
-    ← eval_prvSimExperiment_kdfDDHProbEnvToPrvSim F setup H c Φ (S n) Sm S₂ Z n true] at h
+      (fun a => a.2.inputs) D_comp, ← hp0, ← hp1] at h
   have he_bind (K : (d : F.Desc) → InputChoice (kdfDDHProbFamily Gs F H c) n d → Game) :
       ((ProbComp.eval (setup n)).bind fun d => open scoped Classical in
         if hd : d ∈ (ProbComp.eval (setup n)).support then
@@ -326,6 +332,7 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
     simp only [hd, ↓reduceDIte, pmf_norm]
   simp only [ProtocolFamily.idealGame, ProtocolFamily.realGame, kdfDDHProbSim, kdfDDHProbFamily,
     hT₁, Experiment.advantage, he_bind]
+  simp only [PrimeOrderGroupFamily.kdfMaskedOTProb]
   have hE (d : F.Desc) {c'}
       (hc' : Sum.inr c' ∈ (ProbComp.eval (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L n d)).support) :
       c'.coalition = ({1} : Finset (Fin 2)) ∧
@@ -336,10 +343,10 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
     exact coalition_length_of_mem_support_composeSeqBatchOTRoundEnv _ _ _ _ _ _ _ _ _ _ _
       (msgLen n) (fun r hr => forallChallenge_protocol_evaluator n (c n) (msgLen n) ch.inputs r
         (length_transferQueries_garbler hlabel ch.inputs r hr)) hc'
-  have hA := F.advantage_bind_padHiding_le_kdf (fun n => ProbComp.eval (setup n)) H msgLen n
+  have hA := F.advantage_bind_padHiding_le_kdf_bit (fun n => ProbComp.eval (setup n)) H msgLen n
     (Sm n) hSm S₂ hH (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L) fun d _ _ hc' => hE d hc'
-  have hB := F.advantage_bind_padTransfer_le_ddh (fun n => ProbComp.eval (setup n)) H
-    F.kdfPadsProb n S₂ hS₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L) fun d _ hc' => (hE d hc').1
+  have hB := F.advantage_bind_padTransfer_le_ddh_bit (fun n => ProbComp.eval (setup n)) H n
+    S₂ hS₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L) fun d _ hc' => (hE d hc').1
   have hRound (Φ : (d : F.Desc) → _ → Game) :
       (ProbComp.eval (setup n)).bind (fun d =>
         (ProbComp.eval (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L n d)).bind (Φ d)) =
@@ -352,10 +359,10 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul
     simp only [e, pmf_norm]
     rw [PMF.bind_comm (ProbComp.eval (ProbComp.sampleBinaryNat (L n)))]
     refine PMF.bind_congr_on_support (ProbComp.eval (setup n)) _ _ fun d hd => ?_
-    simp only [mkMasked, kdfDDHDrawnTransferEnv,
+    simp only [mkMasked, kdfDDHDrawnTransferEnv, PrimeOrderGroupFamily.kdfMaskedOTProb,
       DrawnTransfer.Internal.kdfDDHChooseTotal_of_mem F H c Z hd, hd, ↓reduceDIte,
       eval_composeSeqBatchOTRoundEnvProg, pmf_norm]
-  simp only [hRound] at hA hB
+  simp only [hRound, PrimeOrderGroupFamily.kdfMaskedOTProb] at hA hB
   refine h.trans (add_le_add le_rfl (mul_le_mul' le_rfl ?_))
   refine (add_le_add hA hB).trans_eq ?_
   rw [add_right_comm, add_assoc, add_assoc, ← add_div, show (14 : ℝ≥0) + 4 = 18 by norm_num]

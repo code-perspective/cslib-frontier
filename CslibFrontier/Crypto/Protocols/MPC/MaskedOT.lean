@@ -71,8 +71,12 @@ joint distribution of the two pads.
 
 ## Main definitions
 
-* `Cslib.Crypto.Protocols.MPC.maskedOT`: the protocol.
-* `Cslib.Crypto.Protocols.MPC.maskedOTSenderSim`, `Cslib.Crypto.Protocols.MPC.maskedOTReceiverSim`:
+* `Cslib.Crypto.Protocols.MPC.MaskedOTCoinsWith`, `Cslib.Crypto.Protocols.MPC.MaskedOTBitCoins`,
+  `Cslib.Crypto.Protocols.MPC.maskedOTWith`, `Cslib.Crypto.Protocols.MPC.maskedOT`: the
+  coin-parameterized and pad-coin masked-OT protocols.
+* `Cslib.Crypto.Protocols.MPC.maskedOTSenderSimWith`,
+  `Cslib.Crypto.Protocols.MPC.maskedOTReceiverSimWith`,
+  `Cslib.Crypto.Protocols.MPC.maskedOTSenderSim`, `Cslib.Crypto.Protocols.MPC.maskedOTReceiverSim`:
   the simulators of a corrupted sender and of a corrupted receiver.
 * `Cslib.Crypto.Protocols.MPC.maskedOTPadTest`: the reduction from a distinguisher of a corrupted
   receiver's view to a test of the masked unchosen value.
@@ -81,10 +85,16 @@ joint distribution of the two pads.
 
 ## Main results
 
-* `Cslib.Crypto.Protocols.MPC.evalWith_maskedOT`: the execution law, with the outputs of
+* `Cslib.Crypto.Protocols.MPC.evalWith_maskedOTWith`,
+  `Cslib.Crypto.Protocols.MPC.evalWith_maskedOT`: the execution law, with the outputs of
   `otOutputs`.
-* `Cslib.Crypto.Protocols.MPC.semiHonestAdvantage_maskedOT_sender`: advantage zero against a
-  corrupted sender.
+* `Cslib.Crypto.Protocols.MPC.idealJoint_maskedOTWith_sender`,
+  `Cslib.Crypto.Protocols.MPC.semiHonestAdvantage_maskedOT_sender`: exact simulation and advantage
+  zero against a corrupted sender.
+* `Cslib.Crypto.Protocols.MPC.bind_idealJoint_maskedOTWith_receiver_composeDistinguisher`,
+  `Cslib.Crypto.Protocols.MPC.bind_realJoint_maskedOTWith_receiver_composeDistinguisher`,
+  `Cslib.Crypto.Protocols.MPC.bind_composeRoundEnv_maskedOTWith_receiver_roundGame`: invariance of
+  corrupted-receiver games under changing the sender's coin representation via `toPads`.
 * `Cslib.Crypto.Protocols.MPC.bind_eval_idealJoint_maskedOT_receiver`,
   `Cslib.Crypto.Protocols.MPC.bind_realJoint_maskedOT_receiver`: the ideal and the real game of a
   corrupted receiver against a test are the two pad-test experiments.
@@ -108,14 +118,22 @@ open Cslib Cslib.Probability Cslib.ProbComp Cslib.Crypto
 open _root_.Cslib.Crypto.Protocols.MPC.Composition
 open scoped ENNReal
 
-variable {G M : Type}
+variable {G M C : Type}
 
 /-! ### The protocol -/
 
+/-- Per-party coins of `maskedOTWith` with sender coin type `C`: the sender (party `0`) holds its
+raw coins in `C` and the receiver (party `1`) has no coins. -/
+abbrev MaskedOTCoinsWith (C : Type) : Fin 2 → Type :=
+  fun i => Fin.cases (motive := fun _ => Type) C (fun _ => Unit) i
+
 /-- Per-party coins of `maskedOT` with pads in `G`: the sender (party `0`) holds its pair of pads
 and the receiver (party `1`) has no coins. -/
-abbrev MaskedOTCoins (G : Type) : Fin 2 → Type :=
-  fun i => Fin.cases (motive := fun _ => Type) (G × G) (fun _ => Unit) i
+abbrev MaskedOTCoins (G : Type) : Fin 2 → Type := MaskedOTCoinsWith (G × G)
+
+/-- Per-party coins of `maskedOTWith` with raw fair-coin bit-string pad exponents
+`List Bool × List Bool` for the sender and `Unit` for the receiver. -/
+abbrev MaskedOTBitCoins : Fin 2 → Type := MaskedOTCoinsWith (List Bool × List Bool)
 
 /-- The schedule of `maskedOT`: one transfer of a pad in `G`, the sender in slot `0` and the
 receiver in slot `1`, then one message from the sender to the receiver carrying the two masked
@@ -123,32 +141,42 @@ values. -/
 @[expose, reducible] def maskedOTSchedule (G M : Type) : Schedule 2 (otSpec G) :=
   [.oracle () (Function.Embedding.refl (Fin 2)), .message 0 1 (M × M)]
 
-/-- The coin tuple of `maskedOT` in which the sender's pads are `r`. -/
-private def maskedOTCoins (r : G × G) : (i : Fin 2) → MaskedOTCoins G i :=
-  fun i => Fin.cases (motive := fun i => MaskedOTCoins G i) r (fun _ => ()) i
+/-- The coin tuple of `maskedOTWith` in which the sender's raw coins are `c`. -/
+private def maskedOTCoinsWith (c : C) : (i : Fin 2) → MaskedOTCoinsWith C i :=
+  fun i => Fin.cases (motive := fun i => MaskedOTCoinsWith C i) c (fun _ => ()) i
+
+/-- The query of party `s` to the pad transfer in `maskedOTWith`: the sender submits the pair of
+pads derived from its raw coins by `toPads`, and the receiver submits its choice bit. -/
+@[expose] def maskedOTQueryWith (toPads : C → G × G) (s : Fin 2) :
+    OTIn M s × MaskedOTCoinsWith C s → OTIn G s :=
+  Fin.cases (motive := fun s => OTIn M s × MaskedOTCoinsWith C s → OTIn G s)
+    (fun st => toPads st.2) (fun _ st => st.1) s
 
 /-- The query of party `s` to the pad transfer: the sender submits its two pads and the receiver
 its choice bit. -/
 @[expose] def maskedOTQuery (s : Fin 2) : OTIn M s × MaskedOTCoins G s → OTIn G s :=
-  Fin.cases (motive := fun s => OTIn M s × MaskedOTCoins G s → OTIn G s)
-    (fun st => st.2) (fun _ st => st.1) s
+  maskedOTQueryWith id s
 
 /-- The sender's message: its two values masked by its two pads, in the order of the values. -/
 @[expose] def maskedOTMsg (mask : G → M → M) (m : M × M) (r : G × G) : M × M :=
   (mask r.1 m.1, mask r.2 m.2)
 
-/-- The local state of party `i` at the end of `maskedOTSchedule G M`: its input and coins, its
-answer from the pad transfer and the message it received. -/
-abbrev MaskedOTFinal (G M : Type) (i : Fin 2) : Type :=
-  ((OTIn M i × MaskedOTCoins G i) ×
+/-- The local state of party `i` at the end of `maskedOTSchedule G M` with sender coin type `C`:
+its input and coins, its answer from the pad transfer and the message it received. -/
+abbrev MaskedOTFinalWith (G M C : Type) (i : Fin 2) : Type :=
+  ((OTIn M i × MaskedOTCoinsWith C i) ×
       (Round.oracle (spec := otSpec G) () (Function.Embedding.refl (Fin 2))).Received i) ×
     (Round.message (spec := otSpec G) 0 1 (M × M)).Received i
 
-/-- The outputs of `maskedOT`: `()` for the sender; the receiver applies `unmask` of its pad to
+/-- The local state of party `i` at the end of `maskedOTSchedule G M`: its input and coins, its
+answer from the pad transfer and the message it received. -/
+abbrev MaskedOTFinal (G M : Type) (i : Fin 2) : Type := MaskedOTFinalWith G M (G × G) i
+
+/-- The outputs of `maskedOTWith`: `()` for the sender; the receiver applies `unmask` of its pad to
 the component of the sender's message selected by its choice bit, `true` selecting the second. -/
-@[expose] def maskedOTOutput (unmask : G → M → M) (i : Fin 2) (st : MaskedOTFinal G M i) :
+@[expose] def maskedOTOutputWith (unmask : G → M → M) (i : Fin 2) (st : MaskedOTFinalWith G M C i) :
     OTOut M i :=
-  Fin.cases (motive := fun i => MaskedOTFinal G M i → OTOut M i)
+  Fin.cases (motive := fun i => MaskedOTFinalWith G M C i → OTOut M i)
     (fun _ => ())
     (fun j (((σ, _), ans), msg) =>
       let b : Bool := σ
@@ -156,82 +184,133 @@ the component of the sender's message selected by its choice bit, `true` selecti
       unmask (ans 1 (Fin.fin_one_eq_zero j ▸ rfl)) (if b then c.2 else c.1))
     i st
 
+/-- The outputs of `maskedOT`: `()` for the sender; the receiver applies `unmask` of its pad to
+the component of the sender's message selected by its choice bit, `true` selecting the second. -/
+@[expose] def maskedOTOutput (unmask : G → M → M) (i : Fin 2) (st : MaskedOTFinal G M i) :
+    OTOut M i :=
+  maskedOTOutputWith unmask i st
+
+/-- **Coin-parameterized oblivious transfer of masked values**, in the hybrid model whose oracle is
+the single transfer `otSpec G` of a pad. The sender's coins are raw coins `c ← sampleCoins₀` of
+type `C` (retained verbatim in `PartyView.coins`), from which `toPads c` derives the pair of pads
+submitted to the pad transfer and used in `maskedOTMsg`. Specializing `C = G × G` and `toPads = id`
+recovers `maskedOT`. -/
+@[expose] def maskedOTWith (mask unmask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) :
+    Protocol 2 (otSpec G) (maskedOTSchedule G M) (OTIn M) (MaskedOTCoinsWith C) (OTOut M) where
+  sampleCoins i := Fin.cases (motive := fun i => ProbComp (MaskedOTCoinsWith C i))
+    sampleCoins₀ (fun _ => pure ()) i
+  steps :=
+    Steps.oracle (spec := otSpec G) (op := ()) (parties := Function.Embedding.refl (Fin 2))
+      (fun s st => maskedOTQueryWith toPads s st)
+      (.message (fun ((m, c), _) => maskedOTMsg mask m (toPads c))
+        (.done (maskedOTOutputWith unmask)))
+
 /-- **Oblivious transfer of masked values**, in the hybrid model whose oracle is the single
 transfer `otSpec G` of a pad. The sender's coins are a pair of pads `r ← samplePads`. The parties
 call the pad transfer on the two pads and the receiver's choice bit, the sender sends
 `maskedOTMsg mask m r`, and the receiver outputs `unmask` of its pad and the component of its
 choice (`maskedOTOutput`). -/
 @[expose] def maskedOT (mask unmask : G → M → M) (samplePads : ProbComp (G × G)) :
-    Protocol 2 (otSpec G) (maskedOTSchedule G M) (OTIn M) (MaskedOTCoins G) (OTOut M) where
-  sampleCoins i := Fin.cases (motive := fun i => ProbComp (MaskedOTCoins G i))
-    samplePads (fun _ => pure ()) i
-  steps :=
-    Steps.oracle (spec := otSpec G) (op := ()) (parties := Function.Embedding.refl (Fin 2))
-      (fun s st => maskedOTQuery s st)
-      (.message (fun ((m, r), _) => maskedOTMsg mask m r) (.done (maskedOTOutput unmask)))
+    Protocol 2 (otSpec G) (maskedOTSchedule G M) (OTIn M) (MaskedOTCoins G) (OTOut M) :=
+  maskedOTWith mask unmask id samplePads
 
 /-! ### Views and the execution law -/
+
+/-- The sender's view in a run of `maskedOTWith` with input `m` and raw coins `c`: it receives `()`
+from the pad transfer and no message. -/
+@[expose] def maskedOTSenderViewWith (m : M × M) (c : C) :
+    PartyView (OTIn M) (MaskedOTCoinsWith C) (maskedOTSchedule G M) 0 :=
+  ⟨m, c, (fun s hs => (show s = 0 from hs) ▸ (() : OTOut G 0), fun h => absurd h (by decide), ())⟩
 
 /-- The sender's view in a run with input `m` and pads `r`: it receives `()` from the pad transfer
 and no message. -/
 @[expose] def maskedOTSenderView (m : M × M) (r : G × G) :
     PartyView (OTIn M) (MaskedOTCoins G) (maskedOTSchedule G M) 0 :=
-  ⟨m, r, (fun s hs => (show s = 0 from hs) ▸ (() : OTOut G 0), fun h => absurd h (by decide), ())⟩
+  maskedOTSenderViewWith m r
+
+/-- The receiver's view in `maskedOTWith` with choice bit `σ` when it obtains the pad `r` from the
+pad transfer and receives the message `c`. -/
+@[expose] def maskedOTReceiverViewWith (σ : Bool) (r : G) (c : M × M) :
+    PartyView (OTIn M) (MaskedOTCoinsWith C) (maskedOTSchedule G M) 1 :=
+  ⟨σ, (), (fun s hs => (show s = 1 from hs) ▸ (r : OTOut G 1), fun _ => c, ())⟩
 
 /-- The receiver's view with choice bit `σ` when it obtains the pad `r` from the pad transfer and
 receives the message `c`. -/
 @[expose] def maskedOTReceiverView (σ : Bool) (r : G) (c : M × M) :
     PartyView (OTIn M) (MaskedOTCoins G) (maskedOTSchedule G M) 1 :=
-  ⟨σ, (), (fun s hs => (show s = 1 from hs) ▸ (r : OTOut G 1), fun _ => c, ())⟩
+  maskedOTReceiverViewWith σ r c
+
+/-- Reindex a composed receiver view (`i = 1`, where party `1`'s outer coins are `Unit`) of
+`maskedOTWith` over any subprotocol `Sub` between any two sender coin types `C₁` and `C₂`. -/
+@[expose] def maskedOTComposedReceiverViewCast {C₁ C₂ : Type}
+    {spec₂ : MultiOracleSpec} {sc₂ : Schedule 2 spec₂} {Coins₂ : Fin 2 → Type}
+    (v : PartyView (OTIn M)
+      (Schedule.ComposedCoins (fun _ => Coins₂) (MaskedOTCoinsWith C₁) (maskedOTSchedule G M))
+      (Schedule.compose (fun _ => sc₂) (maskedOTSchedule G M)) 1) :
+    PartyView (OTIn M)
+      (Schedule.ComposedCoins (fun _ => Coins₂) (MaskedOTCoinsWith C₂) (maskedOTSchedule G M))
+      (Schedule.compose (fun _ => sc₂) (maskedOTSchedule G M)) 1 :=
+  ⟨v.input, v.coins, v.received⟩
+
+/-- The views of both parties in the run of `maskedOTWith` on inputs `x` with raw sender coins `c`:
+the sender retains `c` in `PartyView.coins`, and the receiver obtains the pad selected from
+`toPads c` and the message `maskedOTMsg mask (x 0) (toPads c)`. -/
+@[expose] def maskedOTViewsWith (mask : G → M → M) (toPads : C → G × G)
+    (x : (i : Fin 2) → OTIn M i) (c : C) :
+    (i : Fin 2) → PartyView (OTIn M) (MaskedOTCoinsWith C) (maskedOTSchedule G M) i :=
+  fun i => match i with
+    | 0 => maskedOTSenderViewWith (x 0) c
+    | 1 =>
+      let σ : Bool := x 1
+      let r := toPads c
+      maskedOTReceiverViewWith σ (if σ then r.2 else r.1) (maskedOTMsg mask (x 0) r)
 
 /-- The views of both parties in the run of `maskedOT` on the inputs `x` with pads `r`: the
 receiver obtains the pad selected by its choice bit and the message `maskedOTMsg mask (x 0) r`. -/
 @[expose] def maskedOTViews (mask : G → M → M) (x : (i : Fin 2) → OTIn M i) (r : G × G) :
     (i : Fin 2) → PartyView (OTIn M) (MaskedOTCoins G) (maskedOTSchedule G M) i :=
-  fun i => match i with
-    | 0 => maskedOTSenderView (x 0) r
-    | 1 =>
-      let σ : Bool := x 1
-      maskedOTReceiverView σ (if σ then r.2 else r.1) (maskedOTMsg mask (x 0) r)
+  maskedOTViewsWith mask id x r
 
-/-- The transcripts of both parties after the two rounds of `maskedOT` from the states `st`. -/
-private def maskedOTReceived (mask : G → M → M)
-    (st : (i : Fin 2) → OTIn M i × MaskedOTCoins G i) (i : Fin 2) :
+/-- The transcripts of both parties after the two rounds of `maskedOTWith` from the states `st`. -/
+private def maskedOTReceivedWith (mask : G → M → M) (toPads : C → G × G)
+    (st : (i : Fin 2) → OTIn M i × MaskedOTCoinsWith C i) (i : Fin 2) :
     (maskedOTSchedule G M).Received i :=
   (Round.deliverOracle (spec := otSpec G) (op := ()) (Function.Embedding.refl (Fin 2))
-      (otOutputs fun s => maskedOTQuery s (st s)) i,
-    Round.deliverMessage (maskedOTMsg mask (st 0).1 (st 0).2) i, ())
+      (otOutputs fun s => maskedOTQueryWith toPads s (st s)) i,
+    Round.deliverMessage (maskedOTMsg mask (st 0).1 (toPads (st 0).2)) i, ())
 
-/-- With the ideal pad transfer the two rounds of `maskedOT` are deterministic. -/
-private theorem evalWith_maskedOTSteps (mask unmask : G → M → M)
-    (samplePads : ProbComp (G × G)) (st : (i : Fin 2) → OTIn M i × MaskedOTCoins G i) :
-    (maskedOT mask unmask samplePads).steps.evalWith (otWorld G) st =
-      PMF.pure (maskedOTReceived mask st) := by
-  simp only [maskedOT, Steps.evalWith_oracle, Steps.evalWith_message, Steps.evalWith_done,
+/-- With the ideal pad transfer the two rounds of `maskedOTWith` are deterministic. -/
+private theorem evalWith_maskedOTWithSteps (mask unmask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) (st : (i : Fin 2) → OTIn M i × MaskedOTCoinsWith C i) :
+    (maskedOTWith mask unmask toPads sampleCoins₀).steps.evalWith (otWorld G) st =
+      PMF.pure (maskedOTReceivedWith mask toPads st) := by
+  simp only [maskedOTWith, Steps.evalWith_oracle, Steps.evalWith_message, Steps.evalWith_done,
     otWorld, otFunctionality, Functionality.ofDeterministic, ProbComp.eval_pure, PMF.pure_bind,
     PMF.pure_map]
   rfl
 
-/-- Independent coin sampling draws the sender's pads. -/
-private theorem eval_pi_maskedOTSampleCoins (mask unmask : G → M → M)
-    (samplePads : ProbComp (G × G)) :
-    ProbComp.eval (OracleComp.pi (maskedOT mask unmask samplePads).sampleCoins) =
-      (ProbComp.eval samplePads).bind fun r => PMF.pure (maskedOTCoins r) := by
-  simp only [maskedOT, OracleComp.pi_succ, ProbComp.eval_bind, Fin.cases_succ]
-  congr 1 with r : 1
+/-- Independent coin sampling draws the sender's raw coins. -/
+private theorem eval_pi_maskedOTWithSampleCoins (mask unmask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) :
+    ProbComp.eval (OracleComp.pi (maskedOTWith mask unmask toPads sampleCoins₀).sampleCoins) =
+      (ProbComp.eval sampleCoins₀).bind fun c => PMF.pure (maskedOTCoinsWith c) := by
+  simp only [maskedOTWith, OracleComp.pi_succ, ProbComp.eval_bind, Fin.cases_succ]
+  congr 1 with c : 1
 
-/-- **Execution law of `maskedOT`.** When `unmask r` recovers the receiver's output
+/-- **Execution law of `maskedOTWith`.** When `unmask r` recovers the receiver's output
 `otOutputs x 1` from its mask under every pad `r`, the execution with the ideal pad transfer draws
-the sender's pads `r ← samplePads` and returns the views `maskedOTViews mask x r` and the outputs
-`otOutputs x`: the receiver outputs the value of its choice. -/
-theorem evalWith_maskedOT (mask unmask : G → M → M) (samplePads : ProbComp (G × G))
-    (x : (i : Fin 2) → OTIn M i)
+the sender's raw coins `c ← sampleCoins₀` and returns the views `maskedOTViewsWith mask toPads x c`
+and the outputs `otOutputs x`. -/
+theorem evalWith_maskedOTWith (mask unmask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) (x : (i : Fin 2) → OTIn M i)
     (hmask : ∀ r, unmask r (mask r (otOutputs x 1)) = otOutputs x 1) :
-    (maskedOT mask unmask samplePads).evalWith (otWorld G) x =
-      (ProbComp.eval samplePads).bind fun r => PMF.pure (maskedOTViews mask x r, otOutputs x) := by
-  rw [Protocol.evalWith_eq, eval_pi_maskedOTSampleCoins]
-  simp only [evalWith_maskedOTSteps, PMF.bind_bind, PMF.pure_bind, PMF.pure_map]
-  congr 1 with r : 1
+    (maskedOTWith mask unmask toPads sampleCoins₀).evalWith (otWorld G) x =
+      (ProbComp.eval sampleCoins₀).bind fun c =>
+        PMF.pure (maskedOTViewsWith mask toPads x c, otOutputs x) := by
+  rw [Protocol.evalWith_eq, eval_pi_maskedOTWithSampleCoins]
+  simp only [evalWith_maskedOTWithSteps, PMF.bind_bind, PMF.pure_bind, PMF.pure_map]
+  congr 1 with c : 1
   refine congrArg PMF.pure (Prod.ext (funext fun i => ?_) (funext fun i => ?_))
   · match i with
     | 0 => exact PartyView.ext rfl rfl (Prod.ext
@@ -245,19 +324,51 @@ theorem evalWith_maskedOT (mask unmask : G → M → M) (samplePads : ProbComp (
     | 1 =>
       have key (σ : Bool) (h : ∀ r, unmask r (mask r (if σ then (x 0).2 else (x 0).1)) =
           if σ then (x 0).2 else (x 0).1) :
-          unmask (if σ then r.2 else r.1) (if σ then mask r.2 (x 0).2 else mask r.1 (x 0).1) =
+          unmask (if σ then (toPads c).2 else (toPads c).1)
+            (if σ then mask (toPads c).2 (x 0).2 else mask (toPads c).1 (x 0).1) =
             if σ then (x 0).2 else (x 0).1 := by cases σ <;> exact h _
       exact key (x 1) hmask
 
+/-- **Execution law of `maskedOT`.** When `unmask r` recovers the receiver's output
+`otOutputs x 1` from its mask under every pad `r`, the execution with the ideal pad transfer draws
+the sender's pads `r ← samplePads` and returns the views `maskedOTViews mask x r` and the outputs
+`otOutputs x`: the receiver outputs the value of its choice. -/
+theorem evalWith_maskedOT (mask unmask : G → M → M) (samplePads : ProbComp (G × G))
+    (x : (i : Fin 2) → OTIn M i)
+    (hmask : ∀ r, unmask r (mask r (otOutputs x 1)) = otOutputs x 1) :
+    (maskedOT mask unmask samplePads).evalWith (otWorld G) x =
+      (ProbComp.eval samplePads).bind fun r => PMF.pure (maskedOTViews mask x r, otOutputs x) :=
+  evalWith_maskedOTWith mask unmask id samplePads x hmask
+
 /-! ### A corrupted sender -/
+
+/-- Simulator for a corrupted sender (`{0}`) in `maskedOTWith`: samples the sender's raw coins
+`c ← sampleCoins₀` and returns the sender's input and raw coins, with no information from the pad
+transfer. -/
+@[expose] def maskedOTSenderSimWith (sampleCoins₀ : ProbComp C) :
+    CoalitionSimulator (maskedOTSchedule G M) (OTIn M) (MaskedOTCoinsWith C) (OTOut M) {0} :=
+  fun xI _ => do
+    let c ← sampleCoins₀
+    return singletonView (maskedOTSenderViewWith (xI ⟨0, Finset.mem_singleton_self 0⟩) c)
 
 /-- Simulator for a corrupted sender (`{0}`): samples the pads and returns the sender's input and
 pads, with no information from the pad transfer. -/
 @[expose] def maskedOTSenderSim (samplePads : ProbComp (G × G)) :
     CoalitionSimulator (maskedOTSchedule G M) (OTIn M) (MaskedOTCoins G) (OTOut M) {0} :=
-  fun xI _ => do
-    let r ← samplePads
-    return singletonView (maskedOTSenderView (xI ⟨0, Finset.mem_singleton_self 0⟩) r)
+  maskedOTSenderSimWith samplePads
+
+/-- **Perfect privacy against a corrupted sender in `maskedOTWith`**: the ideal joint distribution
+with `maskedOTSenderSimWith` equals the real joint distribution with the ideal pad transfer. -/
+theorem idealJoint_maskedOTWith_sender (mask unmask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) (x : (i : Fin 2) → OTIn M i)
+    (hmask : ∀ r, unmask r (mask r (otOutputs x 1)) = otOutputs x 1) :
+    ProbComp.eval (idealJoint (otFunctionality M) {0} (maskedOTSenderSimWith sampleCoins₀) x) =
+      (maskedOTWith mask unmask toPads sampleCoins₀).realJoint (otWorld G) {0} x := by
+  rw [Protocol.realJoint, evalWith_maskedOTWith mask unmask toPads sampleCoins₀ x hmask]
+  simp only [idealJoint, otFunctionality, Functionality.ofDeterministic, maskedOTSenderSimWith,
+    pure_bind, bind_assoc, ProbComp.eval_bind, ProbComp.eval_pure, PMF.map_bind, PMF.pure_map,
+    Prod.map, id, restrict_singleton]
+  rfl
 
 /-- **Perfect privacy against a corrupted sender**: the ideal joint distribution with
 `maskedOTSenderSim` equals the real joint distribution with the ideal pad transfer. -/
@@ -265,12 +376,8 @@ theorem idealJoint_maskedOT_sender (mask unmask : G → M → M) (samplePads : P
     (x : (i : Fin 2) → OTIn M i)
     (hmask : ∀ r, unmask r (mask r (otOutputs x 1)) = otOutputs x 1) :
     ProbComp.eval (idealJoint (otFunctionality M) {0} (maskedOTSenderSim samplePads) x) =
-      (maskedOT mask unmask samplePads).realJoint (otWorld G) {0} x := by
-  rw [Protocol.realJoint, evalWith_maskedOT mask unmask samplePads x hmask]
-  simp only [idealJoint, otFunctionality, Functionality.ofDeterministic, maskedOTSenderSim,
-    pure_bind, bind_assoc, ProbComp.eval_bind, ProbComp.eval_pure, PMF.map_bind, PMF.pure_map,
-    Prod.map, id, restrict_singleton]
-  rfl
+      (maskedOT mask unmask samplePads).realJoint (otWorld G) {0} x :=
+  idealJoint_maskedOTWith_sender mask unmask id samplePads x hmask
 
 /-- A corrupted sender has advantage zero against every distinguisher. -/
 theorem semiHonestAdvantage_maskedOT_sender (mask unmask : G → M → M)
@@ -291,19 +398,28 @@ other component; `true` selects the second component. -/
 @[expose] def maskedOTSimMsg (σ : Bool) (c u : M) : M × M :=
   if σ then (u, c) else (c, u)
 
+/-- Simulator for a corrupted receiver (`{1}`) in `maskedOTWith`: draws raw sender coins
+`c ← sampleCoins₀` (projecting to pads `r := toPads c`) and `u ← pad`, returning the receiver's
+view with its chosen pad and `maskedOTSimMsg`. -/
+@[expose] def maskedOTReceiverSimWith (mask : G → M → M) (toPads : C → G × G)
+    (sampleCoins₀ : ProbComp C) (pad : ProbComp M) :
+    CoalitionSimulator (maskedOTSchedule G M) (OTIn M) (MaskedOTCoinsWith C) (OTOut M) {1} :=
+  fun xI yI => do
+    let c ← sampleCoins₀
+    let u ← pad
+    let r := toPads c
+    let σ : Bool := xI ⟨1, Finset.mem_singleton_self 1⟩
+    let y : M := yI ⟨1, Finset.mem_singleton_self 1⟩
+    return singletonView (maskedOTReceiverViewWith σ (if σ then r.2 else r.1)
+      (maskedOTSimMsg σ (mask (if σ then r.2 else r.1) y) u))
+
 /-- Simulator for a corrupted receiver (`{1}`) with choice bit `σ` and output `y`: samples the
 pads and a value `u ← pad`, and returns the view in which the receiver obtains the pad `r` of its
 choice and the message with `mask r y` in the chosen component and `u` in the other. -/
 @[expose] def maskedOTReceiverSim (mask : G → M → M) (samplePads : ProbComp (G × G))
     (pad : ProbComp M) :
     CoalitionSimulator (maskedOTSchedule G M) (OTIn M) (MaskedOTCoins G) (OTOut M) {1} :=
-  fun xI yI => do
-    let r ← samplePads
-    let u ← pad
-    let σ : Bool := xI ⟨1, Finset.mem_singleton_self 1⟩
-    let y : M := yI ⟨1, Finset.mem_singleton_self 1⟩
-    return singletonView (maskedOTReceiverView σ (if σ then r.2 else r.1)
-      (maskedOTSimMsg σ (mask (if σ then r.2 else r.1) y) u))
+  maskedOTReceiverSimWith mask id samplePads pad
 
 /-- **The reduction from a corrupted receiver's distinguisher to a test of the masked unchosen
 value.** Given the receiver's pad `r` and a candidate `u` for the masked unchosen value, the test
@@ -336,7 +452,7 @@ theorem bind_eval_idealJoint_maskedOT_receiver (mask : G → M → M)
         maskedOTPadTest mask x D (if σ then r.2 else r.1) u) := by
   rw [← ProbComp.eval_bind]
   simp only [idealJoint, otFunctionality, Functionality.ofDeterministic, maskedOTReceiverSim,
-    pure_bind, bind_assoc]
+    maskedOTReceiverSimWith, pure_bind, bind_assoc]
   rfl
 
 /-- **The real game of a corrupted receiver is the pad test on the masked unchosen value.** When
@@ -362,8 +478,8 @@ theorem bind_realJoint_maskedOT_receiver (mask unmask : G → M → M)
     Prod.map, id, restrict_singleton]
   congr 1 with r : 1
   cases h : (x 1 : Bool) <;>
-    simp only [maskedOTViews, maskedOTPadTest, maskedOTSimMsg, maskedOTMsg, otOutputs, h,
-      Bool.false_eq_true, ↓reduceIte] <;>
+    simp only [maskedOTViews, maskedOTViewsWith, maskedOTPadTest, maskedOTSimMsg, maskedOTMsg,
+      otOutputs, h, Bool.false_eq_true, ↓reduceIte] <;>
     rfl
 
 /-- **The advantage against a corrupted receiver is the pad-hiding advantage.** When `unmask r`
@@ -461,7 +577,7 @@ theorem semiHonestAdvantage_maskedOT_compose_le_transfer (mask unmask : G → M 
     (otWorld G) W₂ (otFunctionality M) I (S₁ I) (fun _ => Sub) (fun _ => S₂) x D).trans_eq ?_
   congr 1
   refine tsum_congr fun c => congrArg (_ * ·) ?_
-  simp only [maskedOT, replacementBound, mul_zero, tsum_zero, add_zero]
+  simp only [maskedOT, maskedOTWith, replacementBound, mul_zero, tsum_zero, add_zero]
   rfl
 
 /-- **The masked transfer over a substituted pad transfer, with uniform bounds.** Let `Sub` be a
@@ -605,5 +721,123 @@ theorem semiHonestAdvantage_compose_seqBatchOT_maskedOT_le_sum_roundGame {m : �
     (fun _ => otFunctionality M) (fun _ => Sm) (fun _ _ => Sub) (fun _ _ => S₂)
     (·.coalition) (·.query) (·.guess) 1 (fun _ => le_rfl)
   rwa [Finset.sum_range_one] at h
+
+/-! ### Receiver view invariance under changing sender coin representations -/
+
+/-- For a corrupted receiver (`{1}`), `maskedOTReceiverSimWith` followed by `composeDistinguisher`
+has the same law as `maskedOTReceiverSim` on the projected pad sampler `toPads <$> sampleCoins₀`
+composed with `maskedOTComposedReceiverViewCast`. -/
+theorem bind_idealJoint_maskedOTWith_receiver_composeDistinguisher (mask unmask : G → M → M)
+    (toPads : C → G × G) (sampleCoins₀ : ProbComp C) (pad : ProbComp M)
+    (S₂ : (J : Finset (Fin 2)) → CoalitionSimulator sc₂ (OTIn G) Coins₂ (OTOut G) J)
+    (x : (i : Fin 2) → OTIn M i)
+    (D : ((i : ({1} : Finset (Fin 2))) → PartyView (OTIn M)
+        (Schedule.ComposedCoins (fun _ => Coins₂) (MaskedOTCoinsWith C) (maskedOTSchedule G M))
+        (Schedule.compose (fun _ => sc₂) (maskedOTSchedule G M)) i) ×
+      ((i : Fin 2) → OTOut M i) → ProbComp Bool) :
+    (ProbComp.eval (idealJoint (otFunctionality M) {1}
+        (maskedOTReceiverSimWith mask toPads sampleCoins₀ pad) x)).bind (fun r =>
+          ProbComp.eval (composeDistinguisher (maskedOTWith mask unmask toPads sampleCoins₀)
+            (fun _ => S₂) {1} x D r)) =
+      (ProbComp.eval (idealJoint (otFunctionality M) {1}
+        (maskedOTReceiverSim mask (toPads <$> sampleCoins₀) pad) x)).bind fun r =>
+          ProbComp.eval (composeDistinguisher (maskedOT mask unmask (toPads <$> sampleCoins₀))
+            (fun _ => S₂) {1} x (fun p => D (fun s =>
+              have hs : s.val = 1 := Finset.mem_singleton.mp s.property
+              hs.symm ▸ maskedOTComposedReceiverViewCast (hs ▸ p.1 s), p.2)) r) := by
+  simp only [idealJoint, otFunctionality, Functionality.ofDeterministic, maskedOTReceiverSim,
+    maskedOTReceiverSimWith, composeDistinguisher, maskedOT, maskedOTWith, expandSimSteps,
+    pure_bind, bind_assoc, ProbComp.eval_bind, ProbComp.eval_map, ProbComp.eval_pure,
+    PMF.bind_map, PMF.bind_bind, PMF.pure_bind, Function.comp_apply]
+  refine congrArg (PMF.bind _) (funext fun c => congrArg (PMF.bind _) (funext fun u =>
+    congrArg₂ PMF.bind
+      (congrArg ProbComp.eval (congrArg₂ (S₂ _)
+        (funext fun ⟨s, hs⟩ => by
+          obtain rfl := Finset.mem_singleton.mp (mem_subCoalition.mp hs)
+          rfl)
+        (funext fun ⟨s, hs⟩ => by
+          obtain rfl := Finset.mem_singleton.mp (mem_subCoalition.mp hs)
+          rfl)))
+      (funext fun sub => congrArg ProbComp.eval (congrArg D
+        (Prod.ext (funext fun ⟨s, hs⟩ => by
+          obtain rfl := Finset.mem_singleton.mp hs
+          rfl) rfl)))))
+
+/-- For a corrupted receiver (`{1}`), `maskedOTWith.realJoint` followed by `composeDistinguisher`
+has the same law as `maskedOT.realJoint` on `toPads <$> sampleCoins₀` composed with
+`maskedOTComposedReceiverViewCast`. -/
+theorem bind_realJoint_maskedOTWith_receiver_composeDistinguisher (mask unmask : G → M → M)
+    (toPads : C → G × G) (sampleCoins₀ : ProbComp C)
+    (S₂ : (J : Finset (Fin 2)) → CoalitionSimulator sc₂ (OTIn G) Coins₂ (OTOut G) J)
+    (x : (i : Fin 2) → OTIn M i)
+    (D : ((i : ({1} : Finset (Fin 2))) → PartyView (OTIn M)
+        (Schedule.ComposedCoins (fun _ => Coins₂) (MaskedOTCoinsWith C) (maskedOTSchedule G M))
+        (Schedule.compose (fun _ => sc₂) (maskedOTSchedule G M)) i) ×
+      ((i : Fin 2) → OTOut M i) → ProbComp Bool) :
+    ((maskedOTWith mask unmask toPads sampleCoins₀).realJoint (otWorld G) {1} x).bind (fun r =>
+          ProbComp.eval (composeDistinguisher (maskedOTWith mask unmask toPads sampleCoins₀)
+            (fun _ => S₂) {1} x D r)) =
+      ((maskedOT mask unmask (toPads <$> sampleCoins₀)).realJoint (otWorld G) {1} x).bind fun r =>
+          ProbComp.eval (composeDistinguisher (maskedOT mask unmask (toPads <$> sampleCoins₀))
+            (fun _ => S₂) {1} x (fun p => D (fun s =>
+              have hs : s.val = 1 := Finset.mem_singleton.mp s.property
+              hs.symm ▸ maskedOTComposedReceiverViewCast (hs ▸ p.1 s), p.2)) r) := by
+  rw [Protocol.realJoint, Protocol.realJoint, Protocol.evalWith_eq, Protocol.evalWith_eq,
+    maskedOT, eval_pi_maskedOTWithSampleCoins, eval_pi_maskedOTWithSampleCoins]
+  simp only [evalWith_maskedOTWithSteps, ProbComp.eval_map, PMF.map_bind, PMF.bind_map,
+    PMF.bind_bind, PMF.pure_bind, PMF.pure_map, Function.comp_apply]
+  simp only [composeDistinguisher, maskedOTWith, expandSimSteps, ProbComp.eval_bind,
+    ProbComp.eval_pure, PMF.bind_bind, PMF.pure_bind]
+  refine congrArg (PMF.bind _) (funext fun c => ?_)
+  have hq : (fun s => maskedOTQueryWith toPads s (x s, maskedOTCoinsWith c s)) =
+      (fun s => maskedOTQueryWith id s (x s, maskedOTCoinsWith (toPads c) s)) :=
+    funext fun s => by fin_cases s <;> rfl
+  refine congrArg₂ PMF.bind
+    (congrArg ProbComp.eval (congrArg₂ (S₂ _)
+      (funext fun ⟨s, hs⟩ => by
+        obtain rfl := Finset.mem_singleton.mp (mem_subCoalition.mp hs)
+        rfl)
+      (funext fun ⟨s, hs⟩ => by
+        obtain rfl := Finset.mem_singleton.mp (mem_subCoalition.mp hs)
+        simp only [maskedOTReceivedWith, hq]
+        rfl)))
+    (funext fun sub => congrArg ProbComp.eval (congrArg D (Prod.ext (funext fun ⟨s, hs⟩ => by
+      obtain rfl := Finset.mem_singleton.mp hs
+      rfl) (funext fun i => by
+        fin_cases i
+        · rfl
+        · simp only [Protocol.outputOfView, Steps.outputAt, maskedOTOutputWith,
+            maskedOTReceivedWith, hq]
+          rfl))))
+
+/-- For a corrupted receiver (`{1}`), `composeRoundEnv` of `maskedOTWith` bound into any `roundGame`
+equals `composeRoundEnv` of `maskedOT` on `toPads <$> sampleCoins₀` composed with
+`maskedOTComposedReceiverViewCast`. -/
+theorem bind_composeRoundEnv_maskedOTWith_receiver_roundGame (mask unmask : G → M → M)
+    (toPads : C → G × G) (sampleCoins₀ : ProbComp C) (W₂ : MultiOracleWorld spec₂)
+    (Sub : Protocol 2 spec₂ sc₂ (OTIn G) Coins₂ (OTOut G))
+    (S₂ : (J : Finset (Fin 2)) → CoalitionSimulator sc₂ (OTIn G) Coins₂ (OTOut G) J)
+    (x : (i : Fin 2) → OTIn M i)
+    (D : ((i : ({1} : Finset (Fin 2))) → PartyView (OTIn M)
+        (Schedule.ComposedCoins (fun _ => Coins₂) (MaskedOTCoinsWith C) (maskedOTSchedule G M))
+        (Schedule.compose (fun _ => sc₂) (maskedOTSchedule G M)) i) ×
+      ((i : Fin 2) → OTOut M i) → ProbComp Bool)
+    (K : (op : Unit) → (J : Finset (Fin 2)) → ((s : Fin 2) → OTIn G s) →
+      PMF (((s : J) → PartyView (OTIn G) Coins₂ sc₂ s) × ((s : Fin 2) → OTOut G s))) :
+    (composeRoundEnv (maskedOTWith mask unmask toPads sampleCoins₀) (otWorld G) W₂ (fun _ => Sub)
+        (fun _ => S₂) {1} x D 0).bind (roundGame K) =
+      (composeRoundEnv (maskedOT mask unmask (toPads <$> sampleCoins₀)) (otWorld G) W₂
+        (fun _ => Sub) (fun _ => S₂) {1} x (fun p => D (fun s =>
+          have hs : s.val = 1 := Finset.mem_singleton.mp s.property
+          hs.symm ▸ maskedOTComposedReceiverViewCast (hs ▸ p.1 s), p.2)) 0).bind (roundGame K) := by
+  rw [composeRoundEnv, composeRoundEnv, maskedOT, eval_pi_maskedOTWithSampleCoins,
+    eval_pi_maskedOTWithSampleCoins]
+  simp only [ProbComp.eval_map, PMF.bind_map, PMF.bind_bind, PMF.pure_bind, Function.comp_apply,
+    maskedOTWith, roundEnv, roundGame, Sum.elim_inr, roundDistinguisher, kernelProg, pure_bind]
+  refine congrArg (PMF.bind _) (funext fun c => congrArg₂ PMF.bind
+    (congrArg (K () _) (funext fun s => by fin_cases s <;> rfl))
+    (funext fun otRes => congrArg ProbComp.eval (congrArg D (Prod.ext (funext fun ⟨s, hs⟩ => by
+      obtain rfl := Finset.mem_singleton.mp hs
+      rfl) (funext fun i => by fin_cases i <;> rfl)))))
 
 end Cslib.Crypto.Protocols.MPC

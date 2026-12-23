@@ -150,18 +150,19 @@ noncomputable def yaoSims {Λ : Type} (family : List Bool → List Bool → List
       (Yao.Input (c n)) Yao.Coins (fun _ => List Bool) I :=
   Function.update (T₁ n) {1} (Yao.evaluatorSim (PointPermute.scheme family) Φ S n (c n))
 
-/-- Simulators of the masked transfer: the given family `Sm`, with `maskedOTReceiverSim` for the
-key-derivation mask, the fair-coin pads and a uniform word of `n + 2` bits at the coalition
-`{1}`. -/
+/-- Simulators of the masked transfer: the given family `Sm`, with `maskedOTReceiverSimWith` for the
+key-derivation mask, the fair-coin pad exponents and a uniform word of `n + 2` bits at the
+coalition `{1}`. -/
 noncomputable def maskedSims (F : PrimeOrderGroupFamily) (H : F.Desc × List Bool → List Bool)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (n : ℕ) (d : F.Desc) : (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J :=
+      MaskedOTBitCoins (OTOut (List Bool)) J :=
   Function.update (Sm n d) {1}
-    (maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d) (BitString.sampleList (n + 2)))
+    (maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d)
+      (BitString.sampleList (n + 2)))
 
 /-- Simulators of the DDH transfer: the given family `S₂`, with `F.ddhOTReceiverSimProb` at the
 coalition `{1}`. -/
@@ -215,7 +216,7 @@ example {Λ : Type} (family : List Bool → List Bool → List Bool) (F : PrimeO
       (Yao.Input (c n)) Yao.Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -242,24 +243,30 @@ example {Λ : Type} (family : List Bool → List Bool → List Bool) (F : PrimeO
               (F.kdfIdealGame (fun n => ProbComp.eval (setup n)) (fun n => n + 2)
                 (F.roundEnvToKDFDistinguisher (constKey F (n + 2))
                   (F.padHidingEnv (constKey F (n + 2)) F.kdfPadsProb (ddhSims F S₂)
-                    (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
-                      (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c)))) n)
+                    (F.castMaskedOTDDHProbRoundEnv
+                      (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
+                        (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c))))) n)
               (F.kdfRealGame (fun n => ProbComp.eval (setup n)) (constKey F (n + 2))
                 (F.roundEnvToKDFDistinguisher (constKey F (n + 2))
                   (F.padHidingEnv (constKey F (n + 2)) F.kdfPadsProb (ddhSims F S₂)
-                    (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
-                      (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c)))) n) +
+                    (F.castMaskedOTDDHProbRoundEnv
+                      (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
+                        (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c))))) n) +
             (Game.advantage
                 (F.ddhRealGame (fun n => ProbComp.eval (setup n))
                   (F.roundEnvToDDHDistinguisher
                     (F.padTransferEnv (constKey F (n + 2)) F.kdfPadsProb (ddhSims F S₂)
-                      (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
-                        (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c)))) n)
+                      (F.castMaskedOTDDHProbRoundEnv
+                        (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
+                          (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z
+                          (clogLen c))))) n)
                 (F.ddhRandomGame (fun n => ProbComp.eval (setup n))
                   (F.roundEnvToDDHDistinguisher
                     (F.padTransferEnv (constKey F (n + 2)) F.kdfPadsProb (ddhSims F S₂)
-                      (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
-                        (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z (clogLen c)))) n) +
+                      (F.castMaskedOTDDHProbRoundEnv
+                        (Yao.kdfDDHDrawnTransferEnv F (constKey F (n + 2)) c
+                          (maskedSims F (constKey F (n + 2)) Sm) (ddhSims F S₂) Z
+                          (clogLen c))))) n) +
               18 / 2 ^ n)) :=
   Yao.advantage_idealGame_realGame_kdfDDHProbFamily_evaluator_le_mul rfl
     (PointPermute.scheme_isValid family).correct F setup (constKey F (n + 2)) (fun n => n + 2) c

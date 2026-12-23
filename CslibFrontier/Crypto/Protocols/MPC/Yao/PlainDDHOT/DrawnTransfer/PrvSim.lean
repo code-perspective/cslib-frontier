@@ -51,7 +51,7 @@ theorem isPPT_kdfDDHProbEnvToPrvSim {encFn : Fn ↪ List Bool}
     {H : F.Desc × List Bool → List Bool} {msgLen : ℕ → ℕ} {c : ℕ → Params Gs}
     {Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J}
+      MaskedOTBitCoins (OTOut (List Bool)) J}
     {S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J}
@@ -62,8 +62,8 @@ theorem isPPT_kdfDDHProbEnvToPrvSim {encFn : Fn ↪ List Bool}
     (hH : ComputableInPolyTime H (encProd F.encDesc encBits) encBits)
     (hmsgLen : ComputableInPolyTime msgLen encUnary encUnary)
     (hsetup : IsPPTOn encUnary F.encDesc setup)
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d)
     (hZ : Z.IsPPT (kdfDDHProbEncoding Gs F H c)) :
     TwoStage.IsPPT encUnit (encQuery Fn encFn) (encSilentOption encPrvView) encBool

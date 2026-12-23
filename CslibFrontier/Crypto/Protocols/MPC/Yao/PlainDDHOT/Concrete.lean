@@ -439,7 +439,7 @@ theorem exists_kdfDDHProbEnvToPrvSim_twoStageControl {Fn : Type} {Gs : Scheme Fn
     (H : F.Desc × List Bool → List Bool) (msgLen : ℕ → ℕ) (c : ℕ → Params Gs)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
       (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -450,8 +450,8 @@ theorem exists_kdfDDHProbEnvToPrvSim_twoStageControl {Fn : Type} {Gs : Scheme Fn
       (encProd encFn encBits) encBits)
     (hH : ComputableInPolyTime H (encProd F.encDesc encBits) encBits)
     (hmsgLen : ComputableInPolyTime msgLen encUnary encUnary)
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d) :
     ∃ ov : PlainYaoPrvOverhead, ov.Valid ∧
       ∀ n B (Z : Environment (kdfDDHProbFamily Gs F H c) (fun m => (setup m).eval) {1}),
@@ -658,7 +658,7 @@ theorem exists_roundEnvToKDF_withinKDFControl {Fn : Type} {Gs : Scheme Fn}
     (msgLen : ℕ → ℕ) (c : ℕ → Params Gs) (L : ℕ → ℕ)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
       (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -675,8 +675,8 @@ theorem exists_roundEnvToKDF_withinKDFControl {Fn : Type} {Gs : Scheme Fn}
     (hH : ComputableInPolyTime H (encProd F.encDesc encBits) encBits)
     (hmsgLen : ComputableInPolyTime msgLen encUnary encUnary)
     (hL : ComputableInPolyTime L encUnary encUnary)
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d) :
     ∃ ovKDF : RoundDistOverhead, ovKDF.Valid ∧
       ∀ n B {setup : ℕ → PMF F.Desc} (Z : Environment (kdfDDHProbFamily Gs F H c) setup {1}),
@@ -686,13 +686,15 @@ theorem exists_roundEnvToKDF_withinKDFControl {Fn : Type} {Gs : Scheme Fn}
           ∀ n' d, d ∈ (setup n').support → ∀ u v key,
             ProbComp.eval (D n' d u v key) =
               ProbComp.eval (F.roundEnvToKDFDistinguisher H
-                (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))
+                (F.padHidingEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))
                 n' d u v key) := by
   obtain ⟨ovKDF, hovKDF, hctrl⟩ := exists_roundEnvToDist_withinControl F H c F.encKDFInput
     (fun k : F.KDFInput => (k.secParam, k.groupParameters))
     (kdfDDHDrawnTransferKDFGlue F H msgLen c L)
     (fun Z k => F.roundEnvToKDFDistinguisher H
-      (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))
+      (F.padHidingEnv H F.kdfPadsProb S₂
+        (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))
       k.secParam k.groupParameters k.leftPublic k.rightPublic k.key)
     ((F.encKDFInput_secParam_polyTime .id').prod (F.encKDFInput_groupParameters_polyTime .id'))
     (isPPTOn_kdfDDHDrawnTransferKDFGlue hc hinLen hcoins hgb heval hdec hH hmsgLen hL)
@@ -711,7 +713,7 @@ theorem exists_roundEnvToDDH_withinDDHControl {Fn : Type} {Gs : Scheme Fn}
     (msgLen : ℕ → ℕ) (c : ℕ → Params Gs) (L : ℕ → ℕ)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
       (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -728,8 +730,8 @@ theorem exists_roundEnvToDDH_withinDDHControl {Fn : Type} {Gs : Scheme Fn}
     (hH : ComputableInPolyTime H (encProd F.encDesc encBits) encBits)
     (hmsgLen : ComputableInPolyTime msgLen encUnary encUnary)
     (hL : ComputableInPolyTime L encUnary encUnary)
-    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)))
+    (hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)))
     (hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d) :
     ∃ ovDDH : RoundDistOverhead, ovDDH.Valid ∧
       ∀ n B {setup : ℕ → PMF F.Desc} (Z : Environment (kdfDDHProbFamily Gs F H c) setup {1}),
@@ -739,13 +741,15 @@ theorem exists_roundEnvToDDH_withinDDHControl {Fn : Type} {Gs : Scheme Fn}
           ∀ n' d, d ∈ (setup n').support → ∀ u v w,
             ProbComp.eval (D n' d u v w) =
               ProbComp.eval (F.roundEnvToDDHDistinguisher
-                (F.padTransferEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))
+                (F.padTransferEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))
                 n' d u v w) := by
   obtain ⟨ovDDH, hovDDH, hctrl⟩ := exists_roundEnvToDist_withinControl F H c F.encDDHInput
     (fun x : F.DDHInput => (x.secParam, x.groupParameters))
     (kdfDDHDrawnTransferDDHGlue F H msgLen c L)
     (fun Z x => F.roundEnvToDDHDistinguisher
-      (F.padTransferEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))
+      (F.padTransferEnv H F.kdfPadsProb S₂
+        (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))
       x.secParam x.groupParameters x.leftPublic x.rightPublic x.candidateShared)
     ((F.encDDHInput_secParam_polyTime .id').prod (F.encDDHInput_groupParameters_polyTime .id'))
     (isPPTOn_kdfDDHDrawnTransferDDHGlue hc hinLen hcoins hgb heval hdec hH hmsgLen hL)
@@ -840,8 +844,8 @@ theorem kdfDDHProbFamily_semiHonestWithin_evaluator_of_prvSimUniversal
               (εDDH n (ovDDH.controlProfile B) + 18 / 2 ^ n))) := by
   let Sm := Simulators.Internal.evaluatorSm F H msgLen
   let S₂ := Simulators.Internal.evaluatorS₂ F
-  have hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
-      (BitString.sampleList (msgLen n)) :=
+  have hSm : ∀ n d, Sm n d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (BitString.sampleList (msgLen n)) :=
     fun _ _ => dite_eq_left rfl
   have hS₂ : ∀ n d, S₂ n d {1} = F.ddhOTReceiverSimProb n d :=
     fun _ _ => dite_eq_left rfl
@@ -875,10 +879,12 @@ theorem kdfDDHProbFamily_semiHonestWithin_evaluator_of_prvSimUniversal
         Game.advantage
             (F.kdfIdealGame (fun n => (setup n).eval) msgLen
               (F.roundEnvToKDFDistinguisher H
-                (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n)
+                (F.padHidingEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n)
             (F.kdfRealGame (fun n => (setup n).eval) H
               (F.roundEnvToKDFDistinguisher H
-                (F.padHidingEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n) =
+                (F.padHidingEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n) =
           Game.advantage
             (F.kdfRealGame (fun n => (setup n).eval) H Dkdf n)
             (F.kdfIdealGame (fun n => (setup n).eval) msgLen Dkdf n) := by
@@ -897,10 +903,12 @@ theorem kdfDDHProbFamily_semiHonestWithin_evaluator_of_prvSimUniversal
         Game.advantage
             (F.ddhRealGame (fun n => (setup n).eval)
               (F.roundEnvToDDHDistinguisher
-                (F.padTransferEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n)
+                (F.padTransferEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n)
             (F.ddhRandomGame (fun n => (setup n).eval)
               (F.roundEnvToDDHDistinguisher
-                (F.padTransferEnv H F.kdfPadsProb S₂ (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L))) n) =
+                (F.padTransferEnv H F.kdfPadsProb S₂
+                  (F.castMaskedOTDDHProbRoundEnv (kdfDDHDrawnTransferEnv F H c Sm S₂ Z L)))) n) =
           Game.advantage
             (F.ddhRealGame (fun n => (setup n).eval) Dddh n)
             (F.ddhRandomGame (fun n => (setup n).eval) Dddh n) := by
@@ -1050,20 +1058,21 @@ private def zeroKDFOut (family : List Bool → List Bool → List Bool)
   let pair := (Decoder.pair Decoder.bits Decoder.bits).decode ((words.drop 3).headD [])
   evaluatorOutput (PointPermute.scheme family) msg (fun (_ : Fin 1) => pair.2)
 
-private lemma mem_support_realJoint_maskedOT {G M : Type} (mask unmask : G → M → M)
-    (pads : ProbComp (G × G)) {sc₂ : Schedule 2 noOracleSpec} {Coins₂ : Fin 2 → Type}
+private lemma mem_support_realJoint_maskedOT {G C M : Type} (mask unmask : G → M → M)
+    (toPads : C → G × G) (sampleCoins : ProbComp C)
+    {sc₂ : Schedule 2 noOracleSpec} {Coins₂ : Fin 2 → Type}
     (Sub : Protocol 2 noOracleSpec sc₂ ((otSpec G).Query ()) Coins₂ ((otSpec G).Answer ()))
     (J : Finset (Fin 2)) (h1 : (1 : Fin 2) ∈ J) (x : (i : Fin 2) → OTIn M i) {r}
-    (hr : r ∈ (((maskedOT mask unmask pads).compose fun _ => Sub).realJoint
+    (hr : r ∈ (((maskedOTWith mask unmask toPads sampleCoins).compose fun _ => Sub).realJoint
         noOracleWorld J x).support) :
-    ∃ (c_mot : G × G)
+    ∃ (c_mot : C)
       (r_ddh : (s : subCoalition (Function.Embedding.refl (Fin 2)) J) → sc₂.Received s.val),
       (r.1 ⟨1, h1⟩).received =
         Schedule.Received.append
           (pushScheduleReceivedRestrict (Function.Embedding.refl (Fin 2)) J sc₂ r_ddh ⟨1, h1⟩)
-          ((fun _ => maskedOTMsg mask (x 0) c_mot), ()) := by
+          ((fun _ => maskedOTMsg mask (x 0) (toPads c_mot)), ()) := by
   rw [Protocol.realJoint_compose_eq_kernelRun] at hr
-  supp_cases hr [maskedOT, kernelRun.eq_3, kernelRun.eq_2, kernelRun.eq_1, PMF.pure_map] with
+  supp_cases hr [maskedOTWith, kernelRun.eq_3, kernelRun.eq_2, kernelRun.eq_1, PMF.pure_map] with
     ⟨c, -, _, ⟨r_ddh, -, _, ⟨_, rfl, rfl⟩, rfl⟩, rfl⟩
   exact ⟨c 0, fun s => (r_ddh.1 s).received, rfl⟩
 
@@ -1074,7 +1083,7 @@ private lemma receivedWords_kdfDDH_andGate_one (F : PrimeOrderGroupFamily)
     (subCoins : (s : subCoalition (Function.Embedding.refl (Fin 2)) ({1} : Finset (Fin 2))) →
       Schedule.ComposedCoins
         (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-          (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))
+          MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))
         (fun _ => Unit) (seqBatchOTSchedule 1 (List Bool)) s.val)
     (r_ddh : (s : subCoalition (Function.Embedding.refl (Fin 2))
         (subCoalition (Function.Embedding.refl (Fin 2)) {1})) →
@@ -1220,7 +1229,7 @@ private lemma realGame_support_zeroKDFEnv (F : PrimeOrderGroupFamily)
   rcases mem_support_kernelRun_seqOTSteps_one _ _ _ _ _ ‹_ ∈ (kernelRun _ _ _ _).support› with
     ⟨r_mot, hr_mot, rfl⟩
   rcases mem_support_realJoint_maskedOT (F.kdfMask (zeroKDF n F) d) (F.kdfMask (zeroKDF n F) d)
-    (F.kdfPadsProb n d) (F.ddhOTProbProtocol n d)
+    (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d) (F.ddhOTProbProtocol n d)
     (subCoalition (Function.Embedding.refl (Fin 2)) {1})
     (mem_subCoalition.2 (Finset.mem_singleton_self 1)) _ hr_mot with ⟨c_mot, r_ddh, hmot⟩
   refine (receivedWords_kdfDDH_andGate_one F family n d _ _ _ _ r_ddh _
@@ -1240,12 +1249,12 @@ private lemma realGame_support_zeroKDFEnv (F : PrimeOrderGroupFamily)
       (PointPermute.scheme family).coins n andGateCircuit :=
     BitString.mem_support_uniformList_iff.mp
       (BitString.eval_sampleList _ ▸ (ProbComp.mem_support_pi_iff _ r_coins).mp hr_coins 0)
-  have hdec : (fun _ : Fin 1 => F.kdfMask (zeroKDF n F) d c_mot.2
+  have hdec : (fun _ : Fin 1 => F.kdfMask (zeroKDF n F) d (F.kdfPadsOfBits d c_mot).2
       (garblerOffer (PointPermute.scheme family) n (andGateParams family) (r_coins 0)
         ⟨0, Nat.zero_lt_one⟩ true)) =
       fun j : Fin 1 => garblerOffer (PointPermute.scheme family) n (andGateParams family)
         (r_coins 0) j true :=
-    funext fun j => (Fin.eq_zero j).symm ▸ kdfMask_zeroKDF F d n c_mot.2 _ hlen
+    funext fun j => (Fin.eq_zero j).symm ▸ kdfMask_zeroKDF F d n (F.kdfPadsOfBits d c_mot).2 _ hlen
   have hrun := runOutput_eq (G := PointPermute.scheme family) rfl
     (PointPermute.scheme_isValid family).correct hn (andGateParams family)
     (Fin.cases (motive := fun i => Input (andGateParams family) i)
@@ -1253,7 +1262,7 @@ private lemma realGame_support_zeroKDFEnv (F : PrimeOrderGroupFamily)
   dsimp only [runOutput] at hrun
   rw [ev_andGateCircuit, Bool.and_true] at hrun
   change evaluatorOutput _ _
-      (fun _ : Fin 1 => F.kdfMask (zeroKDF n F) d c_mot.2
+      (fun _ : Fin 1 => F.kdfMask (zeroKDF n F) d (F.kdfPadsOfBits d c_mot).2
         (garblerOffer (PointPermute.scheme family) n (andGateParams family) (r_coins 0)
           ⟨0, Nat.zero_lt_one⟩ true)) = [b]
   rw [hdec]

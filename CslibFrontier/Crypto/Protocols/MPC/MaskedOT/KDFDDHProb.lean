@@ -15,6 +15,7 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 import CslibFrontier.Computability.Probabilistic.PPT.Extension
 import CslibFrontier.Computability.Probabilistic.PPT.PairCapture
 import CslibFrontier.Languages.Probabilistic.Norm
+import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Tactic.Negligible
 import CslibFrontier.Tactic.RealizePPT
 
@@ -68,7 +69,14 @@ statement is claimed.
 
 ## Main definitions
 
-* `Cslib.Crypto.PrimeOrderGroupFamily.kdfPadsProb`: two pads with independent fair-coin exponents.
+* `Cslib.Crypto.PrimeOrderGroupFamily.kdfPadBitsProb`,
+  `Cslib.Crypto.PrimeOrderGroupFamily.kdfPadsOfBits`,
+  `Cslib.Crypto.PrimeOrderGroupFamily.kdfPadsProb`: raw fair-coin pad-exponent bit strings and the
+  corresponding group-element pads.
+* `Cslib.Crypto.PrimeOrderGroupFamily.kdfMaskedOTProb`: raw fair-coin-tape masked transfer
+  retaining unreduced pad-exponent bit strings in the sender's `PartyView.coins`.
+* `Cslib.Crypto.PrimeOrderGroupFamily.castMaskedOTDDHProbRoundEnv`: receiver-coalition reindexing
+  from raw sender coin types to `MaskedOTCoins (F.Carrier d)`.
 * `Cslib.Crypto.PrimeOrderGroupFamily.padHidingEnv`: an environment of the masked transfer over the
   DDH transfer, as an environment of `maskedOT` with the ideal pad transfer.
 * `Cslib.Crypto.PrimeOrderGroupFamily.padTransferEnv`: the same environment followed by the masked
@@ -84,9 +92,11 @@ statement is claimed.
 * `Cslib.Crypto.PrimeOrderGroupFamily.advantage_bind_kdfPadsProb_le`,
   `Cslib.Crypto.PrimeOrderGroupFamily.isPPTOn_kdfPadsProb`
 * `Cslib.Crypto.PrimeOrderGroupFamily.advantage_bind_padHiding_le_kdf`,
+  `Cslib.Crypto.PrimeOrderGroupFamily.advantage_bind_padHiding_le_kdf_bit`,
   `Cslib.Crypto.PrimeOrderGroupFamily.isPPT_padHidingEnv`,
   `Cslib.Crypto.PrimeOrderGroupFamily.SecureKDF.negligible_bind_padHiding`
 * `Cslib.Crypto.PrimeOrderGroupFamily.advantage_bind_padTransfer_le_ddh`,
+  `Cslib.Crypto.PrimeOrderGroupFamily.advantage_bind_padTransfer_le_ddh_bit`,
   `Cslib.Crypto.PrimeOrderGroupFamily.isPPT_padTransferEnv`,
   `Cslib.Crypto.PrimeOrderGroupFamily.DDH.negligible_bind_padTransfer`
 
@@ -107,16 +117,67 @@ open scoped NNReal
 
 variable (F : PrimeOrderGroupFamily)
 
+/-- Raw fair-coin pad-exponent bit strings at security parameter `n` and group parameters `d`:
+two independent raw fair-coin bit strings drawn by `F.sampleExpBits n d` (each of length
+`n + (encNat (F.order d)).length`), retained verbatim in the sender's `PartyView.coins` of
+`F.kdfMaskedOTProb`. -/
+@[expose] noncomputable def kdfPadBitsProb (n : ℕ) (d : F.Desc) :
+    ProbComp (List Bool × List Bool) := do
+  let b₀ ← F.sampleExpBits n d
+  let b₁ ← F.sampleExpBits n d
+  return (b₀, b₁)
+
+/-- Project raw fair-coin pad-exponent bit strings `(b₀, b₁)` to the pair of group-element pads
+`((binaryValue b₀ : ZMod (F.order d)) • g, (binaryValue b₁ : ZMod (F.order d)) • g)`. -/
+@[expose] def kdfPadsOfBits (d : F.Desc) : List Bool × List Bool → F.Carrier d × F.Carrier d
+  | (b₀, b₁) =>
+    ((Cslib.BitString.binaryValue b₀ : ZMod (F.order d)) • F.generator d,
+      (Cslib.BitString.binaryValue b₁ : ZMod (F.order d)) • F.generator d)
+
 /-- The sender's pads at group parameters `d` with fair-coin exponents: `c₀ • g` and `c₁ • g` for
 the generator `g` and the residues `c₀, c₁ : ZMod (F.order d)` of two independent raw fair-coin bit
 strings drawn by `F.sampleExpBits n d`. They are within `2 / 2 ^ n` of the exactly uniform pads
 `F.kdfPads d` (`advantage_bind_kdfPadsProb_le`). -/
 @[expose] noncomputable def kdfPadsProb (n : ℕ) (d : F.Desc) :
-    ProbComp (F.Carrier d × F.Carrier d) := do
-  let b₀ ← F.sampleExpBits n d
-  let b₁ ← F.sampleExpBits n d
-  return ((Cslib.BitString.binaryValue b₀ : ZMod (F.order d)) • F.generator d,
-    (Cslib.BitString.binaryValue b₁ : ZMod (F.order d)) • F.generator d)
+    ProbComp (F.Carrier d × F.Carrier d) :=
+  F.kdfPadsOfBits d <$> F.kdfPadBitsProb n d
+
+/-- The raw fair-coin-tape masked transfer for key derivation `H` at security parameter `n` and
+group parameters `d`: the sender draws `F.kdfPadBitsProb n d` and retains the unreduced bit
+strings `(b₀, b₁)` in `PartyView.coins`, computing `F.kdfPadsOfBits d` inside the sender's step. -/
+@[expose] noncomputable def kdfMaskedOTProb (H : F.Desc × List Bool → List Bool) (n : ℕ)
+    (d : F.Desc) :
+    Protocol 2 (otSpec (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool))
+      (OTIn (List Bool)) MaskedOTBitCoins (OTOut (List Bool)) :=
+  maskedOTWith (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d)
+
+/-- Reindex a receiver-corrupting (`{1}`) round environment of `maskedOTWith` over
+`F.ddhOTProbProtocol` from raw sender coin type `C d` to `MaskedOTCoins (F.Carrier d)`, replacing
+non-`{1}` challenges by `Sum.inl false`. Since party `1`'s outer coins are `Unit` in both types,
+every receiver-corrupting game is preserved identically. -/
+@[expose] noncomputable def castMaskedOTDDHProbRoundEnv {C : F.Desc → Type}
+    (E : (n : ℕ) → (d : F.Desc) → ProbComp (Bool ⊕ RoundChallenge (spec₁ := otSpec (List Bool))
+      (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
+        (maskedOTSchedule (F.Carrier d) (List Bool)))
+      (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
+        (MaskedOTCoinsWith (C d)) (maskedOTSchedule (F.Carrier d) (List Bool)))))
+    (n : ℕ) (d : F.Desc) :
+    ProbComp (Bool ⊕ RoundChallenge (spec₁ := otSpec (List Bool))
+      (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
+        (maskedOTSchedule (F.Carrier d) (List Bool)))
+      (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
+        (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))) :=
+  (Sum.elim Sum.inl fun c =>
+    if h : c.coalition = ({1} : Finset (Fin 2)) then
+      Sum.inr
+        { op := c.op
+          coalition := {1}
+          query := c.query
+          guess := fun p => c.guess (fun s =>
+            have hs : s.val = 1 := Finset.mem_singleton.mp (h ▸ s.property)
+            hs.symm ▸ maskedOTComposedReceiverViewCast
+              (hs ▸ p.1 ⟨s.val, h ▸ s.property⟩), p.2) }
+    else Sum.inl false) <$> E n d
 
 /-- Replacing the fair-coin pads `F.kdfPadsProb n d` by the exactly uniform pads `F.kdfPads d`
 changes `Game.advantage` by at most `2 / 2 ^ n`: `1 / 2 ^ n` for each exponent
@@ -131,8 +192,9 @@ theorem advantage_bind_kdfPadsProb_le (n : ℕ) (d : F.Desc)
         (Cslib.BitString.binaryValue b₁ : ZMod (F.order d)) • F.generator d)
   have h₂ := Game.advantage_bind_le_nnreal (PMF.uniformOfFintype (ZMod (F.order d))) _ _ fun c₀ =>
     F.advantage_bind_sampleExpBits_le n d fun c₁ => k (c₀ • F.generator d, c₁ • F.generator d)
-  simp only [kdfPadsProb, kdfPads, ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform,
-    PMF.bind_bind, PMF.pure_bind]
+  simp only [kdfPadsProb, kdfPadBitsProb, kdfPadsOfBits, kdfPads, ProbComp.eval_bind,
+    ProbComp.eval_map, ProbComp.eval_pure, ProbComp.eval_uniform, PMF.map_bind, PMF.bind_bind,
+    PMF.pure_bind, PMF.pure_map]
   calc _ ≤ (1 : ℝ≥0) / 2 ^ n + 1 / 2 ^ n :=
         (Game.advantage_triangle _ _ _).trans (add_le_add h₁ h₂)
     _ = 2 / 2 ^ n := by rw [← add_div, one_add_one_eq_two]
@@ -338,6 +400,153 @@ theorem advantage_bind_padTransfer_le_ddh (setup : ℕ → PMF F.Desc)
     F.advantage_bind_roundGame_ddhOTProb_le setup n (S₂ n) hS₂
       (F.padTransferEnv H samplePads S₂ E) hsupp
 
+private theorem mem_support_castMaskedOTDDHProbRoundEnv
+    {E : (n : ℕ) → (d : F.Desc) → ProbComp (Bool ⊕ RoundChallenge (spec₁ := otSpec (List Bool))
+      (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
+        (maskedOTSchedule (F.Carrier d) (List Bool)))
+      (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool))))}
+    {n : ℕ} {d : F.Desc} {c'}
+    (hc' : Sum.inr c' ∈ (ProbComp.eval (F.castMaskedOTDDHProbRoundEnv E n d)).support) :
+    c'.coalition = ({1} : Finset (Fin 2)) ∧
+      ∃ c, Sum.inr c ∈ (ProbComp.eval (E n d)).support ∧ c.query = c'.query := by
+  rw [castMaskedOTDDHProbRoundEnv, ProbComp.eval_map, PMF.support_map] at hc'
+  rcases hc' with ⟨_ | c, hz, hEq⟩
+  · exact absurd hEq (by simp)
+  · simp only [Sum.elim_inr] at hEq
+    split at hEq
+    · obtain rfl := Sum.inr.inj hEq
+      exact ⟨rfl, c, hz, rfl⟩
+    · exact absurd hEq (by simp)
+
+/-- Pad-hiding reduction bound for the raw fair-coin-tape masked transfer `F.kdfMaskedOTProb`:
+reduces via `F.castMaskedOTDDHProbRoundEnv` to `F.advantage_bind_padHiding_le_kdf`. -/
+theorem advantage_bind_padHiding_le_kdf_bit (setup : ℕ → PMF F.Desc)
+    (H : F.Desc × List Bool → List Bool) (msgLen : ℕ → ℕ) (n : ℕ)
+    (Sm : (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
+      (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
+      MaskedOTBitCoins (OTOut (List Bool)) J)
+    (hSm : ∀ d, Sm d {1} = maskedOTReceiverSimWith (F.kdfMask H d) (F.kdfPadsOfBits d)
+      (F.kdfPadBitsProb n d) (Cslib.BitString.sampleList (msgLen n)))
+    (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
+      CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
+        (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
+    (hH : ∀ d ∈ (setup n).support, ∀ r : F.Carrier d, (H (d, F.encode d r)).length = msgLen n)
+    (E : (n : ℕ) → (d : F.Desc) → ProbComp (Bool ⊕ RoundChallenge (spec₁ := otSpec (List Bool))
+      (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
+        (maskedOTSchedule (F.Carrier d) (List Bool)))
+      (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))))
+    (hE : ∀ d ∈ (setup n).support, ∀ c, Sum.inr c ∈ (ProbComp.eval (E n d)).support →
+      c.coalition = ({1} : Finset (Fin 2)) ∧
+        (otOutputs (M := List Bool) c.query 1 : List Bool).length = msgLen n) :
+    Game.advantage
+        ((setup n).bind fun d => (ProbComp.eval (E n d)).bind (Sum.elim PMF.pure fun c =>
+          (ProbComp.eval (idealJoint (otFunctionality (List Bool)) c.coalition
+            (Sm d c.coalition) c.query)).bind fun r =>
+              ProbComp.eval (composeDistinguisher (F.kdfMaskedOTProb H n d) (fun _ => S₂ n d)
+                c.coalition c.query c.guess r)))
+        ((setup n).bind fun d => (ProbComp.eval (E n d)).bind (Sum.elim PMF.pure fun c =>
+          ((F.kdfMaskedOTProb H n d).realJoint (otWorld (F.Carrier d)) c.coalition c.query).bind
+            fun r => ProbComp.eval (composeDistinguisher (F.kdfMaskedOTProb H n d) (fun _ => S₂ n d)
+              c.coalition c.query c.guess r))) ≤
+      Game.advantage
+          (F.kdfIdealGame setup msgLen (F.roundEnvToKDFDistinguisher H
+            (F.padHidingEnv H F.kdfPadsProb S₂ (F.castMaskedOTDDHProbRoundEnv E))) n)
+          (F.kdfRealGame setup H (F.roundEnvToKDFDistinguisher H
+            (F.padHidingEnv H F.kdfPadsProb S₂ (F.castMaskedOTDDHProbRoundEnv E))) n) +
+        4 / 2 ^ n := by
+  let SmP : (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
+      (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
+      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J := fun d J =>
+    if h : J = {1} then h ▸ maskedOTReceiverSim (F.kdfMask H d) (F.kdfPadsProb n d)
+      (Cslib.BitString.sampleList (msgLen n))
+    else fun xI _ => pure fun i =>
+      match i.val, xI i with
+      | 0, m => maskedOTSenderView m (F.generator d, F.generator d)
+      | 1, σ => maskedOTReceiverView σ (F.generator d) ([], [])
+  have hE' : ∀ d ∈ (setup n).support, ∀ c',
+      Sum.inr c' ∈ (ProbComp.eval (F.castMaskedOTDDHProbRoundEnv E n d)).support →
+        c'.coalition = ({1} : Finset (Fin 2)) ∧
+          (otOutputs (M := List Bool) c'.query 1 : List Bool).length = msgLen n :=
+    fun d hd c' hc' =>
+      let ⟨hJ, c, hc, hq⟩ := F.mem_support_castMaskedOTDDHProbRoundEnv hc'
+      ⟨hJ, hq ▸ (hE d hd c hc).2⟩
+  have h := F.advantage_bind_padHiding_le_kdf setup H msgLen n SmP
+    (fun _ => dite_eq_left rfl) S₂ hH (F.castMaskedOTDDHProbRoundEnv E) hE'
+  refine le_of_eq_of_le ?_ h
+  refine congrArg₂ Game.advantage ?_ ?_ <;>
+    refine PMF.bind_congr_on_support (setup n) _ _ fun d hd => ?_
+  · rw [castMaskedOTDDHProbRoundEnv, ProbComp.eval_map, PMF.bind_map]
+    refine PMF.bind_congr_on_support (ProbComp.eval (E n d)) _ _ fun z hz => ?_
+    rcases z with b | ⟨op, J, q, g⟩
+    · rfl
+    · obtain rfl : J = {1} := (hE d hd _ hz).1
+      simp only [Function.comp_apply, Sum.elim_inr, ↓reduceDIte, hSm d, SmP, kdfMaskedOTProb,
+        kdfPadsProb]
+      exact bind_idealJoint_maskedOTWith_receiver_composeDistinguisher (F.kdfMask H d)
+        (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d)
+        (Cslib.BitString.sampleList (msgLen n)) (S₂ n d) q g
+  · rw [castMaskedOTDDHProbRoundEnv, ProbComp.eval_map, PMF.bind_map]
+    refine PMF.bind_congr_on_support (ProbComp.eval (E n d)) _ _ fun z hz => ?_
+    rcases z with b | ⟨op, J, q, g⟩
+    · rfl
+    · obtain rfl : J = {1} := (hE d hd _ hz).1
+      simp only [Function.comp_apply, Sum.elim_inr, ↓reduceDIte, kdfMaskedOTProb, kdfPadsProb]
+      exact bind_realJoint_maskedOTWith_receiver_composeDistinguisher (F.kdfMask H d)
+        (F.kdfMask H d) (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d) (S₂ n d) q g
+
+/-- Pad-transfer DDH reduction bound for the raw fair-coin-tape masked transfer `F.kdfMaskedOTProb`:
+reduces via `F.castMaskedOTDDHProbRoundEnv` to `F.advantage_bind_padTransfer_le_ddh`. -/
+theorem advantage_bind_padTransfer_le_ddh_bit (setup : ℕ → PMF F.Desc)
+    (H : F.Desc × List Bool → List Bool) (n : ℕ)
+    (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
+      CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
+        (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
+    (hS₂ : ∀ d, S₂ n d {1} = F.ddhOTReceiverSimProb n d)
+    (E : (n : ℕ) → (d : F.Desc) → ProbComp (Bool ⊕ RoundChallenge (spec₁ := otSpec (List Bool))
+      (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
+        (maskedOTSchedule (F.Carrier d) (List Bool)))
+      (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))))
+    (hE : ∀ d c, Sum.inr c ∈ (ProbComp.eval (E n d)).support →
+      c.coalition = ({1} : Finset (Fin 2))) :
+    Game.advantage
+        ((setup n).bind fun d => (ProbComp.eval (E n d)).bind (Sum.elim PMF.pure fun c =>
+          (composeRoundEnv (F.kdfMaskedOTProb H n d)
+            (otWorld (F.Carrier d)) noOracleWorld (fun _ => F.ddhOTProbProtocol n d)
+            (fun _ => S₂ n d) c.coalition c.query c.guess 0).bind
+              (roundGame fun op J q =>
+                ProbComp.eval (idealJoint (otWorld (F.Carrier d) op) J (S₂ n d J) q))))
+        ((setup n).bind fun d => (ProbComp.eval (E n d)).bind (Sum.elim PMF.pure fun c =>
+          (composeRoundEnv (F.kdfMaskedOTProb H n d)
+            (otWorld (F.Carrier d)) noOracleWorld (fun _ => F.ddhOTProbProtocol n d)
+            (fun _ => S₂ n d) c.coalition c.query c.guess 0).bind
+              (roundGame fun _ J q => (F.ddhOTProbProtocol n d).realJoint noOracleWorld J q))) ≤
+      Game.advantage
+          (F.ddhRealGame setup (F.roundEnvToDDHDistinguisher
+            (F.padTransferEnv H F.kdfPadsProb S₂ (F.castMaskedOTDDHProbRoundEnv E))) n)
+          (F.ddhRandomGame setup (F.roundEnvToDDHDistinguisher
+            (F.padTransferEnv H F.kdfPadsProb S₂ (F.castMaskedOTDDHProbRoundEnv E))) n) +
+        14 / 2 ^ n := by
+  have hE' : ∀ d c', Sum.inr c' ∈ (ProbComp.eval (F.castMaskedOTDDHProbRoundEnv E n d)).support →
+      c'.coalition = ({1} : Finset (Fin 2)) := fun _ _ hc' =>
+    (F.mem_support_castMaskedOTDDHProbRoundEnv hc').1
+  have h := F.advantage_bind_padTransfer_le_ddh setup H F.kdfPadsProb n S₂ hS₂
+    (F.castMaskedOTDDHProbRoundEnv E) hE'
+  refine le_of_eq_of_le ?_ h
+  refine congrArg₂ Game.advantage ?_ ?_ <;>
+    refine PMF.bind_congr_on_support (setup n) _ _ fun d _ => ?_ <;>
+    · rw [castMaskedOTDDHProbRoundEnv, ProbComp.eval_map, PMF.bind_map]
+      refine PMF.bind_congr_on_support (ProbComp.eval (E n d)) _ _ fun z hz => ?_
+      rcases z with b | ⟨op, J, q, g⟩
+      · rfl
+      · obtain rfl : J = {1} := hE d _ hz
+        simp only [Function.comp_apply, Sum.elim_inr, ↓reduceDIte, kdfMaskedOTProb, kdfPadsProb]
+        exact bind_composeRoundEnv_maskedOTWith_receiver_roundGame (F.kdfMask H d) (F.kdfMask H d)
+          (F.kdfPadsOfBits d) (F.kdfPadBitsProb n d) noOracleWorld (F.ddhOTProbProtocol n d)
+          (S₂ n d) q g _
+
 /-! ### Uniform strict-PPT certificates and asymptotic bounds -/
 
 open Turing.MultiTapeTM in
@@ -358,7 +567,7 @@ theorem isPPTOn_kdfPadsProb {γ : Type} {enc : γ ↪ List Bool}
     have _ := F.isPPTOn_sampleExpBits hn hd
     realize_ppt
   exact hprog.congr fun a => by
-    simp only [kdfPadsProb, pmf_norm]
+    simp only [kdfPadsProb, kdfPadBitsProb, kdfPadsOfBits, pmf_norm]
 
 /-- A two-stage stateful round environment for `maskedOT` composed over `F.ddhOTProbProtocol` with
 bit-string values: `choose n d` either decides a bit (`.inl b`) or pauses at a challenged transfer
@@ -654,7 +863,7 @@ theorem isPPT_padHidingEnv {H : F.Desc × List Bool → List Bool}
     dsimp only [Function.comp_apply, Sum.map_inr, Sum.elim_inr]
     by_cases hc : ch.coalition = ({1} : Finset (Fin 2))
     · simp only [hc, ↓reduceIte, ↓reduceDIte, Sum.map_inr, maskedOTPadTest, composeDistinguisher,
-        maskedOT, expandSimSteps, pmf_norm]
+        maskedOT, maskedOTWith, expandSimSteps, pmf_norm]
       have hsub : ({1} : Finset (Fin 2)) =
           subCoalition (Function.Embedding.refl (Fin 2)) ({1} : Finset (Fin 2)) :=
         (Finset.ext fun _ => mem_subCoalition).symm
@@ -791,8 +1000,8 @@ private theorem eval_roundEnvToDDHDistinguisher_padTransferEnv_eq
     fun _ => Finset.ext fun _ => mem_subCoalition
   simp only [roundEnvToDDHDistinguisher, padTransferEnv, ProbComp.eval_bind, PMF.bind_bind]
   exact E.eval_toRoundEnv_bind x.secParam x.groupParameters _ fun ch hc => by
-    simp only [Sum.elim_inr, Sum.elim_inl, composeRoundEnvProg, maskedOT, roundEnvProg, hsub, hc,
-      ↓reduceDIte, pmf_norm, PMF.bind_const]
+    simp only [Sum.elim_inr, Sum.elim_inl, composeRoundEnvProg, maskedOT, maskedOTWith,
+      roundEnvProg, hsub, hc, ↓reduceDIte, pmf_norm, PMF.bind_const]
 
 open Turing.MultiTapeTM in
 /-- **Uniform strict-PPT certificate for `padTransferEnv`:** when the key-derivation function `H` is
@@ -869,7 +1078,7 @@ theorem isPPT_padTransferEnv {H : F.Desc × List Bool → List Bool}
       have hsub : subCoalition (Function.Embedding.refl (Fin 2)) ({1} : Finset (Fin 2)) = {1} :=
         Finset.ext fun _ => mem_subCoalition
       simp only [Sum.elim_inr, hc, ↓reduceIte, hcs, hcr, Bool.false_eq_true,
-        composeRoundEnvProg, maskedOT, roundEnvProg, hsub, ↓reduceDIte, pmf_norm]
+        composeRoundEnvProg, maskedOT, maskedOTWith, roundEnvProg, hsub, ↓reduceDIte, pmf_norm]
       have hpi : ProbComp.eval (OracleComp.pi (Fin.cases
           (motive := fun i => ProbComp (MaskedOTCoins (F.Carrier x.groupParameters) i))
           (samplePads x.secParam x.groupParameters) (fun _ => pure ()))) =
@@ -948,8 +1157,8 @@ theorem DDH.negligible_bind_padTransfer {F : PrimeOrderGroupFamily}
           (otWorld (F.Carrier d)) noOracleWorld (fun _ => F.ddhOTProbProtocol n d)
           (fun _ => S₂ n d) c.coalition c.query c.guess 0).bind (roundGame W)) := fun n d W =>
     E.eval_toRoundEnv_bind n d _ fun _ _ => by
-      simp only [Sum.elim_inr, Sum.elim_inl, composeRoundEnv, maskedOT, roundEnv, roundGame,
-        roundDistinguisher, kernelProg, pmf_norm, PMF.bind_const]
+      simp only [Sum.elim_inr, Sum.elim_inl, composeRoundEnv, maskedOT, maskedOTWith, roundEnv,
+        roundGame, roundDistinguisher, kernelProg, pmf_norm, PMF.bind_const]
   simp only [hround]
   negligible using fun n => F.advantage_bind_padTransfer_le_ddh setup H samplePads n S₂ (hS₂ n)
     E.toReceiverRoundEnv fun d c hc => by

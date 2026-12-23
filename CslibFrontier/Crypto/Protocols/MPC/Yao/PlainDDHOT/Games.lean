@@ -22,8 +22,9 @@ This module is a step towards the plain-model statement of Theorem 7 of Lindell 
 [LindellPinkas2009] (#6045, criterion 2), not that theorem. It packages the plain-model protocol
 
 * Yao's protocol `Yao.protocol Gs n (c n)`, with its batched transfer run by `seqBatchOT`,
-* every single transfer run by `maskedOT` with the key-derivation mask `F.kdfMask H d` and the
-  fair-coin pads `F.kdfPadsProb n d`,
+* every single transfer run by `F.kdfMaskedOTProb H n d`, with the key-derivation mask
+  `F.kdfMask H d` and raw fair-coin pad-exponent bit strings `F.kdfPadBitsProb n d` retained in
+  `PartyView.coins` (`MaskedOTBitCoins`),
 * the pad transfer run by the fair-coin DDH transfer `F.ddhOTProbProtocol n d`,
 
 as a `ProtocolFamily` whose public parameters are the group descriptions of `F`, together with its
@@ -95,10 +96,12 @@ variable {Fn : Type} {Gs : Scheme Fn}
 
 /-- **Yao's protocol in the plain model as a protocol family**: at the security parameter `n` and
 the group description `d` of `F`, Yao's protocol `Yao.protocol Gs n (c n)` with its batched
-transfer run by `seqBatchOT`, every single transfer run by `maskedOT` with the key-derivation mask
-`F.kdfMask H d` and the fair-coin pads `F.kdfPadsProb n d`, and the pad transfer run by the
-fair-coin DDH transfer `F.ddhOTProbProtocol n d`, with oracle specification `noOracleSpec`. The
-exponents of the pads and of the DDH transfer are reduced fair-coin bit strings. -/
+transfer run by `seqBatchOT`, every single transfer run by `F.kdfMaskedOTProb H n d` (with the
+key-derivation mask `F.kdfMask H d` and raw fair-coin pad-exponent bit strings
+`F.kdfPadBitsProb n d`), and the pad transfer run by the fair-coin DDH transfer
+`F.ddhOTProbProtocol n d`, with oracle specification `noOracleSpec`. Both the pad exponents
+(`MaskedOTBitCoins`) and the DDH transfer exponents (`DDHOTSenderBitCoins` and receiver `List Bool`)
+are retained verbatim as unreduced fair-coin bit strings in `PartyView.coins`. -/
 noncomputable abbrev kdfDDHProbFamily (Gs : Scheme Fn) (F : PrimeOrderGroupFamily)
     (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs) : ProtocolFamily 2 where
   Desc := F.Desc
@@ -114,13 +117,13 @@ noncomputable abbrev kdfDDHProbFamily (Gs : Scheme Fn) (F : PrimeOrderGroupFamil
     (fun _ => Schedule.ComposedCoins
       (fun _ => Schedule.ComposedCoins
         (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-        (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))
       (fun _ => Unit) (seqBatchOTSchedule (c n).evaluatorLen (List Bool)))
     Yao.Coins (schedule (c n))
   Out _ _ _ := List Bool
   protocol n d := (protocol Gs n (c n)).compose fun _ =>
     (seqBatchOT (c n).evaluatorLen (List Bool)).compose fun _ =>
-      (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)).compose fun _ =>
+      (F.kdfMaskedOTProb H n d).compose fun _ =>
         F.ddhOTProbProtocol n d
 
 /-- **The composed simulator family** of `Yao.kdfDDHProbFamily` for the coalition `I`:
@@ -133,7 +136,7 @@ for it. -/
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -141,7 +144,7 @@ for it. -/
   fun n d => composeSim (protocol Gs n (c n)) (T₁ n I)
     (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
       (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-      (fun _ J => composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+      (fun _ J => composeSim (F.kdfMaskedOTProb H n d)
         (Sm n d J) (fun _ => S₂ n d)))
 
 /-- **The `prv.sim` adversary of an environment** against `Yao.kdfDDHProbFamily` with a corrupted
@@ -155,7 +158,7 @@ batched transfer. Its uniform strict-PPT certificate `isPPT_kdfDDHProbEnvToPrvSi
     (setup : ℕ → ProbComp F.Desc) (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -176,8 +179,7 @@ batched transfer. Its uniform strict-PPT certificate `isPPT_kdfDDHProbEnvToPrvSi
     composeDistinguisher (protocol Gs n (c n))
       (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
         (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-        (fun _ J => composeSim
-          (maskedOT (F.kdfMask H st.desc) (F.kdfMask H st.desc) (F.kdfPadsProb n st.desc))
+        (fun _ J => composeSim (F.kdfMaskedOTProb H n st.desc)
           (Sm n st.desc J) (fun _ => S₂ n st.desc)))
       {1} x (Z.guess n st.desc st.envState)
       (singletonView (viewOfPrvView (c n) x₁ (V.getD ⟨[], [], []⟩)), fun _ => st.output)
@@ -189,7 +191,7 @@ theorem eval_prvSimExperiment_kdfDDHProbEnvToPrvSim {Λ : Type} (F : PrimeOrderG
     (Φ : SideInfo Fn Λ) (S : PrvSimulator Λ)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -210,8 +212,7 @@ theorem eval_prvSimExperiment_kdfDDHProbEnvToPrvSim {Λ : Type} (F : PrimeOrderG
             composeDistinguisher (protocol Gs n (c n))
               (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
                 (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-                (fun _ J => composeSim
-                  (maskedOT (F.kdfMask H a.1) (F.kdfMask H a.1) (F.kdfPadsProb n a.1))
+                (fun _ J => composeSim (F.kdfMaskedOTProb H n a.1)
                   (Sm n a.1 J) (fun _ => S₂ n a.1)))
               {1} a.2.inputs (Z.guess n a.1 a.2.state)) b) := by
   simp only [prvSimExperiment, kdfDDHProbEnvToPrvSim, evaluatorEnvToPrvSim,
@@ -223,8 +224,7 @@ theorem eval_prvSimExperiment_kdfDDHProbEnvToPrvSim {Λ : Type} (F : PrimeOrderG
       composeDistinguisher (protocol Gs n (c n))
         (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
           (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-          (fun _ J => composeSim
-            (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+          (fun _ J => composeSim (F.kdfMaskedOTProb H n d)
             (Sm n d J) (fun _ => S₂ n d)))
         {1}
         (Fin.cases (motive := fun i => Input (c n) i) (fun _ => false)
@@ -236,8 +236,7 @@ theorem eval_prvSimExperiment_kdfDDHProbEnvToPrvSim {Λ : Type} (F : PrimeOrderG
       composeDistinguisher (protocol Gs n (c n))
         (fun _ J => composeSim (seqBatchOT (c n).evaluatorLen (List Bool))
           (seqBatchOTSim (c n).evaluatorLen (List Bool) J)
-          (fun _ J => composeSim
-            (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
+          (fun _ J => composeSim (F.kdfMaskedOTProb H n d)
             (Sm n d J) (fun _ => S₂ n d)))
         {1} ch.inputs (Z.guess n d ch.state)
         (singletonView (viewOfPrvView (c n) (ch.inputs 1) (V.getD ⟨[], [], []⟩)),
@@ -278,7 +277,7 @@ it. -/
     (H : F.Desc × List Bool → List Bool) (c : ℕ → Params Gs)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
@@ -288,15 +287,13 @@ it. -/
       (fun _ => Schedule.compose (fun _ => ddhOTSchedule (F.Carrier d))
         (maskedOTSchedule (F.Carrier d) (List Bool)))
       (fun _ => Schedule.ComposedCoins (fun _ => TwoPartyFamily DDHOTSenderBitCoins (List Bool))
-        (MaskedOTCoins (F.Carrier d)) (maskedOTSchedule (F.Carrier d) (List Bool)))) :=
+        MaskedOTBitCoins (maskedOTSchedule (F.Carrier d) (List Bool)))) :=
   open scoped Classical in
   if hd : d ∈ (setup n).support then do
     let ch ← Z.choose n d hd
     composeSeqBatchOTRoundEnvProg (c n).evaluatorLen (List Bool) (protocol Gs n (c n)) noOracleWorld
-      ((maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d)).compose fun _ =>
-        F.ddhOTProbProtocol n d)
-      (fun J => composeSim (maskedOT (F.kdfMask H d) (F.kdfMask H d) (F.kdfPadsProb n d))
-        (Sm n d J) (fun _ => S₂ n d))
+      ((F.kdfMaskedOTProb H n d).compose fun _ => F.ddhOTProbProtocol n d)
+      (fun J => composeSim (F.kdfMaskedOTProb H n d) (Sm n d J) (fun _ => S₂ n d))
       {1} ch.inputs (Z.guess n d ch.state) 0 j
   else pure (Sum.inl false)
 
@@ -309,12 +306,13 @@ plain-model family `Yao.kdfDDHProbFamily Gs F H c` with a corrupted garbler. At 
 `n ≥ 1`, when the garbling scheme `Gs` is correct with a projective encoding and tokens of length
 `msgLen n` (`Gs.HasTokenLength`), every derived key `H (d, F.encode d r)` has length `msgLen n`
 for every group description `d` that the setup law can draw at `n`, and the simulators at the
-coalition `{0}` are `Yao.garblerSim Gs n (c n)` for Yao's protocol, `maskedOTSenderSim` with the
-fair-coin pads for the masked transfer and `F.ddhOTSenderSimProb n d` for the DDH transfer, the
-advantage of `Z` between `ProtocolFamily.idealGame` with the composed simulator family
-`Yao.kdfDDHProbSim` and `ProtocolFamily.realGame` is at most `(c n).evaluatorLen * (2 / 2 ^ n)`:
-`2 / 2 ^ n` for the fair-coin exponents of the receiver in each transfer. No hardness assumption is
-involved, and the bound holds for every environment.
+coalition `{0}` are `Yao.garblerSim Gs n (c n)` for Yao's protocol, `maskedOTSenderSimWith` with
+the raw fair-coin pad-exponent bit strings `F.kdfPadBitsProb n d` for the masked transfer and
+`F.ddhOTSenderSimProb n d` for the DDH transfer, the advantage of `Z` between
+`ProtocolFamily.idealGame` with the composed simulator family `Yao.kdfDDHProbSim` and
+`ProtocolFamily.realGame` is at most `(c n).evaluatorLen * (2 / 2 ^ n)`: `2 / 2 ^ n` for the
+fair-coin exponents of the receiver in each transfer. No hardness assumption is involved, and the
+bound holds for every environment.
 
 The length of the keys is asked only on the support of `setup n`, so one key derivation `H` can
 have keys of a length that grows with `n`, read from the group description. -/
@@ -326,14 +324,14 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_garbler_le
       CoalitionSimulator (schedule (c n)) (Input (c n)) Coins (fun _ => List Bool) I)
     (Sm : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) → CoalitionSimulator
       (maskedOTSchedule (F.Carrier d) (List Bool)) (OTIn (List Bool))
-      (MaskedOTCoins (F.Carrier d)) (OTOut (List Bool)) J)
+      MaskedOTBitCoins (OTOut (List Bool)) J)
     (S₂ : (n : ℕ) → (d : F.Desc) → (J : Finset (Fin 2)) →
       CoalitionSimulator (ddhOTSchedule (F.Carrier d)) (OTIn (F.Carrier d))
         (TwoPartyFamily DDHOTSenderBitCoins (List Bool)) (OTOut (F.Carrier d)) J)
     (Z : Environment (kdfDDHProbFamily Gs F H c) setup {0})
     {n : ℕ} (hn : 0 < n)
     (hT₁ : T₁ n {0} = garblerSim Gs n (c n))
-    (hSm : ∀ d, Sm n d {0} = maskedOTSenderSim (F.kdfPadsProb n d))
+    (hSm : ∀ d, Sm n d {0} = maskedOTSenderSimWith (F.kdfPadBitsProb n d))
     (hS₂ : ∀ d, S₂ n d {0} = F.ddhOTSenderSimProb n d)
     (hH : ∀ d ∈ (setup n).support, ∀ r : F.Carrier d, (H (d, F.encode d r)).length = msgLen n)
     (hlabel : Gs.HasTokenLength n (c n).fn (msgLen n)) :
@@ -356,11 +354,13 @@ theorem advantage_idealGame_realGame_kdfDDHProbFamily_garbler_le
     funext r m
     have hkey : H' (d, F.encode d r) = H (d, F.encode d r) := List.take_left' (hH d hd r)
     simp only [PrimeOrderGroupFamily.kdfMask, hkey]
-  have h := advantage_setup_composedProtocol_maskedOT_ddhOTProb_garbler_le
+  have h := advantage_setup_composedProtocol_maskedOTWith_ddhOTProb_garbler_le
     (hproj := hproj) (hcorrect := hcorrect) (F := F) (setup := fun _ => pure d)
+    (C := fun _ => List Bool × List Bool)
     (mask := fun d => F.kdfMask H' d) (unmask := fun d => F.kdfMask H' d)
-    (samplePads := fun d => F.kdfPadsProb n d) (c := c) (T₁ := T₁) (Sm := Sm) (S₂ := S₂)
-    (hn := hn) (x := fun _ => ch.inputs) (D := fun d' => Z.guess n d' ch.state) (L := msgLen n)
+    (toPads := fun d => F.kdfPadsOfBits d) (sampleCoins := fun d => F.kdfPadBitsProb n d)
+    (c := c) (T₁ := T₁) (Sm := Sm) (S₂ := S₂) (hn := hn)
+    (x := fun _ => ch.inputs) (D := fun d' => Z.guess n d' ch.state) (L := msgLen n)
     (hmask := fun d r m hm => F.kdfMask_kdfMask H' d r (hm.trans (hH' d r).symm))
     (hT₁ := hT₁) (hSm := hSm) (hS₂ := hS₂)
     (hlen := fun _ r hr t b => length_transferQueries_garbler hlabel ch.inputs r hr t b)
