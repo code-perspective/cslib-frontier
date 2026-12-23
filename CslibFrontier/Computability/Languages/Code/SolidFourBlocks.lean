@@ -7,7 +7,8 @@ Authors: Christian Reitwiessner
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.Languages.Code.SolidBlocks
+public import CslibFrontier.Computability.Languages.Code.Solid
+import CslibFrontier.Computability.Languages.Code.SolidBlocks
 
 /-!
 # Solid codes of four-block words

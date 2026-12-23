@@ -37,15 +37,17 @@ Lemma 11.1 (credited to [55] in the source) states:
   solid code for every `k ≥ 1` with `N_k ≠ ∅`.
 
 The chapter gives no proof (it refers to [55]); **the proofs in this file are original**. They
-work for arbitrary distinct letters `a`, `b` (in place of `0`, `1`) of an arbitrary alphabet:
+work for letters `a`, `b` (in place of `0`, `1`) of an arbitrary alphabet:
 
-* The forward direction does not need `C ⊆ 0⁺X*1⁺`: it holds for every solid code `C`. The
-  word of each shape is unique by `IsSolid.subsingleton_inter_posPowWrap`, and a word in one of
-  the intersections of `Sol` exhibits a nonempty proper suffix of the codeword of `y` that is a
-  proper prefix of the codeword of `x`.
-* The converse holds for every `k`, including `k = 0` and `N_k = ∅`; it only uses the condition
-  `Sol` at index `k` (`SolidityConditionAt`). Its proof decomposes an overlap or an infix of two
-  codewords into blocks.
+* The forward direction does not need `C ⊆ 0⁺X*1⁺` or `a ≠ b`: it holds for every solid code
+  `C` and all letters (for `a = b` every `N_k` is empty, since a solid code has no word that
+  starts and ends with the same letter). The word of each shape is unique by
+  `IsSolid.subsingleton_inter_posPowWrap`, and a word in one of the intersections of `Sol`
+  exhibits a nonempty proper suffix of the codeword of `y` that is a proper prefix of the
+  codeword of `x`.
+* The converse needs `a ≠ b` and holds for every `k`, including `k = 0` and `N_k = ∅`; it only
+  uses the condition `Sol` at index `k` (`SolidityConditionAt`). Its proof decomposes an overlap
+  or an infix of two codewords into blocks.
 
 Combining both directions, a language all of whose words have the shape of some positive
 `2k`-tuple (for one fixed `k`) is a solid code iff such `f`, `g` exist
@@ -64,8 +66,6 @@ interaction between different `k`, so no such characterization is claimed for al
 
 * `IsSolid.exists_solidityCondition`: Lemma 11.1, forward direction.
 * `isSolid_setOf_blockWord`: Lemma 11.1, converse.
-* `eq_of_blockWord_infix`: block words with the same number of blocks are infixes of each other
-  only if their inner tuples agree (the infix step of the converse).
 * `isSolid_iff_exists_solidityConditionAt`: both directions for a language of one block count.
 
 ## References
@@ -242,6 +242,19 @@ private theorem blockWord_eq_append_of_odd (a b : α) (m n : ℕ) {X : List ℕ}
   conv_lhs => rw [blockWord, ← take_append_drop i X, altBlocks_append]
   simp [length_take_of_le hiX, hi]
 
+/-- A solid code has no word `a^m w a^n` with `m, n ≥ 1`: its last letter `a` is a nonempty
+proper suffix that is also a proper prefix. -/
+private theorem IsSolid.replicate_append_replicate_not_mem {C : Set (List α)} (hC : IsSolid C)
+    {m n : ℕ} (hm : 0 < m) (hn : 0 < n) (w : List α) :
+    replicate m a ++ w ++ replicate n a ∉ C := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+  intro h
+  refine hC.2.2 (replicate (m + 1) a ++ w ++ replicate n a) [a] (replicate m a ++ w ++
+    replicate (n + 1) a) (by simp) (by simp) (by simp) ?_ ?_
+  · rwa [append_assoc, ← replicate_succ']
+  · rwa [singleton_append, ← cons_append, ← cons_append, ← replicate_succ]
+
 /-- The forward step of the solidity condition: a word in both sets of `Sol` yields a nonempty
 proper suffix of the codeword of `Y` that is a proper prefix of the codeword of `X`. -/
 private theorem IsSolid.append_ne_of_blockWord_mem (hab : a ≠ b) {C : Set (List α)}
@@ -273,14 +286,15 @@ private theorem not_even_two_mul_sub_one {t : ℕ} (ht : 1 ≤ t) : ¬Even (2 * 
   omega
 
 /-- **[JurgensenKonstantinidis1997, §11, Lemma 11.1, first part, p. 592]** For a solid code `C`
-and distinct letters `a`, `b` (`0` and `1` in the source), there are `f`, `g` with positive
+and letters `a`, `b` (`0` and `1` in the source), there are `f`, `g` with positive
 values on the sets `N_k = blockShapes a b C k` such that `Sol(N, f, g)` holds and, for every
 `x ∈ N_k`, the only word of `C` of the shape `a⁺ b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b⁺` is
 `a^{f_k(x)} b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b^{g_k(x)}`.
 
-The source assumes `C ⊆ 0⁺X*1⁺` over `X = {0, 1}`; neither assumption is needed here. The source
-refers to [55] for the proof; this proof is original. -/
-theorem IsSolid.exists_solidityCondition (hab : a ≠ b) {C : Set (List α)} (hC : IsSolid C) :
+The source assumes `C ⊆ 0⁺X*1⁺` over `X = {0, 1}`; neither assumption is needed here, and the
+letters need not be distinct (for `a = b` every `N_k` is empty). The source refers to [55] for the
+proof; this proof is original. -/
+theorem IsSolid.exists_solidityCondition {C : Set (List α)} (hC : IsSolid C) :
     ∃ f g : (k : ℕ) → (Fin (2 * k) → ℕ) → ℕ,
       (∀ k, ∀ x ∈ blockShapes a b C k, 0 < f k x ∧ 0 < g k x) ∧
       SolidityCondition a b (blockShapes a b C) f g ∧
@@ -298,6 +312,9 @@ theorem IsSolid.exists_solidityCondition (hab : a ≠ b) {C : Set (List α)} (hC
   · intro k x hx y hy t ht htk c e
     obtain ⟨hfx, hgx, hX⟩ := hfg k x hx
     obtain ⟨hfy, hgy, hY⟩ := hfg k y hy
+    by_cases hab : a = b
+    · subst hab
+      exact (hC.replicate_append_replicate_not_mem hfx hgx _ hX).elim
     exact hC.append_ne_of_blockWord_mem hab hfx hgx hfy hgy hX hY
       (not_even_two_mul_sub_one ht) (by simp; omega) (not_even_two_mul_sub_one (by omega))
       (by simp; omega) c e
@@ -389,11 +406,9 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
     ← replicate_add, Nat.add_sub_cancel' hdx]
   simp [hP₁]
 
-/-- Infixes of block words with the same number of blocks are aligned: if
-`a^m b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b^n` is an infix of `a^{m'} b^{y₁} a^{y₂} ⋯ a^{y_{2k}} b^{n'}`, with
-positive exponents and `a ≠ b`, then `x = y`. This is the infix step of the converse of Lemma 11.1
-(`isSolid_setOf_blockWord`); it is not stated in the source. -/
-theorem eq_of_blockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
+/-- The infix step of the converse of Lemma 11.1: if the codeword of `X` is an infix of the
+codeword of `Y`, with the same number of inner blocks, then `X = Y`. -/
+private theorem eq_of_blockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
     (hn' : 0 < n') (hXY : X.length = Y.length) (hXe : Even X.length)
     (h : blockWord a b m X n <:+: blockWord a b m' Y n') : X = Y := by
@@ -473,7 +488,7 @@ theorem isSolid_iff_exists_solidityConditionAt (hab : a ≠ b) {k : ℕ} {C : Se
         {blockWord a b (f x) (ofFn x) (g x)} := by
   constructor
   · intro h
-    obtain ⟨f, g, h₁, h₂, h₃⟩ := h.exists_solidityCondition hab
+    obtain ⟨f, g, h₁, h₂, h₃⟩ := h.exists_solidityCondition
     exact ⟨f k, g k, h₁ k, h₂ k, h₃ k⟩
   · rintro ⟨f, g, hfg, hSol, hC'⟩
     convert isSolid_setOf_blockWord hab (N := blockShapes a b C k) (fun x hx => hx.1)
