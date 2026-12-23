@@ -814,46 +814,36 @@ private theorem splitHCom_sub0_inl {c extCap : ℕ} {C : Finset (Fin 2)} {hS hF 
         (splitHCom c extCap C hS hF aux) =
       (r.1, splitHCom c extCap C r.2.1 r.2.2 aux) := by
   rw [routedPure_inl_of_mem _ _ hi]
+  dsimp only [simSub0Pure]
+  simp only [hi, not_true_eq_false, ↓reduceIte]
   cases x with
   | commit _ _ | openLin _ =>
-    dsimp only [simSub0Pure]
-    refine Prod.ext (by simp [hi, (hcomAnd_stepInput_fst_none i _).1,
+    refine Prod.ext (by simp [(hcomAnd_stepInput_fst_none i _).1,
         (hcomAnd_stepInput_fst_none i _).2.1]) ?_
-    simp only [hi, not_true_eq_false, ↓reduceIte, HComAndState.stepInput,
-      HCom2State.stepInput, splitHCom_bank_of_mem hi]
+    simp only [HComAndState.stepInput, HCom2State.stepInput, splitHCom_bank_of_mem hi]
     exact splitHCom_updateBank_if hS hF aux i _ _ _ _ (by simp [hi])
   | proveAnd a b d =>
-    dsimp only [simSub0Pure]
-    refine Prod.ext (by simp [hi, (hcomAnd_stepInput_fst_none i _).2.2]) ?_
-    simp only [hi, not_true_eq_false, ↓reduceIte, stepInput_proveAnd_eq,
+    refine Prod.ext (by simp [(hcomAnd_stepInput_fst_none i _).2.2]) ?_
+    simp only [stepInput_proveAnd_eq,
       show (splitHCom c extCap C hS hF aux).andSlots i d = hS.andSlots i d by simp [splitHCom, hi],
       show (splitHCom c extCap C hS hF aux).andHolds i a b d = hS.andHolds i a b d by
         simp [HComAndState.andHolds, splitHCom_bank_of_mem hi]]
     exact splitHCom_updateAnd_if hS hF aux i d _ _ _ _ (by simp [hi])
   | queryCommit id =>
-    dsimp only [simSub0Pure]
     by_cases hp : (1 - i) ∈ C <;> by_cases hid : id < c <;>
-      simp only [hi, hp, hid, not_true_eq_false, not_false_eq_true, decide_true, decide_false,
+      simp only [hp, hid, not_true_eq_false, not_false_eq_true, decide_true, decide_false,
         Bool.and_self, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
         HComAndState.stepInput, HCom2State.stepInput, HComState.stepReceiver, splitHCom, splitBank,
         hInv.abortedEq]
   | queryOpen ids =>
-    dsimp only [simSub0Pure]
     by_cases hp : (1 - i) ∈ C <;> cases hall : ids.all (· < c) <;>
-      simp only [hi, hp, hall, not_true_eq_false, not_false_eq_true, decide_true, decide_false,
+      simp only [hp, hall, not_true_eq_false, not_false_eq_true, decide_true, decide_false,
         Bool.and_self, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
         HComAndState.stepInput, HCom2State.stepInput, HComState.stepReceiver, splitHCom, splitBank,
         hInv.abortedEq]
   | queryAnd a b d =>
-    intro r
-    have hsnd : r.2 = (hS, hF) := by
-      dsimp only [r, simSub0Pure]
-      simp only [hi, not_true_eq_false, ↓reduceIte]
-      split_ifs <;> rfl
-    rw [show r.2.1 = hS from congrArg Prod.fst hsnd, show r.2.2 = hF from congrArg Prod.snd hsnd]
-    refine Prod.ext ?_ ((hcomAnd_stepInput_snd_query i _).2.2 a b d)
-    dsimp only [r, simSub0Pure]
-    simp only [hi, not_true_eq_false, ↓reduceIte]
+    dsimp only
+    refine Prod.ext ?_ (by split_ifs <;> exact (hcomAnd_stepInput_snd_query i _).2.2 a b d)
     by_cases hpd : (1 - i) ∉ C ∧ d < c
     · obtain ⟨hp, hd⟩ := hpd
       simp only [hp, hd, not_false_eq_true, decide_true, Bool.and_self, ↓reduceIte]
@@ -872,8 +862,7 @@ private theorem splitHCom_sub0_inl {c extCap : ℕ} {C : Finset (Fin 2)} {hS hF 
           have ⟨ha', hb'⟩ := (hInv.andSlot (1 - i) d hd).1 hp a' b' (Or.inr hs)
           have hne : (decide (a' = a) && decide (b' = b)) = false := by grind
           cases (hF.hcom.bank (1 - i)).aborted <;> simp [hne]
-    · have hpf : (decide ((1 - i) ∉ C) && decide (d < c)) = false :=
-        Bool.eq_false_iff.mpr fun h => hpd (by simpa [Bool.and_eq_true, decide_eq_true_eq] using h)
+    · have hpf : (decide ((1 - i) ∉ C) && decide (d < c)) = false := by grind
       simp only [hpf, Bool.false_eq_true, ↓reduceIte]
       exact congrArg Sum.inl (queryAnd_fst_congr i a b d
         (by by_cases hp : (1 - i) ∈ C <;> simp_all [splitHCom])
@@ -889,8 +878,12 @@ private theorem split_deliver_field {α : Type*} [DecidableEq α] (P : α → Pr
         (if P x then if (!ab && gF) = true then Function.update fF x true else fF else fF) k
       else (if (!ab && gS) = true then Function.update fS x true else fS) k := by
   funext k
-  by_cases hke : k = x <;> by_cases hx : P x <;> by_cases hk : P k <;>
-    cases ab <;> cases gF <;> cases gS <;> simp_all
+  by_cases hke : k = x
+  · subst hke
+    by_cases hx : P k <;> simp only [hx, ↓reduceIte]
+    · cases (!ab && gF) <;> simp [hx]
+    · cases (!ab && gS) <;> simp [hx]
+  · simp only [apply_ite (fun f : α → Bool => f k), Function.update_of_ne hke, ite_self]
 
 private theorem HComState.back_deliver_eq (b : HComState) :
     (∀ id, (b.stepBackdoor (.deliverCommit id)).2 =

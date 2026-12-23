@@ -791,41 +791,6 @@ private theorem real_inl_queryMul {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fi
     simpa only [Option.map_none, Option.isSome_none, Bool.false_eq_true, ↓reduceIte,
       hab (by simp [ho])] using real_inl_pure _ _ _
 
-private theorem real_inl_reqMul {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)}
-    {sS : HComMulSimState} {sF : HComMulState} {i : Fin 2} (hi : i ∉ C) (e : MulEff)
-    (mId : ℕ) (sp : MulSpec) :
-    let hyb := (mkRealState (cap κ) κ C sS sF e).1
-    let sub := (mkRealState (cap κ) κ C sS sF e).2
-    let hyb' := if i = 0 then
-        { hyb with p0 := { hyb.p0 with req := Function.update hyb.p0.req mId (some sp) } }
-      else { hyb with p1 := { hyb.p1 with req := Function.update hyb.p1.req mId (some sp) } }
-    let cond := if i = 0 then (hyb.p0.req mId).isNone else (hyb.p1.req mId).isNone
-    Machine.closeEval ((fun ((r, hyb'), (sub' : MulSubState)) => (r, (hyb', sub'))) <$>
-      (eagerMulSubRouter cap κ C).runFrom
-        (liftHetMultiParty (α := Option HComMulOutput × HComMulHybridState)
-          (if (decide (mId < cap κ) && sp.inBounds (cap κ)) = true then
-            if cond then pure (none, hyb') else pure (none, hyb)
-          else pure (none, hyb))) sub) =
-    PMF.pure (none, mkRealState (cap κ) κ C sS
-      (if (decide (mId < cap κ) && sp.inBounds (cap κ) &&
-          ((sF.mulSlots mId).req i).isNone) = true then
-        sF.setMul mId { sF.mulSlots mId with
-          req := Function.update (sF.mulSlots mId).req i (some sp) }
-       else sF) e) := by
-  rcases (by fin_cases i <;> simp : i = 0 ∨ i = 1) with rfl | rfl <;>
-    (simp only [mkRealState, hi, Fin.reduceEq, ↓reduceIte, mkP0, mkP1]
-     cases hmb : decide (mId < cap κ) && sp.inBounds (cap κ) <;>
-       cases hr : (sF.mulSlots mId).req _ <;>
-       simp only [Option.isNone_none, Option.isNone_some, Bool.true_and, Bool.false_and,
-         Bool.false_eq_true, ↓reduceIte] <;>
-       try exact real_inl_pure _ _ _
-     refine (real_inl_pure _ _ _).trans
-       (congrArg PMF.pure (Prod.ext rfl (Prod.ext (congrArg₂ HComMulHybridState.mk ?_ ?_) rfl)))
-     all_goals try split_ifs
-     all_goals try rfl
-     all_goals congr 1
-     all_goals exact funext fun m => by by_cases hm : m = mId <;> simp [HComMulState.setMul, hm])
-
 private theorem mkReal_inl_honest {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)}
     {sS : HComMulSimState} {sF : HComMulState}
     (hInv : SplitHComInv (cap κ) (cap κ + cap κ * mulSlotStride κ) C sS.hcom sF.hcomAnd)
@@ -919,18 +884,20 @@ private theorem mkReal_inl_honest {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fi
           exact splitHCom_queryAnd_user hInv _ i ha hb hd)
         (fun h => (hcomAnd_stepInput_snd_query i h).2.2 a b d)
   | reqMul mId sp =>
-    rcases h01 with rfl | rfl
-    · simp only [HComMulState.stepInput, hcap, ↓reduceIte]
-      exact (real_inl_reqMul (cap := cap) (κ := κ) (C := C) (sS := sS) (sF := sF)
-        hi e mId sp).trans (by split_ifs <;> simp [mkRealState, *])
-    · simp only [HComMulState.stepInput, hcap, h10, ↓reduceIte]
-      exact (real_inl_reqMul (cap := cap) (κ := κ) (C := C) (sS := sS) (sF := sF)
-        hi e mId sp).trans (by split_ifs <;> simp [mkRealState, *])
+    rcases h01 with rfl | rfl <;>
+      (simp only [HComMulState.stepInput, hcap, hi, h10, ↓reduceIte, mkP0, mkP1]
+       cases hmb : decide (mId < cap κ) && sp.inBounds (cap κ) <;>
+         cases hr : (sF.mulSlots mId).req _ <;>
+         simp only [Option.isNone_none, Option.isNone_some, Bool.true_and, Bool.false_and,
+           Bool.false_eq_true, ↓reduceIte] <;>
+         try exact real_inl_pure _ _ _
+       refine (real_inl_pure _ _ _).trans
+         (congrArg PMF.pure (Prod.ext rfl (Prod.ext (congrArg₂ HComMulHybridState.mk ?_ ?_) rfl)))
+       all_goals try split_ifs
+       all_goals try rfl
+       all_goals congr 1
+       all_goals exact funext fun m => by by_cases hm : m = mId <;> simp [HComMulState.setMul, hm])
   | queryMul mId =>
-    have hsnd : (sF.stepInput i (.queryMul mId)).2 = sF := by
-      dsimp only [HComMulState.stepInput]
-      split_ifs <;> cases (sF.mulSlots mId).shares <;> rfl
-    rw [hsnd]
     simp only [HComMulState.stepInput, hcap]
     by_cases hm : mId < cap κ
     · rcases h01 with rfl | rfl

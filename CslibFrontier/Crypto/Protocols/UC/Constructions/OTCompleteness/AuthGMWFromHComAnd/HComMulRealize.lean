@@ -233,14 +233,14 @@ theorem realizes_hComMul_of_fot {cap : ℕ → ℕ} (hcap : PolynomiallyBounded 
   refine Emulates.trans
     (Emulates.composeHetFamily (hComMulHybrid_polyBounded cap) (pπ := pSub)
       (fun j => by
-        fin_cases j <;> first
-          | exact hComAndProtocolOfFot_polyBounded (mulExtCap_le_poly fun κ => (hpCap κ).2)
-          | exact dynStringOTProtocol_polyBounded MulOTSID mulOTLen_le_poly)
+        fin_cases j
+        · exact hComAndProtocolOfFot_polyBounded (mulExtCap_le_poly fun κ => (hpCap κ).2)
+        · exact dynStringOTProtocol_polyBounded MulOTSID mulOTLen_le_poly)
       (hComMulIdealSubs_polyBounded cap)
       (fun j => by
-        fin_cases j <;> first
-          | exact realizes_hComAnd_of_fot (mulExtCap_polynomiallyBounded hcap)
-          | exact realizes_dynStringOT_of_fot MulOTSID mulOTLen_polynomiallyBounded))
+        fin_cases j
+        · exact realizes_hComAnd_of_fot (mulExtCap_polynomiallyBounded hcap)
+        · exact realizes_dynStringOT_of_fot MulOTSID mulOTLen_polynomiallyBounded))
     (realizes_hComMul hcap)
 
 /-! ### Checked boundary and non-vacuity witnesses -/

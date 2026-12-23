@@ -542,12 +542,12 @@ theorem bh_step_check0Com {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)} (h
     split_ifs <;> exact realOuterEval_pure _ _ _
   cases hok : okRU
   · exact bh_outer_noop hInv .ack rfl
-      (by simp only [hComMulSimNetP1, h1, ↓reduceIte, hg, show okRU = false from hok,
-        Bool.false_eq_true, simEval_pure, okRU])
+      (by simp only [hComMulSimNetP1, h1, ↓reduceIte, hg, hok, Bool.false_eq_true, simEval_pure,
+        okRU])
       fun ω => (hreal ω).trans (by simp [hok])
   · exact bh_outer_det (r := .ack) (sF' := sF) (sS' := sSa) rfl
-      (by simp only [hComMulSimNetP1, h1, h0, ↓reduceIte, hg, show okRU = true from hok,
-        decide_false, Bool.false_and, Bool.false_eq_true, simEval_pure, okRU, sSa, rd'])
+      (by simp only [hComMulSimNetP1, h1, h0, ↓reduceIte, hg, hok, decide_false, Bool.false_and,
+        Bool.false_eq_true, simEval_pure, okRU, sSa, rd'])
       (fun ω => (hreal ω).trans (by
         simp only [hok, ↓reduceIte]
         rfl))
@@ -578,28 +578,19 @@ theorem bh_step_sendChal1 {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)} (m
             chal1 := Function.update sS.hyb.p1.chal1 mId
               (Function.update (sS.hyb.p1.chal1 mId) j (some es)) } } }
       refine bhStepOk_bind (uniformList (mulCheckReps κ))
-        (fun es => .inr (.inl (.challenge (some es)))) mkS (fun _ => sF)
-        ((closeEval_sim_outer cap κ C _ sS sF rfl).trans <| by
-          simp only [hComMulSimNetP1, h1, ↓reduceIte, hg, hc1, hall, simEval_sample_bind,
-            eval_uniformBits, simEval_pure, mkS]
-          rfl)
-        (by
-          have hreal (ω : BHCoinSpace (cap κ) κ) :
-              Machine.closeEval (((hComMulRealEager cap κ C).handle
-                (.inr (.inr (.outer (.sendChal1 mId j))))).run
-                (mkRealState (cap κ) κ C sS sF (bhEff sS sF ω))) =
-              (uniformList (mulCheckReps κ)).bind fun es =>
-                PMF.pure (.inr (.inl (.challenge (some es))),
-                  mkRealState (cap κ) κ C (mkS es) sF (bhEff (mkS es) sF ω)) := by
-            rw [closeEval_real_outer]
-            simp only [hComMulNetHandle, hComMulNetP1, mkRealState, mkP1, h1, ↓reduceIte, hg, hc1,
-              hall, realOuterEval_sample_bind, eval_uniformBits, realOuterEval_pure]
-            rfl
-          simp only [hreal]
-          pmf_swap)
-        fun _ _ => ⟨hInv.corrupt, hInv.hcom, hInv.ot.of_same rfl rfl rfl rfl rfl,
+        (fun es => .inr (.inl (.challenge (some es)))) mkS (fun _ => sF) ?_ ?_ fun _ _ =>
+        ⟨hInv.corrupt, hInv.hcom, hInv.ot.of_same rfl rfl rfl rfl rfl,
           fun m => { (hInv.sess m) with }, hInv.openSound,
           hInv.openTag.of_same rfl rfl rfl rfl rfl rfl⟩
+      · rw [closeEval_sim_outer _ _ _ _ _ _ rfl]
+        simp only [hComMulSimNetP1, h1, ↓reduceIte, hg, hc1, hall, simEval_sample_bind,
+          eval_uniformBits, simEval_pure, mkS]
+        rfl
+      · refine (congrArg (PMF.bind _) (funext fun ω => ?_)).trans (by pmf_swap)
+        rw [closeEval_real_outer]
+        simp only [hComMulNetHandle, hComMulNetP1, mkRealState, mkP1, h1, ↓reduceIte, hg, hc1,
+          hall, realOuterEval_sample_bind, eval_uniformBits, realOuterEval_pure, mkS]
+        rfl
 
 /-! ### 5. `verifyChal1` and 6. `respondChal2` (shared `checkRecvPure` bridge) -/
 

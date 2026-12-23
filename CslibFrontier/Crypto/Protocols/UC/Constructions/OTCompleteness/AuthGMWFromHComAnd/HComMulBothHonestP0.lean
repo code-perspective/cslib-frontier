@@ -1047,15 +1047,12 @@ theorem bh_step_verifyChal2 {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)} 
     rcases hv : verifyB2SimPure (cap κ) κ mId j es ys as (mulCheckReps κ) sS.hcom with _ | _ | _
     · exact bh_outer_noop hInv .ack rfl
         (by simp only [hComMulSimNetP0, h0, ↓reduceIte, hg, hc2, hv, simEval_pure]) fun ω =>
-          (hrealV ω).trans (by
-            rw [hv, realOuterEval_pure]
-            simp only [mkRealState, mkP0, h0, ↓reduceIte])
+        (hrealV ω).trans (by simp only [hv, realOuterEval_pure, mkRealState, mkP0, h0, ↓reduceIte])
     · exact bh_outer_det (r := .ack) (sF' := sF)
         (sS' := { sS with hyb := { sS.hyb with p0 := { sS.hyb.p0 with sessOk := ok' true } } }) rfl
         (by simp only [hComMulSimNetP0, h0, ↓reduceIte, hg, hc2, hv, simEval_pure, ok'])
         (fun ω => (hrealV ω).trans (by
-          rw [hv, realOuterEval_pure]
-          simp only [mkRealState, mkP0, h0, ↓reduceIte, ok']
+          simp only [hv, realOuterEval_pure, mkRealState, mkP0, h0, ↓reduceIte, ok']
           rfl))
         ⟨hInv.corrupt, hInv.hcom, hInv.ot.of_same rfl rfl rfl rfl rfl, fun m =>
           { hInv.sess m with
@@ -1067,14 +1064,12 @@ theorem bh_step_verifyChal2 {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 2)} 
         (fun m j' h => if hp : m = mId ∧ j' = j then
             absurd (by simpa only [ok', hp.1, hp.2, Function.update_self] using h) (by decide)
           else by simpa only [ok', update_update_apply_of_ne hp] using h)
-        (fun _ _ h => h) rfl
-        (by
+        (fun _ _ h => h) rfl (by
           simp only [hComMulSimNetP0, h0, ↓reduceIte, hg, hc2, hv]
-          exact (simEval_abortMul (hInv.capF_eq.symm ▸ hm) 0 _).trans (by
-            simp only [bhAbortS, ok', Fin.reduceEq, ↓reduceIte]))
-        fun ω => (hrealV ω).trans (by
-          rw [hv, realOuterEval_pure]
-          simp only [mkRealState, mkP0, bhAbortS, ok', h0, Fin.reduceEq, ↓reduceIte])
+          simpa only [bhAbortS, ok', Fin.reduceEq, ↓reduceIte] using
+            simEval_abortMul (hInv.capF_eq.symm ▸ hm) 0 _)
+        fun ω => (hrealV ω).trans (by simp only [hv, realOuterEval_pure, mkRealState, mkP0,
+          bhAbortS, ok', h0, Fin.reduceEq, ↓reduceIte])
 
 /-! ### 6. `openD` -/
 

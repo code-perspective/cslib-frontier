@@ -569,24 +569,20 @@ theorem c1_eff_chal_match {c κ mId j : ℕ} (p2 : Bool)
   have hMR m k t : c1EffMR c κ sS' sF ω m k t = c1EffMR c κ sS sF ω m k t := by
     by_cases hmk : (m, k) = (mId, j)
     · rcases Prod.mk.inj hmk with ⟨rfl, rfl⟩
-      by_cases ht1 : t < mulCheckReps κ
-      · cases p2
-        · simp only [Bool.false_eq_true, ↓reduceIte] at hcd1 hys
-          conv_lhs => simp only [c1EffMR, hm, hj, ht1, ↓reduceDIte, hcd1, Function.update_self,
-            hR m]
-          rw [hys t ht1, Nat.zero_add, Bool.xor_assoc, Bool.xor_self, Bool.xor_false]
-        · simp only [↓reduceIte] at hcd1
-          simp only [c1EffMR, hm, hj, ht1, ↓reduceDIte, hcd1, hR m]
-      · by_cases ht2 : t - mulCheckReps κ < mulCheckReps κ
-        · cases p2
-          · simp only [Bool.false_eq_true, ↓reduceIte] at hcd2
-            simp only [c1EffMR, hm, hj, ht1, ht2, ↓reduceDIte, hcd2, hR m]
-          · simp only [↓reduceIte] at hcd2 hys
-            conv_lhs => simp only [c1EffMR, hm, hj, ht1, ht2, ↓reduceDIte, hcd2,
-              Function.update_self, hR m]
-            rw [hys _ ht2, Nat.add_sub_cancel' (Nat.le_of_not_lt ht1), Bool.xor_assoc,
-              Bool.xor_self, Bool.xor_false]
-        · simp only [c1EffMR, hm, hj, ht1, ht2, ↓reduceDIte]
+      cases p2 <;> simp only [↓reduceIte, Bool.false_eq_true] at hcd1 hcd2 hys
+      · by_cases ht1 : t < mulCheckReps κ
+        · conv_lhs =>
+            simp only [c1EffMR, hm, hj, ht1, ↓reduceDIte, hcd1, Function.update_self, hR m]
+            rw [hys t ht1, Nat.zero_add, Bool.xor_assoc, Bool.xor_self, Bool.xor_false]
+        · simp only [c1EffMR, hm, hj, ht1, ↓reduceDIte, hcd2, hR m]
+      · by_cases ht1 : t < mulCheckReps κ
+        · simp only [c1EffMR, hm, hj, ht1, ↓reduceDIte, hcd1, hR m]
+        · by_cases ht2 : t - mulCheckReps κ < mulCheckReps κ
+          · conv_lhs =>
+              simp only [c1EffMR, hm, hj, ht1, ht2, ↓reduceDIte, hcd2, Function.update_self, hR m]
+              rw [hys _ ht2, Nat.add_sub_cancel' (Nat.le_of_not_lt ht1), Bool.xor_assoc,
+                Bool.xor_self, Bool.xor_false]
+          · simp only [c1EffMR, hm, hj, ht1, ht2, ↓reduceDIte]
     · simp only [c1EffMR, (hcdNe m k hmk).1, (hcdNe m k hmk).2, hR m]
   ext m k t
   · exact hR m
@@ -597,25 +593,21 @@ theorem c1_eff_chal_match {c κ mId j : ℕ} (p2 : Bool)
       dsimp only [c1Eff]
       by_cases hmk : (m, k) = (mId, j)
       · rcases Prod.mk.inj hmk with ⟨rfl, rfl⟩
-        by_cases ht1 : t < mulCheckReps κ
-        · cases p2
-          · simp only [Bool.false_eq_true, ↓reduceIte] at hcd1 has
-            conv_lhs => simp only [c1EffMU, hm, hj, ht1, ↓reduceDIte, hcd1, Function.update_self,
-              hU0 m k]
-            rw [has t ht1, Nat.zero_add, Bool.xor_assoc, Bool.xor_self, Bool.xor_false]
-          · simp only [↓reduceIte] at hcd1
-            simp only [c1EffMU, hm, hj, ht1, ↓reduceDIte, hcd1, hdel m k, hU0 m k, hMR m k t]
-        · by_cases ht2 : t - mulCheckReps κ < mulCheckReps κ
-          · cases p2
-            · simp only [Bool.false_eq_true, ↓reduceIte] at hcd2
-              simp only [c1EffMU, hm, hj, ht1, ht2, ↓reduceDIte, hcd2, hdel m k, hU0 m k,
-                hMR m k t]
-            · simp only [↓reduceIte] at hcd2 has
-              conv_lhs => simp only [c1EffMU, hm, hj, ht1, ht2, ↓reduceDIte, hcd2,
-                Function.update_self, hU0 m k]
-              rw [has _ ht2, Nat.add_sub_cancel' (Nat.le_of_not_lt ht1), Bool.xor_assoc,
-                Bool.xor_self, Bool.xor_false]
-          · simp only [c1EffMU, hm, hj, ht1, ht2, ↓reduceDIte]
+        cases p2 <;> simp only [↓reduceIte, Bool.false_eq_true] at hcd1 hcd2 has
+        · by_cases ht1 : t < mulCheckReps κ
+          · conv_lhs =>
+              simp only [c1EffMU, hm, hj, ht1, ↓reduceDIte, hcd1, Function.update_self, hU0 m k]
+              rw [has t ht1, Nat.zero_add, Bool.xor_assoc, Bool.xor_self, Bool.xor_false]
+          · simp only [c1EffMU, hm, hj, ht1, ↓reduceDIte, hcd2, hdel m k, hU0 m k, hMR m k t]
+        · by_cases ht1 : t < mulCheckReps κ
+          · simp only [c1EffMU, hm, hj, ht1, ↓reduceDIte, hcd1, hdel m k, hU0 m k, hMR m k t]
+          · by_cases ht2 : t - mulCheckReps κ < mulCheckReps κ
+            · conv_lhs =>
+                simp only [c1EffMU, hm, hj, ht1, ht2, ↓reduceDIte, hcd2, Function.update_self,
+                  hU0 m k]
+                rw [has _ ht2, Nat.add_sub_cancel' (Nat.le_of_not_lt ht1), Bool.xor_assoc,
+                  Bool.xor_self, Bool.xor_false]
+            · simp only [c1EffMU, hm, hj, ht1, ht2, ↓reduceDIte]
       · simp only [c1EffMU, (hcdNe m k hmk).1, (hcdNe m k hmk).2, hdel m k, hU0 m k, hMR m k t]
   · rfl
   · rfl

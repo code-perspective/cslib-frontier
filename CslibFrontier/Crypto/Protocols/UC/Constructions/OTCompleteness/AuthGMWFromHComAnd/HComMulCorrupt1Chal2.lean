@@ -13,7 +13,6 @@ import CslibFrontier.Crypto.Protocols.UC.Constructions.OTCompleteness.AuthGMWFro
 import CslibFrontier.Foundations.Data.List.OfFnGetD
 import CslibFrontier.Probability.StatisticalDistance.BindBad
 import CslibFrontier.Tactic.GameHop
-import CslibFrontier.Tactic.PMFSwap
 
 /-!
 # Corrupt-Party-`1` `sendChal2` Soundness Step (`hComMulProtocol`)
@@ -213,19 +212,9 @@ private theorem c1_sendChal2_active {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (
     (queryCommit_eq_committed_imp
       ((pollCommitsPure_eq_true_iff _ _ _ _).mp (Bool.and_eq_true _ _ |>.mp hok).2 t ht))
   let mkS := c1Chal2NextState (cap κ) κ mId j sS
-  let ysOf (es : List Bool) (ω : C1CoinSpace (cap κ) κ) := List.ofFn fun t : Fin K =>
-    c1EffMR (cap κ) κ sS sF ω mId j (K + t.val) ^^
-      (es.getD t.val false && c1EffR (cap κ) κ sS sF ω mId)
-  let asOf (es : List Bool) (ω : C1CoinSpace (cap κ) κ) := List.ofFn fun t : Fin K =>
-    c1EffMU (cap κ) κ sS sF ω mId j (K + t.val + 1) ^^
-      (es.getD t.val false && c1EffU0 (cap κ) κ sS sF ω mId j)
-  have hindep es ys as ω x :
-      c1Eff (cap κ) κ (mkS es ys as) sF ((c1LensR2 (cap κ) κ ⟨mId, hm⟩ ⟨j, hj⟩).set ω x) =
-        c1Eff (cap κ) κ (mkS es ys as) sF ω ∧
-      c1Eff (cap κ) κ (mkS es ys as) sF ((c1LensU2 (cap κ) κ ⟨mId, hm⟩ ⟨j, hj⟩).set ω x) =
-        c1Eff (cap κ) κ (mkS es ys as) sF ω := by
-    simpa only [↓reduceIte] using c1_eff_set_chal_eq true hm hj (mkS es ys as) sF
-      (by simp [mkS, c1Chal2NextState]) ω x
+  have hindep es ys as ω x :=
+    c1_eff_set_chal_eq true hm hj (mkS es ys as) sF (by simp [mkS, c1Chal2NextState]) ω x
+  simp only [↓reduceIte] at hindep
   have hbud es ys as :=
     c1Budget_chal2_drop (s := (sS, sF)) (s' := (mkS es ys as, sF)) hm hj es hc2N rfl
   let δ := c1Budget (cap κ) κ (mkS [] [] [], sF)
@@ -236,46 +225,36 @@ private theorem c1_sendChal2_active {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (
   let G (es ys as : List Bool) (ω : C1CoinSpace (cap κ) κ) : PMF Bool :=
     k₁ (.inr (.inl (.challenge (some es))),
       mkRealState (cap κ) κ C (mkS es ys as) sF (c1Eff (cap κ) κ (mkS es ys as) sF ω))
+  have hGR es ys as ω x : G es ys as ((c1LensR2 (cap κ) κ ⟨mId, hm⟩ ⟨j, hj⟩).set ω x) =
+      G es ys as ω := by simp only [G, (hindep es ys as ω x).1]
+  have hGU es ys as ω x : G es ys as ((c1LensU2 (cap κ) κ ⟨mId, hm⟩ ⟨j, hj⟩).set ω x) =
+      G es ys as ω := by simp only [G, (hindep es ys as ω x).2]
   have hKBind es ys as : (PMF.uniformOfFintype (C1CoinSpace (cap κ) κ)).bind (G es ys as) =
       (c1Kernel (cap κ) κ C (mkS es ys as, sF)).bind fun t =>
         k₁ (.inr (.inl (.challenge (some es))), t) := by
     simp only [G, c1Kernel, mkKernel, pmf_norm]
-  have hrealEq : (c1Kernel (cap κ) κ C (sS, sF)).bind (fun t =>
-        (Machine.closeEval (((hComMulRealEager cap κ C).handle
-          (.inr (.inr (.outer (.sendChal2 mId j))))).run t)).bind k₁) =
-      (uniformList K).bind fun es => (PMF.uniformOfFintype (C1CoinSpace (cap κ) κ)).bind
-        fun ω => G es (ysOf es ω) (asOf es ω) ω := by
-    dsimp only [c1Kernel, mkKernel, G]
-    refine (PMF.bind_map _ _ _).trans ?_
+  dsimp only [G, mkS] at hKBind
+  refine (congrArg (CloseTo _ · _) (congrArg (PMF.bind · k₂)
+    (closeEval_sim_outer cap κ C _ sS sF (prog := hComMulSimNetP0 (cap κ) κ C _ sS) rfl))).mpr ?_
+  conv =>
+    arg 2
+    simp only [hComMulSimNetP0, h0, hm, hj, habF, decide_true, Bool.not_false, Bool.and_self,
+      hc2N, hodS, hreqS, hok, ↓reduceIte]
+    rw [simEval_sample_bind, eval_uniformBits, PMF.bind_bind]
+  conv =>
+    arg 1
+    dsimp only [c1Kernel, mkKernel]
+    rw [PMF.bind_map]
     simp only [Function.comp_def, c1_sendChal2_real_eq h0 h1 hInv hm hj habF hc2N hodS,
-      hok, ↓reduceIte, ysOf, asOf, mkS, K]
-    pmf_swap
-  have hsimEq : (Machine.closeEval (((execMachine (fHComMul cap).toProtocol
-        (hComMulSim cap) κ C).handle (.inr (.inr (.outer (.sendChal2 mId j))))).run
-      (sS, sF))).bind k₂ =
-      (uniformList K).bind fun es => (simEval cap κ C simOutTag (do
-        let ys ← ProbOracleComp.sample (uniformBits K)
-        let as ← sampleOrDeriveA K K C (sS.ot ⟨sp, mId, j⟩) es ys
-        pure (.challenge (some es), mkS es ys as)) sF).bind k₂ :=
-    (congrArg (PMF.bind · k₂)
-      (closeEval_sim_outer cap κ C _ sS sF (prog := hComMulSimNetP0 (cap κ) κ C _ sS) rfl)).trans
-      (by
-        simp only [hComMulSimNetP0, h0, hm, hj, habF, decide_true, Bool.not_false, Bool.and_self,
-          ↓reduceIte, hc2N, hodS, hreqS, hok, K, simEval_sample_bind, eval_uniformBits,
-          PMF.bind_bind]
-        rfl)
-  refine Eq.mp (congrArg₂ (CloseTo · · (c1Budget (cap κ) κ (sS, sF))) hrealEq.symm hsimEq.symm) ?_
+      hok, ↓reduceIte]
+    dsimp only [hComMulRealEager, corruptRouter, pkgMultiHybridWrap, Machine.comp,
+      hComMulHybrid, eagerMulSubRouter]
+    simp only [PMF.bind_bind, PMF.pure_bind]
+    rw [PMF.bind_comm]
   cases hdel : (sS.ot ⟨sp, mId, j⟩).ot.delivered
   · have hdelN : c1OTDeliv sS mId j = none := by simp [c1OTDeliv, hreqS, hdel]
-    have hexp es := by
-      simpa only [↓reduceIte] using c1_chal_expose_undeliv true hm hj sS sF es hcd2N hdelN (G es)
-        (fun ys as ω x => by
-          dsimp only [G]
-          simp only [↓reduceIte, (hindep es ys as ω x).1])
-        (fun ys as ω x => by
-          dsimp only [G]
-          simp only [↓reduceIte, (hindep es ys as ω x).2])
-    dsimp only [ysOf, asOf, K]
+    have hexp es := c1_chal_expose_undeliv true hm hj sS sF es hcd2N hdelN (G es) (hGR es) (hGU es)
+    simp only [↓reduceIte, G, mkS] at hexp
     simp_rw [hexp, hKBind, c1_simEval_sampleOrDeriveA_undeliv (mulCheckReps κ) _ hdel,
       simEval_pure, PMF.bind_bind, PMF.pure_bind]
     peel_binds es ys
@@ -296,12 +275,8 @@ private theorem c1_sendChal2_active {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (
         (ys.getD t.val false && c'))
     have hdelS : c1OTDeliv sS mId j = some (c', vs) := by
       simp [c1OTDeliv, hreqS, hdel, hrc, hmsgs, vs]
-    have hexp es := by
-      simpa only [↓reduceIte] using c1_chal_expose_deliv true hm hj sS sF es hcd2N hdelS (G es)
-        (fun ys as ω x => by
-          dsimp only [G]
-          simp only [↓reduceIte, (hindep es ys as ω x).1])
-    dsimp only [ysOf, asOf, K]
+    have hexp es := c1_chal_expose_deliv true hm hj sS sF es hcd2N hdelS (G es) (hGR es)
+    simp only [↓reduceIte, G, mkS] at hexp
     simp_rw [hexp, hKBind,
       c1_simEval_sampleOrDeriveA_deliv h1 (mulCheckReps κ) _ hdel habOT hrc hmsgs,
       simEval_pure, PMF.bind_bind, PMF.pure_bind]

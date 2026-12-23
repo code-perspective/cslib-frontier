@@ -461,7 +461,7 @@ private theorem c0_step_finish1 {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 
           realOuterEval_pure]
     all_goals
       rcases queryOpen_cases sS.hcom 1 (linCheckU (cap κ) κ mId sp.idU e) with
-        hou | hou | ⟨_w, hou⟩
+        hou | hou | ⟨w, hou⟩
     all_goals try
       refine c0_outer_noop hInv .ack rfl ?_ fun _ => ?_
       · simp only [hComMulSimNetP1, h1, hg, hreqS, hbe, hbv, ↓reduceIte, hod, hou,
@@ -475,7 +475,7 @@ private theorem c0_step_finish1 {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin 
       · simp only [hComMulNetHandle, hComMulNetP1, mkRealState, h1, ↓reduceIte, mkP1,
           Option.isNone_map, hg, hreqF, hbe, hbv, Option.map_some, hqD, hqU, hod, hou,
           realOuterEval_pure]
-    by_cases hw : _w = (d && e)
+    by_cases hw : w = (d && e)
     · obtain ⟨a', ha', hdEq⟩ := c0_linD_opened_sound h0 hInv hod
       cases Option.some.inj (ha'.symm.trans ha)
       obtain ⟨hcomU, hxorU⟩ :=

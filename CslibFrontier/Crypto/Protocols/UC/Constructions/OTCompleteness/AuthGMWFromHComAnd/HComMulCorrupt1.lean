@@ -106,9 +106,7 @@ private theorem c1_step_p0_abort {cap : ℕ → ℕ} {κ : ℕ} {C : Finset (Fin
               aborted := Function.update sS.hyb.p0.aborted mId true }, sS.hyb.p1⟩, t.2))) :
     C1Step cap κ C (.inr (.inr (.outer q))) (sS, sF) := by
   refine c1Step_det (r := .inr (.inl .ack))
-    (s' := ({ sS with hyb := { sS.hyb with p0 :=
-      { sS.hyb.p0 with aborted := Function.update sS.hyb.p0.aborted mId true } } },
-      sF.markAbort mId 0))
+    (s' := (c1AbortP0State mId sS, sF.markAbort mId 0))
     ((closeEval_sim_outer cap κ C q sS sF hq).trans
       (hsim.trans (simEval_abortMul_markAbort (hm.trans_eq (hInv.hcom.capF 0).symm) hdF _)))
     (fun ω => ?_) (hInv.abort0 mId) le_rfl
