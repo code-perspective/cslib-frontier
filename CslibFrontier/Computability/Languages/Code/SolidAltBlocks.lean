@@ -64,6 +64,8 @@ interaction between different `k`, so no such characterization is claimed for al
 
 * `IsSolid.exists_solidityCondition`: Lemma 11.1, forward direction.
 * `isSolid_setOf_blockWord`: Lemma 11.1, converse.
+* `eq_of_blockWord_infix`: block words with the same number of blocks are infixes of each other
+  only if their inner tuples agree (the infix step of the converse).
 * `isSolid_iff_exists_solidityConditionAt`: both directions for a language of one block count.
 
 ## References
@@ -150,22 +152,7 @@ private theorem head?_altBlocks_ne (hab : a ≠ b) {l : List ℕ} (hl : ∀ n �
     (altBlocks b a l).head? ≠ some a := by
   cases l with
   | nil => simp
-  | cons n l =>
-    rw [head?_altBlocks_cons (hl n mem_cons_self)]
-    exact fun h => hab (Option.some_injective _ h).symm
-
-private theorem replicate_append_cancel {n m : ℕ} {s s' : List α} (hs : s.head? ≠ some a)
-    (hs' : s'.head? ≠ some a) (h : replicate n a ++ s = replicate m a ++ s') :
-    n = m ∧ s = s' := by
-  wlog hnm : n ≤ m generalizing n m s s'
-  · obtain ⟨h₁, h₂⟩ := this hs' hs h.symm (by omega)
-    exact ⟨h₁.symm, h₂.symm⟩
-  obtain ⟨e, rfl⟩ := Nat.exists_eq_add_of_le hnm
-  rw [replicate_add, append_assoc] at h
-  have h := append_cancel_left h
-  cases e with
-  | zero => simpa using h
-  | succ e => simp [h, replicate_succ] at hs
+  | cons n l => exact head?_replicate_append_ne hab (hl n mem_cons_self) _
 
 /-- With positive block lengths and distinct letters, the block lengths of `altBlocks a b L`
 are determined by the word. -/
@@ -188,8 +175,8 @@ theorem altBlocks_injective (hab : a ≠ b) {L M : List ℕ} (hL : ∀ n ∈ L, 
     | cons m M =>
       have hL' : ∀ n ∈ L, 0 < n := fun n hn => hL n (mem_cons_of_mem _ hn)
       have hM' : ∀ n ∈ M, 0 < n := fun n hn => hM n (mem_cons_of_mem _ hn)
-      obtain ⟨rfl, h'⟩ := replicate_append_cancel (head?_altBlocks_ne hab hL')
-        (head?_altBlocks_ne hab hM') h
+      obtain ⟨rfl, h'⟩ := replicate_append_inj_of_head?_ne h (head?_altBlocks_ne hab hL')
+        (head?_altBlocks_ne hab hM')
       rw [ih hab.symm hL' hM' h']
 
 /-- A nonempty prefix of `altBlocks a b L` ends inside some block of `L`. -/
@@ -327,17 +314,9 @@ private theorem exists_border (hab : a ≠ b) {u p r : List α} {X Y : List ℕ}
       0 < c ∧ c ≤ y ∧ 0 < d ∧ d ≤ x ∧ P₁ ++ [d] = c :: Q₂ ∧ u = altBlocks a b (c :: Q₂) := by
   obtain ⟨P₁, x, P₂, d, rfl, hd, hdx, hu₁⟩ := exists_eq_altBlocks_of_append_eq_left hu hXu
   obtain ⟨Q₁, y, Q₂, c, rfl, hc, hcy, hu₂⟩ := exists_eq_altBlocks_of_append_eq_right hu hYu
-  have hP : ∀ z ∈ P₁ ++ [d], 0 < z := by
-    intro z hz
-    rcases mem_append.mp hz with hz | hz
-    · exact hX z (by simp [hz])
-    · rw [mem_singleton.mp hz]
-      exact hd
-  have hQ : ∀ z ∈ c :: Q₂, 0 < z := by
-    intro z hz
-    rcases mem_cons.mp hz with rfl | hz
-    · exact hc
-    · exact hY z (by simp [hz])
+  have hP : ∀ z ∈ P₁ ++ [d], 0 < z :=
+    forall_mem_append.mpr ⟨fun z hz => hX z (by simp [hz]), by simpa using hd⟩
+  have hQ : ∀ z ∈ c :: Q₂, 0 < z := forall_mem_cons.mpr ⟨hc, fun z hz => hY z (by simp [hz])⟩
   have heven : Even Q₁.length := by
     by_contra hne
     obtain ⟨z, Z, hzZ⟩ : ∃ z Z, P₁ ++ [d] = z :: Z := by cases P₁ <;> simp
@@ -373,11 +352,8 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
   obtain ⟨P₁, x, P₂, Q₁, y, Q₂, c, d, hXP, hYQ, ⟨r, hr⟩, hc, hcy, hd, hdx, hPQ, rfl⟩ :=
     exists_border hab (pos_cons_append hm hn hX) (pos_cons_append hm' hn' hY) h₂ hX₂ hY₁
   rcases P₁ with _ | ⟨p₀, P₁⟩
-  · simp only [nil_append, cons.injEq] at hPQ
-    obtain ⟨-, rfl⟩ := hPQ
-    have := congrArg length hYQ
-    simp only [length_cons, length_append, length_nil] at this
-    omega
+  · obtain ⟨-, rfl⟩ := cons.inj hPQ
+    exact absurd (congrArg length hYQ) (by simp; omega)
   simp only [cons_append, cons.injEq] at hPQ hXP
   obtain ⟨rfl, rfl⟩ := hPQ
   obtain ⟨rfl, hXP⟩ := hXP
@@ -390,17 +366,14 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
     · obtain ⟨rfl, hx⟩ := append_inj' hXP rfl
       obtain ⟨rfl, rfl⟩ := hXY rfl
       exact (h₃ (by simpa using hX₂)).elim
-    · have := congrArg length hXP
-      simp only [length_append, length_cons, length_nil] at this
-      omega
+    · exact absurd (congrArg length hXP) (by simp; omega)
   simp only [cons_append, cons.injEq] at hYQ
   obtain ⟨rfl, hYQ⟩ := hYQ
   obtain ⟨rfl, hd'⟩ := append_inj' (hYQ.trans (append_assoc Q₁ (y :: P₁) [d]).symm) rfl
   obtain ⟨rfl⟩ : n' = d := by simpa using hd'
   rcases eq_nil_or_concat' P₂ with rfl | ⟨P₂, z, rfl⟩
   · obtain ⟨rfl, -⟩ := append_inj' hXP rfl
-    simp only [length_append, length_cons] at hYk
-    omega
+    exact absurd hYk (by simp; omega)
   obtain ⟨rfl, -⟩ := append_inj'
     (hXP.trans (by simp : P₁ ++ x :: (P₂ ++ [z]) = (P₁ ++ x :: P₂) ++ [z])) rfl
   simp only [length_append, length_cons] at hXk hYk hr
@@ -416,34 +389,28 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
     ← replicate_add, Nat.add_sub_cancel' hdx]
   simp [hP₁]
 
-/-- The infix step of the converse of Lemma 11.1: if the codeword of `X` is an infix of the
-codeword of `Y`, with the same number of inner blocks, then `X = Y`. -/
-private theorem eq_of_blockWord_infix (hab : a ≠ b) {k m n m' n' : ℕ} {X Y : List ℕ}
+/-- Infixes of block words with the same number of blocks are aligned: if
+`a^m b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b^n` is an infix of `a^{m'} b^{y₁} a^{y₂} ⋯ a^{y_{2k}} b^{n'}`, with
+positive exponents and `a ≠ b`, then `x = y`. This is the infix step of the converse of Lemma 11.1
+(`isSolid_setOf_blockWord`); it is not stated in the source. -/
+theorem eq_of_blockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
-    (hn' : 0 < n') (hXk : X.length = 2 * k) (hYk : Y.length = 2 * k)
+    (hn' : 0 < n') (hXY : X.length = Y.length) (hXe : Even X.length)
     (h : blockWord a b m X n <:+: blockWord a b m' Y n') : X = Y := by
   obtain ⟨p, s, h⟩ := h
-  rw [blockWord_eq_altBlocks a b m ⟨k, by omega⟩,
-    blockWord_eq_altBlocks a b m' ⟨k, by omega⟩] at h
+  rw [blockWord_eq_altBlocks a b m hXe, blockWord_eq_altBlocks a b m' (hXY ▸ hXe)] at h
   have hW : altBlocks a b (m :: (X ++ [n])) ≠ [] := by
     obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt hm
     simp [replicate_succ]
   obtain ⟨Q₁, q, Q₂, d, hYQ, hd, -, hpW⟩ := exists_eq_altBlocks_of_append_eq_left
     (u := p ++ altBlocks a b (m :: (X ++ [n]))) (append_ne_nil_of_right_ne_nil p hW) h
   have hY' := pos_cons_append hm' hn' hY
-  have hQ : ∀ z ∈ Q₁ ++ [d], 0 < z := by
-    intro z hz
-    rcases mem_append.mp hz with hz | hz
-    · exact hY' z (by simp [hYQ, hz])
-    · rw [mem_singleton.mp hz]
-      exact hd
+  have hQ : ∀ z ∈ Q₁ ++ [d], 0 < z :=
+    forall_mem_append.mpr ⟨fun z hz => hY' z (by simp [hYQ, hz]), by simpa using hd⟩
   obtain ⟨-, -, -, R₁, y, R₂, c, -, -, hQR, -, hc, -, -, -, -, hWR⟩ :=
     exists_border hab (pos_cons_append hm hn hX) hQ hW (append_nil _) hpW
-  have hR : ∀ z ∈ c :: R₂, 0 < z := by
-    intro z hz
-    rcases mem_cons.mp hz with rfl | hz
-    · exact hc
-    · exact hQ z (by simp [hQR, hz])
+  have hR : ∀ z ∈ c :: R₂, 0 < z :=
+    forall_mem_cons.mpr ⟨hc, fun z hz => hQ z (by simp [hQR, hz])⟩
   have hXR := altBlocks_injective hab (pos_cons_append hm hn hX) hR hWR
   have h₁ := congrArg length hXR
   have h₂ := congrArg length hQR
@@ -469,10 +436,8 @@ theorem isSolid_setOf_blockWord (hab : a ≠ b) {k : ℕ} {N : Set (Fin (2 * k) 
     {f g : (Fin (2 * k) → ℕ) → ℕ} (hN : ∀ x ∈ N, ∀ i, 0 < x i) (hf : ∀ x ∈ N, 0 < f x)
     (hg : ∀ x ∈ N, 0 < g x) (hSol : SolidityConditionAt a b k N f g) :
     IsSolid {w | ∃ x ∈ N, w = blockWord a b (f x) (ofFn x) (g x)} := by
-  have hpos : ∀ x ∈ N, ∀ z ∈ ofFn x, 0 < z := by
-    intro x hx z hz
-    obtain ⟨i, rfl⟩ := mem_ofFn.mp hz
-    exact hN x hx i
+  have hpos : ∀ x ∈ N, ∀ z ∈ ofFn x, 0 < z := fun x hx z hz => by
+    obtain ⟨i, rfl⟩ := mem_ofFn.mp hz; exact hN x hx i
   refine ⟨?_, ?_, ?_⟩
   · rintro ⟨x, hx, h⟩
     have := congrArg length h
@@ -481,13 +446,11 @@ theorem isSolid_setOf_blockWord (hab : a ≠ b) {k : ℕ} {N : Set (Fin (2 * k) 
     omega
   · rintro _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩ h
     obtain rfl := ofFn_injective (eq_of_blockWord_infix hab (hpos x hx) (hpos y hy) (hf x hx)
-      (hg x hx) (hf y hy) (hg y hy) (length_ofFn) (length_ofFn) h)
+      (hg x hx) (hf y hy) (hg y hy) (by simp) ⟨k, by simp; omega⟩ h)
     rfl
   · rintro u₁ u₂ u₃ - h₂ h₃ ⟨y, hy, hY⟩ ⟨x, hx, hX⟩
-    have hXY : ofFn x = ofFn y → f x = f y ∧ g x = g y := by
-      intro h
-      obtain rfl := ofFn_injective h
-      exact ⟨rfl, rfl⟩
+    have hXY : ofFn x = ofFn y → f x = f y ∧ g x = g y := fun h => by
+      obtain rfl := ofFn_injective h; exact ⟨rfl, rfl⟩
     obtain ⟨t, ht, htk, c, e, h⟩ := exists_sol_of_overlap hab (hpos x hx) (hpos y hy) (hf x hx)
       (hg x hx) (hf y hy) (hg y hy) length_ofFn length_ofFn hXY h₂ h₃ hY hX
     exact hSol x hx y hy t ht htk c e h

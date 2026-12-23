@@ -35,6 +35,8 @@ element; the forward direction is the cited bound, the reverse direction the ele
   from the source; used for the general Lemma 11.1 in `SolidAltBlocks.lean`).
 * `isSolid_singleton_replicate_append_replicate`: `{a^m b^n}` is a solid code for `a ≠ b` and
   `m, n ≥ 1` (elementary, not from the source).
+* `replicate_append_inj_of_head?_ne`, `head?_replicate_append_ne`: cancelling a leading block of
+  one letter (shared with `SolidAltBlocks.lean` and `SolidFourBlocks.lean`).
 * `isSolid_iff_subsingleton_of_subset_posPowAppend`: for `a ≠ b`, a language inside `a⁺b⁺` is a
   solid code iff it has at most one element.
 
@@ -105,6 +107,27 @@ any letters `a` and `b`, a solid code contains at most one word of `a⁺b⁺`. T
 theorem IsSolid.subsingleton_inter_posPowAppend {K : Set (List α)} (hK : IsSolid K) (a b : α) :
     (K ∩ posPowAppend a b).Subsingleton := by
   simpa using hK.subsingleton_inter_posPowWrap a [] b
+
+/-- Cancelling a leading block of `c`s: if `c^m x = c^n y` and neither `x` nor `y` starts with
+`c`, then `m = n` and `x = y`. -/
+theorem replicate_append_inj_of_head?_ne {c : α} {m n : ℕ} {x y : List α}
+    (h : List.replicate m c ++ x = List.replicate n c ++ y) (hx : x.head? ≠ some c)
+    (hy : y.head? ≠ some c) : m = n ∧ x = y := by
+  wlog hmn : m ≤ n generalizing m n x y
+  · obtain ⟨h₁, h₂⟩ := this h.symm hy hx (by omega)
+    exact ⟨h₁.symm, h₂.symm⟩
+  obtain ⟨e, rfl⟩ := Nat.exists_eq_add_of_le hmn
+  rw [List.replicate_add, List.append_assoc] at h
+  have h := List.append_cancel_left h
+  cases e with
+  | zero => simpa using h
+  | succ e => simp [h, List.replicate_succ] at hx
+
+/-- A word starting with a positive block of `d`s does not start with a letter `c ≠ d`. -/
+theorem head?_replicate_append_ne {c d : α} (hcd : c ≠ d) {n : ℕ} (hn : 0 < n)
+    (x : List α) : (List.replicate n d ++ x).head? ≠ some c := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_lt hn
+  simpa [List.replicate_succ] using hcd.symm
 
 /-- A word `a^m b^n` with `a ≠ b` and `m, n ≥ 1` has no nonempty proper border. -/
 private theorem not_overlap_replicate_append_replicate {a b : α} (hab : a ≠ b) {m n : ℕ}

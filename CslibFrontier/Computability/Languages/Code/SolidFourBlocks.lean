@@ -7,7 +7,7 @@ Authors: Christian Reitwiessner
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.Languages.Code.Solid
+public import CslibFrontier.Computability.Languages.Code.SolidBlocks
 
 /-!
 # Solid codes of four-block words
@@ -101,15 +101,6 @@ private theorem replicate_append_eq_replicate_append {c : α} {m n : ℕ} {x y :
       have := ih h
       exact ⟨by omega, by simpa using this.2⟩
 
-/-- A word not starting with `c` after a block of `c`s determines the block and the rest. -/
-private theorem replicate_append_inj {c : α} {m n : ℕ} {x y : List α}
-    (h : replicate m c ++ x = replicate n c ++ y) (hx : x.head? ≠ some c)
-    (hy : y.head? ≠ some c) : m = n ∧ x = y := by
-  have h₁ := replicate_append_eq_replicate_append h hy
-  have h₂ := replicate_append_eq_replicate_append h.symm hx
-  obtain rfl : m = n := by omega
-  simpa using h₁.2
-
 /-- Splitting `c^n z` into a prefix and a suffix: the split point lies in the block or in `z`. -/
 private theorem append_eq_replicate_append {c : α} {n : ℕ} {u v z : List α}
     (h : u ++ v = replicate n c ++ z) :
@@ -119,11 +110,6 @@ private theorem append_eq_replicate_append {c : α} {n : ℕ} {u v z : List α}
   · obtain ⟨hlen, hu, hw⟩ := List.replicate_eq_append_iff.mp hw
     exact Or.inl ⟨u.length, by omega, hu, by rw [hw]; congr 2; omega⟩
   · exact Or.inr ⟨w, rfl, hz⟩
-
-private theorem head?_replicate_append_ne {c d : α} (hcd : c ≠ d) {n : ℕ} (hn : 0 < n)
-    (x : List α) : (replicate n d ++ x).head? ≠ some c := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_lt hn
-  simpa [replicate_succ] using hcd.symm
 
 private theorem head?_replicate_ne {c d : α} (hcd : c ≠ d) (n : ℕ) :
     (replicate n d).head? ≠ some c := by
@@ -137,11 +123,11 @@ private theorem replicate_three_inj {a b : α} (hab : a ≠ b) {p q s p' q' s' :
     (h : replicate p a ++ (replicate q b ++ (replicate s a ++ x)) =
       replicate p' a ++ (replicate q' b ++ (replicate s' a ++ y))) :
     q = q' ∧ s = s' ∧ x = y := by
-  obtain ⟨-, h₁⟩ := replicate_append_inj h (head?_replicate_append_ne hab hq _)
+  obtain ⟨-, h₁⟩ := replicate_append_inj_of_head?_ne h (head?_replicate_append_ne hab hq _)
     (head?_replicate_append_ne hab hq' _)
-  obtain ⟨rfl, h₂⟩ := replicate_append_inj h₁ (head?_replicate_append_ne hab.symm hs _)
+  obtain ⟨rfl, h₂⟩ := replicate_append_inj_of_head?_ne h₁ (head?_replicate_append_ne hab.symm hs _)
     (head?_replicate_append_ne hab.symm hs' _)
-  obtain ⟨rfl, rfl⟩ := replicate_append_inj h₂ hx hy
+  obtain ⟨rfl, rfl⟩ := replicate_append_inj_of_head?_ne h₂ hx hy
   exact ⟨rfl, rfl, rfl⟩
 
 /-- A word `a^p b^q a^s x` with `q, s > 0` is not of the form `a^m b^n`. -/
@@ -149,7 +135,7 @@ private theorem replicate_three_ne {a b : α} (hab : a ≠ b) {p q s m n : ℕ} 
     (hq : 0 < q) (hs : 0 < s)
     (h : replicate p a ++ (replicate q b ++ (replicate s a ++ x)) =
       replicate m a ++ replicate n b) : False := by
-  obtain ⟨-, h⟩ := replicate_append_inj h (head?_replicate_append_ne hab hq _)
+  obtain ⟨-, h⟩ := replicate_append_inj_of_head?_ne h (head?_replicate_append_ne hab hq _)
     (head?_replicate_ne hab n)
   have : a ∈ replicate n b := by
     rw [← h]
@@ -176,7 +162,7 @@ private theorem fourBlockWord_infix (hab : a ≠ b) {r₁ r₂ r₁' r₂' : ℕ
   · rcases Nat.eq_zero_or_pos (r₂ - j) with hj | hj
     · rw [hj, replicate_zero, nil_append] at h
       exact replicate_three_ne hab (by omega) (by omega) h
-    · have := (replicate_append_inj (m := 0) (c := a) (by simpa using h.symm)
+    · have := (replicate_append_inj_of_head?_ne (m := 0) (c := a) (by simpa using h.symm)
         (head?_replicate_append_ne hab hj _) (head?_replicate_append_ne hab (by omega) _)).1
       omega
   rcases append_eq_replicate_append h.symm with ⟨k, -, -, h⟩ | ⟨z, -, h⟩
@@ -204,7 +190,7 @@ private theorem le_of_replicate_append_eq_fourBlockWord (hab : a ≠ b) {r₁ r�
     (h₁' : 2 ≤ r₁') (h₂' : 2 ≤ r₂') (hg : 0 < g r₁ r₂) (hc : c ≤ r₁) {u₃ : List α}
     (h : replicate c a ++ (replicate (g r₁ r₂) b ++ u₃) = fourBlockWord a b f g r₁' r₂') :
     f r₁' r₂' ≤ r₁ ∧ g r₁ r₂ ≤ r₂' := by
-  obtain ⟨rfl, h'⟩ := replicate_append_inj h (head?_replicate_append_ne hab hg _)
+  obtain ⟨rfl, h'⟩ := replicate_append_inj_of_head?_ne h (head?_replicate_append_ne hab hg _)
     (head?_replicate_append_ne hab (by omega) _)
   exact ⟨hc, (replicate_append_eq_replicate_append h'
     (head?_replicate_append_ne hab.symm (by omega) _)).1⟩
