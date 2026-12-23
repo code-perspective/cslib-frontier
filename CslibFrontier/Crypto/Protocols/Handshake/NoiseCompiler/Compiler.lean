@@ -438,18 +438,21 @@ theorem applyOverride_congr_sym (ev : MixEvent) {st₁ st₂ : CompilerSymmetric
     S.applyOverride ev st₁ out = S.applyOverride ev st₂ out := by
   cases ev <;> simp only [applyOverride, hh]
 
-/-- Process one pre-message token into the initial symmetric state. -/
-@[expose] def mixPreToken (ePub sPub : G) (st : CompilerSymmetricState K D) :
+/-- Process one pre-message token into the initial symmetric state (Noise Rev 34 §§5.3, 9.2):
+`MixHash(pk)`, followed by `MixKey(ePub)` on `.e` whenever `isPSK = true`. -/
+@[expose] def mixPreToken (isPSK : Bool) (ePub sPub : G) (st : CompilerSymmetricState K D) :
     PreMessageToken → CompilerSymmetricState K D
-  | .e => S.mixHash st (S.encodeGroup ePub)
+  | .e =>
+    let st₁ := S.mixHash st (S.encodeGroup ePub)
+    if isPSK then S.mixKey st₁ ePub else st₁
   | .s => S.mixHash st (S.encodeGroup sPub)
 
 /-- Initialize `SymmetricState` by mixing initiator then responder pre-messages
-(Noise Rev 34 §5.3). -/
+(Noise Rev 34 §§5.3, 9.2). -/
 @[expose] def initPreMessagesState (p : HandshakePattern) (inp : HandshakeDHInputs G PSK) :
     CompilerSymmetricState K D :=
-  let st₁ := p.initPreMessages.foldl (S.mixPreToken inp.eIPub inp.sIPub) S.initState
-  p.respPreMessages.foldl (S.mixPreToken inp.eRPub inp.sRPub) st₁
+  let st₁ := p.initPreMessages.foldl (S.mixPreToken p.isPSK inp.eIPub inp.sIPub) S.initState
+  p.respPreMessages.foldl (S.mixPreToken p.isPSK inp.eRPub inp.sRPub) st₁
 
 end AlgebraicOps
 

@@ -32,9 +32,10 @@ not verified).
 * `Cslib.Crypto.Protocols.Handshake.NoiseCompiler.KeyAvailability`,
   `HandshakePattern.validHandshake`: executable key-availability and PSK-consistency validator.
 * `Cslib.Crypto.Protocols.Handshake.NoiseCompiler.NoiseSecurityProfile`,
-  `HandshakePattern.securityProfile`: decidable structural security grades (forward secrecy,
-  initiator/responder authentication, initiator/responder KCI key secrecy, static-key encryption,
-  and PSK post-quantum confidentiality).
+  `HandshakePattern.securityProfile`: decidable coarse post-handshake / transport-key structural
+  security summary (returning `none` on invalid patterns) covering forward secrecy,
+  initiator/responder authentication, initiator/responder KCI key secrecy, secret-keyed static-key
+  encryption, and post-PSK transport-key confidentiality.
 
 ## Main results
 
@@ -188,15 +189,24 @@ structure KeyAvailability where
   initHasS : Bool
   /-- Responder static public key `s_r` is known to both parties. -/
   respHasS : Bool
-  /-- Symmetric `CipherState` has been keyed by at least one `MixKey` or `MixKeyAndHash`. -/
+  /-- Symmetric `CipherState` has been keyed by at least one `MixKey` or `MixKeyAndHash`
+  (including PSK-mode `MixKey(e)` on plaintext ephemeral public keys). -/
   keyed : Bool
-  /-- Initiator's static key `s_i` was transmitted while `keyed = true` (not as a pre-message). -/
+  /-- Symmetric `CipherState` has mixed at least one secret input (`ee`, `es`, `se`, `ss`, or
+  `psk`), excluding PSK-mode `MixKey(e)` on plaintext ephemeral public keys. -/
+  secretKeyed : Bool
+  /-- Initiator's static key `s_i` was transmitted while `secretKeyed = true` (after at least one
+  DH or `psk` mixing step, not merely PSK-mode `MixKey(e)` and not as a pre-message). -/
   initStaticEncrypted : Bool
-  /-- Responder's static key `s_r` was transmitted while `keyed = true` (not as a pre-message). -/
+  /-- Responder's static key `s_r` was transmitted while `secretKeyed = true` (after at least one
+  DH or `psk` mixing step, not merely PSK-mode `MixKey(e)` and not as a pre-message). -/
   respStaticEncrypted : Bool
   deriving DecidableEq, Repr
 
-/-- Structural security-grade summary of a `HandshakePattern` (Noise Rev 34 §7.7). -/
+/-- Coarse post-handshake / transport-key structural security summary of a valid
+`HandshakePattern` (inspired by Noise Rev 34 §§7.6-7.7; these flat booleans summarize
+post-handshake transport-key properties and secret-keyed static-key hiding rather than full
+Noise Rev 34 §7.7 per-message payload authentication 0-2 and confidentiality 0-5 grades). -/
 structure NoiseSecurityProfile where
   /-- Ephemeral-ephemeral DH (`ee`) protects transport keys under static-key compromise. -/
   forwardSecrecy : Bool
@@ -208,11 +218,14 @@ structure NoiseSecurityProfile where
   initKCIResistant : Bool
   /-- `se` protects responder's transport keys against responder static-key compromise (KCI). -/
   respKCIResistant : Bool
-  /-- Initiator's static public key is encrypted under an active cipher key on the wire. -/
+  /-- Initiator's static public key is encrypted under a secret-keyed cipher key (after at least
+  one DH or `psk` mixing step, not merely PSK-mode `MixKey(e)`). -/
   initStaticEncrypted : Bool
-  /-- Responder's static public key is encrypted under an active cipher key on the wire. -/
+  /-- Responder's static public key is encrypted under a secret-keyed cipher key (after at least
+  one DH or `psk` mixing step, not merely PSK-mode `MixKey(e)`). -/
   respStaticEncrypted : Bool
-  /-- Pre-shared key (`psk`) provides symmetric confidentiality independent of all DH shares. -/
+  /-- Pre-shared key (`psk`) protects post-PSK / transport keys independently of all DH shares
+  (does not protect earlier pre-PSK flights such as flight-1 `s_i` in `IKpsk2`). -/
   pskPostQuantum : Bool
   deriving DecidableEq, Repr
 
@@ -226,7 +239,9 @@ namespace HandshakePattern
 @[expose] def hasToken (p : HandshakePattern) (t : NoiseToken) : Bool :=
   p.allTokens.contains t
 
-/-- Ordered list of all `MixEvent` key-mixing steps executed during `p`. -/
+/-- Ordered list of all message-phase `MixEvent` key-mixing steps executed during `p`
+(pre-message PSK-mode `MixKey(e)` steps execute during `initPreMessagesState` prior to flight 1,
+before any DH or `psk` anchor). -/
 @[expose] def mixSchedule (p : HandshakePattern) : List MixEvent :=
   p.messages.flatMap fun m => m.tokens.filterMap (NoiseToken.toMixEvent p.isPSK m.sender)
 
@@ -235,13 +250,16 @@ namespace HandshakePattern
     p.hasToken t = true ↔ t ∈ p.allTokens := by
   simp only [hasToken, List.contains_eq_mem, decide_eq_true_eq]
 
-/-- Initial key availability after processing pre-messages. -/
+/-- Initial key availability after processing pre-messages (Noise Rev 34 §9.2: in PSK mode,
+pre-message `e` tokens call `MixKey(e)`, setting `keyed := true` while leaving `secretKeyed :=
+false` because pre-message `e` is a plaintext public key). -/
 @[expose] def initAvailability (p : HandshakePattern) : KeyAvailability where
   initHasE := p.initPreMessages.contains .e
   respHasE := p.respPreMessages.contains .e
   initHasS := p.initPreMessages.contains .s
   respHasS := p.respPreMessages.contains .s
-  keyed := false
+  keyed := p.isPSK && (p.initPreMessages.contains .e || p.respPreMessages.contains .e)
+  secretKeyed := false
   initStaticEncrypted := false
   respStaticEncrypted := false
 
@@ -261,20 +279,20 @@ prerequisite key is absent or a key token is duplicated. -/
     match sender with
     | .initiator =>
       if av.initHasS then none
-      else some { av with initHasS := true, initStaticEncrypted := av.keyed }
+      else some { av with initHasS := true, initStaticEncrypted := av.secretKeyed }
     | .responder =>
       if av.respHasS then none
-      else some { av with respHasS := true, respStaticEncrypted := av.keyed }
+      else some { av with respHasS := true, respStaticEncrypted := av.secretKeyed }
   | .ee =>
-    if av.initHasE && av.respHasE then some { av with keyed := true } else none
+    if av.initHasE && av.respHasE then some { av with keyed := true, secretKeyed := true } else none
   | .es =>
-    if av.initHasE && av.respHasS then some { av with keyed := true } else none
+    if av.initHasE && av.respHasS then some { av with keyed := true, secretKeyed := true } else none
   | .se =>
-    if av.initHasS && av.respHasE then some { av with keyed := true } else none
+    if av.initHasS && av.respHasE then some { av with keyed := true, secretKeyed := true } else none
   | .ss =>
-    if av.initHasS && av.respHasS then some { av with keyed := true } else none
+    if av.initHasS && av.respHasS then some { av with keyed := true, secretKeyed := true } else none
   | .psk =>
-    if isPSK then some { av with keyed := true } else none
+    if isPSK then some { av with keyed := true, secretKeyed := true } else none
 
 /-- Fold key-availability tracking across one message's token list. -/
 @[expose] def stepMessageAvailability (isPSK : Bool) (m : MessagePattern)
@@ -301,17 +319,20 @@ events, and all DH tokens satisfy key-availability prerequisites. -/
   p.mixSchedule.Nodup &&
   p.finalAvailability.isSome
 
-/-- Structural security-grade profile computed directly from a `HandshakePattern`. -/
-@[expose] def securityProfile (p : HandshakePattern) : NoiseSecurityProfile :=
-  let av := p.finalAvailability.getD p.initAvailability
-  { forwardSecrecy := p.hasToken .ee
-    initAuth := p.hasToken .se || p.hasToken .ss
-    respAuth := p.hasToken .es || p.hasToken .ss
-    initKCIResistant := p.hasToken .es
-    respKCIResistant := p.hasToken .se
-    initStaticEncrypted := av.initStaticEncrypted
-    respStaticEncrypted := av.respStaticEncrypted
-    pskPostQuantum := p.hasToken .psk }
+/-- Coarse structural security summary computed directly from a `HandshakePattern`, returning
+`none` whenever `p.validHandshake = false`. -/
+@[expose] def securityProfile (p : HandshakePattern) : Option NoiseSecurityProfile :=
+  if !p.validHandshake then none
+  else
+    p.finalAvailability.map fun av =>
+      { forwardSecrecy := p.hasToken .ee
+        initAuth := p.hasToken .se || p.hasToken .ss
+        respAuth := p.hasToken .es || p.hasToken .ss
+        initKCIResistant := p.hasToken .es
+        respKCIResistant := p.hasToken .se
+        initStaticEncrypted := av.initStaticEncrypted
+        respStaticEncrypted := av.respStaticEncrypted
+        pskPostQuantum := p.hasToken .psk }
 
 end HandshakePattern
 
@@ -404,32 +425,34 @@ theorem validHandshake_canonical :
     noisePatternIKNoEE.mixSchedule = [.dhES, .dhSS, .dhSE] := rfl
 
 /-- Exact security profile of `Noise_XX`: mutual auth, FS, both KCI resistances, both static keys
-encrypted, no PSK. -/
+encrypted under secret-derived keys, no PSK. -/
 theorem securityProfile_XX :
     noisePatternXX.securityProfile =
-      ⟨true, true, true, true, true, true, true, false⟩ := rfl
+      some ⟨true, true, true, true, true, true, true, false⟩ := rfl
 
 /-- Exact security profile of `Noise_IK`: mutual auth, FS, both KCI key-secrecy resistances,
-initiator static key encrypted, responder static key pre-known, no PSK. -/
+initiator static key encrypted under a secret-derived key, responder static key pre-known,
+no PSK. -/
 theorem securityProfile_IK :
     noisePatternIK.securityProfile =
-      ⟨true, true, true, true, true, true, false, false⟩ := rfl
+      some ⟨true, true, true, true, true, true, false, false⟩ := rfl
 
 /-- Exact security profile of `Noise_NK`: responder-only auth, FS, initiator KCI key-secrecy only,
 no initiator auth or responder KCI resistance, no PSK. -/
 theorem securityProfile_NK :
     noisePatternNK.securityProfile =
-      ⟨true, false, true, true, false, false, false, false⟩ := rfl
+      some ⟨true, false, true, true, false, false, false, false⟩ := rfl
 
 /-- Exact security profile of WireGuard `Noise_IKpsk2`: mutual auth, FS, both KCI resistances,
-initiator static key encrypted, plus PSK post-quantum confidentiality. -/
+initiator static key encrypted under a secret-derived key, plus post-PSK transport-key
+confidentiality. -/
 theorem securityProfile_IKpsk2 :
     noisePatternIKpsk2.securityProfile =
-      ⟨true, true, true, true, true, true, false, true⟩ := rfl
+      some ⟨true, true, true, true, true, true, false, true⟩ := rfl
 
 /-- Exact security profile of ablated `Noise_IKNoEE`: loses forward secrecy (`false`). -/
 theorem securityProfile_IKNoEE :
     noisePatternIKNoEE.securityProfile =
-      ⟨false, true, true, true, true, true, false, false⟩ := rfl
+      some ⟨false, true, true, true, true, true, false, false⟩ := rfl
 
 end Cslib.Crypto.Protocols.Handshake.NoiseCompiler

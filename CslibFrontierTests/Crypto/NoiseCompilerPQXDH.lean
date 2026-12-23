@@ -153,6 +153,73 @@ theorem noise_omitted_mixHash_interactive_concrete :
     noMixAccepts = true ∧ realRejects = true := by
   decide
 
+/-- Rev 34 §9.2 pre-message `e` PSK witnesses: `XXfallback+psk0` mixes pre-message `e_i` into
+`ck` before flight 1, `preE-s` initializes a cipher key so flight-1 `s` emits `.staticCipher`
+(while `securityProfile` keeps `respStaticEncrypted = false`), and non-PSK `XXfallback` leaves
+`cipherKey = none` and `ck = initChainingKey`. -/
+theorem noise_premessage_e_psk_concrete :
+    let xxFallbackPsk0 : HandshakePattern :=
+      ⟨"XXfallback+psk0", [.e], [],
+        [⟨.responder, [.psk, .e, .ee, .s, .es]⟩, ⟨.initiator, [.s, .se]⟩], true⟩
+    let preES : HandshakePattern :=
+      ⟨"preE-s", [.e], [], [⟨.responder, [.s, .e, .ee, .psk]⟩], true⟩
+    let xxFallback : HandshakePattern :=
+      ⟨"XXfallback", [.e], [],
+        [⟨.responder, [.e, .ee, .s, .es]⟩, ⟨.initiator, [.s, .se]⟩], false⟩
+    let keys : HandshakeKeyBundle 7 Bool := ⟨2, 3, 1, 5, true⟩
+    let inp := HandshakeDHInputs.ofScalars testNoiseScheme.g keys
+    let stPsk0 := testNoiseScheme.initPreMessagesState xxFallbackPsk0 inp
+    let stNoPsk := testNoiseScheme.initPreMessagesState xxFallback inp
+    let outPsk0 := testNoiseScheme.runPattern xxFallbackPsk0 keys
+    let outPreES := testNoiseScheme.runPattern preES keys
+    let outNoPsk := testNoiseScheme.runPattern xxFallback keys
+    let preESFlight1IsCipher : Bool :=
+      match outPreES.transcript with
+      | msg1 :: _ =>
+        match msg1.wireTokens with
+        | .staticCipher _ :: _ => true
+        | _ => false
+      | [] => false
+    let agreed (out : CompiledRunOutcome (ZMod 7) Bool Bool (ZMod 7 × Bool) Bool) : Bool :=
+      match out.initSession, out.respSession with
+      | some sI, some sR =>
+        decide (sI.transportKeys = sR.transportKeys ∧ sI.handshakeHash = sR.handshakeHash)
+      | _, _ => false
+    xxFallbackPsk0.validHandshake = true ∧
+    preES.validHandshake = true ∧
+    xxFallback.validHandshake = true ∧
+    stPsk0.core.chainingKey = true ∧
+    stPsk0.cipherKey = some false ∧
+    stNoPsk.core.chainingKey = testNoiseScheme.initChainingKey ∧
+    stNoPsk.cipherKey = none ∧
+    preESFlight1IsCipher = true ∧
+    agreed outPsk0 = true ∧
+    agreed outPreES = true ∧
+    agreed outNoPsk = true := by
+  decide
+
+/-- Security-profile boundary witnesses: `IKpsk2` has `initStaticEncrypted = true`, whereas PSK
+patterns `INpsk1` / `INpsk2` (and `preE-s`) keep static encryption `false` because only public
+ephemeral keys were mixed via `MixKey(e)`, and invalid `p_bad` returns `none`. -/
+theorem noise_securityProfile_boundaries_concrete :
+    let inPsk1 : HandshakePattern :=
+      ⟨"INpsk1", [], [], [⟨.initiator, [.e, .s, .psk]⟩, ⟨.responder, [.e, .ee, .se]⟩], true⟩
+    let inPsk2 : HandshakePattern :=
+      ⟨"INpsk2", [], [], [⟨.initiator, [.e, .s]⟩, ⟨.responder, [.e, .ee, .se, .psk]⟩], true⟩
+    let preES : HandshakePattern :=
+      ⟨"preE-s", [.e], [], [⟨.responder, [.s, .e, .ee, .psk]⟩], true⟩
+    let pBad : HandshakePattern :=
+      ⟨"bad", [], [], [⟨.initiator, [.ee, .es, .se, .psk]⟩], false⟩
+    inPsk1.validHandshake = true ∧
+    inPsk2.validHandshake = true ∧
+    pBad.validHandshake = false ∧
+    (noisePatternIKpsk2.securityProfile.map NoiseSecurityProfile.initStaticEncrypted) = some true ∧
+    (inPsk1.securityProfile.map NoiseSecurityProfile.initStaticEncrypted) = some false ∧
+    (inPsk2.securityProfile.map NoiseSecurityProfile.initStaticEncrypted) = some false ∧
+    (preES.securityProfile.map NoiseSecurityProfile.respStaticEncrypted) = some false ∧
+    pBad.securityProfile = none := by
+  decide
+
 /-! ### 2. Signal PQXDH: framing, RFC 7748 / RFC 5869 HKDF-SHA-256 kernel vectors -/
 
 private def byteRange (start count : ℕ) : List Byte :=
