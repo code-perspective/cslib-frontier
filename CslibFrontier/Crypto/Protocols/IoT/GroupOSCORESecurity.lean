@@ -18,6 +18,7 @@ public import CslibFrontier.Crypto.Protocols.AEAD.NonceExtension.IntCtxt
 public import CslibFrontier.Crypto.Protocols.IoT.AuthKEMSecurity
 public import CslibFrontier.Crypto.Protocols.IoT.EDHOCSecurity
 public import CslibFrontier.Crypto.Protocols.IoT.GroupOSCORESpec
+import CslibFrontier.Crypto.Game.Eval
 import CslibFrontier.Crypto.Game.Linear
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation.Handler
 import CslibFrontier.Probability.PMF.Uniform
@@ -36,12 +37,14 @@ This module proves concrete fixed-parameter security reductions in `ℝ≥0` dir
    `GroupOSCOREScheme.groupOSCORECrossModeExperiment`,
    `GroupOSCOREScheme.groupOSCORE_crossMode_keyIndep_adv_le`):**
    * Positive counterpart to `brokenGroupOSCORE_crossMode_cpa_advantage_eq_one` directly on
-     `GroupOSCOREScheme`'s actual RFC 10021 key schedule: given honest static DH public keys
-     `(a • g, b • g)`, the joint pair `(S.deriveSenderKey mk gid sid, S.derivePairwiseKey
-     (S.deriveSenderKey mk gid sid) credS credR ((a * b) • g) gid sid)` is indistinguishable from
-     two independent uniform keys up to 1-query PRF on `deriveSenderKey · gid`, static-static
-     `ddhAdvantage`, and `KeyDerivation.advantage` on `derivePairwiseKey` (exposing `(pkS, pkR,
-     senderKey)` while hiding the DH shared secret).
+     `GroupOSCOREScheme`'s modeled `(deriveSenderKey, derivePairwiseKey)` schedule (with `credS`,
+     `credR` fixed independently of `(a • g, b • g)`; see `GroupOSCORESpec.lean` for the
+     CBOR-framed-IKM deviation from RFC 10021's distinct `info` CBOR array): given honest static DH
+     public keys `(a • g, b • g)`, the joint pair `(S.deriveSenderKey mk gid sid,
+     S.derivePairwiseKey (S.deriveSenderKey mk gid sid) credS credR ((a * b) • g) gid sid)` is
+     indistinguishable from two independent uniform keys up to 1-query PRF on
+     `deriveSenderKey · gid`, static-static `ddhAdvantage`, and `KeyDerivation.advantage` on
+     `derivePairwiseKey` (exposing `(pkS, pkR, senderKey)` while hiding the DH shared secret).
 2. **Packet-Level Multi-Sender Group Mode Confidentiality & Integrity
    (`groupOSCOREMultiSenderCPAExperiment`, `groupOSCORE_multiSender_cpa_adv_le`,
    `groupOSCOREMultiSenderIntCtxtExperiment`, `groupOSCORE_multiSender_intCtxt_adv_le`):**
@@ -80,8 +83,10 @@ This module proves concrete fixed-parameter security reductions in `ℝ≥0` dir
 
 ## Scope
 
-Fixed-parameter concrete reductions in `ℝ≥0`; fixed-parameter realizability helpers for every
-newly defined explicit reduction live in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
+Fixed-parameter concrete reductions in `ℝ≥0` (asymptotic uniformization over growing key/group
+parameters remains open under `#18413` and `#5293`); fixed-parameter and `Caller`-indexed
+realizability helpers for every explicit reduction live in
+`CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
 
 ## Main definitions
 
@@ -122,7 +127,8 @@ newly defined explicit reduction live in `CslibFrontier.Crypto.Protocols.IoT.Eff
 * `Cslib.Crypto.Protocols.IoT.groupOSCORE_modeInfo_ne`: byte-level HKDF info separation between
   Group Mode and Pairwise Mode key labels.
 * `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme.groupOSCORE_crossMode_keyIndep_adv_le`: cross-mode
-  key-independence reduction on `GroupOSCOREScheme`'s RFC 10021 key schedule.
+  key-independence reduction on `GroupOSCOREScheme`'s modeled `(deriveSenderKey, derivePairwiseKey)`
+  schedule.
 * `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme.groupOSCORE_multiSender_cpa_adv_le`,
   `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme.groupOSCORE_multiSender_intCtxt_adv_le`:
   packet-level multi-sender Group Mode IND-CPA and INT-CTXT reductions.
@@ -171,10 +177,7 @@ private theorem bind_uniformOfFintype_option {SID K α : Type}
       (PMF.uniformOfFintype K).bind fun u =>
         (PMF.uniformOfFintype (SID → K)).bind fun g => h u g := by
   have hbij : Function.Bijective (fun f : Option SID → K => (f none, fun s => f (some s))) :=
-    ⟨fun f₁ f₂ heq => funext fun
-        | none => congrArg Prod.fst heq
-        | some s => congrFun (congrArg Prod.snd heq) s,
-      fun ⟨u, g⟩ => ⟨fun | none => u | some s => g s, rfl⟩⟩
+    (Equiv.piOptionEquivProd (β := fun _ : Option SID => K)).bijective
   rw [PMF.uniformOfFintype_bind_bijective hbij (k := fun p => h p.1 p.2) fun _ => rfl,
     ← PMF.uniformOfFintype_prod, PMF.bind_bind]
   simp only [PMF.bind_map, Function.comp_def]
@@ -208,17 +211,20 @@ private theorem closeTo_pair_uniform {α : Type} [Fintype α] [Nonempty α]
       ((2 * δ : ℝ≥0) : ℝ≥0∞) := by
   simpa only [two_mul, ENNReal.coe_add] using h.bind fun _ _ => h.map _
 
-private theorem succProb_pure_false_le (g : Game) :
-    Game.succProbability (PMF.pure false) ≤ Game.succProbability g := by
-  simp only [Game.succProbability, PMF.pure_apply, Bool.true_eq_false, ↓reduceIte,
-    ENNReal.toNNReal_zero]
-  exact zero_le
-
 private theorem succProb_pure_mono {b₁ b₂ : Bool} (h : b₁ = true → b₂ = true) :
     Game.succProbability (PMF.pure b₁) ≤ Game.succProbability (PMF.pure b₂) := by
   cases b₁ with
-  | false => exact succProb_pure_false_le _
+  | false => rw [Game.succProbability_pure_false]; exact zero_le
   | true => rw [h rfl]
+
+private theorem mem_filterMap_iff_of_inj {α β : Type} {f : α → Option β}
+    (hInj : ∀ a₁ a₂ b, f a₁ = some b → f a₂ = some b → a₁ = a₂)
+    (l : List α) {a : α} {b : β} (hb : f a = some b) :
+    b ∈ l.filterMap f ↔ a ∈ l :=
+  ⟨fun h => by
+    rcases List.mem_filterMap.mp h with ⟨a', ha', hfa'⟩
+    exact hInj a' a b hfa' hb ▸ ha',
+   fun h => List.mem_filterMap.mpr ⟨a, h, hb⟩⟩
 
 private theorem eval_optionPRF_ideal_eq_bind {SID K : Type}
     [Fintype SID] [DecidableEq SID] [Fintype K] [Nonempty K]
@@ -265,10 +271,12 @@ variable {G MK K M D CT N SID GID Cred PK SK Sig : Type} {q : ℕ}
   (S : GroupOSCOREScheme G q MK K M D CT N SID GID Cred PK SK Sig)
 
 /-- **Cross-Mode Key-Independence Experiment on `GroupOSCOREScheme`:** given honest static DH
-public keys `(a • g, b • g)`, distinguishes the actual RFC 10021 joint key pair
+public keys `(a • g, b • g)` and caller-fixed credentials `(credS, credR)` (fixed independently of
+`(a • g, b • g)`), distinguishes `GroupOSCOREScheme`'s modeled joint key pair
 `(S.deriveSenderKey mk gid sid, S.derivePairwiseKey (S.deriveSenderKey mk gid sid) credS credR
 ((a * b) • g) gid sid)` (`bit = false`) from two independent uniform keys `(uGroup, uPair)`
-(`bit = true`). -/
+(`bit = true`). Note that in `GroupOSCORESpec.lean`, `groupOSCOREDerivePairwiseKey` concatenates
+CBOR-framed credentials into HKDF IKM rather than RFC 10021's distinct `info` CBOR array. -/
 @[expose] noncomputable def groupOSCORECrossModeExperiment
     (gid : GID) (sid : SID) (credS credR : Cred)
     (A : G → G → K × K → ProbComp Bool) (bit : Bool) : Experiment := do
@@ -421,47 +429,6 @@ section MultiSenderAEAD
 variable {G MK K M D CT N SID GID Cred PK SK Sig : Type} {q : ℕ}
   (S : GroupOSCOREScheme G q MK K M D CT N SID GID Cred PK SK Sig)
 
-private theorem mem_filterMap_sidNonce_iff {civ : N}
-    (hInj : ∀ sid piv₁ piv₂ n,
-      S.mkNonce civ sid piv₁ = some n → S.mkNonce civ sid piv₂ = some n → piv₁ = piv₂)
-    (seen : List (SID × ℕ)) {sid : SID} {piv : ℕ} {nonce : N}
-    (hN : S.mkNonce civ sid piv = some nonce) :
-    (sid, nonce) ∈ seen.filterMap (fun sp => (S.mkNonce civ sp.1 sp.2).map (sp.1, ·)) ↔
-      (sid, piv) ∈ seen := by
-  constructor
-  · intro hmem
-    rcases List.mem_filterMap.mp hmem with ⟨⟨s', p'⟩, hsp, hmap⟩
-    rcases Option.map_eq_some_iff.mp hmap with ⟨n', hn', heq⟩
-    rcases Prod.mk.inj heq with ⟨rfl, rfl⟩
-    have hp : p' = piv := hInj s' p' piv n' hn' hN
-    exact hp ▸ hsp
-  · intro hmem
-    exact List.mem_filterMap.mpr ⟨(sid, piv), hmem, by simp only [hN, Option.map_some]⟩
-
-private theorem mem_filterMap_forgeryNonce_iff {civ : N}
-    (hInj : ∀ sid piv₁ piv₂ n,
-      S.mkNonce civ sid piv₁ = some n → S.mkNonce civ sid piv₂ = some n → piv₁ = piv₂)
-    (log : List (NonceCipher.Forgery CT D (SID × ℕ)))
-    {ct : CT} {ad : D} {sid : SID} {piv : ℕ} {nonce : N}
-    (hN : S.mkNonce civ sid piv = some nonce) :
-    (⟨ct, ad, (sid, nonce)⟩ : NonceCipher.Forgery CT D (SID × N)) ∈
-        log.filterMap (fun f =>
-          (S.mkNonce civ f.nonce.1 f.nonce.2).map fun n => ⟨f.ct, f.ad, (f.nonce.1, n)⟩) ↔
-      (⟨ct, ad, (sid, piv)⟩ : NonceCipher.Forgery CT D (SID × ℕ)) ∈ log := by
-  constructor
-  · intro hmem
-    rcases List.mem_filterMap.mp hmem with ⟨f, hf, hmap⟩
-    rcases Option.map_eq_some_iff.mp hmap with ⟨n', hn', heq⟩
-    cases f with | mk fc fa fn =>
-      rcases fn with ⟨fs, fp⟩
-      simp only [NonceCipher.Forgery.mk.injEq, Prod.mk.injEq] at heq
-      rcases heq with ⟨rfl, rfl, rfl, rfl⟩
-      have hp : fp = piv := hInj fs fp piv n' hn' hN
-      exact hp ▸ hf
-  · intro hmem
-    exact List.mem_filterMap.mpr
-      ⟨⟨ct, ad, (sid, piv)⟩, hmem, by simp only [hN, Option.map_some]⟩
-
 /-! ### 2a. Multi-Sender Group Mode IND-CPA over `groupProtect` -/
 
 /-- Stateful packet-level Group Mode CPA oracle invoking `S.groupProtect`, `S.deriveCommonIV`,
@@ -599,45 +566,6 @@ independent Common IV key from `sampleIVKey`, translates admissible `(sid, piv)`
       A).run (true, [])
   return (ok && guess)
 
-private theorem prefixBudgeted_unsee {N₁ Q α : Type} {spec : Q → Type}
-    {prefixOf : Q → N₁} {outPrefix : α → Option N₁} {p : N₁}
-    {seen₁ : List N₁} {budget : ℕ} {prog : ProbOracleComp spec α}
-    (h : PrefixBudgeted prefixOf outPrefix seen₁ budget prog) :
-    ∀ {seen₂ : List N₁}, (∀ x ∈ seen₁, x = p ∨ x ∈ seen₂) →
-      PrefixBudgeted prefixOf outPrefix seen₂ (budget + 1) prog := by
-  induction h with
-  | @pureSeen a s b ha =>
-    intro seen₂ _
-    classical
-    by_cases hmem : ∀ x, outPrefix a = some x → x ∈ seen₂
-    · exact .pureSeen hmem
-    · exact .pureFresh
-  | pureFresh =>
-    intro seen₂ _
-    exact .pureFresh
-  | sample _ ih =>
-    intro seen₂ hsub
-    exact .sample fun r => ih r hsub
-  | @querySeen q cont s b hmem hcont ih =>
-    intro seen₂ hsub
-    classical
-    by_cases hm : prefixOf q ∈ seen₂
-    · exact .querySeen hm fun r => ih r hsub
-    · rcases hsub (prefixOf q) hmem with hp | hm'
-      · exact .queryFresh fun r =>
-          (hcont r).mono (fun x hx => by
-            rcases hsub x hx with rfl | hx'
-            · exact hp ▸ List.mem_cons_self
-            · exact List.mem_cons_of_mem _ hx') le_rfl
-      · exact absurd hm' hm
-  | @queryFresh q cont s b _ ih =>
-    intro seen₂ hsub
-    exact .queryFresh fun r =>
-      ih r fun x hx => by
-        rcases List.mem_cons.mp hx with rfl | hx'
-        · exact Or.inr List.mem_cons_self
-        · exact (hsub x hx').imp_right (List.mem_cons_of_mem _)
-
 private theorem prefixBudgeted_groupProtectAdapt
     {QIn QOut Out₁ Out₂ : Type}
     {inPfx : QIn → SID} {outPfx : QOut → SID}
@@ -720,7 +648,7 @@ private theorem prefixBudgeted_groupProtectAdapt
     cases S.mkNonce commonIV (getSID q) (getPiv q) with
     | none =>
       simp only [pure_bind]
-      exact prefixBudgeted_unsee (ih none (false, seenPiv)) fun _ h => List.mem_cons.mp h
+      exact (ih none (false, seenPiv)).unsee fun _ h => List.mem_cons.mp h
     | some nonce =>
       dsimp only
       split_ifs
@@ -735,7 +663,7 @@ private theorem prefixBudgeted_groupProtectAdapt
                 (S.counterSig.sign (sk (getSID q)) (ct, getAD q, nonce)) fun sig =>
                   ih (some ⟨ct, sig⟩) (true, (getSID q, getPiv q) :: seenPiv)
       · simp only [pure_bind]
-        exact prefixBudgeted_unsee (ih none (false, seenPiv)) fun _ h => List.mem_cons.mp h
+        exact (ih none (false, seenPiv)).unsee fun _ h => List.mem_cons.mp h
 
 private theorem prefixBudgeted_multiSenderCPAAdapt [DecidableEq SID]
     (toIV : K → N) (sampleIVKey : ProbComp K) (sk : SID → SK)
@@ -964,7 +892,16 @@ private theorem runWith_multiSenderAdapt_eq_simple [DecidableEq SID]
     dsimp only
     split_ifs with hG
     · simp only [Bool.and_eq_true, decide_eq_true_eq] at hG
-      have hNM := (S.mem_filterMap_sidNonce_iff hNonceInj (repA st).2 hN).not.mpr hG.2
+      have hNM := (mem_filterMap_iff_of_inj
+        (f := fun sp : SID × ℕ => (S.mkNonce civ sp.1 sp.2).map (sp.1, ·))
+        (fun ⟨s₁, p₁⟩ ⟨s₂, p₂⟩ ⟨s, n⟩ h₁ h₂ => by
+          rcases Option.map_eq_some_iff.mp h₁ with ⟨n₁, hn₁, he₁⟩
+          rcases Option.map_eq_some_iff.mp h₂ with ⟨n₂, hn₂, he₂⟩
+          rcases Prod.mk.inj he₁ with ⟨rfl, rfl⟩
+          rcases Prod.mk.inj he₂ with ⟨rfl, rfl⟩
+          exact congrArg (s₂, ·) (hNonceInj s₂ p₁ p₂ n₂ hn₁ hn₂))
+        (repA st).2 (a := (getSID q, getPiv q)) (b := (getSID q, nonce))
+        (by simp only [hN, Option.map_some])).not.mpr hG.2
       simp only [ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
         hInner q st nonce hN hG.1.1.1.2 hG.1.1.2 hG.1.2 hNM, ProbComp.eval_pure,
         ProbOracleComp.runWith_sample, ProbOracleComp.runWith_pure, hRepAOk, pmf_norm, PMF.map]
@@ -1016,8 +953,11 @@ private theorem eval_multiSenderCPAToPRF_ideal [Fintype SID] [DecidableEq SID]
 /-- **Packet-Level Multi-Sender Group Mode IND-CPA Reduction:** for any adaptive `q₁`-sender
 `PrefixBudgeted` adversary interacting directly with `S.groupProtect`, `S.deriveCommonIV`, and
 `S.mkNonce`, IND-CPA reduces to a joint PRF `F : MK → Option SID → K` (covering both
-`deriveCommonIV` at `none` and `deriveSenderKey` at `some sid`) plus `q₁` copies of single-user
-`S.aead.cpaAdvantage`, provided `S.mkNonce` is injective in `piv` for each `(civ, sid)`. -/
+`deriveCommonIV` at `none` and `deriveSenderKey` at `some sid` via `toIV : K → N`) plus `q₁` copies
+of single-user `S.aead.cpaAdvantage`, provided `S.mkNonce` is injective in `piv` for each
+`(civ, sid)`. Note: the shared codomain `K` with `toIV : K → N` restricts surjective `Common IV`
+instantiations to `|N| ≤ |K|` (for `groupOSCOREByteScheme`, `ivLen ≤ keyLen`, such as `13 ≤ 16`,
+via HKDF prefix consistency `take_hkdfExpandSHA256`). -/
 theorem groupOSCORE_multiSender_cpa_adv_le
     [Fintype MK] [Nonempty MK] [Fintype SID] [DecidableEq SID]
     [Fintype K] [Nonempty K] [DecidableEq N]
@@ -1114,7 +1054,9 @@ Records admitted `(ct, ad, (sid, piv))` triples in `st.log` for ciphertext fresh
     | none => false
 
 /-- **Packet-Level Multi-Sender Group Mode INT-CTXT Experiment:** runs `A` with adaptive access
-to `S.groupProtect` and tests candidate forgery acceptance via `S.groupDecrypt`. -/
+to `S.groupProtect` and tests candidate forgery acceptance via `S.groupDecrypt`. Freshness is
+checked on the AEAD triple `(ciphertext, ad, (sid, piv))` (excluding `counterSig` malleability),
+and `sk`/`pk` are fixed caller-supplied maps rather than drawn from `S.counterSig.keyGen`. -/
 @[expose] def groupOSCOREMultiSenderIntCtxtExperiment
     [DecidableEq CT] [DecidableEq D] [DecidableEq SID]
     (sampleMK : ProbComp MK) (gid : GID) (sk : SID → SK) (pk : SID → PK)
@@ -1462,24 +1404,32 @@ private theorem succProb_multiSenderIntCtxtToPRF_ideal_le_adapt
     | none => simp [hN, ProbOracleComp.runWith_pure, pmf_norm]
     | some nonce =>
       cases hok : st.ok with
-      | false => simp only [hN, Bool.false_and, succProb_pure_false_le]
+      | false =>
+        simp only [hN, Bool.false_and, Game.succProbability_pure_false, zero_le]
       | true =>
         simp only [Function.comp_def, hN, hok, ↓reduceIte, Bool.true_and,
           ProbOracleComp.runWith_pure, pmf_norm, NonceCipher.intCtxtWins_some, validNoncePair,
           extendNonceCipher_decrypt]
         refine succProb_pure_mono fun hWin => ?_
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hWin ⊢
-        have hD := hWin.2
-        split_ifs at hD
-        · exact ⟨⟨⟨hWin.1.1.1, hWin.1.1.2⟩, (S.mem_filterMap_forgeryNonce_iff
-            (hNonceInj (toIV ivKey)) st.log hN).not.mpr hWin.1.2⟩, hD⟩
-        · cases hD
+        split_ifs at hWin
+        · refine ⟨⟨⟨hWin.1.1.1, hWin.1.1.2⟩, fun hMem => hWin.1.2 ?_⟩, hWin.2⟩
+          rcases List.mem_filterMap.mp hMem with ⟨⟨c', a', s', p'⟩, hpMem, hMap⟩
+          rcases Option.map_eq_some_iff.mp hMap with ⟨n', hn', heq⟩
+          simp only [NonceCipher.Forgery.mk.injEq, Prod.mk.injEq] at heq
+          rcases heq with ⟨rfl, rfl, rfl, rfl⟩
+          rwa [hNonceInj (toIV ivKey) s' p' piv n' hn' hN] at hpMem
+        · cases hWin.2
 
 /-- **Packet-Level Multi-Sender Group Mode INT-CTXT Reduction:** for any adaptive `q₁`-sender
 `PrefixBudgeted` adversary interacting directly with `S.groupProtect` and `S.groupDecrypt`,
 ciphertext integrity reduces to the joint PRF `F : MK → Option SID → K` (`deriveCommonIV` at
-`none`, `deriveSenderKey` at `some sid`) plus `q₁` copies of single-user
-`S.aead.intCtxtAdvantage`, provided `S.mkNonce` is injective in `piv`. -/
+`none` via `toIV : K → N`, `deriveSenderKey` at `some sid`) plus `q₁` copies of single-user
+`S.aead.intCtxtAdvantage`, provided `S.mkNonce` is injective in `piv`. Freshness is checked on
+`(ciphertext, ad, (sid, piv))` (excluding `counterSig` malleability), `sk`/`pk` are fixed
+caller-supplied maps rather than drawn from `S.counterSig.keyGen`, and the shared codomain `K`
+with `toIV : K → N` restricts surjective `Common IV` instantiations to `|N| ≤ |K|` (`ivLen ≤ keyLen`
+in `groupOSCOREByteScheme`). -/
 theorem groupOSCORE_multiSender_intCtxt_adv_le
     [Fintype MK] [Nonempty MK] [Fintype SID] [DecidableEq SID]
     [Fintype K] [Nonempty K] [DecidableEq CT] [DecidableEq D] [DecidableEq N]
@@ -1559,12 +1509,13 @@ countersignature signing queries `(ct, ad, nonce)` using the insider-known group
 
 /-- Explicit EUF-CMA countersignature forger `groupOSCOREToCounterSigForger` simulating Group Mode
 with the insider-known `mk`. -/
-@[expose] def groupOSCOREToCounterSigForger [Inhabited N] (mk : MK) (gid : GID) (sid : SID)
+@[expose] def groupOSCOREToCounterSigForger (mk : MK) (gid : GID) (sid : SID)
     (A : PK → ProbOracleComp (fun _ : M × D × ℕ => Option (GroupOSCOREGroupPacket CT Sig))
       (ℕ × D × GroupOSCOREGroupPacket CT Sig)) :
     PK → ProbOracleComp (fun _ : CT × D × N => Sig) ((CT × D × N) × Sig) := fun pkS => do
   let (piv, ad, pkt) ← ProbOracleComp.simulate (S.groupOSCOREProtectHandler mk gid sid) (A pkS)
-  let nonce := (S.mkNonce (S.deriveCommonIV mk gid) sid piv).getD default
+  let commonIV := S.deriveCommonIV mk gid
+  let nonce := (S.mkNonce commonIV sid piv).getD commonIV
   return ((pkt.ciphertext, ad, nonce), pkt.counterSig)
 
 omit [DecidableEq CT] [DecidableEq D] [DecidableEq N] in
@@ -1628,7 +1579,7 @@ private theorem runWith_groupProtect_eq_runWith_simulate {α : Type} [Inhabited 
 adaptive insider group member holding the group `Master Key` `mk`, forging a fresh accepted Group
 Mode packet `(piv*, ad*, pkt*)` reduces directly to EUF-CMA of `S.counterSig`, provided `S.mkNonce`
 is injective in `piv` at `(S.deriveCommonIV mk gid, sid)`. -/
-theorem groupOSCORE_groupMode_sourceAuth_adv_le [Inhabited Sig] [Inhabited N]
+theorem groupOSCORE_groupMode_sourceAuth_adv_le [Inhabited Sig]
     (mk : MK) (gid : GID) (sid : SID)
     (hNonceInj : ∀ piv₁ piv₂ n,
       S.mkNonce (S.deriveCommonIV mk gid) sid piv₁ = some n →
@@ -1659,14 +1610,18 @@ theorem groupOSCORE_groupMode_sourceAuth_adv_le [Inhabited Sig] [Inhabited N]
         (S.groupProtect mk gid sid keys.2 q.2.2 q.1 q.2.1).eval.map fun r => (r, log ++ [(q, r)]))
         (A keys.1) []).map fun (a, l) => (a, proj l)).bind fun y =>
         PMF.pure (S.counterSig.verify keys.1 (y.1.2.2.ciphertext, y.1.2.1,
-            (S.mkNonce (S.deriveCommonIV mk gid) sid y.1.1).getD default) y.1.2.2.counterSig &&
+            (S.mkNonce (S.deriveCommonIV mk gid) sid y.1.1).getD (S.deriveCommonIV mk gid))
+            y.1.2.2.counterSig &&
           decide ((y.1.2.2.ciphertext, y.1.2.1,
-            (S.mkNonce (S.deriveCommonIV mk gid) sid y.1.1).getD default) ∉ y.2))) := by
+            (S.mkNonce (S.deriveCommonIV mk gid) sid y.1.1).getD (S.deriveCommonIV mk gid)) ∉
+              y.2))) := by
     rw [PMF.bind_map]
     refine Game.succProbability_bind_mono_on_support _ fun ⟨⟨piv, ad, pkt⟩, log⟩ _ => ?_
     simp only [groupDecrypt, Function.comp_def]
     cases hN : S.mkNonce (S.deriveCommonIV mk gid) sid piv with
-    | none => simp only [Option.isSome_none, Bool.false_and, succProb_pure_false_le]
+    | none =>
+      simp only [Option.isSome_none, Bool.false_and, Game.succProbability_pure_false]
+      exact zero_le
     | some nonce =>
       by_cases hv : S.counterSig.verify keys.1 (pkt.ciphertext, ad, nonce) pkt.counterSig = true
       · by_cases hF : (piv, ad, pkt.ciphertext) ∉ log.filterMap fun ((_, ad', piv'), optPkt) =>
@@ -1685,7 +1640,8 @@ theorem groupOSCORE_groupMode_sourceAuth_adv_le [Inhabited Sig] [Inhabited N]
           simp only [hv, ↓reduceIte, decide_eq_true hF, Option.getD_some, decide_eq_true hF',
             Bool.and_true]
           exact succProb_pure_mono fun _ => rfl
-        · simp only [decide_eq_false hF, Bool.and_false, succProb_pure_false_le]
+        · simp only [decide_eq_false hF, Bool.and_false, Game.succProbability_pure_false]
+          exact zero_le
       · simp only [hv, Bool.false_eq_true, ↓reduceIte, Option.isSome_none, Bool.false_and,
           Option.getD_some, le_refl]
   refine hStep.trans (le_of_eq ?_)
@@ -1703,39 +1659,6 @@ variable {G MK K M D CT N SID GID Cred PK SK Sig : Type} {q : ℕ}
   [NeZero q] [AddCommGroup G] [Module (ZMod q) G]
   [Fintype K] [Nonempty K] [DecidableEq N]
   (S : GroupOSCOREScheme G q MK K M D CT N SID GID Cred PK SK Sig)
-
-omit [NeZero q] [AddCommGroup G] [Module (ZMod q) G] [Fintype K] [Nonempty K] [DecidableEq N] in
-private theorem mem_filterMap_pivNonce_iff {civ : N} {sid : SID}
-    (hInj : ∀ piv₁ piv₂ n,
-      S.mkNonce civ sid piv₁ = some n → S.mkNonce civ sid piv₂ = some n → piv₁ = piv₂)
-    (seen : List ℕ) {piv : ℕ} {nonce : N} (hN : S.mkNonce civ sid piv = some nonce) :
-    nonce ∈ seen.filterMap (S.mkNonce civ sid) ↔ piv ∈ seen := by
-  constructor
-  · intro hmem
-    rcases List.mem_filterMap.mp hmem with ⟨p', hp', hN'⟩
-    exact (hInj p' piv nonce hN' hN) ▸ hp'
-  · intro hmem
-    exact List.mem_filterMap.mpr ⟨piv, hmem, hN⟩
-
-omit [NeZero q] [AddCommGroup G] [Module (ZMod q) G] [Fintype K] [Nonempty K] [DecidableEq N] in
-private theorem mem_filterMap_pairwiseForgery_iff {civ : N} {sid : SID}
-    (hInj : ∀ piv₁ piv₂ n,
-      S.mkNonce civ sid piv₁ = some n → S.mkNonce civ sid piv₂ = some n → piv₁ = piv₂)
-    (log : List (NonceCipher.Forgery CT D ℕ)) {ct : CT} {ad : D} {piv : ℕ} {nonce : N}
-    (hN : S.mkNonce civ sid piv = some nonce) :
-    (⟨ct, ad, nonce⟩ : NonceCipher.Forgery CT D N) ∈
-        log.filterMap (fun f => (S.mkNonce civ sid f.nonce).map fun n => ⟨f.ct, f.ad, n⟩) ↔
-      (⟨ct, ad, piv⟩ : NonceCipher.Forgery CT D ℕ) ∈ log := by
-  constructor
-  · intro hmem
-    rcases List.mem_filterMap.mp hmem with ⟨f, hf, hmap⟩
-    rcases Option.map_eq_some_iff.mp hmap with ⟨n', hn', heq⟩
-    cases f with | mk fc fa fp =>
-      simp only [NonceCipher.Forgery.mk.injEq] at heq
-      rcases heq with ⟨rfl, rfl, rfl⟩
-      exact (hInj fp piv n' hn' hN) ▸ hf
-  · intro hmem
-    exact List.mem_filterMap.mpr ⟨⟨ct, ad, piv⟩, hmem, by simp only [hN, Option.map_some]⟩
 
 /-- Stateful packet-level Pairwise Mode CPA oracle invoking `S.pairwiseEncrypt` on `(pair, ad,
 piv)`. -/
@@ -1893,7 +1816,7 @@ private theorem runWith_pairwiseAdapt_eq_aead {Q Q' St₁ St₂ Out : Type}
     dsimp only
     split_ifs with hG
     · simp only [Bool.and_eq_true, decide_eq_true_eq] at hG
-      have hNM := (S.mem_filterMap_pivNonce_iff hNonceInj (repA st).2 hN).not.mpr hG.2
+      have hNM := (mem_filterMap_iff_of_inj hNonceInj (repA st).2 hN).not.mpr hG.2
       simp only [ProbComp.eval_pure, ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
         hInner q st nonce hN hG.1.1.2 hG.1.2 hNM, ProbOracleComp.runWith_pure, pmf_norm,
         PMF.pure_map, hRepAOk]
@@ -2309,7 +2232,18 @@ private theorem eval_pairwiseIntCtxtOracle_eq_aead [DecidableEq CT] [DecidableEq
   · cases hN : S.mkNonce (S.deriveCommonIV mk gid) sid piv with
     | none => simp [groupOSCOREPairwiseIntCtxtWins, hN, ProbOracleComp.runWith_pure, pmf_norm]
     | some nonce =>
-      have hFresh := S.mem_filterMap_pairwiseForgery_iff hNonceInj st.log hN (ct := ct) (ad := ad)
+      have hFresh := mem_filterMap_iff_of_inj
+        (f := fun f : NonceCipher.Forgery CT D ℕ =>
+          (S.mkNonce (S.deriveCommonIV mk gid) sid f.nonce).map fun n =>
+            (⟨f.ct, f.ad, n⟩ : NonceCipher.Forgery CT D N))
+        (fun ⟨c₁, a₁, p₁⟩ ⟨c₂, a₂, p₂⟩ ⟨c, a, n⟩ h₁ h₂ => by
+          rcases Option.map_eq_some_iff.mp h₁ with ⟨n₁, hn₁, he₁⟩
+          rcases Option.map_eq_some_iff.mp h₂ with ⟨n₂, hn₂, he₂⟩
+          simp only [NonceCipher.Forgery.mk.injEq] at he₁ he₂
+          rcases he₁ with ⟨rfl, rfl, rfl⟩
+          rcases he₂ with ⟨rfl, rfl, rfl⟩
+          rw [hNonceInj p₁ p₂ n₂ hn₁ hn₂])
+        st.log (a := ⟨ct, ad, piv⟩) (b := ⟨ct, ad, nonce⟩) (by simp only [hN, Option.map_some])
       cases hok : st.ok <;> simp only [groupOSCOREPairwiseIntCtxtWins, pairwiseDecrypt, hN, hok,
         smul_smul, mul_comm b a, Function.comp_def, Bool.false_eq_true, ↓reduceIte, Bool.true_and,
         Bool.false_and, ProbOracleComp.runWith_pure, PMF.pure_map, NonceCipher.intCtxtWins_some,
@@ -2404,29 +2338,32 @@ private theorem eval_edhocSigmaExporter_cont_eq
       | some (_, sessI) => cont st₃ skI skR sessI.oscoreMasterSecret) =
       ProbComp.eval (SE.edhocSigmaExporterIndExperiment p adv false) ∧
     ProbComp.eval (SE.edhocSigmaExporterIndExperiment p adv true) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind fun opt =>
-        match opt with
-        | none => PMF.pure false
-        | some (st₃, skI, skR) =>
-          (PMF.uniformOfFintype K).bind fun ms => ProbComp.eval (cont st₃ skI skR ms) := by
+      (ProbComp.eval (SE.edhocSigmaHandshakeView ($ᵗ ZMod q) p Madv)).bind
+        fun (st₃, skI, skR, acc) =>
+          if acc then
+            (PMF.uniformOfFintype K).bind fun ms => ProbComp.eval (cont st₃ skI skR ms)
+          else PMF.pure false := by
   refine ⟨?_, ?_⟩
   · simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, Bool.false_eq_true, ↓reduceIte,
       ProbComp.eval_bind]
     peel_binds keysI keysR x y p1 r1 p2 optInit p3
     cases optInit <;> rfl
-  · simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, edhocSigmaHandshakeSample,
-      ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform, pmf_norm]
+  · simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment,
+      EDHOCSigmaScheme.edhocSigmaHandshakeView, ↓reduceIte, ProbComp.eval_bind,
+      ProbComp.eval_uniform, pmf_norm]
     peel_binds keysI keysR x y p1 r1 p2 optInit p3
     cases optInit with
-    | none => simp only [ProbComp.eval_pure, PMF.pure_bind]
-    | some _ => simp only [ProbComp.eval_bind, ProbComp.eval_uniform, PMF.bind_const,
-        ProbComp.eval_pure, PMF.pure_bind]
+    | none => simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, ProbComp.eval_pure]
+    | some _ =>
+      simp only [Option.isSome_some, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform,
+        PMF.bind_const]
 
 /-- **Composed EDHOC SIGMA-I → Group OSCORE Multi-Sender IND-CPA Experiment:** runs an active
 EDHOC SIGMA-I handshake with MITM `Madv`, exports `sessI.oscoreMasterSecret` into packet-level
 `SO.groupOSCOREMultiSenderCPAExperiment` (over `SO.groupProtect`, `SO.deriveCommonIV`, and
 `SO.mkNonce`), and runs the stateful multi-sender adversary `A st₃ skI skR` (outputting `false`
-when Initiator rejects). -/
+when Initiator rejects). Note: the exported `oscoreMasterSalt` is discarded and `SO` is restricted
+to `MK = K` (leaving `masterSalt` fixed outside `MK` in `groupOSCOREByteScheme`). -/
 @[expose] noncomputable def edhocSigmaGroupOSCORECPAExperiment
     {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ G' M D' CT N SID GID Cred' PK' SK' Sig' : Type}
     {q q' : ℕ} [NeZero q] [AddCommGroup G] [Module (ZMod q) G] [DecidableEq SID]
@@ -2477,8 +2414,8 @@ OSCORE IND-CPA composition (`EDHOCSigmaFSAdversary ... (K × K)`). -/
       SO.groupOSCOREMultiSenderCPAExperiment (pure ms) gid sk valid validSID validN
         (A st₃ skI skR) bit
 
-/-- Explicit stateful multi-sender Group OSCORE CPA adversary wrapping `edhocSigmaHandshakeSample`
-before invoking `A st₃ skI skR`. -/
+/-- Explicit stateful multi-sender Group OSCORE CPA adversary wrapping
+`EDHOCSigmaScheme.edhocSigmaHandshakeView` before invoking `A st₃ skI skR`. -/
 @[expose] def edhocSigmaOSCOREToMultiSenderCPA
     {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ M D' CT SID Sig' : Type}
     {q : ℕ} [AddCommGroup G] [Module (ZMod q) G]
@@ -2490,9 +2427,8 @@ before invoking `A st₃ skI skR`. -/
         Option (GroupOSCOREGroupPacket CT Sig')) Bool) :
     ProbOracleComp (fun _ : MessagePair M × D' × (SID × ℕ) =>
       Option (GroupOSCOREGroupPacket CT Sig')) Bool := do
-  match ← ProbOracleComp.sample (edhocSigmaHandshakeSample SE sampleExp p Madv) with
-  | none => return false
-  | some (st₃, skI, skR) => A st₃ skI skR
+  let (st₃, skI, skR, acc) ← ProbOracleComp.sample (SE.edhocSigmaHandshakeView sampleExp p Madv)
+  if acc then A st₃ skI skR else return false
 
 /-- **Modular EDHOC SIGMA-I → Group OSCORE Multi-Sender IND-CPA Composition:** bounds the composed
 packet-level IND-CPA game by the `prkOut`-free EDHOC exporter indistinguishability game
@@ -2547,9 +2483,10 @@ theorem edhocSigmaToGroupOSCORE_cpa_adv_le
       4 * δ := by
   intro B Badapt
   have hBudget : PrefixBudgeted cpaQueryPrefix (fun _ => none) [] q₁ B :=
-    PrefixBudgeted.sample_bind _ fun
-      | none => PrefixBudgeted.pureSeen (fun _ h => by cases h)
-      | some (st₃, skI, skR) => hA st₃ skI skR
+    PrefixBudgeted.sample_bind _ fun (st₃, skI, skR, acc) => by
+      cases acc
+      · exact PrefixBudgeted.pureSeen (fun _ h => by cases h)
+      · exact hA st₃ skI skR
   have hEqReal (b : Bool) :
       ProbComp.eval (edhocSigmaGroupOSCORECPAExperiment SE SO p gid sk valid validSID validN
         Madv A b) =
@@ -2558,38 +2495,39 @@ theorem edhocSigmaToGroupOSCORE_cpa_adv_le
     (eval_edhocSigmaExporter_cont_eq SE p Madv fun st₃ skI skR ms =>
       SO.groupOSCOREMultiSenderCPAExperiment (pure ms) gid sk valid validSID validN
         (A st₃ skI skR) b).1
-  let postCPA (b : Bool) (opt : Option (St₃ × SK × SK)) : Game :=
-    match opt with
-    | none => PMF.pure false
-    | some (st₃, skI, skR) =>
+  let postCPA (b : Bool) (v : St₃ × SK × SK × Bool) : Game :=
+    if v.2.2.2 then
       ProbComp.eval (SO.groupOSCOREMultiSenderCPAExperiment ($ᵗ K) gid sk
-        valid validSID validN (A st₃ skI skR) b)
+        valid validSID validN (A v.1 v.2.1 v.2.2.1) b)
+    else PMF.pure false
   have hIdealEq (b : Bool) :
       ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
         (edhocSigmaOSCOREToExporterCPA SO gid sk valid validSID validN Madv A b) true) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind (postCPA b) := by
+      (ProbComp.eval (SE.edhocSigmaHandshakeView ($ᵗ ZMod q) p Madv)).bind (postCPA b) := by
     refine ((eval_edhocSigmaExporter_cont_eq SE p Madv fun st₃ skI skR ms =>
       SO.groupOSCOREMultiSenderCPAExperiment (pure ms) gid sk valid validSID validN
         (A st₃ skI skR) b).2).trans ?_
-    refine congrArg (PMF.bind _) (funext fun opt => ?_)
-    cases opt with
-    | none => rfl
-    | some _ => simp only [postCPA, GroupOSCOREScheme.eval_groupOSCOREMultiSenderCPAExperiment,
-        ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind]
+    refine congrArg (PMF.bind _) (funext fun ⟨_, _, _, acc⟩ => ?_)
+    cases acc with
+    | false => rfl
+    | true => simp only [postCPA, ↓reduceIte,
+        GroupOSCOREScheme.eval_groupOSCOREMultiSenderCPAExperiment, ProbComp.eval_pure,
+        ProbComp.eval_uniform, PMF.pure_bind]
   have hMultiEq (b : Bool) :
       ProbComp.eval (SO.groupOSCOREMultiSenderCPAExperiment ($ᵗ K) gid sk
         valid validSID validN B b) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE sampleExp p Madv)).bind (postCPA b) := by
+      (ProbComp.eval (SE.edhocSigmaHandshakeView sampleExp p Madv)).bind (postCPA b) := by
     simp only [GroupOSCOREScheme.eval_groupOSCOREMultiSenderCPAExperiment, B,
       edhocSigmaOSCOREToMultiSenderCPA, ProbOracleComp.runWith_bind,
       ProbOracleComp.runWith_sample, ProbComp.eval_uniform, PMF.map_bind, pmf_norm]
     rw [PMF.bind_comm]
-    refine PMF.bind_congr_on_support _ _ _ fun opt _ => ?_
-    cases opt with
-    | none =>
-      simp only [postCPA, ProbOracleComp.runWith_pure, PMF.pure_map, Bool.and_false, PMF.bind_const]
-    | some v =>
-      simp only [postCPA, GroupOSCOREScheme.eval_groupOSCOREMultiSenderCPAExperiment,
+    refine PMF.bind_congr_on_support _ _ _ fun ⟨_, _, _, acc⟩ _ => ?_
+    cases acc with
+    | false =>
+      simp only [postCPA, Bool.false_eq_true, ↓reduceIte, ProbOracleComp.runWith_pure, PMF.pure_map,
+        Bool.and_false, PMF.bind_const]
+    | true =>
+      simp only [postCPA, ↓reduceIte, GroupOSCOREScheme.eval_groupOSCOREMultiSenderCPAExperiment,
         ProbComp.eval_uniform]
   have hClose (b : Bool) :
       Game.advantage
@@ -2599,7 +2537,7 @@ theorem edhocSigmaToGroupOSCORE_cpa_adv_le
           valid validSID validN B b)) ≤ 2 * δ := by
     rw [hIdealEq b, hMultiEq b]
     exact Game.advantage_bind_le_of_closeTo
-      (closeTo_edhocSigmaHandshakeSample SE sampleExp hExp p Madv) (postCPA b)
+      (SE.closeTo_edhocSigmaHandshakeView sampleExp hExp p Madv) (postCPA b)
   rw [Experiment.advantage, hEqReal false, hEqReal true]
   game_trans [
     ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
@@ -2618,7 +2556,9 @@ theorem edhocSigmaToGroupOSCORE_cpa_adv_le
 /-- **Composed EDHOC SIGMA-I → Group OSCORE Multi-Sender INT-CTXT Experiment:** runs active EDHOC
 SIGMA-I with MITM `Madv`, installs `sessI.oscoreMasterSecret` in packet-level
 `SO.groupOSCOREMultiSenderIntCtxtExperiment` (over `SO.groupProtect` and `SO.groupDecrypt`), and
-runs the stateful multi-sender INT-CTXT forger `A st₃ skI skR`. -/
+runs the stateful multi-sender INT-CTXT forger `A st₃ skI skR`. Note: the exported
+`oscoreMasterSalt` is discarded and `SO` is restricted to `MK = K` (leaving `masterSalt` fixed
+outside `MK` in `groupOSCOREByteScheme`). -/
 @[expose] noncomputable def edhocSigmaGroupOSCOREIntCtxtExperiment
     {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ G' M D' CT N SID GID Cred' PK' SK' Sig' : Type}
     {q q' : ℕ} [NeZero q] [AddCommGroup G] [Module (ZMod q) G]
@@ -2671,8 +2611,8 @@ OSCORE INT-CTXT composition (`EDHOCSigmaFSAdversary ... (K × K)`). -/
       SO.groupOSCOREMultiSenderIntCtxtExperiment (pure ms) gid sk pk
         validMsg validSID validN (A st₃ skI skR)
 
-/-- Explicit stateful multi-sender Group OSCORE INT-CTXT forger wrapping `edhocSigmaHandshakeSample`
-before invoking `A st₃ skI skR`. -/
+/-- Explicit stateful multi-sender Group OSCORE INT-CTXT forger wrapping
+`EDHOCSigmaScheme.edhocSigmaHandshakeView` before invoking `A st₃ skI skR`. -/
 @[expose] def edhocSigmaOSCOREToMultiSenderIntCtxt
     {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ M D' CT SID Sig' : Type}
     {q : ℕ} [AddCommGroup G] [Module (ZMod q) G]
@@ -2686,9 +2626,8 @@ before invoking `A st₃ skI skR`. -/
     ProbOracleComp
       (fun _ : NonceCipher.EncQuery M D' (SID × ℕ) => Option (GroupOSCOREGroupPacket CT Sig'))
       (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket CT Sig') D' (SID × ℕ))) := do
-  match ← ProbOracleComp.sample (edhocSigmaHandshakeSample SE sampleExp p Madv) with
-  | none => return none
-  | some (st₃, skI, skR) => A st₃ skI skR
+  let (st₃, skI, skR, acc) ← ProbOracleComp.sample (SE.edhocSigmaHandshakeView sampleExp p Madv)
+  if acc then A st₃ skI skR else return none
 
 /-- **Modular EDHOC SIGMA-I → Group OSCORE Multi-Sender INT-CTXT Composition:** bounds forging a
 Group OSCORE packet under an EDHOC-exported master secret by the `prkOut`-free EDHOC exporter
@@ -2738,76 +2677,65 @@ theorem edhocSigmaToGroupOSCORE_intCtxt_adv_le
       2 * δ := by
   intro B Badapt
   have hBudget : PrefixBudgeted encQueryPrefix forgeryPrefix [] q₁ B :=
-    PrefixBudgeted.sample_bind _ fun
-      | none => PrefixBudgeted.pureSeen (fun _ h => by cases h)
-      | some (st₃, skI, skR) => hA st₃ skI skR
+    PrefixBudgeted.sample_bind _ fun (st₃, skI, skR, acc) => by
+      cases acc
+      · exact PrefixBudgeted.pureSeen (fun _ h => by cases h)
+      · exact hA st₃ skI skR
+  let expAdv := edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A
   have hEqReal :
-      ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid sk pk
-        validMsg validSID validN Madv A) =
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A)
-        false) :=
+      ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid sk pk validMsg validSID
+        validN Madv A) =
+      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p expAdv false) :=
     (eval_edhocSigmaExporter_cont_eq SE p Madv fun st₃ skI skR ms =>
       SO.groupOSCOREMultiSenderIntCtxtExperiment (pure ms) gid sk pk validMsg validSID validN
         (A st₃ skI skR)).1
-  let postIC (opt : Option (St₃ × SK × SK)) : Game :=
-    match opt with
-    | none => PMF.pure false
-    | some (st₃, skI, skR) =>
+  let postIC (v : St₃ × SK × SK × Bool) : Game :=
+    if v.2.2.2 then
       ProbComp.eval (SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ K) gid sk pk
-        validMsg validSID validN (A st₃ skI skR))
+        validMsg validSID validN (A v.1 v.2.1 v.2.2.1))
+    else PMF.pure false
   have hIdealEq :
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A) true) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind postIC := by
+      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p expAdv true) =
+      (ProbComp.eval (SE.edhocSigmaHandshakeView ($ᵗ ZMod q) p Madv)).bind postIC := by
     refine ((eval_edhocSigmaExporter_cont_eq SE p Madv fun st₃ skI skR ms =>
       SO.groupOSCOREMultiSenderIntCtxtExperiment (pure ms) gid sk pk validMsg validSID validN
-        (A st₃ skI skR)).2).trans ?_
-    refine congrArg (PMF.bind _) (funext fun opt => ?_)
-    cases opt with
-    | none => rfl
-    | some _ => simp only [postIC, GroupOSCOREScheme.eval_groupOSCOREMultiSenderIntCtxtExperiment,
-        ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind]
+        (A st₃ skI skR)).2).trans (congrArg (PMF.bind _) (funext fun ⟨_, _, _, acc⟩ => ?_))
+    cases acc with
+    | false => rfl
+    | true => simp only [postIC, ↓reduceIte,
+        GroupOSCOREScheme.eval_groupOSCOREMultiSenderIntCtxtExperiment, ProbComp.eval_pure,
+        ProbComp.eval_uniform, PMF.pure_bind]
   have hMultiEq :
       ProbComp.eval (SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ K) gid sk pk
         validMsg validSID validN B) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE sampleExp p Madv)).bind postIC := by
+      (ProbComp.eval (SE.edhocSigmaHandshakeView sampleExp p Madv)).bind postIC := by
     simp only [GroupOSCOREScheme.eval_groupOSCOREMultiSenderIntCtxtExperiment, B,
       edhocSigmaOSCOREToMultiSenderIntCtxt, ProbOracleComp.runWith_bind,
       ProbOracleComp.runWith_sample, ProbComp.eval_uniform, PMF.map_bind, pmf_norm]
     rw [PMF.bind_comm]
-    refine PMF.bind_congr_on_support _ _ _ fun opt _ => ?_
-    cases opt with
-    | none =>
-      simp only [postIC, ProbOracleComp.runWith_pure, PMF.pure_map,
+    refine PMF.bind_congr_on_support _ _ _ fun ⟨_, _, _, acc⟩ _ => ?_
+    cases acc with
+    | false =>
+      simp only [postIC, Bool.false_eq_true, ↓reduceIte, ProbOracleComp.runWith_pure, PMF.pure_map,
         GroupOSCOREScheme.groupOSCOREMultiSenderIntCtxtWins, PMF.bind_const]
-    | some v =>
-      simp only [postIC, GroupOSCOREScheme.eval_groupOSCOREMultiSenderIntCtxtExperiment,
+    | true =>
+      simp only [postIC, ↓reduceIte, GroupOSCOREScheme.eval_groupOSCOREMultiSenderIntCtxtExperiment,
         ProbComp.eval_uniform]
-  have hClose : Game.advantage
-      (ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A) true))
+  have hClose : Game.advantage (ProbComp.eval (SE.edhocSigmaExporterIndExperiment p expAdv true))
       (ProbComp.eval (SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ K) gid sk pk
         validMsg validSID validN B)) ≤ 2 * δ := by
     rw [hIdealEq, hMultiEq]
     exact Game.advantage_bind_le_of_closeTo
-      (closeTo_edhocSigmaHandshakeSample SE sampleExp hExp p Madv) postIC
-  have hRealToMulti :
-      Game.advantage
-        (ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid sk pk
-          validMsg validSID validN Madv A))
-        (ProbComp.eval (SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ K) gid sk pk
-          validMsg validSID validN B)) ≤
-      Experiment.advantage
-        (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A) false)
-        (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A) true) +
-        2 * δ := by
+      (SE.closeTo_edhocSigmaHandshakeView sampleExp hExp p Madv) postIC
+  have hRealToMulti : Game.advantage
+      (ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid sk pk
+        validMsg validSID validN Madv A))
+      (ProbComp.eval (SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ K) gid sk pk
+        validMsg validSID validN B)) ≤
+      Experiment.advantage (SE.edhocSigmaExporterIndExperiment p expAdv false)
+        (SE.edhocSigmaExporterIndExperiment p expAdv true) + 2 * δ := by
     rw [hEqReal]
-    game_trans [
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToExporterIntCtxt SO gid sk pk validMsg validSID validN Madv A) true)]
+    game_trans [ProbComp.eval (SE.edhocSigmaExporterIndExperiment p expAdv true)]
       using [le_rfl, hClose]
   have hBound := SO.groupOSCORE_multiSender_intCtxt_adv_le gid F toIV hIV hSK hNonceInj sk pk
     validMsg validSID validN hSample hBudget
@@ -2817,7 +2745,9 @@ theorem edhocSigmaToGroupOSCORE_intCtxt_adv_le
 
 /-- **Composed `AuthKEM-EDHOC` → Group OSCORE Multi-Sender IND-CPA Experiment:** runs an honest
 `AuthKEM-EDHOC` session, exports `oscoreMasterSecret` (without revealing `prkOut`), and runs the
-packet-level multi-sender Group OSCORE IND-CPA adversary `A view`. -/
+packet-level multi-sender Group OSCORE IND-CPA adversary `A view`. Note: the exported
+`oscoreMasterSalt` is discarded and `SO` is restricted to `MK = K` (leaving `masterSalt` fixed
+outside `MK` in `groupOSCOREByteScheme`). -/
 @[expose] noncomputable def authKEMGroupOSCORECPAExperiment
     {PKE SKE CTE PKR SKR CTR PKI SKI CTI SS K D CID Cred EAD CT3
       G' M D' CT N SID GID Cred' PK' SK' Sig' : Type} {q' : ℕ}

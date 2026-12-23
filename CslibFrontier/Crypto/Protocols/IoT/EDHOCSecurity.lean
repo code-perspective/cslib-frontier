@@ -22,8 +22,9 @@ import CslibFrontier.Tactic.GameHop
 
 This module defines canonical active AKE security games and proves concrete fixed-parameter
 reductions in `ℝ≥0` for RFC 9528 EDHOC SIGMA-I (`EDHOCSigmaScheme`), parameterized by an explicit
-exponent sampler `sampleExp : ProbComp (ZMod q)` with `CloseTo` transfer (enabling strict-PPT
-certificates in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`):
+exponent sampler `sampleExp : ProbComp (ZMod q)` with `CloseTo` transfer (enabling fixed-parameter
+realizability helpers and uniform `encUnary` family PPT certificates in
+`CslibFrontier.Crypto.Protocols.IoT.EDHOCEfficiency`):
 
 1. **Shared reusable IoT exporter-tail game-hop lemma:**
    * `edhocExporterTail_adv_le`: reusable two-hop reduction replacing
@@ -57,9 +58,9 @@ certificates in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`):
 ## Scope
 
 Fixed-parameter single-session active security reductions in `ℝ≥0` (not asymptotic `Negligible`
-headlines registered in `CslibFrontierResults/`); fixed-parameter realizability helpers and
-uniform `encUnary` family certificates live in
-`CslibFrontier.Crypto.Protocols.IoT.EDHOCEfficiency`.
+headlines registered in `CslibFrontierResults/`; remaining asymptotic uniformization is tracked
+under `#18413` and `#5293`). Uniform `encUnary` growing-parameter family PPT certificates and
+fixed-parameter realizability helpers live in `CslibFrontier.Crypto.Protocols.IoT.EDHOCEfficiency`.
 
 ## Main definitions
 
@@ -1683,12 +1684,13 @@ theorem edhocSigma_keyInd_adv_le (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
 
 omit [Fintype K] [Nonempty K] [Fintype D] [DecidableEq G] [DecidableEq K] [DecidableEq D]
   [DecidableEq CID] [DecidableEq Cred] [DecidableEq EAD] [DecidableEq Sig] [Inhabited Sig] in
-private theorem closeTo_edhocSigmaHandshakeView (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
+/-- Exponent-sampler `CloseTo` transfer for `edhocSigmaHandshakeView`. -/
+theorem closeTo_edhocSigmaHandshakeView (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
     (hExp : CloseTo (PMF.uniformOfFintype (ZMod q)) (ProbComp.eval sampleExp) δ)
     (p : EDHOCSessionParams CID Cred EAD)
     (Madv : EDHOCSigmaMitm G CID Cred EAD PK Sig CT3 St₁ St₂ St₃) :
     CloseTo (ProbComp.eval (S.edhocSigmaHandshakeView ($ᵗ ZMod q) p Madv))
-      (ProbComp.eval (S.edhocSigmaHandshakeView sampleExp p Madv)) ((2 * δ : ℝ≥0) : ℝ≥0∞) := by
+      (ProbComp.eval (S.edhocSigmaHandshakeView sampleExp p Madv)) (2 * δ : ℝ≥0) := by
   simp only [edhocSigmaHandshakeView, ProbComp.eval_bind, ProbComp.eval_uniform]
   peel_binds keysI keysR
   simpa only [two_mul, ENNReal.coe_add] using hExp.bind fun _ _ => hExp.bind_left _
@@ -1723,7 +1725,7 @@ theorem edhocSigma_exporterInd_adv_le (sampleExp : ProbComp (ZMod q)) {δ : ℝ�
     Experiment.advantage
       (S.edhocSigmaExporterIndExperiment p A false)
       (S.edhocSigmaExporterIndExperiment p A true) ≤
-      ((S.sigScheme.oneTimeEufCmaExperiment
+      (S.sigScheme.oneTimeEufCmaExperiment
         (S.edhocSigmaToRespSigForger sampleExp p B.toEDHOCSigmaMitm)).succProbability +
       crhfCollisionProb S.msg2BindingHash
         (S.edhocSigmaToMsg2CRHF sampleExp p B.toEDHOCSigmaMitm) +
@@ -1749,13 +1751,12 @@ theorem edhocSigma_exporterInd_adv_le (sampleExp : ProbComp (ZMod q)) {δ : ℝ�
         (PMF.uniformOfFintype K)
         (fun xy k => ProbComp.eval (S.edhocSigmaToPRK2eKDFIdeal p B xy k)) +
       ddhAdvantage q S.g (S.edhocSigmaToDDHIdeal p B) +
-      6 * δ) +
       KeyDerivation.advantage (PMF.uniformOfFintype K) (fun _ => ())
         (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest) (PMF.uniformOfFintype K)
         (fun u prkExp => ProbComp.eval (edhocExporterKDFDist S.exportKey V
           (edhocSigmaExporterPostCont A) u prkExp)) +
       PRF.advantage S.exportKey (edhocExporterToPRF V (edhocSigmaExporterPostCont A)) +
-      4 * δ := by
+      10 * δ := by
   intro B V
   have hMidEq :
       ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true) =
@@ -1818,45 +1819,5 @@ theorem edhocSigma_exporterInd_adv_le (sampleExp : ProbComp (ZMod q)) {δ : ℝ�
 end SecurityProofs
 
 end EDHOCSigmaScheme
-
-/-- Computable handshake prefix sampler for stateful EDHOC SIGMA-I composition: executes the active
-EDHOC SIGMA-I handshake with exponent sampler `sampleExp` and MITM `Madv`, returning
-`some (st₃, skI, skR)` when Initiator accepts and `none` when Initiator rejects. -/
-@[expose] def edhocSigmaHandshakeSample
-    {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ : Type} {q : ℕ}
-    [AddCommGroup G] [Module (ZMod q) G]
-    (SE : EDHOCSigmaScheme G q K D CID Cred EAD PK SK Sig CT3)
-    (sampleExp : ProbComp (ZMod q)) (p : EDHOCSessionParams CID Cred EAD)
-    (Madv : EDHOCSigmaMitm G CID Cred EAD PK Sig CT3 St₁ St₂ St₃) :
-    ProbComp (Option (St₃ × SK × SK)) := do
-  let (pkI, skI) ← SE.sigScheme.keyGen
-  let (pkR, skR) ← SE.sigScheme.keyGen
-  let x ← sampleExp
-  let y ← sampleExp
-  let msg1I := SE.init1 p.method p.suite x p.cI p.ead1
-  let (msg1R, st₁) ← Madv.phase1 pkI pkR msg1I
-  let (msg2R, _) ← SE.resp1 skR y p.cR p.idCredR p.ead2 msg1R
-  let (msg2I, st₂) ← Madv.phase2 st₁ msg2R
-  let optInit ← SE.init2 pkR skI x p.idCredI p.ead3 msg1I msg2I
-  let (_, st₃) ← Madv.phase3 st₂ (optInit.map Prod.fst)
-  match optInit with
-  | none => return none
-  | some _ => return some (st₃, skI, skR)
-
-/-- Exponent-sampler `CloseTo` transfer for `edhocSigmaHandshakeSample`. -/
-theorem closeTo_edhocSigmaHandshakeSample
-    {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ : Type} {q : ℕ}
-    [NeZero q] [AddCommGroup G] [Module (ZMod q) G]
-    (SE : EDHOCSigmaScheme G q K D CID Cred EAD PK SK Sig CT3)
-    (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
-    (hExp : CloseTo (PMF.uniformOfFintype (ZMod q)) (ProbComp.eval sampleExp) δ)
-    (p : EDHOCSessionParams CID Cred EAD)
-    (Madv : EDHOCSigmaMitm G CID Cred EAD PK Sig CT3 St₁ St₂ St₃) :
-    CloseTo (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv))
-      (ProbComp.eval (edhocSigmaHandshakeSample SE sampleExp p Madv))
-      ((2 * δ : ℝ≥0) : ℝ≥0∞) := by
-  simp only [edhocSigmaHandshakeSample, ProbComp.eval_bind, ProbComp.eval_uniform]
-  peel_binds keysI keysR
-  simpa only [two_mul, ENNReal.coe_add] using hExp.bind fun _ _ => hExp.bind_left _
 
 end Cslib.Crypto.Protocols.IoT

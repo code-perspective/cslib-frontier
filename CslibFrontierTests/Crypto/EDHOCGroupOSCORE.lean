@@ -8,11 +8,15 @@ module
 -- upstream: local-only (test)
 
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Fin
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.BitVec
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.Partial
+import CslibFrontier.Computability.Probabilistic.Sampling.BitString
+import CslibFrontier.Crypto.Computational.DiffieHellman.SampleExp
 import CslibFrontier.Crypto.Computational.DiscreteLog.SchnorrGroup.Decodable
 import CslibFrontier.Crypto.Game.CloseTo.UniformNat
 import CslibFrontier.Crypto.Negligible.Basic
+import CslibFrontier.Crypto.Primitives.KDF.HKDF
 import CslibFrontier.Crypto.Protocols.IoT
 import CslibFrontier.Tactic.RealizePPT
 
@@ -37,21 +41,27 @@ This test module verifies:
    concrete checks of all seven counterexample theorems in
    `CslibFrontier.Crypto.Protocols.IoT.Counterexamples`.
 5. **Concrete Positive Non-Vacuity & Bridged Part C Witnesses (`G = ZMod 7` and SHA-256):**
-   joint satisfiability of honest agreement, `prkOut`-free exporter indistinguishability,
-   `GroupOSCOREScheme`-level cross-mode independence, packet-level Group Mode / Pairwise Mode
-   reductions (including `groupOSCOREByteScheme edhocSuiteSHA256`), and modular exporter
-   composition with non-constant adversaries.
-6. **Fixed-Parameter & Uniform Growing-`n` Family PPT Witnesses:**
-   fixed-parameter realizability helpers and uniform `encUnary`-indexed strict-PPT certificates
-   over `schnorrDecodableGroups.toPrimeOrderGroupFamily` with key and digest sizes growing in `n`.
+   joint satisfiability of honest agreement (with existential `groupProtect` witness), `prkOut`-free
+   exporter indistinguishability, `GroupOSCOREScheme`-level cross-mode independence, packet-level
+   Group Mode / Pairwise Mode reductions with querying (`q₁ ≥ 1`) adversaries (including wiring
+   `groupOSCOREByteScheme edhocSuiteSHA256` into `groupOSCORE_multiSender_cpa_adv_le` via
+   `HKDF.take_hkdfExpandSHA256`), and modular exporter composition.
+6. **Fixed-Parameter & Bridged Uniform Growing-`n` Family PPT Witnesses:**
+   fixed-parameter realizability helpers with concrete `PolyCodec` instances and querying
+   adversaries, plus bridged uniform `encUnary`-indexed strict-PPT certificates and security
+   bounds on the exact same growing-`n` finite-key `BitString (n + 1)` families over
+   `schnorrDecodableGroups.toPrimeOrderGroupFamily`.
 7. **Negative / Boundary Soundness Witnesses:**
-   concrete proofs that `info = id` breaks `KeyDerivation.Secure` (advantage `1 / 2`), that
-   exposing `prkOut` alongside exported keys breaks both EDHOC and `AuthKEM-EDHOC` (advantage
-   `1 / 2`), that fixed-parameter `encUnit` CRHF admits a probability-1 collision finder, that
-   fixed-`dh` Group/Pairwise keys are distinguishable (advantage `1 / 2`), that constant `mkNonce`
-   admits a fresh-`piv = 1` forgery (probability `1`), and that `deriveCommonIV = deriveSenderKey`
-   with a nonce-leaking `NonceCipher.Correct` AEAD breaks packet-level Group OSCORE CPA
-   (advantage `1`).
+   concrete proofs covering `info = id` KDF leakage, joint `(prkOut, oscoreMasterSecret)` leaks,
+   fixed-parameter `encUnit` CRHF collision, fixed-`dh` cross-mode key correlation, constant
+   `mkNonce` forgery, `deriveCommonIV = deriveSenderKey` CPA break, and direct broken-scheme
+   witnesses for every new and rewritten security game (`edhocSigmaKeyIndExperiment`,
+   `edhocSigmaExporterIndExperiment`, `authKEMKeyIndExperiment`, `authKEMExporterIndExperiment`,
+   `authKEMRespAuthExperiment`, `authKEMRespAuthExporterExperiment`,
+   `groupOSCORECrossModeExperiment`, `groupOSCOREMultiSenderCPAExperiment`,
+   `groupOSCOREMultiSenderIntCtxtExperiment`, `groupOSCOREPairwiseInsiderCPAExperiment`,
+   `groupOSCOREPairwiseInsiderIntCtxtExperiment`, `edhocSigmaGroupOSCORECPAExperiment`,
+   `edhocSigmaGroupOSCOREIntCtxtExperiment`, `authKEMGroupOSCORECPAExperiment`).
 -/
 
 set_option linter.privateModule false
@@ -530,7 +540,9 @@ example :
          some (msg3, sessI) ∧
        authKEMToyScheme.resp2 false stR msg3 = some sessR ∧
        sessI.oscoreMasterSecret = sessR.oscoreMasterSecret) ∧
-    (∀ pkt, some pkt ∈ (ProbComp.eval
+    ((∃ pkt, some pkt ∈ (ProbComp.eval
+        (groupOSCOREZMod7Scheme.groupProtect false false false () 1 true false)).support) ∧
+      ∀ pkt, some pkt ∈ (ProbComp.eval
         (groupOSCOREZMod7Scheme.groupProtect false false false () 1 true false)).support →
       groupOSCOREZMod7Scheme.groupDecrypt false false false () 1 false pkt = some true) ∧
     (∃ ct, groupOSCOREZMod7Scheme.pairwiseEncrypt false false false false false 3
@@ -559,10 +571,12 @@ example :
         (by simp [authKEMToyScheme, toyBoolKEM, ProbComp.eval_pure])
         0 2 false false false false false false false
     exact ⟨m3, sI, sR, hI, hR, hMS⟩
-  · intro pkt hpkt
-    exact groupOSCOREZMod7Scheme.groupOSCORE_groupMode_correct toyBoolAEAD_correct
-      (toySigScheme_correct _) false false false 1 true false (keys := ((), ()))
-      (by simp [groupOSCOREZMod7Scheme, toySigScheme, ProbComp.eval_pure]) hpkt
+  · refine ⟨⟨⟨false, true⟩, by
+      simp [groupOSCOREZMod7Scheme, GroupOSCOREScheme.groupProtect, toyBoolAEAD, toySigScheme,
+        ProbComp.eval_pure]⟩, fun pkt hpkt =>
+      groupOSCOREZMod7Scheme.groupOSCORE_groupMode_correct toyBoolAEAD_correct
+        (toySigScheme_correct _) false false false 1 true false (keys := ((), ()))
+        (by simp [groupOSCOREZMod7Scheme, toySigScheme, ProbComp.eval_pure]) hpkt⟩
   · refine ⟨_, rfl, groupOSCOREZMod7Scheme.groupOSCORE_pairwiseMode_correct toyBoolAEAD_correct
       false false false false false 3 5 1 true false rfl⟩
 
@@ -717,7 +731,7 @@ example (w : ℕ) :
     Experiment.advantage
         (S.edhocSigmaExporterIndExperiment p A false)
         (S.edhocSigmaExporterIndExperiment p A true) ≤
-      ((S.sigScheme.oneTimeEufCmaExperiment
+      (S.sigScheme.oneTimeEufCmaExperiment
         (S.edhocSigmaToRespSigForger (zmod7SampleExp w) p B.toEDHOCSigmaMitm)).succProbability +
       crhfCollisionProb S.msg2BindingHash
         (S.edhocSigmaToMsg2CRHF (zmod7SampleExp w) p B.toEDHOCSigmaMitm) +
@@ -735,7 +749,6 @@ example (w : ℕ) :
         (PMF.uniformOfFintype Bool)
         (fun xy k => ProbComp.eval (S.edhocSigmaToPRK2eKDFIdeal p B xy k)) +
       ddhAdvantage 7 S.g (S.edhocSigmaToDDHIdeal p B) +
-      6 * ((7 : ℝ≥0) / 2 ^ w)) +
       KeyDerivation.advantage (PMF.uniformOfFintype Bool) (fun _ => ())
         (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest)
         (PMF.uniformOfFintype Bool)
@@ -743,7 +756,7 @@ example (w : ℕ) :
           (EDHOCSigmaScheme.edhocSigmaExporterPostCont A) u prkExp)) +
       PRF.advantage S.exportKey
         (edhocExporterToPRF V (EDHOCSigmaScheme.edhocSigmaExporterPostCont A)) +
-      4 * ((7 : ℝ≥0) / 2 ^ w) :=
+      10 * ((7 : ℝ≥0) / 2 ^ w) :=
   edhocZMod7Scheme.edhocSigma_exporterInd_adv_le (zmod7SampleExp w)
     (closeTo_zmod7SampleExp w) toyEDHOCParams toyEDHOCExporterAdv
 
@@ -916,7 +929,7 @@ example :
       (S.authKEMRespAuthExperiment p Rk true) ≤ authKEMRespAuthBound Rk) ∧
     (Experiment.advantage (S.authKEMRespAuthExporterExperiment p Re false)
       (S.authKEMRespAuthExporterExperiment p Re true) ≤
-      authKEMRespAuthBound (S.authKEMRespAuthExporterToKeyInd Re) +
+      authKEMRespAuthBound (S.authKEMExporterToKeyInd Re) +
       (KeyDerivation.advantage (PMF.uniformOfFintype Bool) (fun _ => ())
         (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest) (PMF.uniformOfFintype Bool)
         (fun u prkExp => ProbComp.eval (edhocExporterKDFDist S.exportKey
@@ -947,6 +960,24 @@ private def toyMultiSenderCPAAdv :
 private theorem prefixBudgeted_toyMultiSenderCPAAdv :
     PrefixBudgeted cpaQueryPrefix (fun _ => none) [] 1 toyMultiSenderCPAAdv :=
   PrefixBudgeted.queryFresh fun _ => PrefixBudgeted.pureSeen (fun _ h => by cases h)
+
+/-- Non-trivial 1-query packet-level multi-sender INT-CTXT forger querying `(false, false,
+(false, 0))` and attempting a fresh forgery at `(false, 1)`. -/
+private def toyMultiSenderIntCtxtAdv :
+    ProbOracleComp
+      (fun _ : NonceCipher.EncQuery Bool Bool (Bool × ℕ) =>
+        Option (GroupOSCOREGroupPacket Bool Bool))
+      (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket Bool Bool) Bool (Bool × ℕ))) := do
+  let o ← ProbOracleComp.query ⟨false, false, (false, 0)⟩
+  return some ⟨o.getD ⟨false, true⟩, false, (false, 1)⟩
+
+private theorem prefixBudgeted_toyMultiSenderIntCtxtAdv :
+    PrefixBudgeted encQueryPrefix forgeryPrefix [] 1 toyMultiSenderIntCtxtAdv :=
+  PrefixBudgeted.queryFresh fun _ =>
+    PrefixBudgeted.pureSeen fun p hp => by
+      simp only [forgeryPrefix, Option.map_some, Option.some.injEq] at hp
+      rw [← hp]
+      simp [encQueryPrefix]
 
 /-- Positive non-vacuity check for Group OSCORE Cross-Mode and Group Mode Source Auth
 (with `groupOSCOREZMod7Scheme_mkNonce_inj` and non-constant adversary). -/
@@ -979,20 +1010,15 @@ example (w : ℕ) :
    groupOSCOREZMod7Scheme.groupOSCORE_groupMode_sourceAuth_adv_le false false false
       (groupOSCOREZMod7Scheme_mkNonce_inj _ _) _⟩
 
-/-- Positive non-vacuity check for packet-level Multi-Sender Group Mode CPA (1 real query) and
-INT-CTXT on `groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj` and joint
-`toyGroupOSCOREF`. -/
+/-- Positive non-vacuity check for packet-level Multi-Sender Group Mode CPA and INT-CTXT (both
+with 1 real query, `q₁ = 1`) on `groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj`
+and joint `toyGroupOSCOREF`. -/
 example :
     let SO := groupOSCOREZMod7Scheme
     let Bcm := SO.groupOSCOREMultiSenderCPAAdapt id ($ᵗ Bool) (fun _ => ())
       (fun _ _ => true) (fun _ => true) (fun _ => true) toyMultiSenderCPAAdv
-    let Aic : ProbOracleComp
-        (fun _ : NonceCipher.EncQuery Bool Bool (Bool × ℕ) =>
-          Option (GroupOSCOREGroupPacket Bool Bool))
-        (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket Bool Bool) Bool (Bool × ℕ))) :=
-      pure none
     let Bic := SO.groupOSCOREMultiSenderIntCtxtAdapt id ($ᵗ Bool) (fun _ => ())
-      (fun _ => true) (fun _ => true) (fun _ => true) Aic
+      (fun _ => true) (fun _ => true) (fun _ => true) toyMultiSenderIntCtxtAdv
     (Experiment.advantage
         (SO.groupOSCOREMultiSenderCPAExperiment ($ᵗ Bool) false (fun _ => ())
           (fun _ _ => true) (fun _ => true) (fun _ => true) toyMultiSenderCPAAdv false)
@@ -1009,30 +1035,26 @@ example :
           (hybridCPAReduction SO.aead (fun _ _ => true) (fun _ => true) (fun _ => true)
             ($ᵗ Bool) j Bcm)) ∧
     ((SO.groupOSCOREMultiSenderIntCtxtExperiment ($ᵗ Bool) false (fun _ => ()) (fun _ => ())
-        (fun _ => true) (fun _ => true) (fun _ => true) Aic).succProbability ≤
+        (fun _ => true) (fun _ => true) (fun _ => true)
+        toyMultiSenderIntCtxtAdv).succProbability ≤
       PRF.advantage (toyGroupOSCOREF false)
         (SO.groupOSCOREMultiSenderIntCtxtToPRF id (fun _ => ()) (fun _ => ())
-          (fun _ => true) (fun _ => true) (fun _ => true) Aic) +
-      ∑ j ∈ Finset.range 0,
+          (fun _ => true) (fun _ => true) (fun _ => true) toyMultiSenderIntCtxtAdv) +
+      ∑ j ∈ Finset.range 1,
         SO.aead.intCtxtAdvantage ($ᵗ Bool) (fun _ => true) (fun _ => true)
           (slotIntCtxtReduction SO.aead (fun _ => true) (fun _ => true) (fun _ => true)
             ($ᵗ Bool) j Bic)) := by
   have hUnif : ProbComp.eval ($ᵗ Bool) = PMF.uniformOfFintype Bool := ProbComp.eval_uniform Bool
-  have hPB_ic : PrefixBudgeted encQueryPrefix forgeryPrefix [] 0
-      (pure none : ProbOracleComp
-        (fun _ : NonceCipher.EncQuery Bool Bool (Bool × ℕ) =>
-          Option (GroupOSCOREGroupPacket Bool Bool))
-        (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket Bool Bool) Bool (Bool × ℕ)))) :=
-    PrefixBudgeted.pureSeen (fun _ h => by cases h)
   exact ⟨groupOSCOREZMod7Scheme.groupOSCORE_multiSender_cpa_adv_le false (toyGroupOSCOREF false) id
       (fun _ => rfl) (fun _ _ => rfl) groupOSCOREZMod7Scheme_mkNonce_inj (fun _ => ())
       (fun _ _ => true) (fun _ => true) (fun _ => true) hUnif prefixBudgeted_toyMultiSenderCPAAdv,
     groupOSCOREZMod7Scheme.groupOSCORE_multiSender_intCtxt_adv_le false (toyGroupOSCOREF false) id
       (fun _ => rfl) (fun _ _ => rfl) groupOSCOREZMod7Scheme_mkNonce_inj (fun _ => ()) (fun _ => ())
-      (fun _ => true) (fun _ => true) (fun _ => true) hUnif hPB_ic⟩
+      (fun _ => true) (fun _ => true) (fun _ => true) hUnif
+      prefixBudgeted_toyMultiSenderIntCtxtAdv⟩
 
 /-- Positive non-vacuity check for packet-level Pairwise Mode Insider CPA on
-`groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj` and non-constant adversary. -/
+`groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj` and a 1-query adversary. -/
 example (w : ℕ) :
     let SO := groupOSCOREZMod7Scheme
     let src := (PMF.uniformOfFintype (ZMod 7)).bind fun a =>
@@ -1041,7 +1063,9 @@ example (w : ℕ) :
     let baseKey := SO.deriveSenderKey false false false
     let civ := SO.deriveCommonIV false false
     let Ap : ZMod 7 → ZMod 7 → ProbOracleComp (fun _ : MessagePair Bool × Bool × ℕ => Option Bool)
-        Bool := fun pkS _ => pure (decide (pkS = 0))
+        Bool := fun pkS _ => do
+      let o ← ProbOracleComp.query (⟨false, true⟩, false, 0)
+      return xor (decide (pkS = 0)) (o.getD false)
     Experiment.advantage
         (SO.groupOSCOREPairwiseInsiderCPAExperiment false false false false false
           (fun _ _ => true) (fun _ => true) Ap false)
@@ -1075,7 +1099,7 @@ example (w : ℕ) :
     (groupOSCOREZMod7Scheme_mkNonce_inj _ _) (fun _ _ => true) (fun _ => true) _
 
 /-- Positive non-vacuity check for packet-level Pairwise Mode Insider INT-CTXT on
-`groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj`. -/
+`groupOSCOREZMod7Scheme` with `groupOSCOREZMod7Scheme_mkNonce_inj` and a 1-query forger. -/
 example (w : ℕ) :
     let SO := groupOSCOREZMod7Scheme
     let src := (PMF.uniformOfFintype (ZMod 7)).bind fun a =>
@@ -1085,7 +1109,9 @@ example (w : ℕ) :
     let civ := SO.deriveCommonIV false false
     let Aic : ZMod 7 → ZMod 7 →
         ProbOracleComp (fun _ : NonceCipher.EncQuery Bool Bool ℕ => Option Bool)
-          (Option (NonceCipher.Forgery Bool Bool ℕ)) := fun _ _ => pure none
+          (Option (NonceCipher.Forgery Bool Bool ℕ)) := fun _ _ => do
+      let o ← ProbOracleComp.query ⟨false, false, 0⟩
+      return some ⟨o.getD false, false, 1⟩
     (SO.groupOSCOREPairwiseInsiderIntCtxtExperiment false false false false false
         (fun _ => true) (fun _ => true) Aic).succProbability ≤
       ddhAdvantage 7 SO.g
@@ -1106,26 +1132,73 @@ example (w : ℕ) :
     (groupOSCOREZMod7Scheme_mkNonce_inj _ _) (fun _ => true) (fun _ => true) _
 
 /-- Positive witness for the Part A -> Part C `groupOSCOREByteScheme edhocSuiteSHA256` bridge:
-bit-for-bit agreement with the RFC 10021 `Common IV` and `Sender Key` vectors, nonce injectivity
-from `groupOSCOREByteScheme_mkNonce_injective`, HKDF label injectivity
-(`groupOSCORE_keyOrIVInfo_injective`), and packet-level source-authentication reduction. -/
+bit-for-bit agreement with the RFC 10021 `Common IV`, `Sender Key`, and `Pairwise Key` vectors,
+nonce injectivity (`groupOSCOREByteScheme_mkNonce_injective`), HKDF label separation
+(`groupOSCORE_keyOrIVInfo_injective`), packet-level source-authentication reduction with a 1-query
+forger, and full multi-sender CPA instantiation via `HKDF.take_hkdfExpandSHA256` (`ivLen = 13 ≤
+16 = keyLen`). -/
 private def sha256BridgedAEAD :
     NonceCipher (FixedBytes 16) Bool Bool Bool (FixedBytes 13) where
   encrypt _ pt _ _ := pt
   decrypt _ ct _ _ := some ct
 
+private def sha256EncodeDH (z : ZMod 7) : List Byte :=
+  if z = 0 then [0xde, 0xad, 0xbe, 0xef] else [⟨z.val, lt_trans z.val_lt (by decide)⟩]
+
+private def sha256SidBytes (b : Bool) : List Byte :=
+  if b then groupSid else [0x24]
+
+private def sha256CredBytes (b : Bool) : List Byte :=
+  if b then [0xa1] else [0xb2]
+
 private def sha256GroupScheme :
     GroupOSCOREScheme (ZMod 7) 7 (FixedBytes 16) (FixedBytes 16) Bool Bool Bool (FixedBytes 13)
       Bool Unit Bool Unit Unit Bool :=
   groupOSCOREByteScheme edhocSuiteSHA256 rfc8613MasterSalt 10 (by decide) (by decide)
-    (1 : ZMod 7) (fun _ => [0xde, 0xad, 0xbe, 0xef])
-    (fun b : Bool => if b then groupSid else [0x24])
-    (fun _ => some groupGid) (fun b : Bool => if b then [0xa1] else [0xb2]) sha256BridgedAEAD
-    (toySigScheme (Bool × Bool × FixedBytes 13))
+    (1 : ZMod 7) sha256EncodeDH sha256SidBytes (fun _ => some groupGid) sha256CredBytes
+    sha256BridgedAEAD (toySigScheme (Bool × Bool × FixedBytes 13))
+
+/-- Joint `Option Bool → FixedBytes 16` HKDF-SHA-256 function matching `sha256GroupScheme`'s
+`deriveCommonIV` (via 13-byte prefix `sha256ToIV`) and `deriveSenderKey` (`some sid`). -/
+private def sha256GroupF (mk : FixedBytes 16) : Option Bool → FixedBytes 16
+  | none =>
+    expandFixedBytes edhocSuiteSHA256 (edhocSuiteSHA256.extract rfc8613MasterSalt mk.toList)
+      (oscoreInfoBytes [] (some groupGid) 10 oscoreKeyTypeIV 13) 16 (by decide)
+  | some sid => sha256GroupScheme.deriveSenderKey mk () sid
+
+private def sha256ToIV (k : FixedBytes 16) : FixedBytes 13 :=
+  FixedBytes.ofListExact (k.toList.take 13) (by simp)
+
+private theorem sha256GroupScheme_deriveCommonIV_eq_toIV (mk : FixedBytes 16) :
+    sha256GroupScheme.deriveCommonIV mk () = sha256ToIV (sha256GroupF mk none) := by
+  apply List.ofFn_injective
+  change (sha256GroupScheme.deriveCommonIV mk ()).toList =
+    (sha256ToIV (sha256GroupF mk none)).toList
+  have h16 : some (sha256GroupF mk none).toList =
+      HKDF.hkdfExpandSHA256 (HKDF.hkdfExtractSHA256 rfc8613MasterSalt mk.toList)
+        (oscoreInfoBytes [] (some groupGid) 10 oscoreKeyTypeIV 13) 16 :=
+    toList_expandFixedBytes edhocSuiteSHA256 _ _ 16 (by decide)
+  have h13 : some (sha256GroupScheme.deriveCommonIV mk ()).toList =
+      HKDF.hkdfExpandSHA256 (HKDF.hkdfExtractSHA256 rfc8613MasterSalt mk.toList)
+        (oscoreInfoBytes [] (some groupGid) 10 oscoreKeyTypeIV 13) 13 :=
+    toList_expandFixedBytes edhocSuiteSHA256 _ _ 13 (by decide)
+  have hTake := HKDF.take_hkdfExpandSHA256 (HKDF.hkdfExtractSHA256 rfc8613MasterSalt mk.toList)
+    (oscoreInfoBytes [] (some groupGid) 10 oscoreKeyTypeIV 13) (L₁ := 13) (L₂ := 16)
+    (by decide) (by decide)
+  rw [← h16, ← h13, Option.map_some] at hTake
+  rw [sha256ToIV, FixedBytes.toList_ofListExact]
+  exact (Option.some.inj hTake).symm
 
 example :
     let mk := FixedBytes.ofListExact rfc8613MasterSecret (by decide)
     let sk := FixedBytes.ofListExact groupSenderKeyExpected (by decide)
+    let authForger : Unit →
+        ProbOracleComp (fun _ : Bool × Bool × ℕ => Option (GroupOSCOREGroupPacket Bool Bool))
+          (ℕ × Bool × GroupOSCOREGroupPacket Bool Bool) := fun _ => do
+      let o ← ProbOracleComp.query (false, false, 0)
+      return (1, false, o.getD ⟨false, false⟩)
+    let Bsha := sha256GroupScheme.groupOSCOREMultiSenderCPAAdapt sha256ToIV ($ᵗ FixedBytes 16)
+      (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true) toyMultiSenderCPAAdv
     (sha256GroupScheme.deriveCommonIV mk ()).toList = groupCommonIVExpected ∧
     (sha256GroupScheme.deriveSenderKey mk () true).toList = groupSenderKeyExpected ∧
     (sha256GroupScheme.derivePairwiseKey sk true false (0 : ZMod 7) () true).toList =
@@ -1137,44 +1210,58 @@ example :
       oscoreInfo groupSid (some groupGid) 10 oscoreKeyTypeKey 16 ≠ some out) ∧
     (∀ out, oscoreInfo groupSid (some groupGid) 10 oscoreKeyTypeKey 16 = some out →
       oscoreInfo groupSid (some groupGid) 10 oscoreKeyTypePairwise 16 ≠ some out) ∧
-    ((sha256GroupScheme.groupOSCOREGroupAuthExperiment mk () true
-        (fun _ => pure (0, false, ⟨false, false⟩))).succProbability ≤
+    ((sha256GroupScheme.groupOSCOREGroupAuthExperiment mk () true authForger).succProbability ≤
       (sha256GroupScheme.counterSig.eufCmaExperiment
-        (sha256GroupScheme.groupOSCOREToCounterSigForger mk () true
-          (fun _ => pure (0, false, ⟨false, false⟩)))).succProbability) := by
-  intro mk sk
-  have hSidInj : Function.Injective (fun b : Bool => if b then groupSid else [0x24]) := by
-    intro a b h; cases a <;> cases b <;> simp_all [groupSid]
+        (sha256GroupScheme.groupOSCOREToCounterSigForger mk () true authForger)).succProbability) ∧
+    (Experiment.advantage
+        (sha256GroupScheme.groupOSCOREMultiSenderCPAExperiment ($ᵗ FixedBytes 16) () (fun _ => ())
+          (fun _ _ => true) (fun _ => true) (fun _ => true) toyMultiSenderCPAAdv false)
+        (sha256GroupScheme.groupOSCOREMultiSenderCPAExperiment ($ᵗ FixedBytes 16) () (fun _ => ())
+          (fun _ _ => true) (fun _ => true) (fun _ => true) toyMultiSenderCPAAdv true) ≤
+      PRF.advantage sha256GroupF
+        (sha256GroupScheme.groupOSCOREMultiSenderCPAToPRF sha256ToIV (fun _ => ())
+          (fun _ _ => true) (fun _ => true) (fun _ => true) false toyMultiSenderCPAAdv) +
+      PRF.advantage sha256GroupF
+        (sha256GroupScheme.groupOSCOREMultiSenderCPAToPRF sha256ToIV (fun _ => ())
+          (fun _ _ => true) (fun _ => true) (fun _ => true) true toyMultiSenderCPAAdv) +
+      ∑ j ∈ Finset.range 1,
+        sha256GroupScheme.aead.cpaAdvantage ($ᵗ FixedBytes 16) (fun _ _ => true) (fun _ => true)
+          (hybridCPAReduction sha256GroupScheme.aead (fun _ _ => true) (fun _ => true)
+            (fun _ => true) ($ᵗ FixedBytes 16) j Bsha)) := by
+  intro mk sk authForger Bsha
+  have hSidInj : Function.Injective sha256SidBytes := by
+    intro a b h; cases a <;> cases b <;> simp_all [sha256SidBytes, groupSid]
   have hInj : ∀ civ sid₁ sid₂ piv₁ piv₂ n,
       sha256GroupScheme.mkNonce civ sid₁ piv₁ = some n →
       sha256GroupScheme.mkNonce civ sid₂ piv₂ = some n → sid₁ = sid₂ ∧ piv₁ = piv₂ :=
     fun civ _ _ _ _ _ h₁ h₂ => groupOSCOREByteScheme_mkNonce_injective (q := 7) (msLen := 16)
       (Cred := Bool) edhocSuiteSHA256 rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7)
-      (fun _ => [0xde, 0xad, 0xbe, 0xef]) hSidInj (fun _ => some groupGid)
-      (fun b : Bool => if b then [0xa1] else [0xb2]) sha256BridgedAEAD
+      sha256EncodeDH hSidInj (fun _ => some groupGid) sha256CredBytes sha256BridgedAEAD
       (toySigScheme (Bool × Bool × FixedBytes 13)) civ h₁ h₂
   refine ⟨?_, ?_, ?_, hInj, fun _ h1 h2 =>
       (nomatch groupOSCORE_keyOrIVInfo_injective (q₁ := none) (q₂ := some groupSid) h1 h2),
     fun out h => groupOSCORE_modeInfo_ne groupSid (some groupGid) 10 16 out h,
     sha256GroupScheme.groupOSCORE_groupMode_sourceAuth_adv_le mk () true
-      (fun _ _ _ h₁ h₂ => (hInj _ _ _ _ _ _ h₁ h₂).2) _⟩
+      (fun _ _ _ h₁ h₂ => (hInj _ _ _ _ _ _ h₁ h₂).2) authForger,
+    sha256GroupScheme.groupOSCORE_multiSender_cpa_adv_le () sha256GroupF sha256ToIV
+      sha256GroupScheme_deriveCommonIV_eq_toIV (fun _ _ => rfl)
+      (fun civ sid piv₁ piv₂ n h₁ h₂ => (hInj civ sid sid piv₁ piv₂ n h₁ h₂).2) (fun _ => ())
+      (fun _ _ => true) (fun _ => true) (fun _ => true) (ProbComp.eval_uniform (FixedBytes 16))
+      prefixBudgeted_toyMultiSenderCPAAdv⟩
   · have h := groupOSCOREByteScheme_deriveCommonIV_toList (q := 7) (Cred := Bool) edhocSuiteSHA256
-      rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7)
-      (fun _ => [0xde, 0xad, 0xbe, 0xef]) (fun b : Bool => if b then groupSid else [0x24])
-      (fun _ => some groupGid) (fun b : Bool => if b then [0xa1] else [0xb2]) sha256BridgedAEAD
+      rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7) sha256EncodeDH sha256SidBytes
+      (fun _ => some groupGid) sha256CredBytes sha256BridgedAEAD
       (toySigScheme (Bool × Bool × FixedBytes 13)) mk ()
     rw [FixedBytes.toList_ofListExact] at h; exact Option.some.inj (h.trans rfc10021_group_commonIV)
   · have h := groupOSCOREByteScheme_deriveSenderKey_toList (q := 7) (Cred := Bool) edhocSuiteSHA256
-      rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7)
-      (fun _ => [0xde, 0xad, 0xbe, 0xef]) (fun b : Bool => if b then groupSid else [0x24])
-      (fun _ => some groupGid) (fun b : Bool => if b then [0xa1] else [0xb2]) sha256BridgedAEAD
+      rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7) sha256EncodeDH sha256SidBytes
+      (fun _ => some groupGid) sha256CredBytes sha256BridgedAEAD
       (toySigScheme (Bool × Bool × FixedBytes 13)) mk () true
     rw [FixedBytes.toList_ofListExact] at h
     exact Option.some.inj (h.trans rfc10021_group_senderKey)
   · have h := groupOSCOREByteScheme_derivePairwiseKey_toList (q := 7) (msLen := 16) (Cred := Bool)
-      edhocSuiteSHA256 rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7)
-      (fun _ => [0xde, 0xad, 0xbe, 0xef]) (fun b : Bool => if b then groupSid else [0x24])
-      (fun _ => some groupGid) (fun b : Bool => if b then [0xa1] else [0xb2]) sha256BridgedAEAD
+      edhocSuiteSHA256 rfc8613MasterSalt 10 (by decide) (by decide) (1 : ZMod 7) sha256EncodeDH
+      sha256SidBytes (fun _ => some groupGid) sha256CredBytes sha256BridgedAEAD
       (toySigScheme (Bool × Bool × FixedBytes 13)) sk true false (0 : ZMod 7) () true
     rw [FixedBytes.toList_ofListExact] at h
     exact Option.some.inj (h.trans rfc10021_group_pairwiseKey)
@@ -1229,30 +1316,31 @@ example (w : ℕ) :
     (fun _ _ _ => prefixBudgeted_toyMultiSenderCPAAdv)
 
 /-- Positive non-vacuity check of `prkOut`-free EDHOC -> Group OSCORE INT-CTXT composition
-(`edhocSigmaToGroupOSCORE_intCtxt_adv_le`). -/
+(`edhocSigmaToGroupOSCORE_intCtxt_adv_le`) with 1-query forger `toyMultiSenderIntCtxtAdv`
+(`q₁ = 1`). -/
 example (w : ℕ) :
     let SO := groupOSCOREZMod7Scheme
     let SE := edhocZMod7Scheme
     let Bic := edhocSigmaOSCOREToMultiSenderIntCtxt SE (zmod7SampleExp w) toyEDHOCParams
-      toyEDHOCMitm (fun _ _ _ => pure none)
+      toyEDHOCMitm (fun _ _ _ => toyMultiSenderIntCtxtAdv)
     let BadaptI := SO.groupOSCOREMultiSenderIntCtxtAdapt id ($ᵗ Bool) (fun _ => ())
       (fun _ => true) (fun _ => true) (fun _ => true) Bic
     (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO toyEDHOCParams false (fun _ => ()) (fun _ => ())
         (fun _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm
-        (fun _ _ _ => pure none)).succProbability ≤
+        (fun _ _ _ => toyMultiSenderIntCtxtAdv)).succProbability ≤
       Experiment.advantage
         (SE.edhocSigmaExporterIndExperiment toyEDHOCParams
           (edhocSigmaOSCOREToExporterIntCtxt SO false (fun _ => ()) (fun _ => ())
             (fun _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm
-            (fun _ _ _ => pure none)) false)
+            (fun _ _ _ => toyMultiSenderIntCtxtAdv)) false)
         (SE.edhocSigmaExporterIndExperiment toyEDHOCParams
           (edhocSigmaOSCOREToExporterIntCtxt SO false (fun _ => ()) (fun _ => ())
             (fun _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm
-            (fun _ _ _ => pure none)) true) +
+            (fun _ _ _ => toyMultiSenderIntCtxtAdv)) true) +
       (PRF.advantage (toyGroupOSCOREF false)
         (SO.groupOSCOREMultiSenderIntCtxtToPRF id (fun _ => ()) (fun _ => ())
           (fun _ => true) (fun _ => true) (fun _ => true) Bic) +
-      ∑ j ∈ Finset.range 0,
+      ∑ j ∈ Finset.range 1,
         SO.aead.intCtxtAdvantage ($ᵗ Bool) (fun _ => true) (fun _ => true)
           (slotIntCtxtReduction SO.aead (fun _ => true) (fun _ => true) (fun _ => true)
             ($ᵗ Bool) j BadaptI)) +
@@ -1261,7 +1349,8 @@ example (w : ℕ) :
     (zmod7SampleExp w) (closeTo_zmod7SampleExp w) toyEDHOCParams false (toyGroupOSCOREF false) id
     (fun _ => rfl) (fun _ _ => rfl) groupOSCOREZMod7Scheme_mkNonce_inj (fun _ => ()) (fun _ => ())
     (fun _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm (ProbComp.eval_uniform Bool)
-    (q₁ := 0) (A := fun _ _ _ => pure none) (fun _ _ _ => PrefixBudgeted.pureSeen (by simp))
+    (q₁ := 1) (A := fun _ _ _ => toyMultiSenderIntCtxtAdv)
+    (fun _ _ _ => prefixBudgeted_toyMultiSenderIntCtxtAdv)
 
 /-- Positive non-vacuity check of `prkOut`-free `AuthKEM-EDHOC` -> Group OSCORE CPA composition
 (`authKEMToGroupOSCORE_cpa_adv_le`) with non-trivial 1-query adversary `toyMultiSenderCPAAdv`. -/
@@ -1416,6 +1505,12 @@ private def groupOSCOREZMod7Ctx (w : ℕ) :
   hSigSign := by realize_ppt [groupOSCOREZMod7Scheme, toySigScheme]
   hSigVerify := by realize_ppt [groupOSCOREZMod7Scheme, toySigScheme]
 
+private def boolToBitVec (b : Bool) : BitVec 1 :=
+  if b then 1#1 else 0#1
+
+private def bitVecToBool (v : BitVec 1) : Bool :=
+  v == 1#1
+
 private def optBoolToBitVec : Option Bool → BitVec 2
   | none => 0#2
   | some false => 1#2
@@ -1426,91 +1521,198 @@ private def bitVecToOptBool : BitVec 2 → Option Bool
   | 2#2 => some true
   | _ => none
 
-private def pivCPAQueryPD :
-    PartialDecoder (encProd (encProd encBool encBool) (encProd encBool encNat)) :=
-  PartialDecoder.ofDecoder
-    (Decoder.pair (Decoder.pair Decoder.bool Decoder.bool) (Decoder.pair Decoder.bool Decoder.nat))
+private def optPktToBitVec : Option (GroupOSCOREGroupPacket Bool Bool) → BitVec 3
+  | none => 0#3
+  | some ⟨false, false⟩ => 1#3
+  | some ⟨false, true⟩ => 2#3
+  | some ⟨true, false⟩ => 3#3
+  | some ⟨true, true⟩ => 4#3
 
-/-- Concrete `OracleCodec` for packet-level Pairwise Mode CPA queries `(⟨m₀, m₁⟩, ad, piv)` over
-unbounded `piv : ℕ` and 2-bit `Option Bool` replies. -/
-private def toyPairwisePivCPACodec :
-    OracleCodec Unit (MessagePair Bool × Bool × ℕ) fun _ => Option Bool where
-  encodeQuery q :=
-    ((), encProd (encProd encBool encBool) (encProd encBool encNat)
-      ((q.1.msg₀, q.1.msg₁), q.2.1, q.2.2))
-  decodeQuery req :=
-    (pivCPAQueryPD.decode req.2).map fun ((m₀, m₁), ad, piv) => (⟨m₀, m₁⟩, ad, piv)
+private def bitVecToOptPkt : BitVec 3 → Option (GroupOSCOREGroupPacket Bool Bool)
+  | 1#3 => some ⟨false, false⟩
+  | 2#3 => some ⟨false, true⟩
+  | 3#3 => some ⟨true, false⟩
+  | 4#3 => some ⟨true, true⟩
+  | _ => none
+
+private local instance : Finite (GroupOSCOREGroupPacket Bool Bool) :=
+  Finite.of_injective (fun p => (p.ciphertext, p.counterSig))
+    fun ⟨_, _⟩ ⟨_, _⟩ h => by cases h; rfl
+
+private def mkFiniteReplyOracleCodec {Q R : Type} {encQ : Q ↪ List Bool}
+    (decQ : Decoder encQ) (k : ℕ) (toBV : R → BitVec k) (hInj : Function.Injective toBV) :
+    OracleCodec Unit Q fun _ => R where
+  encodeQuery q := ((), encQ q)
+  decodeQuery req := (PartialDecoder.ofDecoder decQ).decode req.2
   decodeQuery_eq_some_iff := by
-    rintro ⟨⟨⟩, w⟩ ⟨⟨m₀, m₁⟩, ad, piv⟩
-    simp only [Option.map_eq_some_iff, pivCPAQueryPD.decode_eq_some_iff, Prod.mk.injEq, true_and]
-    constructor
-    · rintro ⟨⟨⟨a, b⟩, c, d⟩, rfl, h⟩
-      rcases h with ⟨h1, rfl, rfl⟩; cases h1; rfl
-    · intro h; exact ⟨((m₀, m₁), ad, piv), h, rfl, rfl, rfl⟩
-  encodeReply _ :=
-    ⟨fun r => encBitVec 2 (optBoolToBitVec r),
-     fun a b h => by
-      have hInj := (encBitVec 2).injective h
-      rcases a with _ | _ | _ <;> rcases b with _ | _ | _ <;> simp_all [optBoolToBitVec]⟩
+    rintro ⟨⟨⟩, w⟩ q
+    simp only [PartialDecoder.decode_eq_some_iff, Prod.mk.injEq, true_and]
+  encodeReply _ := ⟨fun r => encBitVec k (toBV r), fun _ _ h => hInj ((encBitVec k).injective h)⟩
 
-private theorem toyPairwisePivCPACodec_hDecodeQuery (w : ℕ) :
-    ComputableInPolyTime toyPairwisePivCPACodec.decodeQuery (encProd encUnit encBits)
-      (encSilentOption (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ) := by
-  have := pivCPAQueryPD.computable
-  unfold toyPairwisePivCPACodec
-  dsimp only
+private def mkFiniteReplyPolyCodec {Q R : Type} [Finite R]
+    {encQ : Q ↪ List Bool} {encR : R ↪ List Bool}
+    (decQ : Decoder encQ) (k : ℕ) (toBV : R → BitVec k) (fromBV : BitVec k → R)
+    (hInv : ∀ r, fromBV (toBV r) = r) (defaultQ : Q) :
+    PolyCodec Q R encQ encR where
+  codec := mkFiniteReplyOracleCodec decQ k toBV (Function.LeftInverse.injective hInv)
+  hDecodeQuery :=
+    (PartialDecoder.ofDecoder decQ).computable.comp (ComputableInPolyTime.snd encUnit encBits)
+  hEncodeQuery :=
+    (ComputableInPolyTime.const ()).prod ComputableInPolyTime.id'.encoding_comp
+  hEncodeReply :=
+    ((ComputableInPolyTime.of_finite fun r : R => encBitVec k (toBV r)).comp
+      (ComputableInPolyTime.snd encQ encR)).of_enc_eq fun _ => rfl
+  replyCap _ := k
+  decodeReply _ bits := fromBV ((Decoder.bitVec k).decode bits)
+  hReplyCap := ComputableInPolyTime.const k
+  hDecodeReply :=
+    (ComputableInPolyTime.of_finite fromBV).comp
+      ((Decoder.bitVec k).computableInPolyTime.comp (ComputableInPolyTime.snd encQ encBits))
+  defaultQuery := defaultQ
+
+private def decBoolMsgPair : Decoder (encMessagePair encBool) :=
+  (Decoder.pair Decoder.bool Decoder.bool).map (fun (a, b) => ⟨a, b⟩) (fun p => (p.msg₀, p.msg₁))
+    (fun _ => rfl) fun _ => by simp only [encMessagePair_apply, encProd_apply]
+
+private def decBoolEncQ {N : Type} {encN : N ↪ List Bool} (dN : Decoder encN) :
+    Decoder (NonceCipher.encEncQuery encBool encBool encN) :=
+  (Decoder.pair Decoder.bool (Decoder.pair Decoder.bool dN)).map
+    (fun (m, ad, n) => ⟨m, ad, n⟩) (fun q => (q.msg, q.ad, q.nonce))
+    (fun _ => rfl) fun _ => by simp only [NonceCipher.encEncQuery_apply, encProd_apply]
+
+private noncomputable def toyPairwisePivCPAPolyCodec (w : ℕ) :
+    PolyCodec (MessagePair Bool × Bool × ℕ) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec
+    (Decoder.pair decBoolMsgPair (Decoder.pair Decoder.bool Decoder.nat))
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    (⟨false, false⟩, false, 0)
+
+private noncomputable def toyPairwiseCPAPolyCodec (w : ℕ) :
+    PolyCodec (MessagePair Bool × Bool × Bool) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encCPAQuery (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec
+    (Decoder.pair decBoolMsgPair (Decoder.pair Decoder.bool Decoder.bool))
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    (⟨false, false⟩, false, false)
+
+private noncomputable def toyPairwisePivEncPolyCodec (w : ℕ) :
+    PolyCodec (NonceCipher.EncQuery Bool Bool ℕ) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encPairwisePivEncQ (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec (decBoolEncQ Decoder.nat)
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    ⟨false, false, 0⟩
+
+private noncomputable def toyPairwiseEncPolyCodec (w : ℕ) :
+    PolyCodec (NonceCipher.EncQuery Bool Bool Bool) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encEncQ (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec (decBoolEncQ Decoder.bool)
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    ⟨false, false, false⟩
+
+private noncomputable def toyMultiPivCPAPolyCodec (w : ℕ) :
+    PolyCodec (MessagePair Bool × Bool × (Bool × ℕ)) (Option (GroupOSCOREGroupPacket Bool Bool))
+      (groupOSCOREZMod7Ctx w).encMultiPivCPAQ
+      (encSilentOption (groupOSCOREZMod7Ctx w).encGroupPkt) :=
+  mkFiniteReplyPolyCodec
+    (Decoder.pair decBoolMsgPair
+      (Decoder.pair Decoder.bool (Decoder.pair Decoder.bool Decoder.nat)))
+    3 optPktToBitVec bitVecToOptPkt (by rintro (_ | ⟨_ | _, _ | _⟩) <;> rfl)
+    (⟨false, false⟩, false, (false, 0))
+
+private noncomputable def toyMultiCPAPolyCodec (w : ℕ) :
+    PolyCodec (MessagePair Bool × Bool × (Bool × Bool)) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encMultiCPAQuery (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec
+    (Decoder.pair decBoolMsgPair
+      (Decoder.pair Decoder.bool (Decoder.pair Decoder.bool Decoder.bool)))
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    (⟨false, false⟩, false, (false, false))
+
+private noncomputable def toyMultiPivEncPolyCodec (w : ℕ) :
+    PolyCodec (NonceCipher.EncQuery Bool Bool (Bool × ℕ))
+      (Option (GroupOSCOREGroupPacket Bool Bool))
+      (groupOSCOREZMod7Ctx w).encMultiPivEncQ
+      (encSilentOption (groupOSCOREZMod7Ctx w).encGroupPkt) :=
+  mkFiniteReplyPolyCodec (decBoolEncQ (Decoder.pair Decoder.bool Decoder.nat))
+    3 optPktToBitVec bitVecToOptPkt (by rintro (_ | ⟨_ | _, _ | _⟩) <;> rfl)
+    ⟨false, false, (false, 0)⟩
+
+private noncomputable def toyMultiEncPolyCodec (w : ℕ) :
+    PolyCodec (NonceCipher.EncQuery Bool Bool (Bool × Bool)) (Option Bool)
+      (groupOSCOREZMod7Ctx w).encMultiEncQ (encSilentOption encBool) :=
+  mkFiniteReplyPolyCodec (decBoolEncQ (Decoder.pair Decoder.bool Decoder.bool))
+    2 optBoolToBitVec bitVecToOptBool (by rintro (_ | _ | _) <;> rfl)
+    ⟨false, false, (false, false)⟩
+
+private def toyOptBoolPRFPolyCodec :
+    PolyCodec (Option Bool) Bool (encSilentOption encBool) encBool :=
+  mkFiniteReplyPolyCodec (Decoder.option Decoder.bool)
+    1 boolToBitVec bitVecToBool (by rintro (_ | _) <;> rfl) none
+
+/-- Querying word-level CPA adversary (sends one concrete encoded query and reads up to 4 bits). -/
+private def toyQueryWordCPA (qWord : List Bool) : FunctionOracleComp Unit Bool := do
+  let r ← List.take 4 <$> ProbOracleComp.query ((), qWord)
+  return r.headD false
+
+private theorem isOraclePPTOn_toyQueryWordCPA {α : Type} {enc : α ↪ List Bool}
+    (qWord : List Bool) : IsOraclePPTOn enc encBool fun _ : α => toyQueryWordCPA qWord := by
+  have hQ : IsOraclePPTOn enc encBits fun _ : α =>
+      List.take 4 <$> ProbOracleComp.query ((), qWord) :=
+    IsOraclePPTOn.query_take_with (opEncoding := encUnit)
+      (ComputableInPolyTime.const (encOut := encUnit) ())
+      (ComputableInPolyTime.const (encOut := encBits) qWord)
+      (ComputableInPolyTime.const (encOut := encUnary) 4)
+  unfold toyQueryWordCPA
   realize_ppt
 
-private theorem toyPairwisePivCPACodec_hEncodeQuery (w : ℕ) :
-    ComputableInPolyTime toyPairwisePivCPACodec.encodeQuery
-      (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ (encProd encUnit encBits) := by
-  have hUnpack : ComputableInPolyTime
-      (fun q : MessagePair Bool × Bool × ℕ => ((q.1.msg₀, q.1.msg₁), q.2.1, q.2.2))
-      (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ
-      (encProd (encProd encBool encBool) (encProd encBool encNat)) := by
-    realize_ppt
-  exact ((ComputableInPolyTime.const ()).prod (hUnpack.of_enc_eq fun _ => rfl)).of_enc_eq
-    fun _ => rfl
+/-- Querying word-level Pairwise INT-CTXT forger (sends one query and outputs a fresh forgery). -/
+private def toyQueryWordPairwiseIC (qWord : List Bool) :
+    FunctionOracleComp Unit (Option (NonceCipher.Forgery Bool Bool ℕ)) := do
+  let r ← List.take 4 <$> ProbOracleComp.query ((), qWord)
+  return some ⟨r.headD false, false, 1⟩
 
-private theorem toyPairwisePivCPACodec_hEncodeReply (w : ℕ) :
-    ComputableInPolyTime (fun p : (MessagePair Bool × Bool × ℕ) × Option Bool =>
-        toyPairwisePivCPACodec.encodeReply p.1 p.2)
-      (encProd (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ (encSilentOption encBool)) encBits := by
-  have hRep : ComputableInPolyTime (fun r : Option Bool => encBitVec 2 (optBoolToBitVec r))
-      (encSilentOption encBool) encBits := ComputableInPolyTime.of_finite _
-  exact (hRep.comp (ComputableInPolyTime.snd _ _)).of_enc_eq fun _ => rfl
+private theorem isOraclePPTOn_toyQueryWordPairwiseIC {α : Type} {enc : α ↪ List Bool}
+    (qWord : List Bool) :
+    IsOraclePPTOn enc (encOptPivForgery encBool encBool)
+      fun _ : α => toyQueryWordPairwiseIC qWord := by
+  have hQ : IsOraclePPTOn enc encBits fun _ : α =>
+      List.take 4 <$> ProbOracleComp.query ((), qWord) :=
+    IsOraclePPTOn.query_take_with (opEncoding := encUnit)
+      (ComputableInPolyTime.const (encOut := encUnit) ())
+      (ComputableInPolyTime.const (encOut := encBits) qWord)
+      (ComputableInPolyTime.const (encOut := encUnary) 4)
+  unfold toyQueryWordPairwiseIC
+  realize_ppt
 
-private theorem toyPairwisePivCPACodec_hDecodeReply (w : ℕ) :
-    ComputableInPolyTime (fun p : (MessagePair Bool × Bool × ℕ) × List Bool =>
-        bitVecToOptBool ((Decoder.bitVec 2).decode p.2))
-      (encProd (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ encBits)
-      (encSilentOption encBool) := by
-  have hToOpt : ComputableInPolyTime bitVecToOptBool (encBitVec 2) (encSilentOption encBool) :=
-    ComputableInPolyTime.of_finite _
-  exact hToOpt.comp ((Decoder.bitVec 2).computableInPolyTime.comp (ComputableInPolyTime.snd _ _))
+/-- Querying word-level Multi-Sender INT-CTXT forger (sends one query and outputs a forgery). -/
+private def toyQueryWordMultiIC (qWord : List Bool) :
+    FunctionOracleComp Unit
+      (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket Bool Bool) Bool (Bool × ℕ))) := do
+  let r ← List.take 4 <$> ProbOracleComp.query ((), qWord)
+  return some ⟨⟨r.headD false, true⟩, false, (false, 1)⟩
 
-/-- Concrete `PolyCodec` witness for packet-level Pairwise Mode CPA queries `(pair, ad, piv)`. -/
-private def toyPairwisePivCPAPolyCodec (w : ℕ) :
-    PolyCodec (MessagePair Bool × Bool × ℕ) (Option Bool)
-      (groupOSCOREZMod7Ctx w).encPairwisePivCPAQ (encSilentOption encBool) where
-  codec := toyPairwisePivCPACodec
-  hDecodeQuery := toyPairwisePivCPACodec_hDecodeQuery w
-  hEncodeQuery := toyPairwisePivCPACodec_hEncodeQuery w
-  hEncodeReply := toyPairwisePivCPACodec_hEncodeReply w
-  replyCap _ := 2
-  decodeReply _ bits := bitVecToOptBool ((Decoder.bitVec 2).decode bits)
-  hReplyCap := ComputableInPolyTime.const 2
-  hDecodeReply := toyPairwisePivCPACodec_hDecodeReply w
-  defaultQuery := (⟨false, false⟩, false, 0)
+private theorem isOraclePPTOn_toyQueryWordMultiIC {α : Type} {enc : α ↪ List Bool}
+    (qWord : List Bool) :
+    IsOraclePPTOn enc (encOptMultiPktForgery encBool encBool encBool encBool)
+      fun _ : α => toyQueryWordMultiIC qWord := by
+  have hQ : IsOraclePPTOn enc encBits fun _ : α =>
+      List.take 4 <$> ProbOracleComp.query ((), qWord) :=
+    IsOraclePPTOn.query_take_with (opEncoding := encUnit)
+      (ComputableInPolyTime.const (encOut := encUnit) ())
+      (ComputableInPolyTime.const (encOut := encBits) qWord)
+      (ComputableInPolyTime.const (encOut := encUnary) 4)
+  unfold toyQueryWordMultiIC
+  realize_ppt
 
 /-- Concrete fixed-parameter realizability witness across `EDHOCEfficiency.lean` and
-`Efficiency.lean` (demoted `fixedParam_*` helpers). -/
+`Efficiency.lean` (demoted `fixedParam_*` helpers with concrete codecs and querying adversaries). -/
 example (w : ℕ) :
+    let qPairCPA := ((toyPairwisePivCPAPolyCodec w).codec.encodeQuery (⟨false, true⟩, false, 0)).2
     IsPPTOn (encIoTDDHTriple encZMod7) encBool
       (fun (x, y, z) => edhocZMod7Scheme.edhocSigmaToDDH toyEDHOCParams toyEDHOCFSAdv x y z) ∧
-    IsPPTOn encUnit (edhocZMod7Ctx w).encM2BindPair
-      (fun _ => edhocZMod7Scheme.edhocSigmaToMsg2CRHF (zmod7SampleExp w) toyEDHOCParams
-        toyEDHOCMitm) ∧
+    IsPPTOn (edhocZMod7Ctx w).encParams (edhocZMod7Ctx w).encM2BindPair
+      (fun p => edhocZMod7Scheme.edhocSigmaToMsg2CRHF (zmod7SampleExp w) p toyEDHOCMitm) ∧
     IsPPTOn (ROBitString.encKemChallenge encBool encBool encBool) encBool
       (authKEMToyScheme.authKEMFSToKemE false toyEDHOCParams fun _ k => pure k) ∧
     IsPPTOn (ROBitString.encKemChallenge encBool encBool encBool) encBool
@@ -1524,14 +1726,14 @@ example (w : ℕ) :
       (fun (pkS, pkR, dhShared) =>
         groupOSCOREZMod7Scheme.groupOSCOREPairwiseCPAToDDH true false true false true
           (fun _ _ => true) (fun _ => true)
-          (fun _ _ => (toyPairwisePivCPAPolyCodec w).codec.adapt (pure false)) false
+          (fun _ _ => (toyPairwisePivCPAPolyCodec w).codec.adapt (toyQueryWordCPA qPairCPA)) false
           pkS pkR dhShared) :=
   ⟨fixedParam_isPPTOn_edhocSigmaToDDH (edhocZMod7Ctx w) toyEDHOCParams toyEDHOCFSAdv
       (by dsimp only [toyEDHOCFSAdv, toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCFSAdv, toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCFSAdv, toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCFSAdv]; realize_ppt),
-   fixedParam_isPPTOn_edhocSigmaToMsg2CRHF (edhocZMod7Ctx w) toyEDHOCParams toyEDHOCMitm
+   fixedParam_isPPTOn_edhocSigmaToMsg2CRHF (edhocZMod7Ctx w) toyEDHOCMitm
       (by dsimp only [toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCMitm]; realize_ppt),
    fixedParam_isPPTOn_authKEMFSToKemE authKEMToyCtx false toyEDHOCParams (fun _ k => pure k)
@@ -1546,27 +1748,28 @@ example (w : ℕ) :
       (fun _ ms _ => pure ms) (by realize_ppt),
    fixedParam_isPPTOn_groupOSCOREPairwiseCPAToDDH (groupOSCOREZMod7Ctx w) true false true false true
       (fun _ _ => true) (fun _ => true) false (by realize_ppt) (by realize_ppt)
-      (toyPairwisePivCPAPolyCodec w) (fun _ _ => pure false) (by realize_ppt)⟩
+      (toyPairwisePivCPAPolyCodec w) (fun _ _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _)⟩
 
-/-- Additional concrete witnesses exercising newly added `fixedParam_*` exporter and cross-mode
-helpers across `EDHOCEfficiency.lean` and `Efficiency.lean`. -/
+/-- Additional concrete witnesses exercising exporter, AuthKEM view-sampler, and cross-mode
+realizability helpers across `EDHOCEfficiency.lean` and `Efficiency.lean`. -/
 example (w : ℕ) :
     IsPPTOn (edhocZMod7Ctx w).encGuessIn encBool
       (fun (st₃, skI, skR, o) =>
         (edhocZMod7Scheme.edhocSigmaExporterToKeyInd toyEDHOCExporterAdv).guess st₃ skI skR o) ∧
-    IsPPTOn encUnit (edhocZMod7Ctx w).encHandshakeView
-      (fun _ => edhocZMod7Scheme.edhocSigmaHandshakeView (zmod7SampleExp w) toyEDHOCParams
-        toyEDHOCMitm) ∧
+    IsPPTOn (edhocZMod7Ctx w).encParams (edhocZMod7Ctx w).encHandshakeView
+      (fun p => edhocZMod7Scheme.edhocSigmaHandshakeView (zmod7SampleExp w) p toyEDHOCMitm) ∧
     IsPPTOn (encExporterContIn (edhocZMod7Ctx w).encHandshakeView encBool) encBool
       (fun (v, ms, salt) => EDHOCSigmaScheme.edhocSigmaExporterPostCont toyEDHOCExporterAdv
         v ms salt) ∧
+    IsPPTOn authKEMToyCtx.encParams authKEMToyCtx.encFSView
+      (fun p => authKEMToyScheme.authKEMFSViewSample p) ∧
     IsPPTOn authKEMToyCtx.encFSAdvIn encBool
       (fun (v, k) => authKEMToyScheme.authKEMExporterToKeyInd (fun _ (ms, _) => pure ms) v k) ∧
     IsPPTOn authKEMToyCtx.encRAAdvIn encBool
-      (fun (v, k) => authKEMToyScheme.authKEMRespAuthExporterToKeyInd
-        (fun _ (ms, _) => pure ms) v k) ∧
-    IsPPTOn encUnit authKEMToyCtx.encRAView
-      (fun _ => authKEMToyScheme.authKEMRespAuthViewSample toyEDHOCParams) ∧
+      (fun (v, k) => authKEMToyScheme.authKEMExporterToKeyInd (fun _ (ms, _) => pure ms) v k) ∧
+    IsPPTOn authKEMToyCtx.encParams authKEMToyCtx.encRAView
+      (fun p => authKEMToyScheme.authKEMRespAuthViewSample p) ∧
     IsPPTOn (encIoTDDHTriple encZMod7) encBool
       (fun (pkS, pkR, dh) => groupOSCOREZMod7Scheme.groupOSCORECrossModeToDDH false false false
         false (fun _ _ (kG, kP) => pure (xor kG kP)) pkS pkR dh) ∧
@@ -1575,167 +1778,395 @@ example (w : ℕ) :
         (fun _ _ (kG, kP') => pure (xor kG kP')) info kP) :=
   ⟨fixedParam_isPPTOn_edhocSigmaExporterToKeyInd (edhocZMod7Ctx w) toyEDHOCExporterAdv
       (by dsimp only [toyEDHOCExporterAdv]; realize_ppt),
-   fixedParam_isPPTOn_edhocSigmaHandshakeView (edhocZMod7Ctx w) toyEDHOCParams toyEDHOCMitm
+   fixedParam_isPPTOn_edhocSigmaHandshakeView (edhocZMod7Ctx w) toyEDHOCMitm
       (by dsimp only [toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCMitm]; realize_ppt)
       (by dsimp only [toyEDHOCMitm]; realize_ppt),
    fixedParam_isPPTOn_edhocSigmaExporterPostCont (edhocZMod7Ctx w) toyEDHOCExporterAdv
       (by dsimp only [toyEDHOCExporterAdv]; realize_ppt),
-   fixedParam_isPPTOn_authKEMExporterToKeyInd authKEMToyCtx (fun _ (ms, _) => pure ms)
-      (by realize_ppt),
-   fixedParam_isPPTOn_authKEMRespAuthExporterToKeyInd authKEMToyCtx (fun _ (ms, _) => pure ms)
-      (by realize_ppt),
-   fixedParam_isPPTOn_authKEMRespAuthViewSample authKEMToyCtx toyEDHOCParams,
+   fixedParam_isPPTOn_authKEMFSViewSample authKEMToyCtx,
+   fixedParam_isPPTOn_authKEMExporterToKeyInd authKEMToyCtx (encV := authKEMToyCtx.encFSView)
+      (fun _ (ms, _) => pure ms) (by realize_ppt),
+   fixedParam_isPPTOn_authKEMExporterToKeyInd authKEMToyCtx (encV := authKEMToyCtx.encRAView)
+      (fun _ (ms, _) => pure ms) (by realize_ppt),
+   fixedParam_isPPTOn_authKEMRespAuthViewSample authKEMToyCtx,
    fixedParam_isPPTOn_groupOSCORECrossModeToDDH (groupOSCOREZMod7Ctx w)
       authKEMToyCtx.hUnifK false false false false
       (fun _ _ (kG, kP) => pure (xor kG kP)) (by realize_ppt),
-   fixedParam_isPPTOn_groupOSCORECrossModeToKDF (groupOSCOREZMod7Ctx w)
+   fixedParam_isPPTOn_groupOSCORECrossModeToKDF (encG := encZMod7) (encK := encBool)
       (fun _ _ (kG, kP) => pure (xor kG kP)) (by realize_ppt)⟩
 
-/-- Additional witnesses exercising newly added `fixedParam_*` multi-sender and composition
-realizability helpers in `Efficiency.lean`. -/
-example (w : ℕ)
-    (pcCPA : PolyCodec (MessagePair Bool × Bool × (Bool × ℕ))
-      (Option (GroupOSCOREGroupPacket Bool Bool))
-      (groupOSCOREZMod7Ctx w).encMultiPivCPAQ
-      (encSilentOption (groupOSCOREZMod7Ctx w).encGroupPkt))
-    (pcCPAOut : PolyCodec (MessagePair Bool × Bool × (Bool × Bool)) (Option Bool)
-      (groupOSCOREZMod7Ctx w).encMultiCPAQuery (encSilentOption encBool))
-    (pcIC : PolyCodec (NonceCipher.EncQuery Bool Bool (Bool × ℕ))
-      (Option (GroupOSCOREGroupPacket Bool Bool))
-      (groupOSCOREZMod7Ctx w).encMultiPivEncQ
-      (encSilentOption (groupOSCOREZMod7Ctx w).encGroupPkt))
-    (pcICOut : PolyCodec (NonceCipher.EncQuery Bool Bool (Bool × Bool)) (Option Bool)
-      (groupOSCOREZMod7Ctx w).encMultiEncQ (encSilentOption encBool))
-    (pcPRF : PolyCodec (Option Bool) Bool (encSilentOption encBool) encBool) :
+/-- Concrete witnesses (NO assumed `PolyCodec` binders; every adversary issues a real oracle query)
+exercising ALL multi-sender, pairwise-adapter, and composition realizability helpers in
+`Efficiency.lean`. -/
+example (w : ℕ) :
     let SO := groupOSCOREZMod7Scheme
-    IsOraclePPTOn encUnit encBool (fun _ => pcPRF.codec.toWord pcPRF.replyCap pcPRF.decodeReply
+    let pcCPA := toyMultiPivCPAPolyCodec w
+    let pcCPAOut := toyMultiCPAPolyCodec w
+    let pcIC := toyMultiPivEncPolyCodec w
+    let pcICOut := toyMultiEncPolyCodec w
+    let pcPRF := toyOptBoolPRFPolyCodec
+    let pcPairCPA := toyPairwisePivCPAPolyCodec w
+    let pcPairCPAOut := toyPairwiseCPAPolyCodec w
+    let pcPairIC := toyPairwisePivEncPolyCodec w
+    let pcPairICOut := toyPairwiseEncPolyCodec w
+    let qCPA := (pcCPA.codec.encodeQuery (⟨false, true⟩, false, (false, 0))).2
+    let qIC := (pcIC.codec.encodeQuery ⟨false, false, (false, 0)⟩).2
+    let qPairCPA := (pcPairCPA.codec.encodeQuery (⟨false, true⟩, false, 0)).2
+    let qPairIC := (pcPairIC.codec.encodeQuery ⟨false, false, 0⟩).2
+    IsOraclePPTOn encBool encBool (fun _ => pcPRF.codec.toWord pcPRF.replyCap pcPRF.decodeReply
       (SO.groupOSCOREMultiSenderCPAToPRF id (fun _ => ()) (fun _ _ => true) (fun _ => true)
-        (fun _ => true) false (pcCPA.codec.adapt (pure false)))) ∧
-    IsOraclePPTOn encUnit encBool (fun _ => pcCPAOut.codec.toWord pcCPAOut.replyCap
+        (fun _ => true) false (pcCPA.codec.adapt (toyQueryWordCPA qCPA)))) ∧
+    IsOraclePPTOn encBool encBool (fun _ => pcCPAOut.codec.toWord pcCPAOut.replyCap
       pcCPAOut.decodeReply (SO.groupOSCOREMultiSenderCPAAdapt id ($ᵗ Bool) (fun _ => ())
-        (fun _ _ => true) (fun _ => true) (fun _ => true) (pcCPA.codec.adapt (pure false)))) ∧
-    IsOraclePPTOn encUnit encBool (fun _ => pcPRF.codec.toWord pcPRF.replyCap pcPRF.decodeReply
+        (fun _ _ => true) (fun _ => true) (fun _ => true)
+        (pcCPA.codec.adapt (toyQueryWordCPA qCPA)))) ∧
+    IsOraclePPTOn encBool encBool (fun _ => pcPRF.codec.toWord pcPRF.replyCap pcPRF.decodeReply
       (SO.groupOSCOREMultiSenderIntCtxtToPRF id (fun _ => ()) (fun _ => ()) (fun _ => true)
-        (fun _ => true) (fun _ => true) (pcIC.codec.adapt (pure none)))) ∧
-    IsOraclePPTOn encUnit (encOptMultiForgery encBool encBool encBool encBool) (fun _ =>
+        (fun _ => true) (fun _ => true) (pcIC.codec.adapt (toyQueryWordMultiIC qIC)))) ∧
+    IsOraclePPTOn encBool (encOptMultiForgery encBool encBool encBool encBool) (fun _ =>
       pcICOut.codec.toWord pcICOut.replyCap pcICOut.decodeReply
         (SO.groupOSCOREMultiSenderIntCtxtAdapt id ($ᵗ Bool) (fun _ => ()) (fun _ => true)
-          (fun _ => true) (fun _ => true) (pcIC.codec.adapt (pure none)))) ∧
+          (fun _ => true) (fun _ => true) (pcIC.codec.adapt (toyQueryWordMultiIC qIC)))) ∧
+    IsOraclePPTOn (encProd encBool (encProd encZMod7 encZMod7)) encBool (fun (_, pkS, pkR) =>
+      pcPairCPAOut.codec.toWord pcPairCPAOut.replyCap pcPairCPAOut.decodeReply
+        (SO.groupOSCOREPairwiseCPAAdapt false false (fun _ _ => true) (fun _ => true)
+          (fun _ _ => pcPairCPA.codec.adapt (toyQueryWordCPA qPairCPA)) pkS pkR)) ∧
+    IsOraclePPTOn (encProd encBool (encProd encZMod7 encZMod7))
+      (encOptForgery encBool encBool encBool) (fun (_, pkS, pkR) =>
+        pcPairICOut.codec.toWord pcPairICOut.replyCap pcPairICOut.decodeReply
+          (SO.groupOSCOREPairwiseIntCtxtAdapt false false (fun _ => true) (fun _ => true)
+            (fun _ _ => pcPairIC.codec.adapt (toyQueryWordPairwiseIC qPairIC)) pkS pkR)) ∧
     IsPPTOn (encProd encUnit (encProd encUnit (encProd encUnit (encSilentOption
       (encKeyPair encBool))))) encBool (fun (st₃, skI, skR, o) =>
         (edhocSigmaOSCOREToExporterCPA SO false (fun _ => ()) (fun _ _ => true) (fun _ => true)
-          (fun _ => true) toyEDHOCMitm (fun _ _ _ => pcCPA.codec.adapt (pure false)) false).guess
-            st₃ skI skR o) ∧
+          (fun _ => true) toyEDHOCMitm (fun _ _ _ => pcCPA.codec.adapt (toyQueryWordCPA qCPA))
+          false).guess st₃ skI skR o) ∧
+    IsOraclePPTOn (edhocZMod7Ctx w).encParams encBool (fun p =>
+      pcCPA.codec.toWord pcCPA.replyCap pcCPA.decodeReply
+        (edhocSigmaOSCOREToMultiSenderCPA edhocZMod7Scheme (zmod7SampleExp w) p toyEDHOCMitm
+          fun _ _ _ => pcCPA.codec.adapt (toyQueryWordCPA qCPA))) ∧
     IsPPTOn (encProd encUnit (encProd encUnit (encProd encUnit (encSilentOption
       (encKeyPair encBool))))) encBool (fun (st₃, skI, skR, o) =>
         (edhocSigmaOSCOREToExporterIntCtxt SO false (fun _ => ()) (fun _ => ()) (fun _ => true)
           (fun _ => true) (fun _ => true) toyEDHOCMitm
-          (fun _ _ _ => pcIC.codec.adapt (pure none))).guess st₃ skI skR o) ∧
+          (fun _ _ _ => pcIC.codec.adapt (toyQueryWordMultiIC qIC))).guess st₃ skI skR o) ∧
+    IsOraclePPTOn (edhocZMod7Ctx w).encParams (groupOSCOREZMod7Ctx w).encOptMultiPktForg (fun p =>
+      pcIC.codec.toWord pcIC.replyCap pcIC.decodeReply
+        (edhocSigmaOSCOREToMultiSenderIntCtxt edhocZMod7Scheme (zmod7SampleExp w) p toyEDHOCMitm
+          fun _ _ _ => pcIC.codec.adapt (toyQueryWordMultiIC qIC))) ∧
     IsPPTOn (encProd authKEMToyCtx.encFSView (encKeyPair encBool)) encBool (fun (v, ks) =>
       authKEMOSCOREToExporterCPA SO false (fun _ => ()) (fun _ _ => true) (fun _ => true)
-        (fun _ => true) (fun _ => pcCPA.codec.adapt (pure false)) false v ks) :=
-  ⟨fixedParam_isOraclePPTOn_groupOSCOREMultiSenderCPAToPRF (groupOSCOREZMod7Ctx w) id (fun _ => ())
-      (fun _ _ => true) (fun _ => true) (fun _ => true) false (by realize_ppt) (by realize_ppt)
-      (by realize_ppt) (by realize_ppt) (by realize_ppt) pcCPA pcPRF (pure false) (by realize_ppt),
-   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderCPAAdapt (groupOSCOREZMod7Ctx w) id ($ᵗ Bool)
-      (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true) (by realize_ppt)
-      authKEMToyCtx.hUnifK (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      (by realize_ppt) pcCPA pcCPAOut (pure false) (by realize_ppt),
-   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtToPRF (groupOSCOREZMod7Ctx w) id
-      (fun _ => ()) (fun _ => ()) (fun _ => true) (fun _ => true) (fun _ => true) (by realize_ppt)
-      (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      pcIC pcPRF (pure none) (by realize_ppt),
-   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtAdapt (groupOSCOREZMod7Ctx w) id ($ᵗ Bool)
-      (fun _ => ()) (fun _ => true) (fun _ => true) (fun _ => true) (by realize_ppt)
-      authKEMToyCtx.hUnifK (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      (by realize_ppt) pcIC pcICOut (pure none) (by realize_ppt),
+        (fun _ => true) (fun _ => pcCPA.codec.adapt (toyQueryWordCPA qCPA)) false v ks) ∧
+    IsOraclePPTOn authKEMToyCtx.encParams encBool (fun p =>
+      pcCPA.codec.toWord pcCPA.replyCap pcCPA.decodeReply
+        (authKEMOSCOREToMultiSenderCPA authKEMToyScheme p
+          fun _ => pcCPA.codec.adapt (toyQueryWordCPA qCPA))) :=
+  ⟨fixedParam_isOraclePPTOn_groupOSCOREMultiSenderCPAToPRF (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) id (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
+      false (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt)
+      (toyMultiPivCPAPolyCodec w) toyOptBoolPRFPolyCodec (fun _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _),
+   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderCPAAdapt (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) id ($ᵗ Bool) (fun _ => ()) (fun _ _ => true) (fun _ => true)
+      (fun _ => true) (by realize_ppt) authKEMToyCtx.hUnifK (by realize_ppt) (by realize_ppt)
+      (by realize_ppt) (by realize_ppt) (toyMultiPivCPAPolyCodec w) (toyMultiCPAPolyCodec w)
+      (fun _ => toyQueryWordCPA _) (isOraclePPTOn_toyQueryWordCPA _),
+   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtToPRF (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) id (fun _ => ()) (fun _ => ()) (fun _ => true) (fun _ => true)
+      (fun _ => true) (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt)
+      (by realize_ppt) (by realize_ppt) (toyMultiPivEncPolyCodec w) toyOptBoolPRFPolyCodec
+      (fun _ => toyQueryWordMultiIC _) (isOraclePPTOn_toyQueryWordMultiIC _),
+   fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtAdapt (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) id ($ᵗ Bool) (fun _ => ()) (fun _ => true) (fun _ => true)
+      (fun _ => true) (by realize_ppt) authKEMToyCtx.hUnifK (by realize_ppt) (by realize_ppt)
+      (by realize_ppt) (by realize_ppt) (toyMultiPivEncPolyCodec w) (toyMultiEncPolyCodec w)
+      (fun _ => toyQueryWordMultiIC _) (isOraclePPTOn_toyQueryWordMultiIC _),
+   fixedParam_isOraclePPTOn_groupOSCOREPairwiseCPAAdapt (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) false false (fun _ _ => true) (fun _ => true) (by realize_ppt)
+      (by realize_ppt) (toyPairwisePivCPAPolyCodec w) (toyPairwiseCPAPolyCodec w)
+      (fun _ _ _ => toyQueryWordCPA _) (isOraclePPTOn_toyQueryWordCPA _),
+   fixedParam_isOraclePPTOn_groupOSCOREPairwiseIntCtxtAdapt (groupOSCOREZMod7Ctx w)
+      (encCaller := encBool) false false (fun _ => true) (fun _ => true) (by realize_ppt)
+      (by realize_ppt) (toyPairwisePivEncPolyCodec w) (toyPairwiseEncPolyCodec w)
+      (fun _ _ _ => toyQueryWordPairwiseIC _) (isOraclePPTOn_toyQueryWordPairwiseIC _),
    fixedParam_isPPTOn_edhocSigmaOSCOREToExporterCPA (groupOSCOREZMod7Ctx w) (encSt₃ := encUnit)
       (encSK := encUnit) false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
       toyEDHOCMitm false (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      pcCPA (fun _ _ _ => pure false) (by realize_ppt),
+      (toyMultiPivCPAPolyCodec w) (fun _ _ _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _),
+   fixedParam_isOraclePPTOn_edhocSigmaOSCOREToMultiSenderCPA (groupOSCOREZMod7Ctx w)
+      (edhocZMod7Ctx w) toyEDHOCMitm (by dsimp only [toyEDHOCMitm]; realize_ppt)
+      (by dsimp only [toyEDHOCMitm]; realize_ppt) (by dsimp only [toyEDHOCMitm]; realize_ppt)
+      (toyMultiPivCPAPolyCodec w) (fun _ _ _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _),
    fixedParam_isPPTOn_edhocSigmaOSCOREToExporterIntCtxt (groupOSCOREZMod7Ctx w) (encSt₃ := encUnit)
       (encSK := encUnit) false (fun _ => ()) (fun _ => ()) (fun _ => true) (fun _ => true)
       (fun _ => true) toyEDHOCMitm (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      (by realize_ppt) (by realize_ppt) pcIC (fun _ _ _ => pure none) (by realize_ppt),
+      (by realize_ppt) (by realize_ppt) (toyMultiPivEncPolyCodec w)
+      (fun _ _ _ => toyQueryWordMultiIC _) (isOraclePPTOn_toyQueryWordMultiIC _),
+   fixedParam_isOraclePPTOn_edhocSigmaOSCOREToMultiSenderIntCtxt (groupOSCOREZMod7Ctx w)
+      (edhocZMod7Ctx w) toyEDHOCMitm (by dsimp only [toyEDHOCMitm]; realize_ppt)
+      (by dsimp only [toyEDHOCMitm]; realize_ppt) (by dsimp only [toyEDHOCMitm]; realize_ppt)
+      (toyMultiPivEncPolyCodec w) (fun _ _ _ => toyQueryWordMultiIC _)
+      (isOraclePPTOn_toyQueryWordMultiIC _),
    fixedParam_isPPTOn_authKEMOSCOREToExporterCPA (groupOSCOREZMod7Ctx w)
       (encFSView := authKEMToyCtx.encFSView) false (fun _ => ()) (fun _ _ => true) (fun _ => true)
       (fun _ => true) false (by realize_ppt) (by realize_ppt) (by realize_ppt) (by realize_ppt)
-      pcCPA (fun _ => pure false) (by realize_ppt)⟩
+      (toyMultiPivCPAPolyCodec w) (fun _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _),
+   fixedParam_isOraclePPTOn_authKEMOSCOREToMultiSenderCPA (groupOSCOREZMod7Ctx w) authKEMToyCtx
+      (toyMultiPivCPAPolyCodec w) (fun _ => toyQueryWordCPA _)
+      (isOraclePPTOn_toyQueryWordCPA _)⟩
 
-/-! ### Growing-`n` Uniform `encUnary` Family PPT Witness -/
+/-! ### Growing-`n` Bridged Finite-Key Security + Uniform `encUnary` Family PPT Witnesses -/
 
 private def sgFamily : PrimeOrderGroupFamily :=
   schnorrDecodableGroups.toPrimeOrderGroupFamily
 
+/-- Truncate/zero-pad a bit list to a fixed-width `Cslib.BitString k` (`Fin k → Bool`). -/
+private def bitsToBitString (k : ℕ) (w : List Bool) : Cslib.BitString k :=
+  fun i => w.getD i.val false
+
+private theorem encBitString_bitsToBitString (k : ℕ) (w : List Bool) :
+    encBitString k (bitsToBitString k w) = (w ++ List.replicate k false).take k := by
+  apply List.ext_getElem
+  · simp [encBitString]
+  · intro i h1 h2
+    simp only [encBitString_apply, bitsToBitString, List.getElem_ofFn, List.getElem_take,
+      List.getElem_append]
+    split_ifs with hlt
+    · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
+    · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hlt)]
+
+private theorem headD_encBitString (n : ℕ) (k : Cslib.BitString (n + 1)) :
+    (encBitString (n + 1) k).headD false = k ⟨0, Nat.zero_lt_succ n⟩ := by
+  simp [encBitString, List.ofFn_succ]
+
 private noncomputable def uniformBitsSigScheme (n : ℕ) :
-    Signature.Scheme (List Bool) (List Bool) (EDHOCSignMsg (List Bool) (List Bool)) (List Bool)
-    where
-  keyGen := (fun k => (k, k)) <$> BitString.sampleList n
+    Signature.Scheme (List Bool) (List Bool)
+      (EDHOCSignMsg (Cslib.BitString (n + 1)) (Cslib.BitString (n + 1))) (List Bool) where
+  keyGen := (fun k => (k, k)) <$> BitString.sampleList (n + 1)
   sign sk _ := pure sk
   verify pk _ σ := decide (pk = σ)
 
-private def uniformEDHOCAEAD3 :
-    NonceCipher (List Bool) (EDHOCPlaintext3 (List Bool) (List Bool) (List Bool))
-      (List Bool) (List Bool) (List Bool) where
-  encrypt _ pt3 _ _ := pt3.idCredI ++ pt3.sig3 ++ pt3.ead3
-  decrypt _ _ _ _ := none
+private def pt3Decoder : Decoder (encEDHOCPlaintext3 encBits encBits encBits) :=
+  (Decoder.pair Decoder.bits (Decoder.pair Decoder.bits Decoder.bits)).map
+    (fun (a, b, c) => ⟨a, b, c⟩) (fun p => (p.idCredI, p.sig3, p.ead3))
+    (fun _ => rfl) fun _ => by simp only [encEDHOCPlaintext3_apply, encProd_apply, encBits_apply]
 
-/-- Growing-`n` EDHOC SIGMA-I family over `schnorrDecodableGroups.toPrimeOrderGroupFamily`: group
-elements scale with `d : sgFamily.Desc` and keys/digests/session parameters scale in `n`. -/
+/-- `NonceCipher.Correct` growing-width AEAD_3 for `uniformEDHOCScheme`. -/
+private def uniformEDHOCAEAD3 (n : ℕ) :
+    NonceCipher (Cslib.BitString (n + 1)) (EDHOCPlaintext3 (List Bool) (List Bool) (List Bool))
+      (Cslib.BitString (n + 1)) (List Bool) (Cslib.BitString (n + 1)) where
+  encrypt _ pt3 _ _ := encEDHOCPlaintext3 encBits encBits encBits pt3
+  decrypt _ ct _ _ := (PartialDecoder.ofDecoder pt3Decoder).decode ct
+
+private theorem uniformEDHOCAEAD3_correct (n : ℕ) : (uniformEDHOCAEAD3 n).Correct :=
+  fun _ pt3 _ _ => PartialDecoder.decode_enc (PartialDecoder.ofDecoder pt3Decoder) pt3
+
+/-- Growing-`n` finite-key EDHOC SIGMA-I family over
+`schnorrDecodableGroups.toPrimeOrderGroupFamily`: group elements scale with `d : sgFamily.Desc`
+and finite keys/digests `BitString (n + 1)` scale in `n`, so BOTH the
+`[Fintype (K n)] [Nonempty (K n)] [Fintype (D n)]` security bounds AND the uniform `encUnary` PPT
+certificates apply to the exact same family. -/
 private noncomputable def uniformEDHOCScheme (n : ℕ) (d : sgFamily.Desc) :
-    EDHOCSigmaScheme (sgFamily.Carrier d) (sgFamily.order d) (List Bool) (List Bool) (List Bool)
+    EDHOCSigmaScheme (sgFamily.Carrier d) (sgFamily.order d)
+      (Cslib.BitString (n + 1)) (Cslib.BitString (n + 1)) (List Bool)
       (List Bool) (List Bool) (List Bool) (List Bool) (List Bool) (List Bool) where
   g := sgFamily.generator d
   sigScheme := uniformBitsSigScheme n
-  hashTH2 gY m1 := sgFamily.encode d gY ++ sgFamily.encode d m1.gX
-  hashCtx2 cR idR th2 ead2 := cR ++ idR ++ th2 ++ ead2
-  hashTH3 th2 pt2 := th2 ++ pt2.cR
-  hashCtx3 idI th3 ead3 := idI ++ th3 ++ ead3
-  hashTH4 th3 pt3 := th3 ++ pt3.idCredI
-  extractDH th2 z := (th2 ++ sgFamily.encode d z).take n
-  expand k _ dg := (k ++ dg).take n
-  exportKey k b := b :: k.take n
-  emptyDigest := List.replicate n false
+  hashTH2 gY m1 := bitsToBitString (n + 1) (sgFamily.encode d gY ++ sgFamily.encode d m1.gX)
+  hashCtx2 cR idR th2 ead2 :=
+    bitsToBitString (n + 1) (cR ++ idR ++ encBitString (n + 1) th2 ++ ead2)
+  hashTH3 th2 pt2 := bitsToBitString (n + 1) (encBitString (n + 1) th2 ++ pt2.cR)
+  hashCtx3 idI th3 ead3 := bitsToBitString (n + 1) (idI ++ encBitString (n + 1) th3 ++ ead3)
+  hashTH4 th3 pt3 := bitsToBitString (n + 1) (encBitString (n + 1) th3 ++ pt3.idCredI)
+  extractDH th2 z := bitsToBitString (n + 1) (encBitString (n + 1) th2 ++ sgFamily.encode d z)
+  expand k _ dg := bitsToBitString (n + 1) (encBitString (n + 1) k ++ encBitString (n + 1) dg)
+  exportKey k b := bitsToBitString (n + 1) (b :: encBitString (n + 1) k)
+  emptyDigest := fun _ => false
   mask2 _ pt2 := pt2
-  aead3 := uniformEDHOCAEAD3
+  aead3 := uniformEDHOCAEAD3 n
 
 private def uniformEDHOCParams (n : ℕ) (_ : sgFamily.Desc) :
     EDHOCSessionParams (List Bool) (List Bool) (List Bool) :=
-  ⟨0, 2, List.replicate n false, [], [], [], [], [], []⟩
+  ⟨0, 2, List.replicate (n + 1) false, [], [], [], [], [], []⟩
 
-private def uniformEDHOCFamilyCtx :
-    EDHOCSigmaFamilyEncCtx sgFamily uniformEDHOCScheme uniformEDHOCParams where
+private theorem uniformEDHOCFamilyCtx :
+    EDHOCSigmaFamilyEncCtx sgFamily (fun n => encBitString (n + 1))
+      (fun n => encBitString (n + 1)) uniformEDHOCScheme uniformEDHOCParams where
   hg _ _ := rfl
   hParams := by unfold uniformEDHOCParams; realize_ppt
   hSigKeyGen := by
     have hSamp : IsPPTOn (encProd encUnary sgFamily.encDesc) encBits
-        fun x => BitString.sampleList x.1 :=
-      (ComputableInPolyTime.fst encUnary sgFamily.encDesc).sampleList
+        fun x => BitString.sampleList (x.1 + 1) :=
+      (by realize_ppt : ComputableInPolyTime (fun x : ℕ × sgFamily.Desc => x.1 + 1)
+        (encProd encUnary sgFamily.encDesc) encUnary).sampleList
     unfold uniformEDHOCScheme uniformBitsSigScheme; dsimp only; realize_ppt
-  hSigSign := by unfold uniformEDHOCScheme uniformBitsSigScheme; dsimp only; realize_ppt
-  hSigVerify := by unfold uniformEDHOCScheme uniformBitsSigScheme; dsimp only; realize_ppt
-  hashTH2W _ _ yw m1w := yw ++ m1w.gX
-  hHashTH2Eq _ _ _ _ := rfl
-  hHashTH2 := by realize_ppt
-  hHashCtx2 := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  hHashTH3 := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  hHashCtx3 := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  hHashTH4 := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  extractDHW n _ th2 zw := (th2 ++ zw).take n
-  hExtractDHEq _ _ _ _ := rfl
-  hExtractDH := by realize_ppt
-  hExpand := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  hMask2 := by unfold uniformEDHOCScheme; dsimp only; realize_ppt
-  hAead3Enc := by unfold uniformEDHOCScheme uniformEDHOCAEAD3; dsimp only; realize_ppt
+  hSigSign := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool × EDHOCSignMsg (List Bool) (List Bool) => p.2.1)
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encEDHOCSignMsg encBits encBits))) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView
+      (enc := fun nd : ℕ × sgFamily.Desc =>
+        encProd encBits (encEDHOCSignMsg (encBitString (nd.1 + 1)) (encBitString (nd.1 + 1))))
+      (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encEDHOCSignMsg encBits encBits))
+      (fun nd x => (x.1, ⟨x.2.role, encBitString (nd.1 + 1) x.2.contextDigest,
+        encBitString (nd.1 + 1) x.2.macTag⟩))
+      fun _ _ => by simp only [encProd_apply, encEDHOCSignMsg_apply, encBits_apply])).isPPTOn
+  hSigVerify := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) ×
+            List Bool × EDHOCSignMsg (List Bool) (List Bool) × List Bool =>
+          decide (p.2.1 = p.2.2.2))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encProd (encEDHOCSignMsg encBits encBits) encBits))) encBool := by
+      realize_ppt
+    exact hW.comp (ComputableInPolyTime.sigmaView
+      (enc := fun nd : ℕ × sgFamily.Desc =>
+        encProd encBits
+          (encProd (encEDHOCSignMsg (encBitString (nd.1 + 1)) (encBitString (nd.1 + 1))) encBits))
+      (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encProd (encEDHOCSignMsg encBits encBits) encBits))
+      (fun nd x => (x.1, ⟨x.2.1.role, encBitString (nd.1 + 1) x.2.1.contextDigest,
+        encBitString (nd.1 + 1) x.2.1.macTag⟩, x.2.2))
+      fun _ _ => by simp only [encProd_apply, encEDHOCSignMsg_apply, encBits_apply])
+  hHashTH2 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) ×
+            List Bool × EDHOCMsg1 (List Bool) (List Bool) (List Bool) =>
+          ((p.2.1 ++ p.2.2.gX) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encEDHOCMsg1 encBits encBits encBits))) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encEDHOCMsg1 encBits encBits encBits))
+      (fun nd x => (sgFamily.encode nd.2 x.1, encodeFamilyMsg1 sgFamily nd.2 x.2))
+      fun _ _ => by simp only [encProd_apply, encEDHOCMsg1_apply, encodeFamilyMsg1,
+        encBits_apply, Function.Embedding.coeFn_mk])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, encodeFamilyMsg1, Function.comp_def, encBits_apply,
+        encBitString_bitsToBitString]
+  hHashCtx2 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool × List Bool × List Bool × List Bool =>
+          ((p.2.1 ++ p.2.2.1 ++ p.2.2.2.1 ++ p.2.2.2.2) ++
+            List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encHashCtx2In encBits encBits encBits encBits)) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encHashCtx2In encBits encBits encBits encBits)
+      (fun nd x => (x.1, x.2.1, encBitString (nd.1 + 1) x.2.2.1, x.2.2.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hHashTH3 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) ×
+            List Bool × EDHOCPlaintext2 (List Bool) (List Bool) (List Bool) (List Bool) =>
+          ((p.2.1 ++ p.2.2.cR) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encEDHOCPlaintext2 encBits encBits encBits encBits))) encBits := by
+      realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encEDHOCPlaintext2 encBits encBits encBits encBits))
+      (fun nd x => (encBitString (nd.1 + 1) x.1, x.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hHashCtx3 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool × List Bool × List Bool =>
+          ((p.2.1 ++ p.2.2.1 ++ p.2.2.2) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encHashCtx3In encBits encBits encBits)) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encHashCtx3In encBits encBits encBits)
+      (fun nd x => (x.1, encBitString (nd.1 + 1) x.2.1, x.2.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hHashTH4 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) ×
+            List Bool × EDHOCPlaintext3 (List Bool) (List Bool) (List Bool) =>
+          ((p.2.1 ++ p.2.2.idCredI) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encEDHOCPlaintext3 encBits encBits encBits))) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encEDHOCPlaintext3 encBits encBits encBits))
+      (fun nd x => (encBitString (nd.1 + 1) x.1, x.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hExtractDH := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool × List Bool =>
+          ((p.2.1 ++ p.2.2) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc) (encProd encBits encBits)) encBits := by
+      realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encProd encBits encBits)
+      (fun nd x => (encBitString (nd.1 + 1) x.1, sgFamily.encode nd.2 x.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply,
+        Function.Embedding.coeFn_mk])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hExpand := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool × EDHOCLabel × List Bool =>
+          ((p.2.1 ++ p.2.2.2) ++ List.replicate (p.1.1 + 1) false).take (p.1.1 + 1))
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encProd encEDHOCLabel encBits))) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encProd encEDHOCLabel encBits))
+      (fun nd x => (encBitString (nd.1 + 1) x.1, x.2.1, encBitString (nd.1 + 1) x.2.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [uniformEDHOCScheme, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  hMask2 := by
+    have hW : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) ×
+            List Bool × EDHOCPlaintext2 (List Bool) (List Bool) (List Bool) (List Bool) => p.2.2)
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encProd encBits (encEDHOCPlaintext2 encBits encBits encBits encBits)))
+        (encEDHOCPlaintext2 encBits encBits encBits encBits) := by realize_ppt
+    exact hW.comp (ComputableInPolyTime.sigmaView
+      (enc := fun nd : ℕ × sgFamily.Desc =>
+        encProd (encBitString (nd.1 + 1)) (encEDHOCPlaintext2 encBits encBits encBits encBits))
+      (encProd encUnary sgFamily.encDesc)
+      (encProd encBits (encEDHOCPlaintext2 encBits encBits encBits encBits))
+      (fun nd x => (encBitString (nd.1 + 1) x.1, x.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])
+  hAead3Enc := by
+    have hProj : ComputableInPolyTime
+        (fun p : (ℕ × sgFamily.Desc) × List Bool ×
+            EDHOCPlaintext3 (List Bool) (List Bool) (List Bool) × List Bool × List Bool =>
+          p.2.2.1)
+        (encProd (encProd encUnary sgFamily.encDesc)
+          (encNonceCipherInput encBits (encEDHOCPlaintext3 encBits encBits encBits)
+            encBits encBits))
+        (encEDHOCPlaintext3 encBits encBits encBits) := by realize_ppt
+    have hW := ComputableInPolyTime.id'.encoding_comp.comp hProj
+    exact (hW.comp (ComputableInPolyTime.sigmaView (encProd encUnary sgFamily.encDesc)
+      (encNonceCipherInput encBits (encEDHOCPlaintext3 encBits encBits encBits) encBits encBits)
+      (fun nd x => (encBitString (nd.1 + 1) x.1, x.2.1, encBitString (nd.1 + 1) x.2.2.1,
+        encBitString (nd.1 + 1) x.2.2.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun _ => rfl
 
-private def uniformEDHOCFamilyAdv (_ : ℕ) (d : sgFamily.Desc) :
+private def uniformEDHOCFamilyAdv (n : ℕ) (d : sgFamily.Desc) :
     EDHOCSigmaFSAdversary (sgFamily.Carrier d) (List Bool) (List Bool) (List Bool) (List Bool)
-      (List Bool) (List Bool) (List Bool) (List Bool) (List Bool) (List Bool) (List Bool) where
+      (List Bool) (List Bool) (List Bool) (Cslib.BitString (n + 1))
+      (List Bool) (List Bool) (List Bool) where
   phase1 _ _ m1 := pure (m1, [])
   phase2 _ m2 := pure (m2, [])
   phase3 _ om3 := pure (om3, [])
-  guess _ _ _ o := pure (match o with | none => false | some k => k.headD false)
+  guess _ _ _ o := pure (match o with | none => false | some k => k ⟨0, Nat.zero_lt_succ n⟩)
+
+private def uniformEDHOCFamilyExporterAdv (n : ℕ) (d : sgFamily.Desc) :
+    EDHOCSigmaFSAdversary (sgFamily.Carrier d) (List Bool) (List Bool) (List Bool) (List Bool)
+      (List Bool) (List Bool) (List Bool) (Cslib.BitString (n + 1) × Cslib.BitString (n + 1))
+      (List Bool) (List Bool) (List Bool) where
+  phase1 _ _ m1 := pure (m1, [])
+  phase2 _ m2 := pure (m2, [])
+  phase3 _ om3 := pure (om3, [])
+  guess _ _ _ o :=
+    pure (match o with | none => false | some (ms, _) => ms ⟨0, Nat.zero_lt_succ n⟩)
 
 private def uniformEDHOCFamilyMitmPPT :
     EDHOCSigmaFamilyMitmPPT sgFamily fun n d => (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm where
@@ -1747,70 +2178,296 @@ private def uniformEDHOCFamilyMitmPPT :
   hPhase2 := by realize_ppt
   hPhase3 := by unfold uniformEDHOCFamilyAdv; dsimp only; realize_ppt
 
-private def boolBitsCodec : OracleCodec Unit Bool fun _ => List Bool where
+private def boolBitStringCodec (n : ℕ) :
+    OracleCodec Unit Bool fun _ => Cslib.BitString (n + 1) where
   encodeQuery b := ((), [b])
   decodeQuery req := match req.2 with | [b] => some b | _ => none
   decodeQuery_eq_some_iff := by
     rintro ⟨⟨⟩, w⟩ b; cases w with
     | nil => simp
     | cons h t => cases t <;> simp [eq_comm]
-  encodeReply _ := ⟨id, fun _ _ h => h⟩
+  encodeReply _ := encBitString (n + 1)
 
-/-- Positive growing-`n` uniform `encUnary` PPT witness (exporter family): one uniform TM covers
-all security parameters `n` with polynomially growing key lengths and reply caps. -/
+/-- Bridged growing-`n` finite-key exporter witness: BOTH `edhocExporterTail_adv_le` (requiring
+`[Fintype (K n)] [Nonempty (K n)]`) AND the uniform `encUnary` strict-PPT certificates
+(`isPPT_edhocExporterKDFDist_family`, `exists_keyDerivation_distinguisher_of_sigma`,
+`keyDerivation_advantage_eq_of_enc`, `isOraclePPTOn_edhocExporterToPRF_family`) apply to the
+EXACT SAME growing finite-key family `K n = V n = BitString (n + 1)`. -/
 example :
-    KeyDerivation.Distinguisher.IsPPT encUnit encBits
-      (edhocExporterKDFDistFamily (fun n k b => b :: k.take n) BitString.sampleList
-        fun _ v ms salt => pure (decide (v.headD false = (ms.headD false && salt.headD false)))) ∧
+    let K (n : ℕ) := Cslib.BitString (n + 1)
+    let expandExp (n : ℕ) (k : K n) (_ : EDHOCLabel) (dg : K n) : K n :=
+      bitsToBitString (n + 1) (encBitString (n + 1) k ++ encBitString (n + 1) dg)
+    let exportKey (n : ℕ) (k : K n) (b : Bool) : K n :=
+      bitsToBitString (n + 1) (b :: encBitString (n + 1) k)
+    let sampleV (n : ℕ) : ProbComp (K n) := ProbComp.uniform (K n)
+    let cont (n : ℕ) (v ms salt : K n) : ProbComp Bool :=
+      pure (decide (v ⟨0, Nat.zero_lt_succ n⟩ =
+        (ms ⟨0, Nat.zero_lt_succ n⟩ && salt ⟨0, Nat.zero_lt_succ n⟩)))
+    (∃ W : KeyDerivation.Distinguisher Unit (List Bool),
+      KeyDerivation.Distinguisher.IsPPT encUnit encBits W ∧
+      ∀ n,
+        Game.advantage
+          ((ProbComp.eval (sampleV n)).bind fun v =>
+            (PMF.uniformOfFintype (K n)).bind fun prkOut =>
+              let prkExp := expandExp n prkOut .prkExporter (fun _ => false)
+              ProbComp.eval (cont n v (exportKey n prkExp false) (exportKey n prkExp true)))
+          ((ProbComp.eval (sampleV n)).bind fun v =>
+            (PMF.uniformOfFintype (K n)).bind fun uMS =>
+              (PMF.uniformOfFintype (K n)).bind fun uSalt =>
+                ProbComp.eval (cont n v uMS uSalt)) ≤
+        KeyDerivation.advantage (PMF.uniformOfFintype (K n)) (fun _ => ())
+          (fun prkOut => encBitString (n + 1) (expandExp n prkOut .prkExporter (fun _ => false)))
+          ((PMF.uniformOfFintype (K n)).map (encBitString (n + 1)))
+          (fun u w => ProbComp.eval (W n u w)) +
+        PRF.advantage (exportKey n) (edhocExporterToPRF (sampleV n) (cont n))) ∧
     IsOraclePPTOn encUnary encBool (fun n =>
-      boolBitsCodec.toWord (fun _ => n + 1) (fun _ w => w)
-        (edhocExporterToPRFFamily BitString.sampleList
-          (fun _ v ms salt => pure (decide (v.headD false = (ms.headD false && salt.headD false))))
-          n)) := by
-  have hSamp : IsPPTOn encUnary encBits BitString.sampleList :=
-    (ComputableInPolyTime.id' (encIn := encUnary)).sampleList
-  have hCont : IsPPTOn (encProd encUnary (encExporterContIn encBits encBits)) encBool
-      fun (_, v, ms, salt) =>
-        pure (decide (v.headD false = (ms.headD false && salt.headD false))) := by realize_ppt
-  exact ⟨isPPT_edhocExporterKDFDist_family (fun n k b => b :: k.take n) (by realize_ppt)
-      BitString.sampleList hSamp _ hCont,
-    isOraclePPTOn_edhocExporterToPRF_family BitString.sampleList hSamp _ hCont encUnit
-      boolBitsCodec (by unfold boolBitsCodec; realize_ppt) (fun _ w => w) (by realize_ppt)
-      (fun n => n + 1) (by realize_ppt)⟩
+      (boolBitStringCodec n).toWord (fun _ => n + 1) (fun _ => bitsToBitString (n + 1))
+        (edhocExporterToPRF (sampleV n) (cont n))) := by
+  intro K expandExp exportKey sampleV cont
+  have hSamp : IsPPTOn encUnary encBits fun n => encBitString (n + 1) <$> sampleV n :=
+    (by realize_ppt : ComputableInPolyTime (fun n : ℕ => n + 1) encUnary encUnary).uniformBitString
+  have hExport : ComputableInPolyTime
+      (fun x : Σ n, K n × Bool => encBitString (x.1 + 1) (exportKey x.1 x.2.1 x.2.2))
+      (encSigma encUnary fun n => encProd (encBitString (n + 1)) encBool) encBits := by
+    have hW : ComputableInPolyTime
+        (fun p : ℕ × List Bool × Bool =>
+          ((p.2.2 :: p.2.1) ++ List.replicate (p.1 + 1) false).take (p.1 + 1))
+        (encProd encUnary (encProd encBits encBool)) encBits := by realize_ppt
+    exact (hW.comp (ComputableInPolyTime.sigmaView encUnary (encProd encBits encBool)
+      (fun n p => (encBitString (n + 1) p.1, p.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [exportKey, Function.comp_def, encBits_apply, encBitString_bitsToBitString]
+  have hCont : IsPPTOn
+      (encSigma encUnary fun n => encExporterContIn (encBitString (n + 1)) (encBitString (n + 1)))
+      encBool fun x => cont x.1 x.2.1 x.2.2.1 x.2.2.2 := by
+    have hW : ComputableInPolyTime
+        (fun p : ℕ × List Bool × List Bool × List Bool =>
+          decide (p.2.1.headD false = (p.2.2.1.headD false && p.2.2.2.headD false)))
+        (encProd encUnary (encProd encBits (encProd encBits encBits))) encBool := by realize_ppt
+    exact ((hW.comp (ComputableInPolyTime.sigmaView encUnary
+      (encProd encBits (encProd encBits encBits))
+      (fun n p => (encBitString (n + 1) p.1, encBitString (n + 1) p.2.1,
+        encBitString (n + 1) p.2.2))
+      fun _ _ => by simp only [encProd_apply, encBits_apply])).of_enc_eq fun x => by
+      simp only [Function.comp_def, headD_encBitString]).isPPTOn
+  have hKDFSigma := isPPT_edhocExporterKDFDist_family exportKey hExport sampleV hSamp cont hCont
+  obtain ⟨W, hWPPT, hWEq⟩ := exists_keyDerivation_distinguisher_of_sigma
+    (D := fun n u k => edhocExporterKDFDist (exportKey n) (sampleV n) (cont n) u k) hKDFSigma
+  have hDecK : ComputableInPolyTime
+      (fun p : ℕ × List Bool => encBitString (p.1 + 1) (bitsToBitString (p.1 + 1) p.2))
+      (encProd encUnary encBits) encBits :=
+    (by realize_ppt : ComputableInPolyTime
+      (fun p : ℕ × List Bool => (p.2 ++ List.replicate (p.1 + 1) false).take (p.1 + 1))
+      (encProd encUnary encBits) encBits).of_enc_eq fun _ => by
+        simp only [encBits_apply, encBitString_bitsToBitString]
+  refine ⟨⟨W, hWPPT, fun n => ?_⟩,
+    isOraclePPTOn_edhocExporterToPRF_family sampleV hSamp cont hCont encUnit
+      boolBitStringCodec (by unfold boolBitStringCodec; realize_ppt)
+      (fun n => bitsToBitString (n + 1)) hDecK (fun n => n + 1) (by realize_ppt)⟩
+  have hSec := edhocExporterTail_adv_le (expandExp n) (fun _ => false) (exportKey n)
+    (sampleV n) (cont n)
+  rwa [keyDerivation_advantage_eq_of_enc _ _ _ _ (encBitString (n + 1)) _
+    (fun u w => ProbComp.eval (W n u w))
+    (fun u k => congrArg ProbComp.eval (hWEq n u k))] at hSec
 
-/-- Positive growing-`n` uniform `encUnary` PPT witness (EDHOC SIGMA-I over Schnorr groups): one
-uniform TM covers all security parameters `n` and all Schnorr groups `d : sgFamily.Desc` across
-the `PRK_2e` KDF and DDH reductions. -/
-example :
-    KeyDerivation.Distinguisher.IsPPT (encEDHOCSigmaGroupPair sgFamily) encBits
-      (fun n gp prk2e =>
-        (uniformEDHOCScheme n gp.desc).edhocSigmaToPRK2eKDF (uniformEDHOCParams n gp.desc)
-          (uniformEDHOCFamilyAdv n gp.desc) (gp.leftPublic, gp.rightPublic) prk2e) ∧
-    PrimeOrderGroupFamily.DDHDistinguisher.IsPPT (F := sgFamily)
-      (fun n d X Y Z =>
-        (uniformEDHOCScheme n d).edhocSigmaToDDH (uniformEDHOCParams n d)
-          (uniformEDHOCFamilyAdv n d) X Y Z) := by
-  have hGuess : IsPPTOn
+private theorem uniformEDHOCFamilyAdv_guess_isPPT :
+    IsPPTOn
+      (encSigma (encProd encUnary sgFamily.encDesc)
+        fun nd => encProd encBits
+          (encProd encBits (encProd encBits (encSilentOption (encBitString (nd.1 + 1))))))
+      encBool fun x =>
+        (uniformEDHOCFamilyAdv x.1.1 x.1.2).guess x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2 := by
+  have hW : ComputableInPolyTime
+      (fun p : (ℕ × sgFamily.Desc) ×
+          List Bool × List Bool × List Bool × Option (List Bool) =>
+        match p.2.2.2.2 with | none => false | some w => w.headD false)
       (encProd (encProd encUnary sgFamily.encDesc)
         (encProd encBits (encProd encBits (encProd encBits (encSilentOption encBits)))))
-      encBool fun (nd, st₃, skI, skR, o) =>
-        (uniformEDHOCFamilyAdv nd.1 nd.2).guess st₃ skI skR o := by
-    unfold uniformEDHOCFamilyAdv; dsimp only; realize_ppt
-  exact ⟨isPPT_edhocSigmaToPRK2eKDF_family uniformEDHOCFamilyCtx uniformEDHOCFamilyMitmPPT hGuess,
-    isPPT_edhocSigmaToDDH_family uniformEDHOCFamilyCtx uniformEDHOCFamilyMitmPPT hGuess⟩
+      encBool := by realize_ppt
+  exact ((hW.comp (ComputableInPolyTime.sigmaView
+    (enc := fun nd : ℕ × sgFamily.Desc =>
+      encProd encBits
+        (encProd encBits (encProd encBits (encSilentOption (encBitString (nd.1 + 1))))))
+    (encProd encUnary sgFamily.encDesc)
+    (encProd encBits (encProd encBits (encProd encBits (encSilentOption encBits))))
+    (fun nd x => (x.1, x.2.1, x.2.2.1, x.2.2.2.map (encBitString (nd.1 + 1))))
+    fun _ ⟨_, _, _, o⟩ => by cases o <;> simp only [encProd_apply, encSilentOption,
+      encBits_apply, Option.map_none, Option.map_some, Option.elim_none, Option.elim_some,
+      Function.Embedding.coeFn_mk])).of_enc_eq fun x => by
+    rcases x with ⟨⟨n, d⟩, st₃, skI, skR, o⟩
+    cases o with
+    | none => rfl
+    | some k =>
+      simp only [Function.comp_def, Option.map_some, encBool_apply, headD_encBitString]).isPPTOn
 
-/-- Positive growing-`n` uniform `encUnary` PPT witness for the `message_2` CRHF reduction over
-Schnorr groups (`isPPT_edhocSigmaToMsg2CRHF_family`). -/
+private theorem uniformBitString_succ_isPPT :
+    IsPPTOn encUnary encBits
+      fun n => encBitString (n + 1) <$> ProbComp.uniform (Cslib.BitString (n + 1)) :=
+  (by realize_ppt : ComputableInPolyTime (fun n : ℕ => n + 1) encUnary encUnary).uniformBitString
+
+/-- Uniform `encUnary` strict-PPT certificates for DDH and DDH-ideal over Schnorr groups on the
+growing finite-key family `(uniformEDHOCScheme n d)` (`K n = D n = BitString (n + 1)`), together
+with `NonceCipher.Correct` for `uniformEDHOCAEAD3`. -/
+example :
+    (∀ n, (uniformEDHOCAEAD3 n).Correct) ∧
+    PrimeOrderGroupFamily.DDHDistinguisher.IsPPT (F := sgFamily)
+      (fun n d X Y Z => (uniformEDHOCScheme n d).edhocSigmaToDDH (uniformEDHOCParams n d)
+        (uniformEDHOCFamilyAdv n d) X Y Z) ∧
+    PrimeOrderGroupFamily.DDHDistinguisher.IsPPT (F := sgFamily)
+      (fun n d X Y Z => (uniformEDHOCScheme n d).edhocSigmaToDDHIdeal (uniformEDHOCParams n d)
+        (uniformEDHOCFamilyAdv n d) X Y Z) :=
+  ⟨uniformEDHOCAEAD3_correct,
+   isPPT_edhocSigmaToDDH_family uniformEDHOCFamilyCtx uniformEDHOCFamilyMitmPPT
+     uniformEDHOCFamilyAdv_guess_isPPT,
+   isPPT_edhocSigmaToDDHIdeal_family uniformEDHOCFamilyCtx uniformBitString_succ_isPPT
+     uniformEDHOCFamilyMitmPPT uniformEDHOCFamilyAdv_guess_isPPT⟩
+
+/-- Uniform `encUnary` strict-PPT certificate for the `message_2` CRHF reduction over Schnorr
+groups on the exact same growing finite-key family `(uniformEDHOCScheme n d)`. -/
 example :
     IsPPTOn (encProd encUnary sgFamily.encDesc) (encEDHOCSigmaFamilyMsg2BindPair sgFamily)
       (fun nd => (fun b => ⟨nd.2, b.1, b.2⟩) <$>
         (uniformEDHOCScheme nd.1 nd.2).edhocSigmaToMsg2CRHF
           ((Nat.cast : ℕ → ZMod (sgFamily.order nd.2)) <$> sgFamily.sampleExp nd.1 nd.2)
           (uniformEDHOCParams nd.1 nd.2) (uniformEDHOCFamilyAdv nd.1 nd.2).toEDHOCSigmaMitm) := by
-  have h := @isPPT_edhocSigmaToMsg2CRHF_family sgFamily uniformEDHOCScheme uniformEDHOCParams
-    uniformEDHOCFamilyCtx (fun n d => (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm)
-    uniformEDHOCFamilyMitmPPT
+  have h := isPPT_edhocSigmaToMsg2CRHF_family (F := sgFamily)
+    (K := fun n => Cslib.BitString (n + 1)) (D := fun n => Cslib.BitString (n + 1))
+    (S := uniformEDHOCScheme) (p := uniformEDHOCParams) uniformEDHOCFamilyCtx
+    (M := fun n d => (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm) uniformEDHOCFamilyMitmPPT
   exact h
+
+/-- Bridged growing-`n` finite-key EDHOC SIGMA-I witness over Schnorr groups: on the EXACT SAME
+growing family `(uniformEDHOCScheme n d)` (`K n = D n = BitString (n + 1)`),
+`edhocSigma_keyInd_adv_le` (with `sgFamily.closeTo_uniform_sampleExp`) composes directly with
+`isPPT_edhocSigmaToPRK2eKDF_family` and `isPPT_edhocSigmaToPRK2eKDFIdeal_family` via
+`exists_keyDerivation_distinguisher_of_sigma` and `keyDerivation_advantage_eq_of_enc`. -/
+example :
+    ∃ WK WKId : KeyDerivation.Distinguisher (EDHOCSigmaGroupPair sgFamily) (List Bool),
+      KeyDerivation.Distinguisher.IsPPT (encEDHOCSigmaGroupPair sgFamily) encBits WK ∧
+      KeyDerivation.Distinguisher.IsPPT (encEDHOCSigmaGroupPair sgFamily) encBits WKId ∧
+      ∀ n d,
+        let S := uniformEDHOCScheme n d
+        let p := uniformEDHOCParams n d
+        let A := uniformEDHOCFamilyAdv n d
+        let samp := (Nat.cast : ℕ → ZMod (sgFamily.order d)) <$> sgFamily.sampleExp n d
+        let src := (PMF.uniformOfFintype (ZMod (sgFamily.order d))).bind fun x =>
+          (PMF.uniformOfFintype (ZMod (sgFamily.order d))).bind fun y =>
+            (PMF.uniformOfFintype (ZMod (sgFamily.order d))).map fun z =>
+              (x • S.g, y • S.g, z • S.g)
+        Experiment.advantage (S.edhocSigmaKeyIndExperiment p A false)
+            (S.edhocSigmaKeyIndExperiment p A true) ≤
+          (S.sigScheme.oneTimeEufCmaExperiment
+            (S.edhocSigmaToRespSigForger samp p A.toEDHOCSigmaMitm)).succProbability +
+          crhfCollisionProb S.msg2BindingHash
+            (S.edhocSigmaToMsg2CRHF samp p A.toEDHOCSigmaMitm) +
+          ddhAdvantage (sgFamily.order d) S.g (S.edhocSigmaToDDH p A) +
+          KeyDerivation.advantage src (fun (gX, gY, _) => (gX, gY))
+            (fun (gX, gY, gZ) =>
+              encBitString (n + 1)
+                (S.extractDH (S.hashTH2 gY ⟨p.method, p.suite, gX, p.cI, p.ead1⟩) gZ))
+            ((PMF.uniformOfFintype (Cslib.BitString (n + 1))).map (encBitString (n + 1)))
+            (fun xy w => ProbComp.eval (WK n ⟨d, xy.1, xy.2⟩ w)) +
+          PRF.advantage (fun k (q : EDHOCLabel × Cslib.BitString (n + 1)) => S.expand k q.1 q.2)
+            (S.edhocSigmaToPRK2ePRF samp p A) +
+          PRF.advantage (fun k (q : EDHOCLabel × Cslib.BitString (n + 1)) => S.expand k q.1 q.2)
+            (S.edhocSigmaToPRK2ePRFIdeal samp p A) +
+          KeyDerivation.advantage src (fun (gX, gY, _) => (gX, gY))
+            (fun (gX, gY, gZ) =>
+              encBitString (n + 1)
+                (S.extractDH (S.hashTH2 gY ⟨p.method, p.suite, gX, p.cI, p.ead1⟩) gZ))
+            ((PMF.uniformOfFintype (Cslib.BitString (n + 1))).map (encBitString (n + 1)))
+            (fun xy w => ProbComp.eval (WKId n ⟨d, xy.1, xy.2⟩ w)) +
+          ddhAdvantage (sgFamily.order d) S.g (S.edhocSigmaToDDHIdeal p A) +
+          6 * (1 / 2 ^ n : ℝ≥0) := by
+  have hK := exists_keyDerivation_distinguisher_of_sigma
+    (D := fun n (gp : EDHOCSigmaGroupPair sgFamily) prk2e =>
+      (uniformEDHOCScheme n gp.desc).edhocSigmaToPRK2eKDF (uniformEDHOCParams n gp.desc)
+        (uniformEDHOCFamilyAdv n gp.desc) (gp.leftPublic, gp.rightPublic) prk2e)
+    (isPPT_edhocSigmaToPRK2eKDF_family uniformEDHOCFamilyCtx uniformEDHOCFamilyMitmPPT
+      uniformEDHOCFamilyAdv_guess_isPPT)
+  rcases hK with ⟨WK, hWKPPT, hWKEq⟩
+  have hKId := exists_keyDerivation_distinguisher_of_sigma
+    (D := fun n (gp : EDHOCSigmaGroupPair sgFamily) prk2e =>
+      (uniformEDHOCScheme n gp.desc).edhocSigmaToPRK2eKDFIdeal (uniformEDHOCParams n gp.desc)
+        (uniformEDHOCFamilyAdv n gp.desc) (gp.leftPublic, gp.rightPublic) prk2e)
+    (isPPT_edhocSigmaToPRK2eKDFIdeal_family uniformEDHOCFamilyCtx uniformBitString_succ_isPPT
+      uniformEDHOCFamilyMitmPPT uniformEDHOCFamilyAdv_guess_isPPT)
+  rcases hKId with ⟨WKId, hWKIdPPT, hWKIdEq⟩
+  refine ⟨WK, WKId, hWKPPT, hWKIdPPT, fun n d => ?_⟩
+  have hSec := (uniformEDHOCScheme n d).edhocSigma_keyInd_adv_le
+    ((Nat.cast : ℕ → ZMod (sgFamily.order d)) <$> sgFamily.sampleExp n d)
+    (by simpa only [ProbComp.eval_map] using sgFamily.closeTo_uniform_sampleExp n d)
+    (uniformEDHOCParams n d) (uniformEDHOCFamilyAdv n d)
+  rw [keyDerivation_advantage_eq_of_enc _ _ _ _ (encBitString (n + 1)) _
+      (fun xy w => ProbComp.eval (WK n ⟨d, xy.1, xy.2⟩ w))
+      (fun xy k => congrArg ProbComp.eval (hWKEq n ⟨d, xy.1, xy.2⟩ k)),
+    keyDerivation_advantage_eq_of_enc _ _ _ _ (encBitString (n + 1)) _
+      (fun xy w => ProbComp.eval (WKId n ⟨d, xy.1, xy.2⟩ w))
+      (fun xy k => congrArg ProbComp.eval (hWKIdEq n ⟨d, xy.1, xy.2⟩ k))] at hSec
+  exact hSec
+
+/-- Companion growing-`n` finite-key EDHOC SIGMA-I security bounds
+(`edhocSigma_transcriptConsistency_adv_le` and `edhocSigma_exporterInd_adv_le`) instantiated on
+the exact same growing family `(uniformEDHOCScheme n d)` (`K n = D n = BitString (n + 1)`). -/
+example (n : ℕ) (d : sgFamily.Desc) :
+    let S := uniformEDHOCScheme n d
+    let p := uniformEDHOCParams n d
+    let A := uniformEDHOCFamilyExporterAdv n d
+    let B := S.edhocSigmaExporterToKeyInd A
+    let samp := (Nat.cast : ℕ → ZMod (sgFamily.order d)) <$> sgFamily.sampleExp n d
+    let V := S.edhocSigmaHandshakeView samp p A.toEDHOCSigmaMitm
+    let src := (PMF.uniformOfFintype (ZMod (sgFamily.order d))).bind fun x =>
+      (PMF.uniformOfFintype (ZMod (sgFamily.order d))).bind fun y =>
+        (PMF.uniformOfFintype (ZMod (sgFamily.order d))).map fun z =>
+          (x • S.g, y • S.g, z • S.g)
+    ((S.edhocSigmaConsistencyExperiment p
+        (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm).succProbability ≤
+      (S.sigScheme.oneTimeEufCmaExperiment
+        (S.edhocSigmaToRespSigForger samp p
+          (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm)).succProbability +
+      crhfCollisionProb S.msg2BindingHash
+        (S.edhocSigmaToMsg2CRHF samp p (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm) +
+      (S.sigScheme.oneTimeEufCmaExperiment
+        (S.edhocSigmaToInitSigForger samp p
+          (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm)).succProbability +
+      crhfCollisionProb S.msg3BindingHash
+        (S.edhocSigmaToMsg3CRHF samp p (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm) +
+      2 * (1 / 2 ^ n : ℝ≥0)) ∧
+    (Experiment.advantage (S.edhocSigmaExporterIndExperiment p A false)
+        (S.edhocSigmaExporterIndExperiment p A true) ≤
+      (S.sigScheme.oneTimeEufCmaExperiment
+        (S.edhocSigmaToRespSigForger samp p B.toEDHOCSigmaMitm)).succProbability +
+      crhfCollisionProb S.msg2BindingHash (S.edhocSigmaToMsg2CRHF samp p B.toEDHOCSigmaMitm) +
+      ddhAdvantage (sgFamily.order d) S.g (S.edhocSigmaToDDH p B) +
+      KeyDerivation.advantage src (fun (gX, gY, _) => (gX, gY))
+        (fun (gX, gY, gZ) => S.extractDH (S.hashTH2 gY ⟨p.method, p.suite, gX, p.cI, p.ead1⟩) gZ)
+        (PMF.uniformOfFintype (Cslib.BitString (n + 1)))
+        (fun xy k => ProbComp.eval (S.edhocSigmaToPRK2eKDF p B xy k)) +
+      PRF.advantage (fun k (q : EDHOCLabel × Cslib.BitString (n + 1)) => S.expand k q.1 q.2)
+        (S.edhocSigmaToPRK2ePRF samp p B) +
+      PRF.advantage (fun k (q : EDHOCLabel × Cslib.BitString (n + 1)) => S.expand k q.1 q.2)
+        (S.edhocSigmaToPRK2ePRFIdeal samp p B) +
+      KeyDerivation.advantage src (fun (gX, gY, _) => (gX, gY))
+        (fun (gX, gY, gZ) => S.extractDH (S.hashTH2 gY ⟨p.method, p.suite, gX, p.cI, p.ead1⟩) gZ)
+        (PMF.uniformOfFintype (Cslib.BitString (n + 1)))
+        (fun xy k => ProbComp.eval (S.edhocSigmaToPRK2eKDFIdeal p B xy k)) +
+      ddhAdvantage (sgFamily.order d) S.g (S.edhocSigmaToDDHIdeal p B) +
+      KeyDerivation.advantage (PMF.uniformOfFintype (Cslib.BitString (n + 1))) (fun _ => ())
+        (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest)
+        (PMF.uniformOfFintype (Cslib.BitString (n + 1)))
+        (fun u prkExp => ProbComp.eval (edhocExporterKDFDist S.exportKey V
+          (EDHOCSigmaScheme.edhocSigmaExporterPostCont A) u prkExp)) +
+      PRF.advantage S.exportKey
+        (edhocExporterToPRF V (EDHOCSigmaScheme.edhocSigmaExporterPostCont A)) +
+      10 * (1 / 2 ^ n : ℝ≥0)) :=
+  ⟨(uniformEDHOCScheme n d).edhocSigma_transcriptConsistency_adv_le
+      ((Nat.cast : ℕ → ZMod (sgFamily.order d)) <$> sgFamily.sampleExp n d)
+      (by simpa only [ProbComp.eval_map] using sgFamily.closeTo_uniform_sampleExp n d)
+      (uniformEDHOCParams n d) (uniformEDHOCFamilyAdv n d).toEDHOCSigmaMitm,
+   (uniformEDHOCScheme n d).edhocSigma_exporterInd_adv_le
+      ((Nat.cast : ℕ → ZMod (sgFamily.order d)) <$> sgFamily.sampleExp n d)
+      (by simpa only [ProbComp.eval_map] using sgFamily.closeTo_uniform_sampleExp n d)
+      (uniformEDHOCParams n d) (uniformEDHOCFamilyExporterAdv n d)⟩
 
 /-! ## 7. Negative / Boundary Soundness Witnesses -/
 
@@ -2221,5 +2878,267 @@ example :
         not_false_eq_true, decide_true, Option.isSome_some, PMF.bind_const]
     rw [Experiment.succProbability, Game.succProbability, hEval]
     simp
+
+/-- `NonceCipher.Correct` plaintext-leaking AEAD used for direct negative witnesses on the
+rewritten pairwise and composed CPA games. -/
+private def leakPlaintextAEAD : NonceCipher Bool Bool Bool Bool Bool where
+  encrypt _ m _ _ := m
+  decrypt _ c _ _ := some c
+
+private def leakPlaintextGroupScheme :
+    GroupOSCOREScheme (ZMod 7) 7 Bool Bool Bool Bool Bool Bool Bool Bool Bool Unit Unit Bool :=
+  { groupOSCOREZMod7Scheme with aead := leakPlaintextAEAD }
+
+/-- Direct negative witnesses for the rewritten packet-level Pairwise Mode games
+(`groupOSCOREPairwiseInsiderCPAExperiment` with a 1-query adversary and `NonceCipher.Correct`
+`leakPlaintextAEAD`, and `groupOSCOREPairwiseInsiderIntCtxtExperiment` on trivially-accepting
+`toyBoolAEAD`). -/
+example :
+    let pairCPAAdv : ZMod 7 → ZMod 7 →
+        ProbOracleComp (fun _ : MessagePair Bool × Bool × ℕ => Option Bool) Bool := fun _ _ =>
+      ProbOracleComp.query (⟨false, true⟩, false, 0) >>= fun o => pure (o.getD false)
+    let pairICAdv : ZMod 7 → ZMod 7 →
+        ProbOracleComp (fun _ : NonceCipher.EncQuery Bool Bool ℕ => Option Bool)
+          (Option (NonceCipher.Forgery Bool Bool ℕ)) := fun _ _ =>
+      pure (some ⟨false, false, 0⟩)
+    leakPlaintextAEAD.Correct ∧
+    Experiment.advantage
+      (leakPlaintextGroupScheme.groupOSCOREPairwiseInsiderCPAExperiment false false false false
+        false (fun _ _ => true) (fun _ => true) pairCPAAdv false)
+      (leakPlaintextGroupScheme.groupOSCOREPairwiseInsiderCPAExperiment false false false false
+        false (fun _ _ => true) (fun _ => true) pairCPAAdv true) = 1 ∧
+    (groupOSCOREZMod7Scheme.groupOSCOREPairwiseInsiderIntCtxtExperiment false false false false
+      false (fun _ => true) (fun _ => true) pairICAdv).succProbability = 1 := by
+  intro pairCPAAdv pairICAdv
+  refine ⟨fun _ _ _ _ => rfl, ?_, ?_⟩
+  · have hEval (b : Bool) :
+        ProbComp.eval (leakPlaintextGroupScheme.groupOSCOREPairwiseInsiderCPAExperiment false false
+          false false false (fun _ _ => true) (fun _ => true) pairCPAAdv b) = PMF.pure b := by
+      have hsel : (⟨false, true⟩ : MessagePair Bool).select b = b := by cases b <;> rfl
+      simp only [pairCPAAdv, GroupOSCOREScheme.groupOSCOREPairwiseInsiderCPAExperiment,
+        ProbOracleComp.query, OracleComp.interpret_bind, OracleComp.interpret_query,
+        OracleComp.interpret_pure, OracleComp.sumHandler, StateT.run_bind, StateT.run_pure]
+      simp only [StateT.run, leakPlaintextGroupScheme, groupOSCOREZMod7Scheme, leakPlaintextAEAD,
+        GroupOSCOREScheme.groupOSCOREPairwiseCPAOracle, GroupOSCOREScheme.pairwiseEncrypt,
+        ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform, Nat.zero_lt_two,
+        ↓reduceIte, Bool.true_and, List.not_mem_nil, not_false_eq_true, decide_true,
+        Option.map_some, Option.getD_some, hsel, PMF.pure_bind, PMF.bind_const]
+    rw [Experiment.advantage, hEval false, hEval true, Game.advantage_pure_true,
+      Game.failProbability]
+    simp
+  · have hEval : ProbComp.eval
+        (groupOSCOREZMod7Scheme.groupOSCOREPairwiseInsiderIntCtxtExperiment false false false false
+          false (fun _ => true) (fun _ => true) pairICAdv) = PMF.pure true := by
+      simp only [pairICAdv, GroupOSCOREScheme.groupOSCOREPairwiseInsiderIntCtxtExperiment,
+        GroupOSCOREScheme.groupOSCOREPairwiseIntCtxtWins, GroupOSCOREScheme.pairwiseDecrypt,
+        groupOSCOREZMod7Scheme, toyBoolAEAD, OracleComp.interpret_pure, StateT.run_pure,
+        ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind,
+        Nat.zero_lt_two, ↓reduceIte, Bool.true_and, List.not_mem_nil, not_false_eq_true,
+        decide_true, Option.bind_some, Option.isSome_some, PMF.bind_const]
+    rw [Experiment.succProbability, Game.succProbability, hEval]
+    simp
+
+/-- Direct negative witnesses for the three rewritten composition games
+(`edhocSigmaGroupOSCORECPAExperiment`, `edhocSigmaGroupOSCOREIntCtxtExperiment`, and
+`authKEMGroupOSCORECPAExperiment`) with querying CPA adversaries and a fresh INT-CTXT forgery. -/
+example :
+    let cpaAdv : ProbOracleComp
+        (fun _ : MessagePair Bool × Bool × (Bool × ℕ) => Option (GroupOSCOREGroupPacket Bool Bool))
+        Bool :=
+      ProbOracleComp.query (⟨false, true⟩, false, (false, 0)) >>= fun o =>
+        pure (match o with | none => false | some pkt => pkt.ciphertext)
+    let icAdv : ProbOracleComp
+        (fun _ : NonceCipher.EncQuery Bool Bool (Bool × ℕ) =>
+          Option (GroupOSCOREGroupPacket Bool Bool))
+        (Option (NonceCipher.Forgery (GroupOSCOREGroupPacket Bool Bool) Bool (Bool × ℕ))) :=
+      pure (some ⟨⟨false, true⟩, false, (false, 0)⟩)
+    Experiment.advantage
+      (edhocSigmaGroupOSCORECPAExperiment edhocZMod7Scheme leakPlaintextGroupScheme toyEDHOCParams
+        false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm
+        (fun _ _ _ => cpaAdv) false)
+      (edhocSigmaGroupOSCORECPAExperiment edhocZMod7Scheme leakPlaintextGroupScheme toyEDHOCParams
+        false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true) toyEDHOCMitm
+        (fun _ _ _ => cpaAdv) true) = 1 ∧
+    (edhocSigmaGroupOSCOREIntCtxtExperiment edhocZMod7Scheme groupOSCOREZMod7Scheme toyEDHOCParams
+      false (fun _ => ()) (fun _ => ()) (fun _ => true) (fun _ => true) (fun _ => true)
+      toyEDHOCMitm (fun _ _ _ => icAdv)).succProbability = 1 ∧
+    Experiment.advantage
+      (authKEMGroupOSCORECPAExperiment authKEMToyScheme leakPlaintextGroupScheme toyEDHOCParams
+        false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
+        (fun _ => cpaAdv) false)
+      (authKEMGroupOSCORECPAExperiment authKEMToyScheme leakPlaintextGroupScheme toyEDHOCParams
+        false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
+        (fun _ => cpaAdv) true) = 1 := by
+  intro cpaAdv icAdv
+  have hCPA (mk b : Bool) :
+      ProbComp.eval (leakPlaintextGroupScheme.groupOSCOREMultiSenderCPAExperiment (pure mk) false
+        (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true) cpaAdv b) = PMF.pure b := by
+    have hsel : (⟨false, true⟩ : MessagePair Bool).select b = b := by cases b <;> rfl
+    simp only [cpaAdv, GroupOSCOREScheme.groupOSCOREMultiSenderCPAExperiment, ProbOracleComp.query,
+      OracleComp.interpret_bind, OracleComp.interpret_query, OracleComp.interpret_pure,
+      OracleComp.sumHandler, StateT.run_bind, StateT.run_pure]
+    simp only [StateT.run, leakPlaintextGroupScheme, groupOSCOREZMod7Scheme, leakPlaintextAEAD,
+      toySigScheme, GroupOSCOREScheme.groupOSCOREMultiSenderCPAOracle,
+      GroupOSCOREScheme.groupProtect, ProbComp.eval_bind, ProbComp.eval_pure, Nat.zero_lt_two,
+      ↓reduceIte, Bool.true_and, List.not_mem_nil, not_false_eq_true, decide_true, hsel,
+      PMF.pure_bind]
+  have hIC (mk : Bool) :
+      ProbComp.eval (groupOSCOREZMod7Scheme.groupOSCOREMultiSenderIntCtxtExperiment (pure mk) false
+        (fun _ => ()) (fun _ => ()) (fun _ => true) (fun _ => true) (fun _ => true) icAdv) =
+        PMF.pure true := by
+    simp only [icAdv, GroupOSCOREScheme.groupOSCOREMultiSenderIntCtxtExperiment,
+      GroupOSCOREScheme.groupOSCOREMultiSenderIntCtxtWins, GroupOSCOREScheme.groupDecrypt,
+      groupOSCOREZMod7Scheme, toySigScheme, toyBoolAEAD, OracleComp.interpret_pure, StateT.run_pure,
+      ProbComp.eval_bind, ProbComp.eval_pure, PMF.pure_bind, Nat.zero_lt_two, ↓reduceIte,
+      Bool.true_and, List.not_mem_nil, not_false_eq_true, decide_true, Option.isSome_some]
+  have hInit (x y : ZMod 7) :
+      ∃ m3 sessI, edhocZMod7Scheme.init2 () () x false false
+          (edhocZMod7Scheme.init1 0 2 x false false)
+          (edhocZMod7Scheme.resp1WithSig y false false false
+            (edhocZMod7Scheme.init1 0 2 x false false) true).1 =
+        pure (some (m3, sessI)) := by
+    simp only [EDHOCSigmaScheme.init2, EDHOCSigmaScheme.init2WithSig,
+      EDHOCSigmaScheme.resp1WithSig, edhocZMod7Scheme, toySigScheme, ↓reduceIte, pure_bind]
+    exact ⟨_, _, rfl⟩
+  refine ⟨?_, ?_, ?_⟩
+  · have hEval (b : Bool) :
+        ProbComp.eval (edhocSigmaGroupOSCORECPAExperiment edhocZMod7Scheme leakPlaintextGroupScheme
+          toyEDHOCParams false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
+          toyEDHOCMitm (fun _ _ _ => cpaAdv) b) = PMF.pure b := by
+      simp only [edhocSigmaGroupOSCORECPAExperiment, toyEDHOCParams, toyEDHOCMitm,
+        edhocZMod7Scheme, toySigScheme, EDHOCSigmaScheme.resp1, ProbComp.eval_bind,
+        ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind]
+      trans ((PMF.uniformOfFintype (ZMod 7)).bind fun _ =>
+          (PMF.uniformOfFintype (ZMod 7)).bind fun _ => PMF.pure b)
+      · refine congrArg (PMF.bind _) (funext fun x => congrArg (PMF.bind _) (funext fun y => ?_))
+        obtain ⟨m3, sessI, hI⟩ := hInit x y
+        change (ProbComp.eval (edhocZMod7Scheme.init2 () () x false false
+            (edhocZMod7Scheme.init1 0 2 x false false)
+            (edhocZMod7Scheme.resp1WithSig y false false false
+              (edhocZMod7Scheme.init1 0 2 x false false) true).1)).bind _ = _
+        rw [hI, ProbComp.eval_pure, PMF.pure_bind]
+        exact hCPA sessI.oscoreMasterSecret b
+      · simp only [PMF.bind_const]
+    rw [Experiment.advantage, hEval false, hEval true, Game.advantage_pure_true,
+      Game.failProbability]
+    simp
+  · have hEval : ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment edhocZMod7Scheme
+        groupOSCOREZMod7Scheme toyEDHOCParams false (fun _ => ()) (fun _ => ()) (fun _ => true)
+        (fun _ => true) (fun _ => true) toyEDHOCMitm (fun _ _ _ => icAdv)) = PMF.pure true := by
+      simp only [edhocSigmaGroupOSCOREIntCtxtExperiment, toyEDHOCParams, toyEDHOCMitm,
+        edhocZMod7Scheme, toySigScheme, EDHOCSigmaScheme.resp1, ProbComp.eval_bind,
+        ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind]
+      trans ((PMF.uniformOfFintype (ZMod 7)).bind fun _ =>
+          (PMF.uniformOfFintype (ZMod 7)).bind fun _ => PMF.pure true)
+      · refine congrArg (PMF.bind _) (funext fun x => congrArg (PMF.bind _) (funext fun y => ?_))
+        obtain ⟨m3, sessI, hI⟩ := hInit x y
+        change (ProbComp.eval (edhocZMod7Scheme.init2 () () x false false
+            (edhocZMod7Scheme.init1 0 2 x false false)
+            (edhocZMod7Scheme.resp1WithSig y false false false
+              (edhocZMod7Scheme.init1 0 2 x false false) true).1)).bind _ = _
+        rw [hI, ProbComp.eval_pure, PMF.pure_bind]
+        exact hIC sessI.oscoreMasterSecret
+      · simp only [PMF.bind_const]
+    rw [Experiment.succProbability, Game.succProbability, hEval]
+    simp
+  · have hEval (b : Bool) :
+        ProbComp.eval (authKEMGroupOSCORECPAExperiment authKEMToyScheme leakPlaintextGroupScheme
+          toyEDHOCParams false (fun _ => ()) (fun _ _ => true) (fun _ => true) (fun _ => true)
+          (fun _ => cpaAdv) b) = PMF.pure b := by
+      simp only [authKEMGroupOSCORECPAExperiment, authKEMToyScheme, toyBoolKEM]
+      exact hCPA _ b
+    rw [Experiment.advantage, hEval false, hEval true, Game.advantage_pure_true,
+      Game.failProbability]
+    simp
+
+private def brokenExpandEDHOCScheme :
+    EDHOCSigmaScheme (ZMod 7) 7 Bool Bool Bool Bool Bool Unit Unit Bool
+      (EDHOCPlaintext3 Bool Bool Bool) :=
+  { edhocZMod7Scheme with expand := fun _ _ _ => true }
+
+private def brokenExpandAuthKEMScheme :
+    AuthKEMEDHOCScheme Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool
+      (AuthKEMPlaintext3 Bool Bool Bool) :=
+  { authKEMToyScheme with expand := fun _ _ _ => true }
+
+/-- Direct negative witnesses for the three rewritten `PRK_out`-only key-indistinguishability games
+(`edhocSigmaKeyIndExperiment`, `authKEMKeyIndExperiment`, `authKEMRespAuthExperiment`): a broken
+constant `expand` gives exact advantage `1 / 2` in all three games. -/
+example :
+    Experiment.advantage
+      (brokenExpandEDHOCScheme.edhocSigmaKeyIndExperiment toyEDHOCParams toyEDHOCFSAdv false)
+      (brokenExpandEDHOCScheme.edhocSigmaKeyIndExperiment toyEDHOCParams toyEDHOCFSAdv true) =
+        1 / 2 ∧
+    Experiment.advantage
+      (brokenExpandAuthKEMScheme.authKEMKeyIndExperiment toyEDHOCParams
+        (fun _ k => pure k) false)
+      (brokenExpandAuthKEMScheme.authKEMKeyIndExperiment toyEDHOCParams
+        (fun _ k => pure k) true) = 1 / 2 ∧
+    Experiment.advantage
+      (brokenExpandAuthKEMScheme.authKEMRespAuthExperiment toyEDHOCParams
+        (fun _ k => pure k) false)
+      (brokenExpandAuthKEMScheme.authKEMRespAuthExperiment toyEDHOCParams
+        (fun _ k => pure k) true) = 1 / 2 := by
+  refine ⟨?_, ?_, ?_⟩
+  · have hStep (x y : ZMod 7) :
+        ∃ m3 sessI, brokenExpandEDHOCScheme.init2 () () x false false
+            (brokenExpandEDHOCScheme.init1 0 2 x false false)
+            (brokenExpandEDHOCScheme.resp1WithSig y false false false
+              (brokenExpandEDHOCScheme.init1 0 2 x false false) true).1 =
+          pure (some (m3, sessI)) ∧ sessI.prkOut = true := by
+      simp only [EDHOCSigmaScheme.init2, EDHOCSigmaScheme.init2WithSig,
+        EDHOCSigmaScheme.resp1WithSig, brokenExpandEDHOCScheme, edhocZMod7Scheme, toySigScheme,
+        ↓reduceIte, pure_bind]
+      exact ⟨_, _, rfl, rfl⟩
+    have hF : ProbComp.eval (brokenExpandEDHOCScheme.edhocSigmaKeyIndExperiment
+        toyEDHOCParams toyEDHOCFSAdv false) = PMF.pure true := by
+      simp only [EDHOCSigmaScheme.edhocSigmaKeyIndExperiment, toyEDHOCParams, toyEDHOCFSAdv,
+        toyEDHOCMitm, brokenExpandEDHOCScheme, edhocZMod7Scheme, toySigScheme,
+        EDHOCSigmaScheme.resp1, ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform,
+        PMF.pure_bind, Bool.false_eq_true, ↓reduceIte]
+      trans ((PMF.uniformOfFintype (ZMod 7)).bind fun _ =>
+          (PMF.uniformOfFintype (ZMod 7)).bind fun _ => PMF.pure true)
+      · refine congrArg (PMF.bind _) (funext fun x => congrArg (PMF.bind _) (funext fun y => ?_))
+        obtain ⟨m3, sessI, hI, hOut⟩ := hStep x y
+        change (ProbComp.eval (brokenExpandEDHOCScheme.init2 () () x false false
+            (brokenExpandEDHOCScheme.init1 0 2 x false false)
+            (brokenExpandEDHOCScheme.resp1WithSig y false false false
+              (brokenExpandEDHOCScheme.init1 0 2 x false false) true).1)).bind _ = _
+        rw [hI, ProbComp.eval_pure, PMF.pure_bind]
+        dsimp only
+        rw [hOut, ProbComp.eval_pure, Option.getD_some]
+      · simp only [PMF.bind_const]
+    have hT : ProbComp.eval (brokenExpandEDHOCScheme.edhocSigmaKeyIndExperiment
+        toyEDHOCParams toyEDHOCFSAdv true) = PMF.uniformOfFintype Bool := by
+      simp only [EDHOCSigmaScheme.edhocSigmaKeyIndExperiment, toyEDHOCParams, toyEDHOCFSAdv,
+        toyEDHOCMitm, brokenExpandEDHOCScheme, edhocZMod7Scheme, toySigScheme,
+        EDHOCSigmaScheme.resp1, ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform,
+        PMF.pure_bind, ↓reduceIte]
+      trans ((PMF.uniformOfFintype (ZMod 7)).bind fun _ =>
+          (PMF.uniformOfFintype (ZMod 7)).bind fun _ => PMF.uniformOfFintype Bool)
+      · refine congrArg (PMF.bind _) (funext fun x => congrArg (PMF.bind _) (funext fun y => ?_))
+        obtain ⟨m3, sessI, hI, _⟩ := hStep x y
+        change (ProbComp.eval (brokenExpandEDHOCScheme.init2 () () x false false
+            (brokenExpandEDHOCScheme.init1 0 2 x false false)
+            (brokenExpandEDHOCScheme.resp1WithSig y false false false
+              (brokenExpandEDHOCScheme.init1 0 2 x false false) true).1)).bind _ = _
+        rw [hI, ProbComp.eval_pure, PMF.pure_bind]
+        simp only [ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, Option.getD_some,
+          PMF.bind_pure]
+      · simp only [PMF.bind_const]
+    rw [Experiment.advantage, hF, hT]
+    exact adv_pure_true_uniform_bool
+  · rw [Experiment.advantage]
+    simp only [AuthKEMEDHOCScheme.authKEMKeyIndExperiment, AuthKEMEDHOCScheme.authKEMRunFromPRK3e2m,
+      AuthKEMEDHOCScheme.authKEMFSCont, brokenExpandAuthKEMScheme, authKEMToyScheme, toyBoolKEM,
+      Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform,
+      PMF.pure_bind, PMF.bind_pure]
+    exact adv_pure_true_uniform_bool
+  · rw [Experiment.advantage]
+    simp only [AuthKEMEDHOCScheme.authKEMRespAuthExperiment,
+      AuthKEMEDHOCScheme.authKEMRunFromPRK3e2m, AuthKEMEDHOCScheme.authKEMRespAuthCont,
+      brokenExpandAuthKEMScheme, authKEMToyScheme, toyBoolKEM, Bool.false_eq_true, ↓reduceIte,
+      ProbComp.eval_bind, ProbComp.eval_pure, ProbComp.eval_uniform, PMF.pure_bind, PMF.bind_pure]
+    exact adv_pure_true_uniform_bool
 
 end CslibFrontierTests.Crypto.EDHOCGroupOSCORE

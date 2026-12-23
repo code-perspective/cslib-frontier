@@ -57,8 +57,9 @@ replacing signatures with three KEM encapsulations (`kemE`, `kemR`, `kemI`) chai
 
 ## Scope
 
-Fixed-parameter concrete reductions in `ℝ≥0`; fixed-parameter realizability helpers for every
-explicit reduction live in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
+Fixed-parameter concrete reductions in `ℝ≥0` (asymptotic uniformization over growing key/KEM
+parameters remains open under `#18413` and `#5293`); fixed-parameter realizability helpers for
+every explicit reduction live in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
 
 ## Main definitions
 
@@ -73,8 +74,8 @@ explicit reduction live in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
 * Explicit reductions and view samplers `authKEMRunFromPRK3e2m`, `authKEMPRK3e2mToPRF`,
   `authKEMPRK4e3mToKDF`, `authKEMPRK4e3mToPRF`, `authKEMFSToKemE`, `authKEMFSToPRK2eKDF`,
   `authKEMFSToPRK2ePRF`, `authKEMFSViewSample`, `authKEMExporterToKeyInd`, `authKEMRespAuthToKemR`,
-  `authKEMRespAuthViewSample`, `authKEMRespAuthExporterToKeyInd`, `authKEMInitAuthToKemI`,
-  `authKEMInitAuthExtract`, `authKEMInitAuthToPRK4e3mKDF`, `authKEMInitAuthToPRK4e3mPRF`.
+  `authKEMRespAuthViewSample`, `authKEMInitAuthToKemI`, `authKEMInitAuthExtract`,
+  `authKEMInitAuthToPRK4e3mKDF`, `authKEMInitAuthToPRK4e3mPRF`.
 
 ## Main results
 
@@ -332,13 +333,11 @@ and the full transcript are revealed to `A`, and `A` distinguishes the real `PRK
     let prkExp := S.expand prkOut .prkExporter S.emptyDigest
     A view (S.exportKey prkExp false, S.exportKey prkExp true)
 
-/-- Reduction lifting a `prkOut`-free `AuthKEM-EDHOC` exporter adversary to a `PRK_out`
-indistinguishability adversary by locally deriving `(oscoreMasterSecret, oscoreMasterSalt)`. -/
+/-- Reduction lifting a `prkOut`-free `AuthKEM-EDHOC` exporter adversary over view type `V` to a
+`PRK_out` indistinguishability adversary by locally deriving
+`(oscoreMasterSecret, oscoreMasterSalt)`. -/
 @[expose] def authKEMExporterToKeyInd
-    (A : AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
-      K × K → ProbComp Bool)
-    (view : AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3)
-    (prkOut : K) : ProbComp Bool :=
+    (A : V → K × K → ProbComp Bool) (view : V) (prkOut : K) : ProbComp Bool :=
   let prkExp := S.expand prkOut .prkExporter S.emptyDigest
   A view (S.exportKey prkExp false, S.exportKey prkExp true)
 
@@ -544,16 +543,6 @@ distinguishes the real `PRK_out` alone (`bit = false`) from an independent unifo
     let prkOut := S.expand prk4e3m .prkOut th4
     let prkExp := S.expand prkOut .prkExporter S.emptyDigest
     A view (S.exportKey prkExp false, S.exportKey prkExp true)
-
-/-- Reduction lifting a `prkOut`-free responder-auth exporter adversary to a `PRK_out`
-responder-auth adversary. -/
-@[expose] def authKEMRespAuthExporterToKeyInd
-    (A : AuthKEMRespAuthView PKE SKE CTE CTR CTI PKR PKI SKI CID Cred EAD CT3 →
-      K × K → ProbComp Bool)
-    (view : AuthKEMRespAuthView PKE SKE CTE CTR CTI PKR PKI SKI CID Cred EAD CT3)
-    (prkOut : K) : ProbComp Bool :=
-  let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-  A view (S.exportKey prkExp false, S.exportKey prkExp true)
 
 /-- Responder static `kemR` IND-CPA distinguisher (`authKEMRespAuthToKemR`). -/
 @[expose] noncomputable def authKEMRespAuthToKemR (ideal : Bool)
@@ -1212,12 +1201,12 @@ theorem authKEM_respImplicitAuth_adv_le (sampleSS : ProbComp SS)
 /-- **Responder Implicit Authentication (`prkOut`-Free OSCORE Exporter) for `AuthKEM-EDHOC`:**
 without exposing `PRK_out` or `PRK_exporter`, distinguishing `(OSCORE Master Secret, OSCORE Master
 Salt)` from two independent uniform keys composes `authKEM_respImplicitAuth_adv_le` on
-`authKEMRespAuthExporterToKeyInd A` with `edhocExporterTail_adv_le` (`info := fun _ => ()`). -/
+`authKEMExporterToKeyInd A` with `edhocExporterTail_adv_le` (`info := fun _ => ()`). -/
 theorem authKEM_respImplicitAuth_exporter_adv_le (sampleSS : ProbComp SS)
     (p : EDHOCSessionParams CID Cred EAD)
     (A : AuthKEMRespAuthView PKE SKE CTE CTR CTI PKR PKI SKI CID Cred EAD CT3 →
       K × K → ProbComp Bool) :
-    let B := S.authKEMRespAuthExporterToKeyInd A
+    let B := S.authKEMExporterToKeyInd A
     let src3 := (ProbComp.eval (S.authKEMRespAuthPrefixWithSalt p)).bind fun ps =>
       (ProbComp.eval sampleSS).map fun ssR' => (ps, ssR')
     let src4 := (ProbComp.eval (S.authKEMRespAuthPrefix p)).bind fun pref =>
@@ -1269,14 +1258,14 @@ theorem authKEM_respImplicitAuth_exporter_adv_le (sampleSS : ProbComp SS)
   have hFalse : ProbComp.eval (S.authKEMRespAuthExporterExperiment p A false) =
       ProbComp.eval (S.authKEMRespAuthExperiment p B false) := by
     simp only [authKEMRespAuthExporterExperiment, authKEMRespAuthExperiment, authKEMRunFromPRK3e2m,
-      authKEMRespAuthCont, B, authKEMRespAuthExporterToKeyInd, Bool.false_eq_true, ↓reduceIte]
+      authKEMRespAuthCont, B, authKEMExporterToKeyInd, Bool.false_eq_true, ↓reduceIte]
   have hMid : ProbComp.eval (S.authKEMRespAuthExperiment p B true) =
       (ProbComp.eval (S.authKEMRespAuthViewSample p)).bind fun v =>
         (PMF.uniformOfFintype K).bind fun prkOut =>
           let prkExp := S.expand prkOut .prkExporter S.emptyDigest
           ProbComp.eval (A v (S.exportKey prkExp false, S.exportKey prkExp true)) := by
     simp only [authKEMRespAuthExperiment, authKEMRunFromPRK3e2m, authKEMRespAuthCont, B,
-      authKEMRespAuthExporterToKeyInd, authKEMRespAuthViewSample, ↓reduceIte, ProbComp.eval_bind,
+      authKEMExporterToKeyInd, authKEMRespAuthViewSample, ↓reduceIte, ProbComp.eval_bind,
       ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
   have hTrue : ProbComp.eval (S.authKEMRespAuthExporterExperiment p A true) =
       (ProbComp.eval (S.authKEMRespAuthViewSample p)).bind fun v =>

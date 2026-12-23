@@ -54,6 +54,7 @@ certificates to `CslibFrontier.Crypto.Protocols.AEAD.NonceExtension.PolyTime` (w
 * `Cslib.Crypto.Protocols.AEAD.correct_extendNonceCipher`: `extendNonceCipher` preserves
   decryption correctness.
 * `Cslib.Crypto.Protocols.AEAD.PrefixBudgeted.mono`,
+  `Cslib.Crypto.Protocols.AEAD.PrefixBudgeted.unsee`,
   `Cslib.Crypto.Protocols.AEAD.PrefixBudgeted.of_isQueryBounded`,
   `Cslib.Crypto.Protocols.AEAD.PrefixBudgeted.of_isQueryBounded_succ`,
   `Cslib.Crypto.Protocols.AEAD.PrefixBudgeted.of_queriesSatisfy_finset`: monotonicity and
@@ -227,6 +228,47 @@ theorem PrefixBudgeted.mono {N₁ Q α : Type} {spec : Q → Type}
     obtain ⟨_, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (n := b') (by omega)
     exact .queryFresh fun r => ih r (fun p hp =>
       (List.mem_cons.mp hp).elim (· ▸ .head _) (.tail _ <| hsub p ·)) (Nat.le_of_succ_le_succ hle)
+
+/-- Dropping a single seen prefix `p` from a `PrefixBudgeted` witness increases the remaining
+distinct-prefix budget by at most `1`. -/
+theorem PrefixBudgeted.unsee {N₁ Q α : Type} {spec : Q → Type}
+    {prefixOf : Q → N₁} {outPrefix : α → Option N₁} {p : N₁}
+    {seen₁ : List N₁} {budget : ℕ} {prog : ProbOracleComp spec α}
+    (h : PrefixBudgeted prefixOf outPrefix seen₁ budget prog) :
+    ∀ {seen₂ : List N₁}, (∀ x ∈ seen₁, x = p ∨ x ∈ seen₂) →
+      PrefixBudgeted prefixOf outPrefix seen₂ (budget + 1) prog := by
+  induction h with
+  | @pureSeen a s b ha =>
+    intro seen₂ _
+    classical
+    by_cases hmem : ∀ x, outPrefix a = some x → x ∈ seen₂
+    · exact .pureSeen hmem
+    · exact .pureFresh
+  | pureFresh =>
+    intro seen₂ _
+    exact .pureFresh
+  | sample _ ih =>
+    intro seen₂ hsub
+    exact .sample fun r => ih r hsub
+  | @querySeen q cont s b hmem hcont ih =>
+    intro seen₂ hsub
+    classical
+    by_cases hm : prefixOf q ∈ seen₂
+    · exact .querySeen hm fun r => ih r hsub
+    · rcases hsub (prefixOf q) hmem with hp | hm'
+      · exact .queryFresh fun r =>
+          (hcont r).mono (fun x hx => by
+            rcases hsub x hx with rfl | hx'
+            · exact hp ▸ List.mem_cons_self
+            · exact List.mem_cons_of_mem _ hx') le_rfl
+      · exact absurd hm' hm
+  | @queryFresh q cont s b _ ih =>
+    intro seen₂ hsub
+    exact .queryFresh fun r =>
+      ih r fun x hx => by
+        rcases List.mem_cons.mp hx with rfl | hx'
+        · exact Or.inr List.mem_cons_self
+        · exact (hsub x hx').imp_right (List.mem_cons_of_mem _)
 
 /-- Prepending any private `ProbComp` sample preserves `PrefixBudgeted`. -/
 theorem PrefixBudgeted.sample_bind {N₁ Q α β : Type} {spec : Q → Type}

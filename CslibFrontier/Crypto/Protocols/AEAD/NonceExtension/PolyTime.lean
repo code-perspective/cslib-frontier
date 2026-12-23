@@ -53,6 +53,8 @@ uniform `IsOraclePPTOn encUnary` (and `IsOraclePPT`) from pointwise `IsOraclePPT
   `Cslib.Crypto.Protocols.AEAD.encNonceCipherInput`,
   `Cslib.Crypto.Protocols.AEAD.encCallerCipherInput`: named compound encodings for extended-nonce
   and single-user CPA queries, optional forgeries, and 4-tuple / caller-indexed cipher inputs.
+* `Cslib.Crypto.Protocols.AEAD.encNonceCipherIntCtxtState`: framed `enc_structure` encoding for
+  `NonceCipher.IntCtxtState`.
 
 ## Main results
 
@@ -1248,7 +1250,7 @@ section SharedWordAdapters
 variable {C D N : Type}
 
 /-- Polynomial-time encoding of `NonceCipher.IntCtxtState`. -/
-private enc_structure encNonceCipherIntCtxtState (encC : C ↪ List Bool) (encD : D ↪ List Bool)
+enc_structure encNonceCipherIntCtxtState (encC : C ↪ List Bool) (encD : D ↪ List Bool)
     (encN : N ↪ List Bool) : NonceCipher.IntCtxtState C D N where
   ok : encBool, seen : (encList encN), log : (encList (NonceCipher.encForgery encC encD encN))
 

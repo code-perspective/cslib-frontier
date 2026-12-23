@@ -16,7 +16,6 @@ public import CslibFrontier.Crypto.Primitives.ByteString.Xor
 public import CslibFrontier.Crypto.Protocols.IoT.CBOR
 public import CslibFrontier.Crypto.Protocols.IoT.EDHOCSpec
 public import Mathlib.Algebra.Module.ZMod
-public import Mathlib.Data.FinEnum
 
 /-!
 # RFC 10021 Group OSCORE Specification, Nonce Construction, and EDHOC Exporter Bridge
