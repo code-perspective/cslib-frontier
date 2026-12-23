@@ -32,38 +32,50 @@ verified):
    and SAE-PK variant.
 2. **Unconditional commit-layer unlinkability under MAC randomization
    (`sae_commit_unlinkable_of_mac_randomization`,
-   `sae_commit_unit_unlinkable_of_mac_randomization`):** With fresh randomized MACs per session,
+   `sae_commit_unit_unlinkable_of_mac_randomization`,
+   `sae_commit_rfc_unlinkable_of_mac_randomization`):** With fresh randomized MACs per session,
    prime-order full Dragonfly commits have **zero** statistical distance across arbitrary distinct
-   networks/passwords (and RFC 7664 unit-scalar commits stay within `8 / q`).
-3. **Single-session and two-session shared-ROM unlinkability under MAC randomization
-   (`sae_macRand_unlink_single_le`, `sae_crossNetwork_unlinkability_le`,
-   `sae_twoSession_sharedRO_unlinkability_le`):** In `.saev2` and `.saev3` (where STA and AP
-   confirm inputs are unconditionally distinct via `saeConfirmInputs_ne_of_ne_sae`), full passive
-   transcripts—even across **two honest sessions executed sequentially against a single shared lazy
-   random oracle** (with zero cache shadowing)—are computationally indistinguishable from a
-   completely profile-independent uniform ideal game, hiding client identity, password, SSID, and
-   PWE mode under DDH + MAC randomization, with the expected DDH advantages of the approximate-PPT
-   reductions (strict fixed-parameter `IsPPTOn` certificate `isPPTOn_saeTailDdhDistinguisher`) plus
-   the explicit cross-session RO-collision loss `2 / q ^ 2 + 1 / 2 ^ bKck` directly in the bound.
-4. **SAE-PK vs `SAE-PK+` privacy separation (`saepk_plaintext_kAp_breaks_ap_unlinkability`,
-   `saepkPlus_macRand_unlinkability_le`, `saepkPlus_crossNetwork_unlinkability_le`):** Standard
-   SAE-PK transmits `K_AP` in plaintext, enabling exact advantage-`1` AP/network linkability even
-   under MAC randomization, whereas hardened `SAE-PK+` (analyzed in the fixed-length deterministic
-   RO-pad model `mkBundle msgA msgB + H_wrap(KEK, inB)`) hides `K_AP`, `M`, SSID, password, and
-   client identity under MAC randomization.
+   networks/passwords, relaxed `(ZMod q)ˣ` unit-scalar commits stay within `8 / q`, and exact
+   RFC 7664 §3.3 commits (`5 ≤ q`) stay within `24 / q`.
+3. **Single-session (all variants) and two-session shared-ROM (`.saev2` / `.saev3`) payload-only
+   unlinkability under MAC randomization (`sae_macRand_unlink_single_le`,
+   `sae_crossNetwork_unlinkability_le`, `sae_twoSession_sharedRO_unlinkability_le`):** Across all
+   variants including standard `.sae` (carrying a `1 / q ^ 2` per-session term for the `.sae`
+   confirm-input self-collision when `msgA = msgB ∧ scA = scB`), single-session passive payloads
+   `SAEMacRandView` are computationally indistinguishable from a profile-independent uniform ideal
+   game under DDH + MAC randomization. In `.saev2` and `.saev3` (where STA and AP confirm inputs
+   are unconditionally distinct via `saeConfirmInputs_ne_of_ne_sae`), this extends to **two honest
+   sessions executed sequentially against a single shared lazy random oracle** (with zero cache
+   shadowing), carrying the expected DDH advantages of the approximate-PPT reductions (strict
+   fixed-parameter `IsPPTOn` certificate `isPPTOn_saeTailDdhDistinguisher`) plus the explicit
+   cross-session RO-collision loss `2 / q ^ 2 + 1 / 2 ^ bKck` directly in the bound.
+4. **SAE-PK vs `SAE-PK+` single-session payload-only privacy separation
+   (`saepk_plaintext_kAp_breaks_ap_unlinkability`, `saepkPlus_macRand_unlinkability_le`,
+   `saepkPlus_crossNetwork_unlinkability_le`):** Standard SAE-PK transmits `K_AP` in plaintext,
+   enabling exact advantage-`1` AP/network linkability even under MAC randomization, whereas
+   hardened `SAE-PK+` (single-session payload-only, analyzed in the fixed-length deterministic
+   RO-pad model `mkBundle msgA msgB + H_wrap(KEK, inB)`, across all variants including `.sae`)
+   hides `K_AP`, `M`, password, and client identity inside `SAEPKPlusMacRandView` under MAC
+   randomization.
 
 ## Model Scope
 
-* The passive views `SAEMacRandView` and `SAEPKPlusMacRandView` expose the randomized client MAC
-  and the handshake transcript only, omitting 802.11 frame-header metadata (`apMac`/BSSID, beacon
-  SSID, and send-confirm counters `scA`/`scB`).
+* The passive views `SAEMacRandView` and `SAEPKPlusMacRandView` are **payload-only**: they expose
+  the randomized client MAC and the handshake commit/confirm/ciphertext payload while omitting
+  plaintext 802.11 frame-header and negotiation fields: `apMac`/BSSID, beacon `ssid`, send-confirm
+  counters `scA`/`scB`, `passwordId` (Password Identifier element), `mode` (H&P vs H2E commit
+  status code), and `variant` signaling. Cross-network / AP unlinkability therefore holds at the
+  payload level (and assumes identical or out-of-scope plaintext headers/negotiation fields).
 * The `SAE-PK+` passive unlinkability theorems (`saepkPlus_macRand_unlinkability_le`,
-  `saepkPlus_crossNetwork_unlinkability_le`) analyze the fixed-length deterministic RO-pad model
-  (`mkBundle msgA msgB + H_wrap(KEK, inB)`) from `SAEPKSecurity.lean`, rather than `Protocol.lean`'s
-  `saePkPlusApConfirm` / `SAEPKWrap` (`AES-SIV`) over probabilistic signatures.
+  `saepkPlus_crossNetwork_unlinkability_le`) are **single-session** bounds in the fixed-length
+  deterministic RO-pad model (`mkBundle msgA msgB + H_wrap(KEK, inB)`) from `SAEPKSecurity.lean`,
+  rather than `Protocol.lean`'s `saePkPlusApConfirm` / `SAEPKWrap` (`AES-SIV`) over probabilistic
+  signatures. Multi-session shared-ROM unlinkability (`sae_twoSession_sharedRO_unlinkability_le`)
+  is proved for `.saev2` / `.saev3` SAE.
 * Passive unlinkability reductions assume unconstrained `commitFull` sampling (`ZMod q × ZMod q`,
-  within `8 / q` of RFC 7664 unit-scalar commits per session) and an injective KDF group-element
-  encoding `encG : G ↪ List Bool`. All DDH reductions sample scalars with fair-coin
+  within `4 / q` per session of the relaxed `(ZMod q)ˣ` unit-scalar law and `12 / q` per session
+  of exact RFC 7664 §3.3 sampling for `5 ≤ q`) and an injective KDF group-element encoding
+  `encG : G ↪ List Bool`. All DDH reductions sample scalars with fair-coin
   `ProbComp.sampleModNat sampleWidth q` so strict `IsPPTOn` holds unconditionally for every prime
   group order `q`, carrying an explicit `4 * (q / 2 ^ sampleWidth)` (`8 * (q / 2 ^ sampleWidth)` for
   two-profile/two-session bounds) approximate-sampling term.
@@ -198,12 +210,21 @@ noncomputable def macRandCommitFullLaw {Mac : Type} [Fintype Mac] [Nonempty Mac]
   (PMF.uniformOfFintype Mac).bind fun mac =>
     (passiveCommitFullLaw q (pweOf mac)).map fun msgs => (mac, msgs)
 
-/-- Single-session MAC-randomized RFC 7664 unit-scalar Dragonfly commit distribution. -/
+/-- Single-session MAC-randomized relaxed `(ZMod q)ˣ` unit-scalar Dragonfly commit distribution
+(omitting the RFC 7664 §3.3 exclusions `rand, mask, rand + mask ≠ 1`; see `macRandCommitRfcLaw`
+for exact RFC 7664 §3.3 sampling). -/
 noncomputable def macRandCommitUnitLaw {Mac : Type} [Fintype Mac] [Nonempty Mac] (q : ℕ)
     [Fact q.Prime] {G : Type} [AddCommGroup G] [Module (ZMod q) G] (pweOf : Mac → G) :
     PMF (Mac × CommitMsg q G × CommitMsg q G) :=
   (PMF.uniformOfFintype Mac).bind fun mac =>
     (passiveCommitUnitLaw q (pweOf mac)).map fun msgs => (mac, msgs)
+
+/-- Single-session MAC-randomized exact RFC 7664 §3.3 Dragonfly commit distribution (`5 ≤ q`). -/
+noncomputable def macRandCommitRfcLaw {Mac : Type} [Fintype Mac] [Nonempty Mac] (q : ℕ)
+    [NeZero q] (hq : 5 ≤ q) {G : Type} [AddCommGroup G] [Module (ZMod q) G] (pweOf : Mac → G) :
+    PMF (Mac × CommitMsg q G × CommitMsg q G) :=
+  (PMF.uniformOfFintype Mac).bind fun mac =>
+    (passiveCommitRfcLaw q hq (pweOf mac)).map fun msgs => (mac, msgs)
 
 /-- **Unconditional Full-Commit Unlinkability Under MAC Randomization:** for any two networks or
 client profiles with nonzero PWE maps `pweOf₁, pweOf₂ : Mac → G`, fresh MAC randomization yields
@@ -217,8 +238,9 @@ theorem sae_commit_unlinkable_of_mac_randomization (q : ℕ) [Fact q.Prime]
   refine congrArg _ (funext fun mac => ?_)
   rw [passiveCommitFullLaw_eq_of_ne_zero q hcard (h₁ mac) (h₂ mac)]
 
-/-- **Unit-Scalar Commit Unlinkability Under MAC Randomization:** under RFC 7664 unit-scalar
-sampling, MAC-randomized commit views across arbitrary nonzero PWE maps stay within `8 / q`. -/
+/-- **Relaxed Unit-Scalar Commit Unlinkability Under MAC Randomization:** under the relaxed
+`(ZMod q)ˣ` unit-scalar model, MAC-randomized commit views across arbitrary nonzero PWE maps stay
+within `8 / q`. -/
 theorem sae_commit_unit_unlinkable_of_mac_randomization (q : ℕ) [Fact q.Prime]
     {G : Type} [AddCommGroup G] [Module (ZMod q) G] [Fintype G]
     (hcard : Fintype.card G = q) {Mac : Type} [Fintype Mac] [Nonempty Mac]
@@ -230,9 +252,23 @@ theorem sae_commit_unit_unlinkable_of_mac_randomization (q : ℕ) [Fact q.Prime]
   exact (closeTo_passiveCommitUnitLaw_of_ne_zero q hcard (h₁ mac) (h₂ mac)).map
     (fun msgs => (mac, msgs))
 
+/-- **Exact RFC 7664 §3.3 Commit Unlinkability Under MAC Randomization (`5 ≤ q`):** under exact
+RFC 7664 §3.3 secret sampling (`rand, mask, rand + mask ∉ {0, 1}`), MAC-randomized commit views
+across arbitrary nonzero PWE maps stay within `24 / q`. -/
+theorem sae_commit_rfc_unlinkable_of_mac_randomization (q : ℕ) [Fact q.Prime] (hq : 5 ≤ q)
+    {G : Type} [AddCommGroup G] [Module (ZMod q) G] [Fintype G]
+    (hcard : Fintype.card G = q) {Mac : Type} [Fintype Mac] [Nonempty Mac]
+    (pweOf₁ pweOf₂ : Mac → G) (h₁ : ∀ m, pweOf₁ m ≠ 0) (h₂ : ∀ m, pweOf₂ m ≠ 0) :
+    CloseTo (macRandCommitRfcLaw q hq pweOf₁) (macRandCommitRfcLaw q hq pweOf₂)
+      (((24 : ℝ≥0) / (q : ℝ≥0) : ℝ≥0)) := by
+  simp only [macRandCommitRfcLaw]
+  refine CloseTo.bind_right (PMF.uniformOfFintype Mac) fun mac _ => ?_
+  exact (closeTo_passiveCommitRfcLaw_of_ne_zero q hq hcard (h₁ mac) (h₂ mac)).map
+    (fun msgs => (mac, msgs))
+
 end CommitUnlinkability
 
-/-! ### Section 3: Single-Session and Two-Session Shared-ROM Unlinkability (SAE / SAEv2 / SAEv3) -/
+/-! ### Section 3: Single-Session and Two-Session Shared-ROM Unlinkability -/
 
 section SharedROMUnlinkability
 
@@ -261,9 +297,31 @@ theorem saeConfirmInputs_ne_of_ne_sae (p : DragonflyParams q G) {variant : SAEVa
     simp only [List.cons.injEq, and_true] at hl
     exact SAERole.dual_ne_self ctxSTA.role (SAERole.toBytes_injective hl.2.2.2.2.2.2.2.1)
 
-/-- Observed passive SAE session view under MAC randomization: `(staMac, transcript)` (omitting
-802.11 frame-header metadata such as `apMac`/BSSID, beacon SSID, and send-confirm counters
-`scA`/`scB`). -/
+/-- Whenever `msgA ≠ msgB`, the STA and AP Confirm inputs are distinct across ALL SAE variants
+(including standard `.sae`, where `msgA` and `msgB` appear in opposite positions). -/
+theorem saeConfirmInputs_ne_of_ne_commit (p : DragonflyParams q G) (variant : SAEVariant)
+    (ctxSTA : SAESessionCtx) (scA scB : ℕ) {msgA msgB : CommitMsg q G} (hne : msgA ≠ msgB) :
+    bytesToBitsBE (saeConfirmInput p variant ctxSTA.peerCtx scB msgB msgA) ≠
+      bytesToBitsBE (saeConfirmInput p variant ctxSTA scA msgA msgB) := by
+  cases variant with
+  | sae =>
+    intro hbits
+    have hbytes : saeConfirmInput p .sae ctxSTA.peerCtx scB msgB msgA =
+        saeConfirmInput p .sae ctxSTA scA msgA msgB :=
+      Option.some.inj (by
+        simpa only [bitsToBytesBE?_bytesToBitsBE] using congrArg bitsToBytesBE? hbits)
+    have hl := CPace.lvCat_injective hbytes
+    simp only [List.cons.injEq, and_true] at hl
+    cases msgA; cases msgB
+    exact hne (congrArg₂ CommitMsg.mk (encodeScalar_injective hl.2.1).symm
+      (encode_injective p hl.2.2.1).symm)
+  | saev2 => exact saeConfirmInputs_ne_of_ne_sae p (by decide) ctxSTA scA scB msgA msgB
+  | saev3 => exact saeConfirmInputs_ne_of_ne_sae p (by decide) ctxSTA scA scB msgA msgB
+
+/-- Observed passive payload-only SAE session view under MAC randomization: `(staMac, transcript)`.
+Omits plaintext 802.11 frame-header and negotiation fields: `apMac`/BSSID, beacon `ssid`,
+send-confirm counters `scA`/`scB`, `passwordId`, `mode` (H&P vs H2E commit status code), and
+`variant` signaling. -/
 structure SAEMacRandView (Mac : Type) (q bConfirm : ℕ) (G : Type) where
   /-- Freshly randomized client MAC address. -/
   staMac : Mac
@@ -293,17 +351,48 @@ private noncomputable def saeRawIdealGame [Fintype G]
       (A ⟨msgA, msgB, BitString.ofList bConfirm rawCA, BitString.ofList bConfirm rawCB⟩) []).map
       Prod.fst
 
-private theorem eval_saePassiveTranscriptIdeal_eq_raw [Fintype G] (p : DragonflyParams q G)
-    {variant : SAEVariant} (hv : variant ≠ .sae) (ctxSTA : SAESessionCtx) (scA scB : ℕ)
+omit [Module (ZMod q) G] in
+private theorem advantage_uniform_commits_of_ne [Fintype G]
+    (hcard : Fintype.card G = q) (f g : CommitMsg q G → CommitMsg q G → Game)
+    (h : ∀ msgA msgB, msgA ≠ msgB → f msgA msgB = g msgA msgB) :
+    Game.advantage
+        ((PMF.uniformOfFintype (CommitMsg q G)).bind fun msgA =>
+          (PMF.uniformOfFintype (CommitMsg q G)).bind fun msgB => f msgA msgB)
+        ((PMF.uniformOfFintype (CommitMsg q G)).bind fun msgA =>
+          (PMF.uniformOfFintype (CommitMsg q G)).bind fun msgB => g msgA msgB) ≤
+      1 / (q ^ 2 : ℝ≥0) := by
+  classical
+  have hcardC : Fintype.card (CommitMsg q G) = q ^ 2 := by
+    rw [Fintype.card_congr CommitMsg.equivProd, Fintype.card_prod, ZMod.card, hcard, sq]
+  rw [← Game.closeTo_iff_advantage_le]
+  refine CloseTo.bind_right (PMF.uniformOfFintype (CommitMsg q G)) fun msgA _ => ?_
+  have htsum : (∑' msgB : CommitMsg q G, (PMF.uniformOfFintype (CommitMsg q G)) msgB *
+      if msgB = msgA then (1 : ℝ≥0∞) else 0) = ((1 / (q ^ 2 : ℝ≥0) : ℝ≥0) : ℝ≥0∞) := by
+    rw [tsum_eq_single msgA (fun b hb => by simp [hb])]
+    simp only [↓reduceIte, mul_one, PMF.uniformOfFintype_apply, hcardC, one_div,
+      ENNReal.coe_inv (pow_ne_zero 2 (Nat.cast_ne_zero.mpr (NeZero.ne q))), ENNReal.coe_pow,
+      ENNReal.coe_natCast, Nat.cast_pow]
+  rw [← htsum]
+  refine CloseTo.bind_right_tsum (PMF.uniformOfFintype (CommitMsg q G)) fun msgB _ => ?_
+  by_cases heq : msgB = msgA
+  · simp only [heq, ↓reduceIte]
+    exact Game.closeTo_iff_advantage_le.mpr (Game.advantage_le_one _ _)
+  · simp only [heq, ↓reduceIte, h msgA msgB (Ne.symm heq), CloseTo.refl]
+
+private theorem advantage_saePassiveTranscriptIdeal_raw_le [Fintype G]
+    (hcard : Fintype.card G = q) (p : DragonflyParams q G) (variant : SAEVariant)
+    (ctxSTA : SAESessionCtx) (scA scB : ℕ)
     (A : WPA3SAETranscript q bConfirm G → FunctionOracleComp Unit Bool) :
-    ProbComp.eval (saePassiveTranscriptIdealGame (w := w) p variant ctxSTA scA scB A) =
-      saeRawIdealGame (w := w) A := by
+    Game.advantage
+        (ProbComp.eval (saePassiveTranscriptIdealGame (w := w) p variant ctxSTA scA scB A))
+        (saeRawIdealGame (w := w) A) ≤
+      1 / (q ^ 2 : ℝ≥0) := by
   simp only [saePassiveTranscriptIdealGame, saeRawIdealGame, ProbOracleComp.eval_runState,
     eval_roHandler, BitString.eval_sampleList, ProbComp.eval_uniform, pmf_norm, PMF.map,
     Function.comp_def]
-  refine congrArg _ (funext fun msgA => congrArg _ (funext fun msgB => ?_))
-  simp only [saeConfirmTags, saeConfirmInputs_ne_of_ne_sae p hv ctxSTA scA scB msgA msgB,
-    ↓reduceIte]
+  exact advantage_uniform_commits_of_ne hcard _ _ fun msgA msgB hne => by
+    simp only [saeConfirmTags, saeConfirmInputs_ne_of_ne_commit p variant ctxSTA scA scB hne,
+      ↓reduceIte]
 
 omit [NeZero q] in
 private theorem bind_saeConfirmTags_eq_uniform {α : Type*} (p : DragonflyParams q G)
@@ -379,11 +468,20 @@ noncomputable def saeMacRandIdealGame {Mac : Type} [Fintype Mac] [Nonempty Mac] 
   let mac ← ProbComp.uniform Mac
   saeUniformTranscriptIdealGame (w := w) (fun tr => A ⟨mac, tr⟩)
 
+private theorem advantage_bind_uniform_le_avg_add {α : Type} [Fintype α] [Nonempty α]
+    (g₁ g₂ : α → Game) (f : α → ℝ≥0) (c : ℝ≥0)
+    (h : ∀ a, Game.advantage (g₁ a) (g₂ a) ≤ f a + c) :
+    Game.advantage ((PMF.uniformOfFintype α).bind g₁) ((PMF.uniformOfFintype α).bind g₂) ≤
+      (Fintype.card α : ℝ≥0)⁻¹ * ∑ a : α, f a + c := by
+  rw [← Game.closeTo_iff_advantage_le, ← PMF.tsum_uniformOfFintype_add f c]
+  refine CloseTo.bind_right_tsum (PMF.uniformOfFintype α) fun a _ => ?_
+  exact Game.closeTo_iff_advantage_le.mpr (h a)
+
 private theorem sae_macRand_unlink_raw_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof : SAENetworkProfile)
-    (hv : prof.variant ≠ .sae) (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
+    (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
     (hbKck : bKck ≤ w)
     (A : SAEMacRandView Mac q bConfirm G → FunctionOracleComp Unit Bool)
     {qMax : ℕ} (hQ : ∀ v, (A v).IsQueryBounded qMax) :
@@ -397,40 +495,32 @@ private theorem sae_macRand_unlink_raw_le [Fact q.Prime] [Fintype G]
             (prof.toCtx (macBytes mac)) prof.scA prof.scB sampleWidth
             (prof.pweForMac p (macBytes mac)) (fun tr => A ⟨mac, tr⟩)) +
         4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
-        (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) := by
-  let f (mac : Mac) : ℝ≥0 :=
-    ddhAdvantage q (prof.pweForMac p (macBytes mac))
-      (saeTranscriptDdhDistinguisher (bKck := bKck) (w := w) p encG prof.variant
-        (prof.toCtx (macBytes mac)) prof.scA prof.scB sampleWidth
-        (prof.pweForMac p (macBytes mac)) (fun tr => A ⟨mac, tr⟩))
-  let c : ℝ≥0 := 4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
-    (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0)
-  have hclose : CloseTo
-      (ProbComp.eval (saeMacRandRealGame (bKck := bKck) (w := w) p encG macBytes prof A))
-      ((PMF.uniformOfFintype Mac).bind fun mac => saeRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩))
-      (((Fintype.card Mac : ℝ≥0)⁻¹ * ∑ mac : Mac, f mac + c : ℝ≥0) : ℝ≥0∞) := by
-    rw [← PMF.tsum_uniformOfFintype_add f c]
-    simp only [saeMacRandRealGame, ProbComp.eval_bind, ProbComp.eval_uniform]
-    refine CloseTo.bind_right_tsum (PMF.uniformOfFintype Mac) fun mac _ => ?_
-    rw [Game.closeTo_iff_advantage_le,
-      ← eval_saePassiveTranscriptIdeal_eq_raw p hv (prof.toCtx (macBytes mac)) prof.scA prof.scB]
-    have hadv := sae_passive_transcript_adv_le (bKck := bKck) (w := w) p encG prof.variant
-      (prof.toCtx (macBytes mac)) prof.scA prof.scB hcard sampleWidth (hpwe mac) hbKck
-      (fun tr => A ⟨mac, tr⟩) (fun tr => hQ ⟨mac, tr⟩)
-    simpa only [f, c, add_assoc] using hadv
-  exact (Game.closeTo_iff_advantage_le.mp hclose).trans_eq (by dsimp only [f, c]; ring)
+        (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) + 1 / (q ^ 2 : ℝ≥0) := by
+  simp only [saeMacRandRealGame, ProbComp.eval_bind, ProbComp.eval_uniform]
+  refine (advantage_bind_uniform_le_avg_add _ _ _
+    (4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) + (qMax : ℝ≥0) / (q : ℝ≥0) +
+      (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) + 1 / (q ^ 2 : ℝ≥0)) fun mac => ?_).trans_eq (by ring)
+  have hadv := sae_passive_transcript_adv_le (bKck := bKck) (w := w) p encG prof.variant
+    (prof.toCtx (macBytes mac)) prof.scA prof.scB hcard sampleWidth (hpwe mac) hbKck
+    (fun tr => A ⟨mac, tr⟩) (fun tr => hQ ⟨mac, tr⟩)
+  have hraw := advantage_saePassiveTranscriptIdeal_raw_le (w := w) hcard p prof.variant
+    (prof.toCtx (macBytes mac)) prof.scA prof.scB (fun tr => A ⟨mac, tr⟩)
+  simp only [Experiment.advantage] at hadv
+  exact (Game.advantage_triangle _ _ _).trans ((add_le_add hadv hraw).trans_eq (by ring))
 
-/-- **Single-Session MAC-Randomized Unlinkability (`SAEv2` / `SAEv3`):** for any profile `prof`
-with `prof.variant ≠ .sae` and nonzero derived PWEs, a `qMax`-query passive ROM adversary
-observing `SAEMacRandView` (randomized client MAC and passive transcript, omitting 802.11
-frame-header metadata) distinguishes `saeMacRandRealGame prof` from the completely
-profile-independent `saeMacRandIdealGame` with advantage at most the `Mac`-averaged approximate-PPT
-DDH advantage plus `4 * (q / 2 ^ sampleWidth) + qMax / q + qMax / 2 ^ bKck`. -/
+/-- **Single-Session MAC-Randomized Payload-Only Unlinkability (All Variants: `.sae`, `.saev2`,
+`.saev3`):** for any profile `prof` with nonzero derived PWEs, a `qMax`-query passive ROM adversary
+observing `SAEMacRandView` (randomized client MAC and passive transcript payload, omitting
+plaintext 802.11 fields `apMac`/BSSID, beacon `ssid`, `scA`/`scB`, `passwordId`, `mode`, and
+`variant`) distinguishes `saeMacRandRealGame prof` from the profile-independent
+`saeMacRandIdealGame` with advantage at most the `Mac`-averaged approximate-PPT DDH advantage plus
+`4 * (q / 2 ^ sampleWidth) + qMax / q + qMax / 2 ^ bKck + 1 / q ^ 2` (the `1 / q ^ 2` term bounds
+the `.sae` confirm-input self-collision `msgA = msgB`). -/
 theorem sae_macRand_unlink_single_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof : SAENetworkProfile)
-    (hv : prof.variant ≠ .sae) (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
+    (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
     (hbKck : bKck ≤ w) (hbConf : bConfirm ≤ w)
     (A : SAEMacRandView Mac q bConfirm G → FunctionOracleComp Unit Bool)
     {qMax : ℕ} (hQ : ∀ v, (A v).IsQueryBounded qMax) :
@@ -443,26 +533,26 @@ theorem sae_macRand_unlink_single_le [Fact q.Prime] [Fintype G]
             (prof.toCtx (macBytes mac)) prof.scA prof.scB sampleWidth
             (prof.pweForMac p (macBytes mac)) (fun tr => A ⟨mac, tr⟩)) +
         4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
-        (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) := by
+        (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) + 1 / (q ^ 2 : ℝ≥0) := by
   have hideal : ProbComp.eval (saeMacRandIdealGame (w := w) A) =
       (PMF.uniformOfFintype Mac).bind fun mac =>
         saeRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩) := by
     simp only [saeMacRandIdealGame, ProbComp.eval_bind, ProbComp.eval_uniform,
       saeRawIdealGame_eq_uniform hbConf]
   simpa only [Experiment.advantage, hideal] using
-    sae_macRand_unlink_raw_le (bKck := bKck) (w := w) p encG macBytes hcard sampleWidth prof hv hpwe
+    sae_macRand_unlink_raw_le (bKck := bKck) (w := w) p encG macBytes hcard sampleWidth prof hpwe
       hbKck A hQ
 
-/-- **Cross-Network Passive Unlinkability (`SAEv2` / `SAEv3`, MAC Randomization):** distinguishing
-any two arbitrary profiles `prof₁` and `prof₂` (distinct SSIDs, passwords, APs, PWE modes, or
-variants in `{.saev2, .saev3}`) from `SAEMacRandView` (omitting 802.11 frame-header metadata) under
-MAC randomization has advantage at most the sum of their `Mac`-averaged approximate-PPT DDH
-advantages plus `8 * (q / 2 ^ sampleWidth) + 2 * (qMax / q) + 2 * (qMax / 2 ^ bKck)`. -/
+/-- **Single-Session Cross-Network Payload-Only Unlinkability (All Variants, MAC Randomization):**
+distinguishing any two profiles `prof₁` and `prof₂` from the payload-only view `SAEMacRandView`
+(omitting plaintext 802.11 fields `apMac`/BSSID, beacon `ssid`, `scA`/`scB`, `passwordId`, `mode`,
+and `variant`) under MAC randomization has advantage at most the sum of their `Mac`-averaged
+approximate-PPT DDH advantages plus
+`8 * (q / 2 ^ sampleWidth) + 2 * (qMax / q) + 2 * (qMax / 2 ^ bKck) + 2 / q ^ 2`. -/
 theorem sae_crossNetwork_unlinkability_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof₁ prof₂ : SAENetworkProfile)
-    (hv₁ : prof₁.variant ≠ .sae) (hv₂ : prof₂.variant ≠ .sae)
     (hpwe₁ : ∀ mac : Mac, prof₁.pweForMac p (macBytes mac) ≠ 0)
     (hpwe₂ : ∀ mac : Mac, prof₂.pweForMac p (macBytes mac) ≠ 0)
     (hbKck : bKck ≤ w)
@@ -482,11 +572,12 @@ theorem sae_crossNetwork_unlinkability_le [Fact q.Prime] [Fintype G]
               (prof₂.toCtx (macBytes mac)) prof₂.scA prof₂.scB sampleWidth
               (prof₂.pweForMac p (macBytes mac)) (fun tr => A ⟨mac, tr⟩)) +
         8 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
-        2 * ((qMax : ℝ≥0) / (q : ℝ≥0)) + 2 * ((qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0)) := by
+        2 * ((qMax : ℝ≥0) / (q : ℝ≥0)) + 2 * ((qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0)) +
+        2 / (q ^ 2 : ℝ≥0) := by
   have hb₁ := sae_macRand_unlink_raw_le (bKck := bKck) (w := w) p encG macBytes hcard
-    sampleWidth prof₁ hv₁ hpwe₁ hbKck A hQ
+    sampleWidth prof₁ hpwe₁ hbKck A hQ
   have hb₂ := sae_macRand_unlink_raw_le (bKck := bKck) (w := w) p encG macBytes hcard
-    sampleWidth prof₂ hv₂ hpwe₂ hbKck A hQ
+    sampleWidth prof₂ hpwe₂ hbKck A hQ
   simp only [Experiment.advantage]
   game_trans [(PMF.uniformOfFintype Mac).bind fun mac =>
     saeRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩)] using [hb₁, hb₂]
@@ -1270,12 +1361,13 @@ private theorem lookup_three_sae_cache_spec (encG : G ↪ List Bool) (kElem₂ :
       · exact (saeConfirmQueryKey_inj h2).1
       · rw [beq_eq_false_iff_ne.mpr h2] at hne; exact absurd rfl hne
 
-/-- **Two-Session Shared-ROM Client & Network Unlinkability (`SAEv2` / `SAEv3`):** against any
-`qMax`-query passive adversary observing `SAEMacRandView` (omitting 802.11 frame-header metadata)
-with access to **one single shared lazy random oracle** across two honest MAC-randomized sessions
-`(prof₂, prof₁)` (zero cache shadowing), distinguishing `saeTwoSessionRealGame` from the
-completely profile-independent `saeTwoSessionIdealGame` has advantage at most the sum of the two
-expected approximate-PPT `saeTailDdhDistinguisher` DDH advantages plus
+/-- **Two-Session Shared-ROM Payload-Only Unlinkability (`SAEv2` / `SAEv3`):** against any
+`qMax`-query passive adversary observing `SAEMacRandView` (omitting plaintext 802.11 fields
+`apMac`/BSSID, beacon `ssid`, `scA`/`scB`, `passwordId`, `mode`, and `variant`) with access to
+**one single shared lazy random oracle** across two honest MAC-randomized `.saev2`/`.saev3`
+sessions `(prof₂, prof₁)` (zero cache shadowing), distinguishing `saeTwoSessionRealGame` from the
+profile-independent `saeTwoSessionIdealGame` has advantage at most the sum of the two expected
+approximate-PPT `saeTailDdhDistinguisher` DDH advantages plus
 `8 * (q / 2 ^ sampleWidth) + 2 * (qMax / q) + 2 * (qMax / 2 ^ bKck) + 2 / q ^ 2 + 1 / 2 ^ bKck`. -/
 theorem sae_twoSession_sharedRO_unlinkability_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
@@ -1369,7 +1461,7 @@ theorem sae_twoSession_sharedRO_unlinkability_le [Fact q.Prime] [Fintype G]
 
 end SharedROMUnlinkability
 
-/-! ### Section 4: SAE-PK Plaintext-`K_AP` AP-Linkability Attack vs `SAE-PK+` Full Unlinkability -/
+/-! ### Section 4: SAE-PK Plaintext-`K_AP` Attack vs `SAE-PK+` Payload Unlinkability -/
 
 section SAEPKPrivacySeparation
 
@@ -1411,9 +1503,10 @@ theorem saepk_plaintext_kAp_breaks_ap_unlinkability (p : DragonflyParams q G)
   apply NNReal.eq
   simp [Game.succProbability]
 
-/-- Observed passive `SAE-PK+` session view under MAC randomization: `(staMac, transcript)`
-(omitting 802.11 frame-header metadata such as `apMac`/BSSID, beacon SSID, and send-confirm
-counters `scA`/`scB`). -/
+/-- Observed passive payload-only `SAE-PK+` session view under MAC randomization:
+`(staMac, transcript)`. Omits plaintext 802.11 frame-header and negotiation fields: `apMac`/BSSID,
+beacon `ssid`, send-confirm counters `scA`/`scB`, `passwordId`, `mode` (H&P vs H2E commit status
+code), and `variant` signaling. -/
 structure SAEPKPlusMacRandView (Mac : Type) (q bConfirm bBundle : ℕ) (G : Type) where
   /-- Freshly randomized client MAC address. -/
   staMac : Mac
@@ -1444,17 +1537,20 @@ private noncomputable def saePkPlusRawIdealGame [Fintype G]
       (A ⟨⟨msgA, msgB, BitString.ofList bConfirm rawCA, BitString.ofList bConfirm rawCB⟩, ct⟩)
       []).map Prod.fst
 
-private theorem eval_saePkPlusIdeal_eq_raw [Fintype G] (p : DragonflyParams q G)
-    {variant : SAEVariant} (hv : variant ≠ .sae) (ctxSTA : SAESessionCtx) (scA scB : ℕ)
+private theorem advantage_saePkPlusIdeal_raw_le [Fintype G]
+    (hcard : Fintype.card G = q) (p : DragonflyParams q G) (variant : SAEVariant)
+    (ctxSTA : SAESessionCtx) (scA scB : ℕ)
     (A : SAEPKPlusPassiveView q bConfirm bBundle G → FunctionOracleComp Unit Bool) :
-    ProbComp.eval (saePkPlusPassiveIdealGame (w := w) p variant ctxSTA scA scB A) =
-      saePkPlusRawIdealGame (w := w) A := by
+    Game.advantage
+        (ProbComp.eval (saePkPlusPassiveIdealGame (w := w) p variant ctxSTA scA scB A))
+        (saePkPlusRawIdealGame (w := w) A) ≤
+      1 / (q ^ 2 : ℝ≥0) := by
   simp only [saePkPlusPassiveIdealGame, saePkPlusRawIdealGame, ProbOracleComp.eval_runState,
     eval_roHandler, BitString.eval_sampleList, ProbComp.eval_uniform, eval_sampleBits, pmf_norm,
     PMF.map, Function.comp_def]
-  refine congrArg _ (funext fun msgA => congrArg _ (funext fun msgB => ?_))
-  simp only [saeConfirmTags, saeConfirmInputs_ne_of_ne_sae p hv ctxSTA scA scB msgA msgB,
-    ↓reduceIte]
+  exact advantage_uniform_commits_of_ne hcard _ _ fun msgA msgB hne => by
+    simp only [saeConfirmTags, saeConfirmInputs_ne_of_ne_commit p variant ctxSTA scA scB hne,
+      ↓reduceIte]
 
 omit [Module (ZMod q) G] in
 private theorem saePkPlusRawIdealGame_eq_uniform [Fintype G] (hbConf : bConfirm ≤ w)
@@ -1489,7 +1585,7 @@ private theorem saepkPlus_macRand_unlink_raw_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof : SAENetworkProfile)
-    (hv : prof.variant ≠ .sae) (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
+    (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
     (hbKdf : bKck + bKek ≤ w) (hbBundle : bBundle ≤ w)
     (mkBundle : Mac → CommitMsg q G → CommitMsg q G → BitString bBundle)
     (A : SAEPKPlusMacRandView Mac q bConfirm bBundle G → FunctionOracleComp Unit Bool)
@@ -1506,45 +1602,35 @@ private theorem saepkPlus_macRand_unlink_raw_le [Fact q.Prime] [Fintype G]
             (prof.pweForMac p (macBytes mac)) (mkBundle mac) (fun tr => A ⟨mac, tr⟩)) +
         4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
         (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) +
-        (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0) := by
-  let f (mac : Mac) : ℝ≥0 :=
-    ddhAdvantage q (prof.pweForMac p (macBytes mac))
-      (saePkPlusDdhDistinguisher (bKck := bKck) (bKek := bKek) (w := w) p encG prof.variant
-        (prof.toCtx (macBytes mac)) prof.scA prof.scB sampleWidth
-        (prof.pweForMac p (macBytes mac)) (mkBundle mac) (fun tr => A ⟨mac, tr⟩))
-  let c : ℝ≥0 := 4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
-    (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0)
-  have hclose : CloseTo
-      (ProbComp.eval (saePkPlusMacRandRealGame (bKck := bKck) (bKek := bKek) (w := w) p encG
-        macBytes prof mkBundle A))
-      ((PMF.uniformOfFintype Mac).bind fun mac =>
-        saePkPlusRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩))
-      (((Fintype.card Mac : ℝ≥0)⁻¹ * ∑ mac : Mac, f mac + c : ℝ≥0) : ℝ≥0∞) := by
-    rw [← PMF.tsum_uniformOfFintype_add f c]
-    simp only [saePkPlusMacRandRealGame, ProbComp.eval_bind, ProbComp.eval_uniform]
-    refine CloseTo.bind_right_tsum (PMF.uniformOfFintype Mac) fun mac _ => ?_
-    rw [Game.closeTo_iff_advantage_le,
-      ← eval_saePkPlusIdeal_eq_raw p hv (prof.toCtx (macBytes mac)) prof.scA prof.scB]
-    have hadv := saepkPlus_passive_transcript_adv_le (bKck := bKck) (bKek := bKek) (w := w) p encG
-      prof.variant (prof.toCtx (macBytes mac)) prof.scA prof.scB hcard sampleWidth (hpwe mac) hbKdf
-      hbBundle (mkBundle mac) (fun tr => A ⟨mac, tr⟩) (fun tr => hQ ⟨mac, tr⟩)
-    simpa only [f, c, add_assoc] using hadv
-  exact (Game.closeTo_iff_advantage_le.mp hclose).trans_eq (by dsimp only [f, c]; ring)
+        (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0) + 1 / (q ^ 2 : ℝ≥0) := by
+  simp only [saePkPlusMacRandRealGame, ProbComp.eval_bind, ProbComp.eval_uniform]
+  refine (advantage_bind_uniform_le_avg_add _ _ _
+    (4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) + (qMax : ℝ≥0) / (q : ℝ≥0) +
+      (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0) +
+      1 / (q ^ 2 : ℝ≥0)) fun mac => ?_).trans_eq (by ring)
+  have hadv := saepkPlus_passive_transcript_adv_le (bKck := bKck) (bKek := bKek) (w := w) p encG
+    prof.variant (prof.toCtx (macBytes mac)) prof.scA prof.scB hcard sampleWidth (hpwe mac) hbKdf
+    hbBundle (mkBundle mac) (fun tr => A ⟨mac, tr⟩) (fun tr => hQ ⟨mac, tr⟩)
+  have hraw := advantage_saePkPlusIdeal_raw_le (w := w) hcard p prof.variant
+    (prof.toCtx (macBytes mac)) prof.scA prof.scB (fun tr => A ⟨mac, tr⟩)
+  simp only [Experiment.advantage] at hadv
+  exact (Game.advantage_triangle _ _ _).trans ((add_le_add hadv hraw).trans_eq (by ring))
 
-/-- **Full Client and AP/Network Unlinkability of Hardened `SAE-PK+` (RO-Pad Model):** in the
-fixed-length deterministic RO-pad model (`mkBundle msgA msgB + H_wrap(KEK, inB)`, rather than
-`Protocol.lean`'s `saePkPlusApConfirm` / `SAEPKWrap` (`AES-SIV`) over probabilistic signatures),
-unlike standard SAE-PK (broken with advantage `1` via
+/-- **Single-Session Payload-Only Unlinkability of Hardened `SAE-PK+` (All Variants, RO-Pad
+Model):** single-session payload-only bound in the fixed-length deterministic RO-pad model
+(`mkBundle msgA msgB + H_wrap(KEK, inB)`, rather than `Protocol.lean`'s `saePkPlusApConfirm` /
+`SAEPKWrap` (`AES-SIV`) over probabilistic signatures), covering all variants including `.sae`.
+Unlike standard SAE-PK (broken with advantage `1` via
 `saepk_plaintext_kAp_breaks_ap_unlinkability`), encrypting the bundle under `KEK` hides `K_AP`,
-`M`, `SSID`, password, and client identity simultaneously in `SAEPKPlusMacRandView` (omitting
-802.11 frame-header metadata) under MAC randomization, with advantage at most the `Mac`-averaged
-approximate-PPT DDH advantage plus
-`4 * (q / 2 ^ sampleWidth) + qMax / q + qMax / 2 ^ bKck + qMax / 2 ^ bKek`. -/
+`M`, password, and client identity inside `SAEPKPlusMacRandView` (omitting plaintext 802.11 fields
+`apMac`/BSSID, beacon `ssid`, `scA`/`scB`, `passwordId`, `mode`, and `variant`) under MAC
+randomization, with advantage at most the `Mac`-averaged approximate-PPT DDH advantage plus
+`4 * (q / 2 ^ sampleWidth) + qMax / q + qMax / 2 ^ bKck + qMax / 2 ^ bKek + 1 / q ^ 2`. -/
 theorem saepkPlus_macRand_unlinkability_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof : SAENetworkProfile)
-    (hv : prof.variant ≠ .sae) (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
+    (hpwe : ∀ mac : Mac, prof.pweForMac p (macBytes mac) ≠ 0)
     (hbKdf : bKck + bKek ≤ w) (hbConf : bConfirm ≤ w) (hbBundle : bBundle ≤ w)
     (mkBundle : Mac → CommitMsg q G → CommitMsg q G → BitString bBundle)
     (A : SAEPKPlusMacRandView Mac q bConfirm bBundle G → FunctionOracleComp Unit Bool)
@@ -1560,7 +1646,7 @@ theorem saepkPlus_macRand_unlinkability_le [Fact q.Prime] [Fintype G]
             (prof.pweForMac p (macBytes mac)) (mkBundle mac) (fun tr => A ⟨mac, tr⟩)) +
         4 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
         (qMax : ℝ≥0) / (q : ℝ≥0) + (qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0) +
-        (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0) := by
+        (qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0) + 1 / (q ^ 2 : ℝ≥0) := by
   have hideal : ProbComp.eval (saePkPlusMacRandIdealGame (w := w) A) =
       (PMF.uniformOfFintype Mac).bind fun mac =>
         saePkPlusRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩) := by
@@ -1568,21 +1654,21 @@ theorem saepkPlus_macRand_unlinkability_le [Fact q.Prime] [Fintype G]
       saePkPlusRawIdealGame_eq_uniform hbConf]
   simpa only [Experiment.advantage, hideal] using
     saepkPlus_macRand_unlink_raw_le (bKck := bKck) (bKek := bKek) (w := w) p encG macBytes hcard
-      sampleWidth prof hv hpwe hbKdf hbBundle mkBundle A hQ
+      sampleWidth prof hpwe hbKdf hbBundle mkBundle A hQ
 
-/-- **Cross-Network & Cross-AP Unlinkability of Hardened `SAE-PK+` (RO-Pad Model):** in the
-fixed-length deterministic RO-pad model (`mkBundle msgA msgB + H_wrap(KEK, inB)`, rather than
-`Protocol.lean`'s `saePkPlusApConfirm` / `SAEPKWrap` (`AES-SIV`) over probabilistic signatures),
-distinguishing any two `SAE-PK+` networks `(prof₁, mkBundle₁)` and `(prof₂, mkBundle₂)` (even with
-completely distinct AP public keys `kAp₁ ≠ kAp₂` and SSIDs) from `SAEPKPlusMacRandView` (omitting
-802.11 frame-header metadata) has advantage at most the sum of their `Mac`-averaged approximate-PPT
-DDH advantages plus
-`8 * (q / 2 ^ sampleWidth) + 2 * (qMax / q + qMax / 2 ^ bKck + qMax / 2 ^ bKek)`. -/
+/-- **Single-Session Cross-Network Payload-Only Unlinkability of Hardened `SAE-PK+` (All Variants,
+RO-Pad Model):** single-session payload-only bound in the fixed-length deterministic RO-pad model
+(`mkBundle msgA msgB + H_wrap(KEK, inB)`, rather than `Protocol.lean`'s `saePkPlusApConfirm` /
+`SAEPKWrap` (`AES-SIV`) over probabilistic signatures), covering all variants including `.sae`.
+Distinguishing any two `SAE-PK+` networks `(prof₁, mkBundle₁)` and `(prof₂, mkBundle₂)` (even with
+distinct AP public keys `kAp₁ ≠ kAp₂`) from `SAEPKPlusMacRandView` (omitting plaintext 802.11
+fields `apMac`/BSSID, beacon `ssid`, `scA`/`scB`, `passwordId`, `mode`, and `variant`) has
+advantage at most the sum of their `Mac`-averaged approximate-PPT DDH advantages plus
+`8 * (q / 2 ^ sampleWidth) + 2 * (qMax / q + qMax / 2 ^ bKck + qMax / 2 ^ bKek) + 2 / q ^ 2`. -/
 theorem saepkPlus_crossNetwork_unlinkability_le [Fact q.Prime] [Fintype G]
     {Mac : Type} [Fintype Mac] [Nonempty Mac]
     (p : DragonflyParams q G) (encG : G ↪ List Bool) (macBytes : Mac → List Byte)
     (hcard : Fintype.card G = q) (sampleWidth : ℕ) (prof₁ prof₂ : SAENetworkProfile)
-    (hv₁ : prof₁.variant ≠ .sae) (hv₂ : prof₂.variant ≠ .sae)
     (hpwe₁ : ∀ mac : Mac, prof₁.pweForMac p (macBytes mac) ≠ 0)
     (hpwe₂ : ∀ mac : Mac, prof₂.pweForMac p (macBytes mac) ≠ 0)
     (hbKdf : bKck + bKek ≤ w) (hbBundle : bBundle ≤ w)
@@ -1606,11 +1692,11 @@ theorem saepkPlus_crossNetwork_unlinkability_le [Fact q.Prime] [Fintype G]
               (prof₂.pweForMac p (macBytes mac)) (mkBundle₂ mac) (fun tr => A ⟨mac, tr⟩)) +
         8 * ((q : ℝ≥0) / (2 ^ sampleWidth : ℝ≥0)) +
         2 * ((qMax : ℝ≥0) / (q : ℝ≥0)) + 2 * ((qMax : ℝ≥0) / (2 ^ bKck : ℝ≥0)) +
-        2 * ((qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0)) := by
+        2 * ((qMax : ℝ≥0) / (2 ^ bKek : ℝ≥0)) + 2 / (q ^ 2 : ℝ≥0) := by
   have hb₁ := saepkPlus_macRand_unlink_raw_le (bKck := bKck) (bKek := bKek) (w := w) p encG
-    macBytes hcard sampleWidth prof₁ hv₁ hpwe₁ hbKdf hbBundle mkBundle₁ A hQ
+    macBytes hcard sampleWidth prof₁ hpwe₁ hbKdf hbBundle mkBundle₁ A hQ
   have hb₂ := saepkPlus_macRand_unlink_raw_le (bKck := bKck) (bKek := bKek) (w := w) p encG
-    macBytes hcard sampleWidth prof₂ hv₂ hpwe₂ hbKdf hbBundle mkBundle₂ A hQ
+    macBytes hcard sampleWidth prof₂ hpwe₂ hbKdf hbBundle mkBundle₂ A hQ
   simp only [Experiment.advantage]
   game_trans [(PMF.uniformOfFintype Mac).bind fun mac =>
     saePkPlusRawIdealGame (w := w) (fun tr => A ⟨mac, tr⟩)] using [hb₁, hb₂]
@@ -1711,6 +1797,9 @@ private def privProf₁ : SAENetworkProfile :=
 private def privProf₂ : SAENetworkProfile :=
   ⟨asciiBytes "HomeWiFi", asciiBytes "pass-two", [], privMacSta, .saev2, .huntingAndPecking, 1, 1⟩
 
+private def privProfSae : SAENetworkProfile :=
+  ⟨asciiBytes "LegacyWiFi", asciiBytes "pass-sae", [], privMacAp, .sae, .hashToElement, 1, 1⟩
+
 private theorem privProf₁_pwe_ne_zero (m : Fin 4) :
     privProf₁.pweForMac privParamsZ7 (privMacBytes m) ≠ 0 := by
   fin_cases m <;> decide
@@ -1719,8 +1808,13 @@ private theorem privProf₂_pwe_ne_zero (m : Fin 4) :
     privProf₂.pweForMac privParamsZ7 (privMacBytes m) ≠ 0 := by
   fin_cases m <;> decide
 
+private theorem privProfSae_pwe_ne_zero (m : Fin 4) :
+    privProfSae.pweForMac privParamsZ7 (privMacBytes m) ≠ 0 := by
+  fin_cases m <;> decide
+
 /-- Non-vacuous fixed-MAC sharpness, commit-layer unlinkability, and single/two-session shared-ROM
-unlinkability witnesses on `ZMod 7`, `Fin 4`, `sampleWidth = 8`, `qMax = 1` (< 1 explicit bound). -/
+unlinkability witnesses on `ZMod 7`, `Fin 4`, `sampleWidth = 8`, `qMax = 1` (< 1 explicit bound),
+including standard `.sae`. -/
 private example :
     let A1 : SAEMacRandView (Fin 4) 7 4 (ZMod 7) → FunctionOracleComp Unit Bool :=
       fun _ => ProbOracleComp.query ((), []) >>= fun _ => pure false
@@ -1737,12 +1831,12 @@ private example :
       macRandCommitFullLaw 7
         (fun m : Fin 4 => privProf₂.pweForMac privParamsZ7 (privMacBytes m)) ∧
     Experiment.advantage
-        (saeMacRandRealGame (bKck := 4) (w := 8) privParamsZ7 privEncZ7Bits privMacBytes privProf₁
-          A1)
+        (saeMacRandRealGame (bKck := 4) (w := 8) privParamsZ7 privEncZ7Bits privMacBytes
+          privProfSae A1)
         (saeMacRandRealGame (bKck := 4) (w := 8) privParamsZ7 privEncZ7Bits privMacBytes privProf₂
           A1) ≤
       8 * ((7 : ℝ≥0) / (2 ^ 8 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (7 : ℝ≥0)) +
-        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) ∧
+        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) + 2 / (7 ^ 2 : ℝ≥0) ∧
     Game.advantage
         (saeTwoSessionRealGame (bKck := 4) (w := 8) privParamsZ7 privEncZ7Bits privMacBytes
           privProf₁ privProf₂ A2)
@@ -1776,8 +1870,8 @@ private example :
       ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure, eval_roHandler, pmf_norm,
       PMF.bind_const, Game.advantage_self]
   have hcross := sae_crossNetwork_unlinkability_le (bKck := 4) (w := 8) privParamsZ7 privEncZ7Bits
-    privMacBytes (ZMod.card 7) 8 privProf₁ privProf₂ (by decide) (by decide) privProf₁_pwe_ne_zero
-    privProf₂_pwe_ne_zero (by decide) A1 hQ1
+    privMacBytes (ZMod.card 7) 8 privProfSae privProf₂ privProfSae_pwe_ne_zero privProf₂_pwe_ne_zero
+    (by decide) A1 hQ1
   simp only [hddh1, Finset.sum_const_zero, mul_zero, zero_add] at hcross
   have htwo := sae_twoSession_sharedRO_unlinkability_le (bKck := 4) (w := 8) privParamsZ7
     privEncZ7Bits privMacBytes (ZMod.card 7) 8 privProf₁ privProf₂ (by decide) (by decide)
@@ -1792,7 +1886,8 @@ private example :
     by norm_num⟩
 
 /-- Non-vacuous SAE-PK vs `SAE-PK+` AP-unlinkability separation witness on `ZMod 7`, `Fin 4`,
-`sampleWidth = 8`, `qMax = 1` (< 1 explicit bound for `SAE-PK+`, exact `1` break for SAE-PK). -/
+`sampleWidth = 8`, `qMax = 1` (< 1 explicit bound for `SAE-PK+` including `.sae`, exact `1` break
+for SAE-PK). -/
 private example :
     let ctxSta : SAESessionCtx :=
       ⟨asciiBytes "CafeWiFi", asciiBytes "wifi-pass", [], privMacSta, privMacAp, .sta⟩
@@ -1817,13 +1912,15 @@ private example :
           (saePkApKeyDistinguisher [0xaa])) = 1 ∧
     Experiment.advantage
         (saePkPlusMacRandRealGame (bKck := 4) (bKek := 4) (w := 8) privParamsZ7 privEncZ7Bits
-          privMacBytes privProf₁ mkB₁ APk)
+          privMacBytes privProfSae mkB₁ APk)
         (saePkPlusMacRandRealGame (bKck := 4) (bKek := 4) (w := 8) privParamsZ7 privEncZ7Bits
           privMacBytes privProf₂ mkB₂ APk) ≤
       8 * ((7 : ℝ≥0) / (2 ^ 8 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (7 : ℝ≥0)) +
-        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) ∧
+        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) +
+        2 / (7 ^ 2 : ℝ≥0) ∧
     (8 * ((7 : ℝ≥0) / (2 ^ 8 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (7 : ℝ≥0)) +
-        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) < 1) := by
+        2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) + 2 * ((1 : ℝ≥0) / (2 ^ 4 : ℝ≥0)) +
+        2 / (7 ^ 2 : ℝ≥0) < 1) := by
   intro ctxSta secA secB APk mkB₁ mkB₂ msgA msgB kck kek
   have hQPk : ∀ v, (APk v).IsQueryBounded 1 := fun _ =>
     (ProbOracleComp.isCostBounded_query (fun _ => 1) ((), [])).bind fun _ => .pure false 0
@@ -1838,8 +1935,8 @@ private example :
       ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure, eval_roHandler, pmf_norm,
       PMF.bind_const, Game.advantage_self]
   have hpk := saepkPlus_crossNetwork_unlinkability_le (bKck := 4) (bKek := 4) (w := 8) privParamsZ7
-    privEncZ7Bits privMacBytes (ZMod.card 7) 8 privProf₁ privProf₂ (by decide) (by decide)
-    privProf₁_pwe_ne_zero privProf₂_pwe_ne_zero (by decide) (by decide) mkB₁ mkB₂ APk hQPk
+    privEncZ7Bits privMacBytes (ZMod.card 7) 8 privProfSae privProf₂ privProfSae_pwe_ne_zero
+    privProf₂_pwe_ne_zero (by decide) (by decide) mkB₁ mkB₂ APk hQPk
   simp only [hddhPk, Finset.sum_const_zero, mul_zero, zero_add] at hpk
   exact ⟨
     saepk_plaintext_kAp_breaks_ap_unlinkability privParamsZ7 privKeySchedule privPkConfig .saev3
@@ -1847,6 +1944,23 @@ private example :
       [0x42] [0x43] [0xaa] [0xbb] [true] [true] (by decide),
     by simpa only [Nat.cast_one, Nat.cast_ofNat] using hpk,
     by norm_num⟩
+
+/-- Boundary and negative witnesses for `.sae` confirm-input self-collision and omitted plaintext
+802.11 negotiation fields: when `msgA = msgB ∧ scA = scB` in `.sae`, `saeConfirmTags` produces
+identical tags `cA = cB` even on distinct digests; and exposing plaintext `mode` separates
+`privProf₁` from `privProf₂` with exact advantage `1`. -/
+private example :
+    let msg : CommitMsg 7 (ZMod 7) := ⟨2, 3⟩
+    let ctx := privProfSae.toCtx privMacSta
+    let inA := bytesToBitsBE (saeConfirmInput privParamsZ7 .sae ctx 1 msg msg)
+    let inB := bytesToBitsBE (saeConfirmInput privParamsZ7 .sae ctx.peerCtx 1 msg msg)
+    let tags := saeConfirmTags 4 inA inB [false, false, false, false] [true, true, true, true]
+    tags.1 = tags.2 ∧
+    Game.advantage (PMF.pure (decide (privProf₁.mode = .hashToElement)))
+      (PMF.pure (decide (privProf₂.mode = .hashToElement))) = 1 := by
+  refine ⟨by decide, ?_⟩
+  apply NNReal.eq
+  simp [privProf₁, privProf₂, Game.succProbability]
 
 /-- Checked concrete `IsPPTOn` witness on odd prime `ZMod 7` (`sampleWidth = 8`), proving
 non-vacuity of `isPPTOn_saeTailDdhDistinguisher`. -/
