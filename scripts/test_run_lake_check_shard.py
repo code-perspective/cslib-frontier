@@ -9,6 +9,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -232,7 +233,35 @@ class CliPlumbingTests(unittest.TestCase):
             uc_spec.effective_max_batch_modules(paranoid=False),
         )
 
-        # Default dry-run vs --paranoid dry-run uses tighter paranoid batch cap.
+        # Controlled 701-module fixture checks default / paranoid / CLI override
+        # counts independent of live repository size.
+        synth_uc = [f"CslibFrontier.Crypto.Protocols.UC.M{i}" for i in range(701)]
+        def_cap = uc_spec.effective_max_batch_modules(paranoid=False)
+        par_cap = uc_spec.effective_max_batch_modules(paranoid=True)
+        synth_def = shard_runner.plan_shard_batches(
+            "crypto-protocols-uc", synth_uc, paranoid=False
+        )
+        synth_par = shard_runner.plan_shard_batches(
+            "crypto-protocols-uc", synth_uc, paranoid=True
+        )
+        synth_ovr = shard_runner.plan_shard_batches(
+            "crypto-protocols-uc", synth_uc, paranoid=True, max_batch_modules=700
+        )
+        self.assertEqual(len(synth_def), math.ceil(len(synth_uc) / def_cap))
+        self.assertEqual(len(synth_par), math.ceil(len(synth_uc) / par_cap))
+        self.assertEqual(len(synth_ovr), 2)
+        self.assertEqual([len(ms) for _, ms, _ in synth_par], [234, 234, 233])
+        self.assertEqual([len(ms) for _, ms, _ in synth_ovr], [351, 350])
+        for planned, cap in (
+            (synth_def, def_cap),
+            (synth_par, par_cap),
+            (synth_ovr, 700),
+        ):
+            self.assertTrue(all(len(ms) <= cap for _, ms, _ in planned))
+            self.assertEqual([m for _, ms, _ in planned for m in ms], synth_uc)
+
+        # CLI dry-run smoke check asserts batch counts dynamically against
+        # discovered module_count so library growth cannot break this test.
         res_def = self._run_cli("--shard", "crypto-protocols-uc", "--dry-run", "--json")
         res_par = self._run_cli(
             "--shard", "crypto-protocols-uc", "--paranoid", "--dry-run", "--json"
@@ -253,9 +282,13 @@ class CliPlumbingTests(unittest.TestCase):
         def_data = json.loads(res_def.stdout)
         par_data = json.loads(res_par.stdout)
         ovr_data = json.loads(res_ovr.stdout)
-        self.assertEqual(def_data["batch_count"], 1)
-        self.assertGreaterEqual(par_data["batch_count"], 2)
-        self.assertEqual(ovr_data["batch_count"], 1)
+        discovered = def_data["module_count"]
+        self.assertGreater(discovered, 0)
+        self.assertEqual(par_data["module_count"], discovered)
+        self.assertEqual(ovr_data["module_count"], discovered)
+        self.assertEqual(def_data["batch_count"], math.ceil(discovered / def_cap))
+        self.assertEqual(par_data["batch_count"], math.ceil(discovered / par_cap))
+        self.assertEqual(ovr_data["batch_count"], math.ceil(discovered / 700))
 
         # Validation rejects invalid paranoid_max_batch_modules values.
         bad_zero = (
@@ -485,6 +518,28 @@ class ExecutionAndCleanupTests(unittest.TestCase):
         self.assertIn("[lake-check] batch 1/1 (logics): exporting 2 modules...", err_text)
         self.assertIn("starting lake check...", err_text)
         self.assertIn("accepted in ", err_text)
+
+    def test_progress_stream_flush_failure_cleans_up_export(self):
+        class FailOnNthFlush(io.StringIO):
+            def __init__(self, fail_at: int) -> None:
+                super().__init__()
+                self._fail_at = fail_at
+                self._flushes = 0
+
+            def flush(self) -> None:
+                self._flushes += 1
+                if self._flushes == self._fail_at:
+                    raise OSError(28, "No space left on device")
+                super().flush()
+
+        for fail_at, expected_calls in ((1, 0), (2, 1), (3, 2)):
+            with self.subTest(fail_at=fail_at):
+                _, exc, calls, tmp_dir = self._run_with_fake_subprocesses(
+                    progress_stream=FailOnNthFlush(fail_at)
+                )
+                self.assertIsInstance(exc, OSError)
+                self.assertEqual(len(calls), expected_calls)
+                self.assertEqual(list(tmp_dir.iterdir()), [])
 
     def test_results_modules_separate_declaration_bearing_from_empty_registry_entries(self):
         mods = [

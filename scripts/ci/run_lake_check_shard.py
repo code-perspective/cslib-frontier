@@ -745,20 +745,6 @@ def _run_single_batch(
         modules, leanexport_bin=leanexport_bin, empty_constants=empty_constants
     )
 
-    if export_dir is not None:
-        export_dir.mkdir(parents=True, exist_ok=True)
-        tmp_dir_obj = None
-        fd, raw_path = tempfile.mkstemp(
-            prefix=f"lake-check-{batch_label}-",
-            suffix=".ndjson",
-            dir=str(export_dir),
-        )
-        os.close(fd)
-        export_path = Path(raw_path)
-    else:
-        tmp_dir_obj = tempfile.TemporaryDirectory(prefix=f"lake-check-{batch_label}-")
-        export_path = Path(tmp_dir_obj.name) / f"{batch_label}.ndjson"
-
     export_env = os.environ.copy()
     export_env["LEAN_PATH"] = lean_path
     export_env["PATH"] = path_val
@@ -767,16 +753,30 @@ def _run_single_batch(
     check_env = os.environ.copy()
     check_env["LEAN_ABORT_ON_PANIC"] = "1"
 
-    mod_word = "module" if len(modules) == 1 else "modules"
-    empty_note = " (empty constants)" if empty_constants else ""
-    _emit_progress(
-        progress_stream,
-        f"[lake-check] batch {batch_index}/{batch_total} ({batch_label}): "
-        f"exporting {len(modules)} {mod_word}{empty_note}...",
-    )
-
+    export_path: Path | None = None
+    tmp_dir_obj: tempfile.TemporaryDirectory[str] | None = None
     started_batch = time.monotonic()
     try:
+        mod_word = "module" if len(modules) == 1 else "modules"
+        empty_note = " (empty constants)" if empty_constants else ""
+        _emit_progress(
+            progress_stream,
+            f"[lake-check] batch {batch_index}/{batch_total} ({batch_label}): "
+            f"exporting {len(modules)} {mod_word}{empty_note}...",
+        )
+
+        if export_dir is not None:
+            export_dir.mkdir(parents=True, exist_ok=True)
+            fd, raw_path = tempfile.mkstemp(
+                prefix=f"lake-check-{batch_label}-",
+                suffix=".ndjson",
+                dir=str(export_dir),
+            )
+            export_path = Path(raw_path)
+            os.close(fd)
+        else:
+            tmp_dir_obj = tempfile.TemporaryDirectory(prefix=f"lake-check-{batch_label}-")
+            export_path = Path(tmp_dir_obj.name) / f"{batch_label}.ndjson"
         t0 = time.monotonic()
         with export_path.open("wb") as out_fh:
             export_proc = subprocess.run(
@@ -872,10 +872,11 @@ def _run_single_batch(
             **verdict,
         }
     finally:
-        try:
-            export_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        if export_path is not None:
+            try:
+                export_path.unlink(missing_ok=True)
+            except OSError:
+                pass
         if tmp_dir_obj is not None:
             tmp_dir_obj.cleanup()
 
