@@ -62,24 +62,27 @@ register_result "schnorr-signature-rom-euf-cma" where
     DiscreteLog.schnorrSetupEufCma
   ]
   review := .recorded
-  scope := "Proves setup-aware adaptive EUF-CMA security (SchnorrSetupEUFCMA) via \
-    DiscreteLog.schnorrSetupEufCma for the native word-level Schnorr signature scheme (using \
-    actual schnorrSigKeyGen and sampleExp nonces) over any (possibly randomized) group-parameter \
-    setup : ℕ → PMF F.Desc whose supported encoded descriptions have length bounded by a \
-    polynomial in n and unary polytime challenge width satisfying 2 ^ width n ≤ F.order d on \
-    (setup n).support and negligible 1 / 2 ^ width n, giving every uniform strict oracle-PPT \
-    forger (1^n, d, pk) via F.encDiscreteLogInput under PrimeOrderGroupFamily.DiscreteLog setup \
-    via certified uniform strict-PPT reduction schnorrSetupForkingAdversary (matching \
-    Boneh–Shoup Definition 10.9 when setup is efficiently sampled). Also proves public-key-only \
-    ROMSignature.EUFCMA via DiscreteLog.eufCma_schnorrNativeROMScheme for deterministic \
-    description : ℕ → F.Desc via schnorrForkingAdversary; because ROMSignature.wordEufCmaGame \
-    passes only (1^n, pk) and withholds description n from uniform forgers, that conclusion \
-    matches d-aware EUF-CMA (and Boneh–Shoup Definition 10.9) only when description is \
-    ComputableInPolyTime (proved by schnorrSetupEUFCMA_pure_iff_eufCma). Concrete bound \
-    succProbability_eufCmaGame_schnorrWordROMScheme_sampled_le bounds the ideal-sampling typed \
-    game eufCmaGame (F.schnorrWordROMScheme d m) A over typed Forger (F.Carrier d) when \
-    2 ^ m ≤ F.order d with (Qs + Qro) / 2 ^ n simulator-sampling slack from schnorrSampledSimulate \
-    (not schnorrNativeROMScheme, which adds (Qs + 1) / 2 ^ n key/nonce slack via \
+  scope := "Proves setup-aware adaptive EUF-CMA security (SchnorrSetupEUFCMA, combining \
+    Boneh–Shoup Attack Game 13.1 / Definition 13.2, pp. 529–530, in the ROM of Section 8.10.2 \
+    with Definition 10.9's efficient group-family parameterization, p. 413, whenever setup is \
+    efficiently sampled) via DiscreteLog.schnorrSetupEufCma for the native word-level Schnorr \
+    signature scheme (using actual schnorrSigKeyGen and sampleExp nonces) over any (possibly \
+    randomized) group-parameter setup : ℕ → PMF F.Desc whose supported encoded descriptions have \
+    length bounded by a polynomial in n and unary polytime challenge width satisfying \
+    2 ^ width n ≤ F.order d on (setup n).support and negligible 1 / 2 ^ width n, giving every \
+    uniform strict oracle-PPT forger (1^n, d, pk) via F.encDiscreteLogInput under \
+    PrimeOrderGroupFamily.DiscreteLog setup via certified uniform strict-PPT reduction \
+    schnorrSetupForkingAdversary. Also proves public-key-only ROMSignature.EUFCMA via \
+    DiscreteLog.eufCma_schnorrNativeROMScheme for deterministic description : ℕ → F.Desc via \
+    schnorrForkingAdversary; because ROMSignature.wordEufCmaGame passes only (1^n, pk) and \
+    withholds description n from uniform forgers, it is proved equivalent to d-aware \
+    SchnorrSetupEUFCMA whenever description is ComputableInPolyTime \
+    (schnorrSetupEUFCMA_pure_iff_eufCma) and is not guaranteed to match it without that \
+    assumption. Concrete bound succProbability_eufCmaGame_schnorrWordROMScheme_sampled_le bounds \
+    the ideal-sampling typed game eufCmaGame (F.schnorrWordROMScheme d m) A for any \
+    (Qs, Qro)-call-bounded typed Forger (F.Carrier d) when 2 ^ m ≤ F.order d with \
+    (Qs + Qro) / 2 ^ n simulator-sampling slack from schnorrSampledSimulate (not \
+    schnorrNativeROMScheme, which adds (Qs + 1) / 2 ^ n key/nonce slack via \
     closeTo_eufCmaGame_schnorrNativeROMScheme) via Bellare–Neven (2006) Lemma 1 / \
     Pointcheval–Stern (2000) forking (Boneh–Shoup v0.6, Lemma 19.8 and eq. (19.10), printed \
     pp. 768–769)."

@@ -9,8 +9,10 @@ module
 
 import CslibFrontier.Crypto.Computational.DiscreteLog.SchnorrGroup.Decodable
 import CslibFrontier.Crypto.Computational.SchnorrNIZK.Security
-import CslibFrontier.Crypto.Computational.SchnorrSignature.Security
+import CslibFrontier.Crypto.Game.Eval
 import CslibFrontier.Crypto.Negligible.Dyadic
+import CslibFrontier.Probability.PMF.Support
+import CslibFrontier.Tactic.RealizePPT
 import CslibFrontierTests.Crypto.PrimeFieldGroups
 import Mathlib.NumberTheory.Bertrand
 import Mathlib.Tactic.NormNum.Prime
@@ -178,6 +180,180 @@ example (G : PrimeOrderGroupFamily) (desc : ℕ → G.Desc)
       (fun n => G.schnorrNativeROMScheme n (desc n) n) :=
   hDL.eufCma_schnorrNativeROMScheme hsize (width := fun n => n)
     (by fun_prop) horder negligible_one_div_two_pow
+
+/-! ### Setup-aware EUF-CMA boundary witnesses (negative and positive) -/
+
+section SetupBoundary
+
+/-- A `d`-reading uniform oracle-PPT forger on the insecure additive group family `primeFields`:
+given `(n, d, pk)` where `pk = α.val.bits = primeFields.encScalar d α`, it computes the commitment
+`t = schnorrCommitBits (d, [true])`, queries the shared random oracle at `([], t)`, and outputs the
+valid Schnorr signature computed by `schnorrSignCoins (d, pk, [], [true], c)` with no signing
+queries. -/
+private def primeFieldsForger (width : ℕ → ℕ) (n : ℕ)
+    (input : primeFields.Desc × List Bool) :
+    FunctionOracleComp Bool (List Bool × List Bool) := do
+  let (d, pk) := input
+  let t := primeFields.schnorrCommitBits (d, [true])
+  let c ← List.take (width n) <$> ProbOracleComp.query (true, encProd encBits encBits ([], t))
+  return ([], encProd encBits encBits (primeFields.schnorrSignCoins (d, pk, [], [true], c)))
+
+private theorem primeFieldsForger_isOraclePPT {width : ℕ → ℕ}
+    (hwidth : ComputableInPolyTime width encUnary encUnary) :
+    IsOraclePPTOn primeFields.encDiscreteLogInput (encProd encBits encBits)
+      (fun input => primeFieldsForger width input.1 input.2) := by
+  unfold primeFieldsForger
+  realize_ppt
+
+/-- On `primeFields`, the `d`-reading forger wins `schnorrSetupWordEufCmaGame` with probability `1`
+for every group-parameter setup (computable, uncomputable, or randomized) and every challenge
+width. -/
+private theorem succProbability_primeFieldsForger_eq_one (setup : ℕ → PMF primeFields.Desc)
+    (width : ℕ → ℕ) (n : ℕ) :
+    Game.succProbability
+      (primeFields.schnorrSetupWordEufCmaGame setup width (primeFieldsForger width) n) = 1 := by
+  rw [Game.succProbability_eq_one_iff]
+  unfold PrimeOrderGroupFamily.schnorrSetupWordEufCmaGame
+  refine Probability.PMF.bind_eq_pure_of_forall_mem_support fun d _ => ?_
+  rw [wordEufCmaGame_eq_handler_bind]
+  refine Probability.PMF.bind_eq_pure_of_forall_mem_support fun keys hkeys => ?_
+  change keys ∈ (ProbComp.eval (primeFields.schnorrSigKeyGen n d)).support at hkeys
+  rw [primeFields.eval_schnorrSigKeyGen, PMF.mem_support_map_iff] at hkeys
+  obtain ⟨α, -, rfl⟩ := hkeys
+  set pk := primeFields.encode d (α • primeFields.generator d) with hpk_def
+  have hpk : pk = primeFields.encScalar d α := by
+    have : NeZero d.val := ⟨d.property.ne_zero⟩
+    change (α • (1 : ZMod d.val)).val.bits = α.val.bits
+    simp only [smul_eq_mul, mul_one]
+  have hone : ([true] : List Bool) = primeFields.encScalar d (1 : ZMod (primeFields.order d)) := by
+    have : Fact d.val.Prime := ⟨d.property⟩
+    have h1 : (1 : ZMod d.val).val = 1 := ZMod.val_one d.val
+    change [true] = (1 : ZMod d.val).val.bits
+    rw [h1]
+    rfl
+  dsimp only
+  rw [run_interpret_routeWordProgram]
+  simp only [primeFieldsForger, wordQuery, ProbOracleComp.runWith_bind, ProbOracleComp.runWith_map,
+    ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure, OracleComp.interpret_map,
+    OracleComp.interpret_query]
+  simp only [Functor.map, StateT.map, StateT.run, ROMSignature.handler, ROMSignature.oracle,
+    memoize, List.lookup, encBitString, Function.Embedding.coeFn_mk, Prod.map, id_eq, pmf_norm]
+  refine Probability.PMF.bind_eq_pure_of_forall_mem_support fun c _ => ?_
+  have htake : (List.ofFn c).take (width n) = List.ofFn c :=
+    List.take_of_length_le (by simp)
+  have hsig1 :
+      (primeFields.schnorrSignCoins (d, pk, [], [true], List.ofFn c)).1 =
+        primeFields.schnorrCommitBits (d, [true]) := rfl
+  simp only [htake, PrimeOrderGroupFamily.schnorrNativeROMScheme,
+    PrimeOrderGroupFamily.schnorrEncodedROMScheme, Decoder.decode_enc, hsig1,
+    OracleComp.interpret_map, OracleComp.interpret_query, ROMSignature.oracle,
+    List.contains_nil, Bool.not_false, Bool.and_true]
+  simp only [Functor.map, StateT.map, memoize, List.lookup, beq_self_eq_true, pmf_norm]
+  congr 1
+  have h := primeFields.schnorrSigVerifyBits_schnorrSignCoins d α 1 [] (List.ofFn c)
+  rwa [← hpk_def, ← hpk, ← hone] at h
+
+/-- Negative / falsification witness: `primeFields` fails `SchnorrSetupEUFCMA` for every setup
+distribution and every polynomial-time challenge width. -/
+private theorem not_schnorrSetupEUFCMA_primeFields (setup : ℕ → PMF primeFields.Desc)
+    {width : ℕ → ℕ} (hwidth : ComputableInPolyTime width encUnary encUnary) :
+    ¬ primeFields.SchnorrSetupEUFCMA setup width := fun h =>
+  not_negligible_const one_ne_zero
+    (negligible_of_le (h (primeFieldsForger width) (primeFieldsForger_isOraclePPT hwidth))
+      fun n => (succProbability_primeFieldsForger_eq_one setup width n).ge)
+
+private def p11 : primeFields.Desc := ⟨11, by decide⟩
+
+-- Negative boundary on a computable prime schedule: falsifies both `SchnorrSetupEUFCMA` and
+-- `ROMSignature.EUFCMA` (the two coincide on computable schedules).
+example : ¬ primeFields.SchnorrSetupEUFCMA (fun _ => PMF.pure p11) (fun n => n) ∧
+    ¬ ROMSignature.EUFCMA (fun n => encBitString n)
+      (fun n => primeFields.schnorrNativeROMScheme n p11 n) := by
+  have hnot := not_schnorrSetupEUFCMA_primeFields (fun _ => PMF.pure p11) (width := fun n => n)
+    (by fun_prop)
+  have hcomp : ComputableInPolyTime (fun _ : ℕ => p11) encUnary primeFields.encDesc :=
+    ComputableInPolyTime.const p11
+  exact ⟨hnot, fun h => hnot ((primeFields.schnorrSetupEUFCMA_pure_iff_eufCma hcomp _).mpr h)⟩
+
+-- Negative boundary on the `noncomputable` Bertrand prime schedule (`2 ^ n < p ≤ 2 ^ (n + 1)`),
+-- chosen via `Classical.choose` without an algorithm: both `hsetup` and `hwq` hold, while
+-- `d`-aware `SchnorrSetupEUFCMA` is still falsified with probability 1.
+example : (PolynomiallyBounded fun n => (primeFields.encDesc (bertrandPrime n)).length) ∧
+    (∀ n, 2 ^ n ≤ primeFields.order (bertrandPrime n)) ∧
+    ¬ primeFields.SchnorrSetupEUFCMA (fun n => PMF.pure (bertrandPrime n)) (fun n => n) :=
+  ⟨polynomiallyBounded_bertrandPrime, two_pow_le_order_bertrandPrime,
+    not_schnorrSetupEUFCMA_primeFields (fun n => PMF.pure (bertrandPrime n)) (by fun_prop)⟩
+
+/-- A nontrivial `d`-reading oracle-PPT forger used for positive instantiations: it reads `d` to
+form the generator commitment word, makes a signing query on the empty message and a hash query on
+that generator word, and outputs the resulting digest paired with the signature. -/
+private def descReadingForger (F : PrimeOrderGroupFamily) (_ : ℕ)
+    (input : F.Desc × List Bool) : FunctionOracleComp Bool (List Bool × List Bool) := do
+  let (d, _) := input
+  let gWord := F.encode d (F.generator d)
+  let sig ← List.take 1 <$> ProbOracleComp.query (false, [])
+  let digest ← List.take 3 <$> ProbOracleComp.query (true, gWord)
+  return (digest, sig)
+
+private theorem descReadingForger_isOraclePPT (F : PrimeOrderGroupFamily) :
+    IsOraclePPTOn F.encDiscreteLogInput (encProd encBits encBits)
+      (fun input => descReadingForger F input.1 input.2) := by
+  unfold descReadingForger
+  realize_ppt
+
+-- Positive concrete computable-schedule witness: on the constant computable schedule
+-- `fun _ => d23`, `SchnorrSetupEUFCMA` and `ROMSignature.EUFCMA` are unconditionally equivalent.
+example : schnorrGroups.SchnorrSetupEUFCMA (fun _ => PMF.pure d23) (fun n => n) ↔
+    ROMSignature.EUFCMA (fun n => encBitString n)
+      (fun n => schnorrGroups.schnorrNativeROMScheme n d23 n) :=
+  schnorrGroups.schnorrSetupEUFCMA_pure_iff_eufCma (ComputableInPolyTime.const d23) (fun n => n)
+
+-- Positive computable-schedule instantiation: any `ComputableInPolyTime` Schnorr group schedule
+-- with `2 ^ n ≤ q` and `DiscreteLog` satisfies both `SchnorrSetupEUFCMA` and `ROMSignature.EUFCMA`,
+-- and bounds the `d`-reading forger above.
+example (description : ℕ → schnorrGroups.Desc)
+    (hdesc : ComputableInPolyTime description encUnary schnorrGroups.encDesc)
+    (hwq : ∀ n, 2 ^ n ≤ schnorrGroups.order (description n))
+    (hDL : schnorrGroups.DiscreteLog fun n => PMF.pure (description n)) :
+    schnorrGroups.SchnorrSetupEUFCMA (fun n => PMF.pure (description n)) (fun n => n) ∧
+    ROMSignature.EUFCMA (fun n => encBitString n)
+      (fun n => schnorrGroups.schnorrNativeROMScheme n (description n) n) ∧
+    Negligible fun n => Game.succProbability
+      (schnorrGroups.schnorrSetupWordEufCmaGame (fun n => PMF.pure (description n)) (fun n => n)
+        (descReadingForger schnorrGroups) n) := by
+  have hlen : PolynomiallyBounded fun n => (schnorrGroups.encDesc (description n)).length :=
+    ((ComputableInPolyTime.encoding_length schnorrGroups.encDesc).comp hdesc).polynomiallyBounded
+  have hsetup :
+      schnorrGroups.SchnorrSetupEUFCMA (fun n => PMF.pure (description n)) (fun n => n) :=
+    hDL.schnorrSetupEufCma
+      ⟨fun n => (schnorrGroups.encDesc (description n)).length, hlen,
+        fun n d hd => by
+          simp only [PMF.support_pure, Set.mem_singleton_iff] at hd
+          rw [hd]⟩
+      (by fun_prop)
+      (fun n d hd => by
+        simp only [PMF.support_pure, Set.mem_singleton_iff] at hd
+        rw [hd]
+        exact hwq n)
+      negligible_one_div_two_pow
+  exact ⟨hsetup,
+    (schnorrGroups.schnorrSetupEUFCMA_pure_iff_eufCma hdesc (fun n => n)).mp hsetup,
+    hsetup (descReadingForger schnorrGroups) (descReadingForger_isOraclePPT schnorrGroups)⟩
+
+-- Positive randomized-setup instantiation: `DiscreteLog.schnorrSetupEufCma` covers arbitrary
+-- randomized setups `setup : ℕ → PMF schnorrGroups.Desc` with polynomially bounded descriptions.
+example (setup : ℕ → PMF schnorrGroups.Desc)
+    (hsetup : ∃ B : ℕ → ℕ, PolynomiallyBounded B ∧
+      ∀ n, ∀ d ∈ (setup n).support, (schnorrGroups.encDesc d).length ≤ B n)
+    (hwq : ∀ n, ∀ d ∈ (setup n).support, 2 ^ n ≤ schnorrGroups.order d)
+    (hDL : schnorrGroups.DiscreteLog setup) :
+    Negligible fun n => Game.succProbability
+      (schnorrGroups.schnorrSetupWordEufCmaGame setup (fun n => n)
+        (descReadingForger schnorrGroups) n) :=
+  (hDL.schnorrSetupEufCma hsetup (by fun_prop) hwq negligible_one_div_two_pow)
+    (descReadingForger schnorrGroups) (descReadingForger_isOraclePPT schnorrGroups)
+
+end SetupBoundary
 
 /-! ### Schnorr Fiat–Shamir NIZK adaptive extraction clients -/
 
