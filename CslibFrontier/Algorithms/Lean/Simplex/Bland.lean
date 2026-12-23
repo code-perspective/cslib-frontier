@@ -157,6 +157,46 @@ says so, otherwise pivot as it says. -/
     | .unbounded s => .unbounded D s
     | .pivot r s => runWith step (D.pivot r s) fuel
 
+private def runWithMaterializedAux (step : Dictionary ι K → Step ι) :
+    Dictionary ι K → ℕ → Outcome ι K
+  | D, 0 =>
+    match step D with
+    | .optimal => .optimal D
+    | .unbounded s => .unbounded D s
+    | .pivot _ _ => .outOfFuel D
+  | D, fuel + 1 =>
+    match step D with
+    | .optimal => .optimal D
+    | .unbounded s => .unbounded D s
+    | .pivot r s => runWithMaterializedAux step (D.pivot r s).materialize fuel
+
+/-- Materialized variant of `runWith`: tabulates the dictionary at entry and after each pivot so
+compiled simplex runs avoid exponentially nested pivot closures. -/
+def runWithMaterialized (step : Dictionary ι K → Step ι) (D : Dictionary ι K) (fuel : ℕ) :
+    Outcome ι K :=
+  runWithMaterializedAux step D.materialize fuel
+
+omit [LinearOrder K] [IsStrictOrderedRing K] in
+private theorem runWithMaterializedAux_eq_runWith (step : Dictionary ι K → Step ι) :
+    ∀ (D : Dictionary ι K) (fuel : ℕ),
+      runWithMaterializedAux step D fuel = runWith step D fuel
+  | D, 0 => by simp [runWithMaterializedAux, runWith]
+  | D, fuel + 1 => by
+    simp only [runWithMaterializedAux, runWith]
+    cases step D with
+    | optimal => rfl
+    | unbounded s => rfl
+    | pivot r s =>
+      dsimp only
+      rw [runWithMaterializedAux_eq_runWith step (D.pivot r s).materialize fuel,
+        Dictionary.materialize_eq]
+
+omit [LinearOrder K] [IsStrictOrderedRing K] in
+/-- Materializing each pivot preserves the outcome of `runWith` identically. -/
+theorem runWithMaterialized_eq_runWith (step : Dictionary ι K → Step ι) (D : Dictionary ι K)
+    (fuel : ℕ) : runWithMaterialized step D fuel = runWith step D fuel := by
+  rw [runWithMaterialized, runWithMaterializedAux_eq_runWith, Dictionary.materialize_eq]
+
 variable {step : Dictionary ι K → Step ι}
 
 omit [Fintype ι] [LinearOrder K] [IsStrictOrderedRing K] in
@@ -486,6 +526,15 @@ variable (D)
 
 /-- The simplex method with Bland's rule and at most `fuel` pivots. -/
 @[expose] def run : Dictionary ι K → ℕ → Outcome ι K := runWith blandStep
+
+/-- Materialized compiler implementation of `run`. -/
+def runImpl : Dictionary ι K → ℕ → Outcome ι K := runWithMaterialized blandStep
+
+/-- Compiled code replaces `run` with `runImpl`, materializing each pivot table while leaving
+kernel reduction unchanged. -/
+@[csimp] theorem run_eq_runImpl : @run = @runImpl := by
+  funext ι K _ _ _ _ D fuel
+  exact (runWithMaterialized_eq_runWith blandStep D fuel).symm
 
 /-- **The simplex method with Bland's rule** ([Bland1977]; [Chvatal1983], Chapter 3), with the
 fuel `N.choose m - 1` that suffices from a feasible dictionary (`simplex_ne_outOfFuel`). -/

@@ -157,6 +157,15 @@ theorem dantzigStep_eq_pivot_spec {r s : ι} (hD : D.Feasible) (h : D.dantzigSte
 /-- The simplex method with Dantzig's rule and at most `fuel` pivots. -/
 @[expose] def dantzigRun : Dictionary ι K → ℕ → Outcome ι K := runWith dantzigStep
 
+/-- Materialized compiler implementation of `dantzigRun`. -/
+def dantzigRunImpl : Dictionary ι K → ℕ → Outcome ι K := runWithMaterialized dantzigStep
+
+/-- Compiled code replaces `dantzigRun` with `dantzigRunImpl`, materializing each pivot table
+while leaving kernel reduction unchanged. -/
+@[csimp] theorem dantzigRun_eq_dantzigRunImpl : @dantzigRun = @dantzigRunImpl := by
+  funext ι K _ _ _ _ D fuel
+  exact (runWithMaterialized_eq_runWith dantzigStep D fuel).symm
+
 /-- **Soundness of Dantzig's rule, optimal case**: a run that stops at an optimal dictionary
 `D'` returns an equivalent feasible dictionary with no positive reduced cost, so its basic
 solution attains the maximum `D'.objConst` (`Dictionary.isGreatest_value`). -/

@@ -571,6 +571,310 @@ theorem exists_isFeasiblePotential_iff_not_exists_negSimpleCycle [AddCommMonoid 
     · exact absurd ⟨cyc, hspec⟩ hno
     · exact ⟨π, hspec⟩
 
+/-! ### Materialized vector Bellman-Ford for compiled execution -/
+
+private def findIdxAux {α : Type*} [DecidableEq α] (arr : Array α) (x : α) (i : ℕ) :
+    Option (Fin arr.size) :=
+  if hi : i < arr.size then
+    if arr[i] = x then some ⟨i, hi⟩
+    else findIdxAux arr x (i + 1)
+  else none
+termination_by arr.size - i
+
+private theorem findIdxAux_sound {α : Type*} [DecidableEq α] (arr : Array α) (x : α) :
+    ∀ {i : ℕ} {idx : Fin arr.size}, findIdxAux arr x i = some idx → arr[idx] = x := by
+  intro i idx h
+  fun_induction findIdxAux arr x i with
+  | case1 i hi heq =>
+    cases Option.some.inj h
+    exact heq
+  | case2 _ _ _ ih => exact ih h
+  | case3 => cases h
+
+private theorem findIdxAux_none {α : Type*} [DecidableEq α] (arr : Array α) (x : α) :
+    ∀ {i : ℕ}, findIdxAux arr x i = none →
+      ∀ j (hj : j < arr.size), i ≤ j → arr[j] ≠ x := by
+  intro i h
+  fun_induction findIdxAux arr x i with
+  | case1 => cases h
+  | case2 i hi hne ih =>
+    intro j hj hij
+    rcases eq_or_lt_of_le hij with rfl | hlt
+    · exact hne
+    · exact ih h j hj hlt
+  | case3 i hni =>
+    intro j hj hij
+    omega
+
+private theorem findIdxAux_eq_some_of_mem {α : Type*} [DecidableEq α] (arr : Array α) {x : α}
+    (hx : x ∈ arr.toList) : ∃ idx : Fin arr.size, findIdxAux arr x 0 = some idx := by
+  cases h : findIdxAux arr x 0 with
+  | some idx => exact ⟨idx, rfl⟩
+  | none =>
+    obtain ⟨j, hj, hjx⟩ := List.getElem_of_mem hx
+    exact absurd hjx (findIdxAux_none arr x h j hj (Nat.zero_le j))
+
+private def arcEndpoints (G : ArcGraph V E W) (arcs : List E) : Array V :=
+  (arcs.flatMap fun a => [G.src a, G.dst a]).eraseDups.toArray
+
+private def indexArcs (G : ArcGraph V E W) (verts : Array V) (arcs : List E) :
+    List (Fin verts.size × Fin verts.size × W × E) :=
+  arcs.filterMap fun a =>
+    match findIdxAux verts (G.src a) 0, findIdxAux verts (G.dst a) 0 with
+    | some si, some di => some (si, di, G.weight a, a)
+    | _, _ => none
+
+private theorem indexArcs_spec (G : ArcGraph V E W) (verts : Array V) :
+    ∀ arcs : List E,
+      (∀ a ∈ arcs, G.src a ∈ verts.toList ∧ G.dst a ∈ verts.toList) →
+      (indexArcs G verts arcs).map (fun t => t.2.2.2) = arcs ∧
+        ∀ t ∈ indexArcs G verts arcs,
+          verts[t.1] = G.src t.2.2.2 ∧ verts[t.2.1] = G.dst t.2.2.2 ∧
+            t.2.2.1 = G.weight t.2.2.2
+  | [], _ => ⟨rfl, fun _ h => by cases h⟩
+  | a :: rest, hmem => by
+    obtain ⟨hsrc, hdst⟩ := hmem a List.mem_cons_self
+    obtain ⟨si, hsi⟩ := findIdxAux_eq_some_of_mem verts hsrc
+    obtain ⟨di, hdi⟩ := findIdxAux_eq_some_of_mem verts hdst
+    obtain ⟨hmap, hall⟩ := indexArcs_spec G verts rest fun b hb =>
+      hmem b (List.mem_cons_of_mem a hb)
+    simp only [indexArcs, List.filterMap_cons, hsi, hdi] at hmap hall ⊢
+    refine ⟨congrArg (a :: ·) hmap, fun t ht => ?_⟩
+    rcases List.mem_cons.mp ht with rfl | ht'
+    · exact ⟨findIdxAux_sound verts _ hsi, findIdxAux_sound verts _ hdi, rfl⟩
+    · exact hall t ht'
+
+private def dpStepVec [AddCommMonoid W] [LinearOrder W] {n : ℕ}
+    (iarcs : List (Fin n × Fin n × W × E))
+    (prev : Vector (W × List E) n) : Vector (W × List E) n :=
+  iarcs.foldl
+    (fun next t =>
+      let ps := prev[t.1]
+      let cand := ps.1 + t.2.2.1
+      if cand < next[t.2.1].1 then
+        next.set t.2.1 (cand, t.2.2.2 :: ps.2)
+      else next)
+    prev
+
+private def dpRelaxVec [AddCommMonoid W] [LinearOrder W] {n : ℕ}
+    (iarcs : List (Fin n × Fin n × W × E)) : ℕ → Vector (W × List E) n
+  | 0 => Vector.replicate n (0, [])
+  | k + 1 => dpStepVec iarcs (dpRelaxVec iarcs k)
+
+private theorem dpRelax_of_notMem_dst [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W)
+    (arcs : List E) {v : V} (hv : ∀ a ∈ arcs, G.dst a ≠ v) :
+    ∀ k, G.dpRelax arcs k v = (0, [])
+  | 0 => rfl
+  | k + 1 => by
+    rw [dpRelax, Function.iterate_succ_apply', dpStep]
+    refine List.foldlRecOn (motive := fun best => best = (0, [])) arcs _
+      (dpRelax_of_notMem_dst G arcs hv k) fun best hb a ha => ?_
+    simp [hv a ha, hb]
+
+private theorem dpStepVec_foldl_eq [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W)
+    (verts : Array V) (hnodup : verts.toList.Nodup) (prev : Vector (W × List E) verts.size)
+    (f : V → W × List E)
+    (hprev : ∀ idx : Fin verts.size, (prev[idx].1, prev[idx].2.reverse) = f verts[idx]) :
+    ∀ (iarcs : List (Fin verts.size × Fin verts.size × W × E)),
+      (∀ t ∈ iarcs,
+        verts[t.1] = G.src t.2.2.2 ∧ verts[t.2.1] = G.dst t.2.2.2 ∧
+          t.2.2.1 = G.weight t.2.2.2) →
+      ∀ (init : Vector (W × List E) verts.size) (idx : Fin verts.size),
+        let res := iarcs.foldl
+          (fun next t =>
+            let ps := prev[t.1]
+            let cand := ps.1 + t.2.2.1
+            if cand < next[t.2.1].1 then
+              next.set t.2.1 (cand, t.2.2.2 :: ps.2)
+            else next)
+          init
+        (res[idx].1, res[idx].2.reverse) =
+          (iarcs.map (fun t => t.2.2.2)).foldl
+            (fun best a =>
+              if G.dst a = verts[idx] ∧ (f (G.src a)).1 + G.weight a < best.1 then
+                ((f (G.src a)).1 + G.weight a, (f (G.src a)).2 ++ [a])
+              else best)
+            (init[idx].1, init[idx].2.reverse)
+  | [], _, init, idx => rfl
+  | t :: rest, ht, init, idx => by
+    obtain ⟨hsrc, hdst, hw⟩ := ht t List.mem_cons_self
+    have ih := dpStepVec_foldl_eq G verts hnodup prev f hprev rest
+      (fun u hu => ht u (List.mem_cons_of_mem t hu))
+    simp only [List.foldl_cons, List.map_cons]
+    have hps : (prev[t.1].1, prev[t.1].2.reverse) = f (G.src t.2.2.2) := hsrc ▸ hprev t.1
+    have hps1 : prev[t.1].1 = (f (G.src t.2.2.2)).1 := by simpa using congrArg Prod.fst hps
+    have hps2 : prev[t.1].2.reverse = (f (G.src t.2.2.2)).2 := by simpa using congrArg Prod.snd hps
+    have hdst_iff : G.dst t.2.2.2 = verts[idx] ↔ t.2.1 = idx := by
+      rw [← hdst]
+      exact ⟨fun h => Fin.ext ((List.Nodup.getElem_inj_iff hnodup).1 h),
+        fun h => by cases h; rfl⟩
+    rw [ih _ idx]
+    congr 1
+    by_cases heq : t.2.1 = idx
+    · cases heq
+      simp only [hdst_iff, true_and, hps1, hw]
+      split_ifs with hlt
+      · have hget :
+            (init.set t.2.1.val ((f (G.src t.2.2.2)).1 + G.weight t.2.2.2,
+              t.2.2.2 :: prev[t.1].2))[t.2.1.val] =
+            ((f (G.src t.2.2.2)).1 + G.weight t.2.2.2, t.2.2.2 :: prev[t.1].2) :=
+          Vector.getElem_set_self t.2.1.isLt
+        change ((init.set t.2.1.val _)[t.2.1.val].1,
+          (init.set t.2.1.val _)[t.2.1.val].2.reverse) = _
+        rw [hget]
+        exact congrArg (Prod.mk _) (by rw [List.reverse_cons, hps2])
+      · rfl
+    · have hne : G.dst t.2.2.2 ≠ verts[idx] := fun h => heq (hdst_iff.1 h)
+      simp only [hne, false_and, ↓reduceIte]
+      split_ifs with hlt
+      · have hget :
+            (init.set t.2.1.val (prev[t.1].1 + t.2.2.1, t.2.2.2 :: prev[t.1].2))[idx.val] =
+            init[idx.val] :=
+          Vector.getElem_set_ne t.2.1.isLt idx.isLt (fun h => heq (Fin.ext h))
+        change ((init.set t.2.1.val _)[idx.val].1,
+          (init.set t.2.1.val _)[idx.val].2.reverse) = _
+        rw [hget]
+        rfl
+      · rfl
+
+private theorem arcEndpoints_mem (G : ArcGraph V E W) (arcs : List E) {a : E} (ha : a ∈ arcs) :
+    G.src a ∈ (arcEndpoints G arcs).toList ∧ G.dst a ∈ (arcEndpoints G arcs).toList := by
+  simp only [arcEndpoints, List.toList_toArray, List.mem_eraseDups, List.mem_flatMap,
+    List.mem_cons, List.not_mem_nil, or_false]
+  exact ⟨⟨a, ha, Or.inl rfl⟩, ⟨a, ha, Or.inr rfl⟩⟩
+
+private theorem dpRelaxVec_spec [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W)
+    (arcs : List E) :
+    let verts := arcEndpoints G arcs
+    let iarcs := indexArcs G verts arcs
+    ∀ (k : ℕ) (idx : Fin verts.size),
+      let res := dpRelaxVec iarcs k
+      (res[idx].1, res[idx].2.reverse) = G.dpRelax arcs k verts[idx] := by
+  intro verts iarcs k
+  obtain ⟨hmap, hall⟩ := indexArcs_spec G verts arcs (fun _ ha => arcEndpoints_mem G arcs ha)
+  have hnodup : verts.toList.Nodup := by
+    simpa [verts, arcEndpoints] using List.nodup_eraseDups
+  induction k with
+  | zero => intro idx; simp [dpRelaxVec, dpRelax]
+  | succ k ih =>
+    intro idx
+    have hrec : G.dpRelax arcs (k + 1) verts[idx] =
+        G.dpStep arcs (G.dpRelax arcs k) verts[idx] := by
+      rw [dpRelax, dpRelax, Function.iterate_succ_apply']
+    have hstep := dpStepVec_foldl_eq G verts hnodup (dpRelaxVec iarcs k) (G.dpRelax arcs k) ih
+      iarcs hall (dpRelaxVec iarcs k) idx
+    have hmap' : iarcs.map (fun t => t.2.2.2) = arcs := hmap
+    rw [hmap', ih idx] at hstep
+    simpa only [dpRelaxVec, dpStepVec, hrec, dpStep] using hstep
+
+/-- Materialized vector compiler implementation of `dpRelax`. -/
+def dpRelaxImpl [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W) (arcs : List E)
+    (k : ℕ) : V → W × List E :=
+  let verts := arcEndpoints G arcs
+  let table := dpRelaxVec (indexArcs G verts arcs) k
+  fun v =>
+    match findIdxAux verts v 0 with
+    | some idx => (table[idx].1, table[idx].2.reverse)
+    | none => (0, [])
+
+private theorem dpRelax_eq_dpRelaxImpl_apply [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W)
+    (arcs : List E) (k : ℕ) (v : V) : G.dpRelax arcs k v = G.dpRelaxImpl arcs k v := by
+  dsimp only [dpRelaxImpl]
+  cases h : findIdxAux (arcEndpoints G arcs) v 0 with
+  | some idx =>
+    exact (findIdxAux_sound (arcEndpoints G arcs) v h ▸ dpRelaxVec_spec G arcs k idx).symm
+  | none =>
+    refine dpRelax_of_notMem_dst G arcs (fun a ha hdst => ?_) k
+    obtain ⟨idx, hidx⟩ := findIdxAux_eq_some_of_mem (arcEndpoints G arcs)
+      (hdst ▸ (arcEndpoints_mem G arcs ha).2)
+    rw [h] at hidx
+    cases hidx
+
+/-- Compiled code replaces `dpRelax` with `dpRelaxImpl`, avoiding exponential closure nesting. -/
+@[csimp] theorem dpRelax_eq_dpRelaxImpl : @dpRelax = @dpRelaxImpl := by
+  funext V E W _ _ _ G arcs k v
+  exact dpRelax_eq_dpRelaxImpl_apply G arcs k v
+
+/-- Materialized vector compiler implementation of `findNegCycleOrPotential`, executing all
+`vs.length - 1` relaxation rounds in `O(|V| * |E|)` on a single pre-indexed vector table. -/
+def findNegCycleOrPotentialImpl [AddCommMonoid W] [LinearOrder W] (G : ArcGraph V E W)
+    (vs : List V) (arcs : List E) : List E ⊕ (V → W) :=
+  let verts := arcEndpoints G arcs
+  let iarcs := indexArcs G verts arcs
+  let table := dpRelaxVec iarcs (vs.length - 1)
+  match iarcs.find? fun ⟨si, di, w, _⟩ => decide (table[si].1 + w < table[di].1) with
+  | none =>
+    let dists : Vector W verts.size := table.map Prod.fst
+    Sum.inr fun v =>
+      match findIdxAux verts v 0 with
+      | some idx => dists[idx]
+      | none => 0
+  | some ⟨si, _, _, a⟩ =>
+    Sum.inl (G.peelNegCycle (G.dst a) (table[si].2.reverse ++ [a]))
+
+private theorem find?_map_congr {α β : Type*} (f : α → β) (p : α → Bool) (q : β → Bool) :
+    ∀ l : List α, (∀ x ∈ l, p x = q (f x)) →
+      (l.find? p).map f = (l.map f).find? q
+  | [], _ => rfl
+  | x :: xs, h => by
+    simp only [List.find?_cons, List.map_cons, h x List.mem_cons_self]
+    cases q (f x) with
+    | true => rfl
+    | false => exact find?_map_congr f p q xs fun y hy => h y (List.mem_cons_of_mem x hy)
+
+/-- Compiled code replaces `findNegCycleOrPotential` with `findNegCycleOrPotentialImpl`, keeping
+kernel reduction unchanged while running Bellman-Ford in `O(|V| * |E|)` time. -/
+@[csimp] theorem findNegCycleOrPotential_eq_findNegCycleOrPotentialImpl :
+    @findNegCycleOrPotential = @findNegCycleOrPotentialImpl := by
+  funext V E W _ _ _ G vs arcs
+  dsimp only [findNegCycleOrPotential, findNegCycleOrPotentialImpl]
+  let verts := arcEndpoints G arcs
+  let iarcs := indexArcs G verts arcs
+  let k := vs.length - 1
+  let table := dpRelaxVec iarcs k
+  obtain ⟨hmap, hall⟩ := indexArcs_spec G verts arcs (fun _ ha => arcEndpoints_mem G arcs ha)
+  have hspec := dpRelaxVec_spec G arcs k
+  have hfind :
+      (iarcs.find? fun ⟨si, di, w, _⟩ => decide (table[si].1 + w < table[di].1)).map
+        (fun ⟨_, _, _, a⟩ => a) =
+      arcs.find? fun a => decide ((G.dpRelax arcs k (G.src a)).1 + G.weight a <
+        (G.dpRelax arcs k (G.dst a)).1) := by
+    have hfm := find?_map_congr
+      (fun (t : Fin verts.size × Fin verts.size × W × E) => match t with | ⟨_, _, _, a⟩ => a)
+      (fun t => match t with | ⟨si, di, w, _⟩ => decide (table[si].1 + w < table[di].1))
+      (fun a => decide ((G.dpRelax arcs k (G.src a)).1 + G.weight a <
+        (G.dpRelax arcs k (G.dst a)).1))
+      iarcs fun t ht => by
+        rcases t with ⟨si, di, w, a⟩
+        obtain ⟨hsrc, hdst, hw⟩ := hall _ ht
+        have h1 : table[si].1 = (G.dpRelax arcs k (G.src a)).1 := by
+          have := congrArg Prod.fst (hspec si)
+          rwa [hsrc] at this
+        have h2 : table[di].1 = (G.dpRelax arcs k (G.dst a)).1 := by
+          have := congrArg Prod.fst (hspec di)
+          rwa [hdst] at this
+        dsimp only at hw ⊢
+        rw [h1, h2, hw]
+    rwa [show iarcs.map (fun ⟨_, _, _, a⟩ => a) = arcs from hmap] at hfm
+  cases hf : iarcs.find? (fun ⟨si, di, w, _⟩ => decide (table[si].1 + w < table[di].1)) with
+  | none =>
+    rw [hf, Option.map_none] at hfind
+    rw [← hfind]
+    refine congrArg Sum.inr (funext fun v => ?_)
+    have hdp := congrArg Prod.fst (dpRelax_eq_dpRelaxImpl_apply G arcs k v)
+    dsimp only [dpRelaxImpl] at hdp
+    rw [hdp]
+    cases findIdxAux verts v 0 <;> simp [k]
+  | some t =>
+    rcases t with ⟨si, di, w, a⟩
+    rw [hf, Option.map_some] at hfind
+    rw [← hfind]
+    obtain ⟨hsrc, _, _⟩ := hall _ (List.mem_of_find?_eq_some hf)
+    have htr : table[si].2.reverse = (G.dpRelax arcs k (G.src a)).2 := by
+      have := congrArg Prod.snd (hspec si)
+      rwa [hsrc] at this
+    exact congrArg Sum.inl (congrArg (G.peelNegCycle (G.dst a)) (congrArg (· ++ [a]) htr.symm))
+
 end CertifyingBellmanFord
 
 end ArcGraph

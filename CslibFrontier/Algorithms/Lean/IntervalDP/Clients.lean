@@ -396,6 +396,176 @@ theorem intervalDP_eq (w : ℕ → ℕ → ℕ → β) (n : ℕ) :
   simp only [intervalDP, hT 0 n le_rfl le_rfl, intervalOptTree, Nat.sub_zero,
     buildSplitTree_congr hR fun a b ha hab hb => hR a b ha hab hb ▸ intervalOptSplit_mem w hab]
 
+/-! ### Materialized array implementation for compiled execution -/
+
+private def readTable (n : ℕ) (arr : Array (Entry β)) (i j : ℕ) : Entry β :=
+  if h : i ≤ n ∧ j ≤ n ∧ i * (n + 1) + j < arr.size then arr[i * (n + 1) + j] else ⟨0, 0⟩
+
+private def intervalDiagArr (w : ℕ → ℕ → ℕ → β) (n d : ℕ) (arr : Array (Entry β)) :
+    Array (Entry β) :=
+  (List.range (n + 1 - d)).foldl
+    (fun acc i =>
+      let e := scan
+        (fun k =>
+          w i k (i + d) + (readTable n acc i k).cost + (readTable n acc k (i + d)).cost)
+        (i + 1) (i + d - 1)
+      acc.setIfInBounds (i * (n + 1) + (i + d)) e)
+    arr
+
+private def intervalTableArr (w : ℕ → ℕ → ℕ → β) (n : ℕ) : ℕ → Array (Entry β)
+  | 0 => Array.replicate ((n + 1) * (n + 1)) ⟨0, 0⟩
+  | 1 => Array.replicate ((n + 1) * (n + 1)) ⟨0, 0⟩
+  | d + 2 => intervalDiagArr w n (d + 2) (intervalTableArr w n (d + 1))
+
+private theorem flatIdx_inj {n a₁ b₁ a₂ b₂ : ℕ} (hb₁ : b₁ ≤ n) (hb₂ : b₂ ≤ n)
+    (h : a₁ * (n + 1) + b₁ = a₂ * (n + 1) + b₂) : a₁ = a₂ ∧ b₁ = b₂ := by
+  have h1 : (a₁ * (n + 1) + b₁) / (n + 1) = a₁ := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.succ_pos n), Nat.div_eq_of_lt (by omega),
+      Nat.zero_add]
+  have h2 : (a₂ * (n + 1) + b₂) / (n + 1) = a₂ := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.succ_pos n), Nat.div_eq_of_lt (by omega),
+      Nat.zero_add]
+  have ha : a₁ = a₂ := h1.symm.trans ((congrArg (· / (n + 1)) h).trans h2)
+  subst ha
+  exact ⟨rfl, by omega⟩
+
+private theorem flatIdx_lt {n i j : ℕ} (hi : i ≤ n) (hj : j ≤ n) :
+    i * (n + 1) + j < (n + 1) * (n + 1) := by
+  calc i * (n + 1) + j < i * (n + 1) + (n + 1) := by omega
+    _ = (i + 1) * (n + 1) := by rw [Nat.succ_mul]
+    _ ≤ (n + 1) * (n + 1) := Nat.mul_le_mul_right _ (Nat.succ_le_succ hi)
+
+omit [LinearOrder β] in
+private theorem readTable_setIfInBounds {n i j a b : ℕ} {arr : Array (Entry β)} {e : Entry β}
+    (hsz : arr.size = (n + 1) * (n + 1)) (hi : i ≤ n) (hj : j ≤ n) :
+    readTable n (arr.setIfInBounds (i * (n + 1) + j) e) a b =
+      if a = i ∧ b = j then e else readTable n arr a b := by
+  have hlt := hsz ▸ flatIdx_lt hi hj
+  unfold readTable
+  by_cases hab : a ≤ n ∧ b ≤ n
+  · have hlt' := hsz ▸ flatIdx_lt hab.1 hab.2
+    simp only [hab, hlt', Array.size_setIfInBounds, and_self, ↓reduceDIte,
+      Array.getElem_setIfInBounds]
+    by_cases hidx : i * (n + 1) + j = a * (n + 1) + b
+    · obtain ⟨rfl, rfl⟩ := flatIdx_inj hj hab.2 hidx
+      simp
+    · have hne : ¬ (a = i ∧ b = j) := by rintro ⟨rfl, rfl⟩; exact hidx rfl
+      simp [hidx, hne]
+  · have hne : ¬ (a = i ∧ b = j) := by rintro ⟨rfl, rfl⟩; exact hab ⟨hi, hj⟩
+    have hneg : ¬ (a ≤ n ∧ b ≤ n ∧ a * (n + 1) + b < arr.size) := fun h => hab ⟨h.1, h.2.1⟩
+    simp [hneg, hne]
+
+omit [AddCommMonoid β] in
+private theorem scan_congr {c₁ c₂ : ℕ → β} {lo hi : ℕ} (hle : lo ≤ hi)
+    (h : ∀ k, lo ≤ k → k ≤ hi → c₁ k = c₂ k) :
+    scan c₁ lo hi = scan c₂ lo hi := by
+  have aux : ∀ m, lo + m ≤ hi →
+      (List.range' (lo + 1) m).foldl (OptimalBST.bestStep c₁) ⟨c₁ lo, lo⟩ =
+        (List.range' (lo + 1) m).foldl (OptimalBST.bestStep c₂) ⟨c₂ lo, lo⟩ := by
+    intro m hm
+    induction m with
+    | zero => simp [h lo le_rfl hle]
+    | succ m ih =>
+      rw [List.range'_concat, List.foldl_append, List.foldl_append, List.foldl_cons,
+        List.foldl_cons, List.foldl_nil, List.foldl_nil, ih (by omega)]
+      simp [OptimalBST.bestStep, h (lo + 1 + m) (by omega) (by omega)]
+  exact aux (hi - lo) (by omega)
+
+private theorem intervalDiagArr_spec (w : ℕ → ℕ → ℕ → β) (n d : ℕ) (hd : 2 ≤ d)
+    (arr : Array (Entry β)) (hsz : arr.size = (n + 1) * (n + 1)) :
+    ∀ k ≤ n + 1 - d,
+      let res := (List.range k).foldl
+        (fun acc i =>
+          let e := scan
+            (fun m =>
+              w i m (i + d) + (readTable n acc i m).cost + (readTable n acc m (i + d)).cost)
+            (i + 1) (i + d - 1)
+          acc.setIfInBounds (i * (n + 1) + (i + d)) e)
+        arr
+      res.size = (n + 1) * (n + 1) ∧
+        ∀ a b, readTable n res a b =
+          if a < k ∧ b = a + d then
+            scan (intervalCand w (readTable n arr) a (a + d)) (a + 1) (a + d - 1)
+          else readTable n arr a b := by
+  intro k hk
+  set step : Array (Entry β) → ℕ → Array (Entry β) := fun acc i =>
+    let e := scan
+      (fun m =>
+        w i m (i + d) + (readTable n acc i m).cost + (readTable n acc m (i + d)).cost)
+      (i + 1) (i + d - 1)
+    acc.setIfInBounds (i * (n + 1) + (i + d)) e
+  induction k with
+  | zero => exact ⟨hsz, fun _ _ => by simp⟩
+  | succ k ih =>
+    obtain ⟨hsz_k, hread_k⟩ := ih (by omega)
+    simp only [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    have hscan :
+        scan (fun m =>
+            w k m (k + d) + (readTable n ((List.range k).foldl step arr) k m).cost +
+              (readTable n ((List.range k).foldl step arr) m (k + d)).cost)
+          (k + 1) (k + d - 1) =
+          scan (intervalCand w (readTable n arr) k (k + d)) (k + 1) (k + d - 1) := by
+      refine scan_congr (by omega) fun m hm₁ hm₂ => ?_
+      rw [hread_k k m, hread_k m (k + d), ite_eq_right (by omega), ite_eq_right (by omega),
+        intervalCand]
+    refine ⟨by simpa [step, Array.size_setIfInBounds] using hsz_k, fun a b => ?_⟩
+    dsimp only [step]
+    rw [hscan, readTable_setIfInBounds hsz_k (by omega) (by omega), hread_k a b]
+    split_ifs <;> grind
+
+private theorem intervalTableArr_spec (w : ℕ → ℕ → ℕ → β) (n : ℕ) :
+    ∀ d, (intervalTableArr w n d).size = (n + 1) * (n + 1) ∧
+      ∀ a b, readTable n (intervalTableArr w n d) a b = intervalTable w n d a b
+  | 0 => ⟨Array.size_replicate, fun a b => by
+      simp [intervalTableArr, intervalTable, readTable]⟩
+  | 1 => ⟨Array.size_replicate, fun a b => by
+      simp [intervalTableArr, intervalTable, readTable]⟩
+  | d + 2 => by
+    obtain ⟨hsz, hread⟩ := intervalTableArr_spec w n (d + 1)
+    obtain ⟨hsz', hread'⟩ := intervalDiagArr_spec w n (d + 2) (by omega) _ hsz (n + 1 - (d + 2))
+      le_rfl
+    refine ⟨hsz', fun a b => ?_⟩
+    rw [intervalTableArr, intervalDiagArr, hread' a b, intervalTable, intervalDiag, foldl_setCell]
+    have hT : readTable n (intervalTableArr w n (d + 1)) = intervalTable w n (d + 1) :=
+      funext fun x => funext fun y => hread x y
+    simp only [List.mem_range, hT]
+
+/-- Direct lookup compiler implementation of `intervalDiag`. -/
+def intervalDiagImpl (w : ℕ → ℕ → ℕ → β) (n d : ℕ) (T : Table β) : Table β :=
+  fun a b =>
+    if a < n + 1 - d ∧ b = a + d then
+      scan (intervalCand w T a (a + d)) (a + 1) (a + d - 1)
+    else T a b
+
+/-- Compiled code replaces `intervalDiag` with `intervalDiagImpl`. -/
+@[csimp] theorem intervalDiag_eq_intervalDiagImpl : @intervalDiag = @intervalDiagImpl := by
+  funext β _ _ w n d T a b
+  simp [intervalDiag, intervalDiagImpl, foldl_setCell]
+
+/-- Materialized flat-array compiler implementation of `intervalTable`. -/
+def intervalTableImpl (w : ℕ → ℕ → ℕ → β) (n d : ℕ) : Table β :=
+  readTable n (intervalTableArr w n d)
+
+/-- Compiled code replaces `intervalTable` with `intervalTableImpl`, computing the table in
+`O(n³)` using a flat array instead of nested closures. -/
+@[csimp] theorem intervalTable_eq_intervalTableImpl : @intervalTable = @intervalTableImpl := by
+  funext β _ _ w n d a b
+  exact ((intervalTableArr_spec w n d).2 a b).symm
+
+/-- Materialized flat-array compiler implementation of `intervalDP`, building the table once and
+reading both optimal cost and split points in `O(1)` per lookup. -/
+def intervalDPImpl (w : ℕ → ℕ → ℕ → β) (n : ℕ) : Solution β :=
+  let arr := intervalTableArr w n n
+  ⟨(readTable n arr 0 n).cost, buildSplitTree (fun i j => (readTable n arr i j).root) n 0 n⟩
+
+/-- Compiled code replaces `intervalDP` with `intervalDPImpl`, computing the DP table once in
+`O(n³)` time while leaving kernel reduction unchanged. -/
+@[csimp] theorem intervalDP_eq_intervalDPImpl : @intervalDP = @intervalDPImpl := by
+  funext β _ _ w n
+  have hT : readTable n (intervalTableArr w n n) = intervalTable w n n :=
+    funext fun a => funext fun b => (intervalTableArr_spec w n n).2 a b
+  simp only [intervalDP, intervalDPImpl, hT]
+
 end Recurrence
 
 /-! ### Client 1: Matrix-chain multiplication (CLRS Section 15.2) -/

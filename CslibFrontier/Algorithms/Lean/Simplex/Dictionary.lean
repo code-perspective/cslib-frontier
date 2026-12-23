@@ -12,6 +12,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Data.Fintype.Basic
 public import Mathlib.Order.Bounds.Defs
+public import Mathlib.Data.Finset.Sort
 import Mathlib.Algebra.BigOperators.Field
 
 /-!
@@ -127,24 +128,27 @@ structure Equivalent [Fintype ι] [DecidableEq ι] (D D' : Dictionary ι K) : Pr
 and into the objective. The new basis is `insert s (D.basis.erase r)`. Entries outside the new
 index ranges are set to `0`. The result is meaningful when `r ∈ D.basis`, `s ∉ D.basis` and
 `D.coeff r s ≠ 0`. -/
-@[expose] def pivot [DecidableEq ι] (D : Dictionary ι K) (r s : ι) : Dictionary ι K where
-  basis := insert s (D.basis.erase r)
-  rhs i :=
-    if i = s then -D.rhs r / D.coeff r s
-    else if i ∈ D.basis ∧ i ≠ r then D.rhs i - D.coeff i s * D.rhs r / D.coeff r s
-    else 0
-  coeff i j :=
-    if j = s ∨ j ∈ D.basis ∧ j ≠ r then 0
-    else if i = s then (if j = r then 1 / D.coeff r s else -D.coeff r j / D.coeff r s)
-    else if i ∈ D.basis ∧ i ≠ r then
-      (if j = r then D.coeff i s / D.coeff r s
-        else D.coeff i j - D.coeff i s * D.coeff r j / D.coeff r s)
-    else 0
-  objConst := D.objConst - D.objCoeff s * D.rhs r / D.coeff r s
-  objCoeff j :=
-    if j = s ∨ j ∈ D.basis ∧ j ≠ r then 0
-    else if j = r then D.objCoeff s / D.coeff r s
-    else D.objCoeff j - D.objCoeff s * D.coeff r j / D.coeff r s
+@[expose] def pivot [DecidableEq ι] (D : Dictionary ι K) (r s : ι) : Dictionary ι K :=
+  let piv := D.coeff r s
+  let rhsR := D.rhs r
+  let objS := D.objCoeff s
+  { basis := insert s (D.basis.erase r)
+    rhs := fun i =>
+      if i = s then -rhsR / piv
+      else if i ∈ D.basis ∧ i ≠ r then D.rhs i - D.coeff i s * rhsR / piv
+      else 0
+    coeff := fun i j =>
+      if j = s ∨ j ∈ D.basis ∧ j ≠ r then 0
+      else if i = s then (if j = r then 1 / piv else -D.coeff r j / piv)
+      else if i ∈ D.basis ∧ i ≠ r then
+        (if j = r then D.coeff i s / piv
+          else D.coeff i j - D.coeff i s * D.coeff r j / piv)
+      else 0
+    objConst := D.objConst - objS * rhsR / piv
+    objCoeff := fun j =>
+      if j = s ∨ j ∈ D.basis ∧ j ≠ r then 0
+      else if j = r then objS / piv
+      else D.objCoeff j - objS * D.coeff r j / piv }
 
 /-- The edge direction of the nonbasic variable `s`: increasing `x s` by `t` while keeping the
 other nonbasic variables at `0` changes each basic `x i` by `t * coeff i s`. -/
@@ -306,6 +310,130 @@ theorem objConst_pivot (r s : ι) :
   grind [pivot, ratio]
 
 end Field
+
+section Materialize
+
+/-- Binary search for `x` in a sorted array `elems` over `[lo, hi)`. -/
+private def bsearchIdx {ι : Type*} [LinearOrder ι] (elems : Array ι) (x : ι) (lo hi : ℕ) :
+    Option (Fin elems.size) :=
+  if h : lo < hi ∧ hi ≤ elems.size then
+    let mid := lo + (hi - lo) / 2
+    let y := elems[mid]'(by omega)
+    if x < y then bsearchIdx elems x lo mid
+    else if y < x then bsearchIdx elems x (mid + 1) hi
+    else some ⟨mid, by omega⟩
+  else none
+termination_by hi - lo
+
+private theorem bsearchIdx_sound {ι : Type*} [LinearOrder ι] (elems : Array ι) (x : ι) :
+    ∀ {lo hi : ℕ} {idx : Fin elems.size},
+      bsearchIdx elems x lo hi = some idx → elems[idx] = x := by
+  intro lo hi idx h
+  fun_induction bsearchIdx elems x lo hi with
+  | case1 _ _ _ _ _ _ ih => exact ih h
+  | case2 _ _ _ _ _ _ _ ih => exact ih h
+  | case3 _ _ _ _ _ hlt hgt =>
+    cases Option.some.inj h
+    exact le_antisymm (not_lt.1 hlt) (not_lt.1 hgt)
+  | case4 => cases h
+
+private theorem bsearchIdx_complete {ι : Type*} [LinearOrder ι] (elems : Array ι)
+    (hmono : ∀ i j (hi : i < elems.size) (hj : j < elems.size), i < j → elems[i] ≤ elems[j])
+    (x : ι) :
+    ∀ {lo hi : ℕ}, hi ≤ elems.size →
+      (∃ k : Fin elems.size, lo ≤ k.val ∧ k.val < hi ∧ elems[k] = x) →
+      ∃ idx : Fin elems.size, bsearchIdx elems x lo hi = some idx := by
+  intro lo hi hhi hk
+  fun_induction bsearchIdx elems x lo hi with
+  | case1 lo hi h mid y hlt ih =>
+    obtain ⟨k, hlo, khi, hkx⟩ := hk
+    have hkm : k.val < mid := by
+      by_contra hge
+      rcases eq_or_lt_of_le (not_lt.1 hge) with heq | hgt
+      · exact hlt.ne (hkx.symm.trans (by simp [y, heq]))
+      · exact hlt.not_ge (hkx ▸ hmono mid k.val (by omega) k.isLt hgt)
+    exact ih (by omega) ⟨k, hlo, hkm, hkx⟩
+  | case2 lo hi h mid y hlt hgt ih =>
+    obtain ⟨k, hlo, khi, hkx⟩ := hk
+    have hmk : mid < k.val := by
+      by_contra hle
+      rcases eq_or_lt_of_le (not_lt.1 hle) with heq | hlt'
+      · exact hgt.ne (by simpa [y, ← heq] using hkx)
+      · exact hgt.not_ge (hkx ▸ hmono k.val mid k.isLt (by omega) hlt')
+    exact ih hhi ⟨k, by omega, khi, hkx⟩
+  | case3 lo hi h mid => exact ⟨⟨mid, by omega⟩, rfl⟩
+  | case4 lo hi h =>
+    obtain ⟨k, hlo, khi, _⟩ := hk
+    exact absurd ⟨Nat.lt_of_le_of_lt hlo khi, hhi⟩ h
+
+/-- Materialize the `rhs`, `coeff`, and `objCoeff` tables of `D` into vectors indexed by the
+sorted enumeration of `ι`, so subsequent entry lookups run in `O(log |ι|)` time without nested
+pivot closures. -/
+def materialize [Fintype ι] [LinearOrder ι] [Zero K] (D : Dictionary ι K) : Dictionary ι K :=
+  let elems : Array ι := (Finset.univ.sort (· ≤ ·)).toArray
+  let rhsVec : Vector K elems.size := Vector.ofFn fun i => D.rhs elems[i]
+  let objVec : Vector K elems.size := Vector.ofFn fun i => D.objCoeff elems[i]
+  let coeffVec : Vector (Vector K elems.size) elems.size :=
+    Vector.ofFn fun i => Vector.ofFn fun j => D.coeff elems[i] elems[j]
+  { basis := D.basis
+    rhs := fun i =>
+      match bsearchIdx elems i 0 elems.size with
+      | some ix => rhsVec[ix.val]
+      | none => 0
+    coeff := fun i j =>
+      match bsearchIdx elems i 0 elems.size with
+      | some ix =>
+        match bsearchIdx elems j 0 elems.size with
+        | some iy => (coeffVec[ix.val])[iy.val]
+        | none => 0
+      | none => 0
+    objConst := D.objConst
+    objCoeff := fun j =>
+      match bsearchIdx elems j 0 elems.size with
+      | some iy => objVec[iy.val]
+      | none => 0 }
+
+/-- Materializing a dictionary preserves it identically. -/
+@[simp]
+theorem materialize_eq [Fintype ι] [LinearOrder ι] [Zero K] (D : Dictionary ι K) :
+    D.materialize = D := by
+  let l := Finset.univ.sort (· ≤ · : ι → ι → Prop)
+  let elems := l.toArray
+  have hmono : ∀ i j (hi : i < elems.size) (hj : j < elems.size),
+      i < j → elems[i] ≤ elems[j] :=
+    List.pairwise_iff_getElem.1 (Finset.pairwise_sort (Finset.univ : Finset ι) (· ≤ ·))
+  have hfind (x : ι) : ∃ idx : Fin elems.size, bsearchIdx elems x 0 elems.size = some idx := by
+    obtain ⟨k, hk, hkx⟩ := List.getElem_of_mem ((Finset.mem_sort (· ≤ ·)).2 (Finset.mem_univ x))
+    exact bsearchIdx_complete elems hmono x le_rfl ⟨⟨k, hk⟩, Nat.zero_le k, hk, hkx⟩
+  apply Dictionary.ext
+  · rfl
+  · funext i
+    obtain ⟨ix, hix⟩ := hfind i
+    dsimp only [materialize]
+    change (match bsearchIdx elems i 0 elems.size with | some ix => _ | none => 0) = D.rhs i
+    rw [hix]
+    simp only [Vector.getElem_ofFn]
+    exact congrArg D.rhs (bsearchIdx_sound elems i hix)
+  · funext i j
+    obtain ⟨ix, hix⟩ := hfind i
+    obtain ⟨iy, hiy⟩ := hfind j
+    dsimp only [materialize]
+    change (match bsearchIdx elems i 0 elems.size with
+      | some ix => match bsearchIdx elems j 0 elems.size with | some iy => _ | none => 0
+      | none => 0) = D.coeff i j
+    rw [hix, hiy]
+    simp only [Vector.getElem_ofFn]
+    exact congrArg₂ D.coeff (bsearchIdx_sound elems i hix) (bsearchIdx_sound elems j hiy)
+  · rfl
+  · funext j
+    obtain ⟨iy, hiy⟩ := hfind j
+    dsimp only [materialize]
+    change (match bsearchIdx elems j 0 elems.size with | some iy => _ | none => 0) = D.objCoeff j
+    rw [hiy]
+    simp only [Vector.getElem_ofFn]
+    exact congrArg D.objCoeff (bsearchIdx_sound elems j hiy)
+
+end Materialize
 
 section Ordered
 
