@@ -19,22 +19,21 @@ import CslibFrontier.Tactic.SuppCases
 Concrete positive, negative, and boundary witnesses verifying:
 1. **Stateful TreeKEM and MLS commit processing (`treeKEMProcessCommit`, `mlsProcessCommit`):**
    * Receivers genuinely update both their public ratchet tree (`PublicRatchetTree`) and their
-     local shared-ancestor private keys (`MemberPrivateState`), enabling a second consecutive
-     epoch committed by another member using its updated state.
-   * Invalid commits are rejected (`none`): self-commits, tampered shared-ancestor
-     `UpdatePath.pathPublicKeys`, removed members retaining stale private keys (both empty-copath
-     commits and commits whose ciphertext targets their blank leaf), non-copath shared-ancestor
-     ciphertext targets (`rootPos 2`), wrong-epoch `GroupContext`s, and wrong-`groupId`
-     `GroupContext`s.
+     local shared-ancestor private keys (`MemberPrivateState`, with ephemeral path secrets erased),
+     enabling a second consecutive epoch committed by another member using its updated state.
+   * Invalid commits are rejected (`none`): self-commits, blank/removed receiver leaves, tampered
+     shared-ancestor `UpdatePath.pathPublicKeys`, non-copath shared-ancestor ciphertext targets
+     (`rootPos 2`), wrong-epoch `GroupContext`s, wrong-`groupId` `GroupContext`s, wrong-`treeHash`
+     `GroupContext`s, and wrong-`confirmedTranscriptHash` `GroupContext`s.
 2. **`UpdatePath.pathPublicKeys` sensitivity:**
    * Distinct `pathPublicKeys` on non-shared nodes are genuinely read by `treeKEMProcessCommit`
      and written into the receiver's updated public tree.
    * Tampering with `pathPublicKeys` on a shared ancestor causes `treeKEMProcessCommit` to reject.
 3. **RFC 5869 HKDF-SHA256 MLS schedule instantiation (toy unframed encoding):**
    * `MLSSchedule.deriveEpoch` instantiated with `HKDF.hkdfExtractSHA256` and
-     `HKDF.hkdfExpandSHA256` (via a toy unframed context/label encoding, not RFC 9420
-     `ExpandWithLabel`/`KDFLabel`) produces 32-byte epoch secrets, differs from XOR on
-     `joinerSecret`, and separates distinct `GroupContext` epochs (kernel-checked via
+     `HKDF.hkdfExpandSHA256` (binding `GroupContext` into both `joinerSecret` and `epochSecret`)
+     produces 32-byte epoch secrets, differs from XOR on `joinerSecret`, and separates distinct
+     `GroupContext` epochs on both `joinerSecret` and `applicationSecret` (kernel-checked via
      `decide +kernel`).
 4. **Double Ratchet `chainKDF` exercise:**
    * `DoubleRatchetScheme.asymmetricStep` genuinely invokes `chainKDF` (advancing `chainKey`,
@@ -79,24 +78,30 @@ private def initPubTree : PublicRatchetTree 2 ℕ :=
     else if p = leafPos leafCarol then ⟨some 103⟩
     else PublicTreeNode.blank⟩
 
-private def mkLeafPriv (ℓ : LeafIndex 2) (s0 : ℕ) : MemberPrivateState 2 ℕ ℕ :=
-  ⟨ℓ, fun k _ => if k = 0 then some ⟨s0, s0⟩ else none⟩
+private def mkLeafPriv (ℓ : LeafIndex 2) (s0 : ℕ) : MemberPrivateState 2 ℕ :=
+  ⟨ℓ, fun k _ => if k = 0 then some ⟨s0⟩ else none⟩
 
-private def aliceSt0 : MemberState 2 ℕ ℕ ℕ := ⟨initPubTree, mkLeafPriv leafAlice 1⟩
-private def bobSt0 : MemberState 2 ℕ ℕ ℕ := ⟨initPubTree, mkLeafPriv leafBob 2⟩
-private def carolSt0 : MemberState 2 ℕ ℕ ℕ := ⟨initPubTree, mkLeafPriv leafCarol 3⟩
+private def aliceSt0 : MemberState 2 ℕ ℕ := ⟨initPubTree, mkLeafPriv leafAlice 1⟩
+private def bobSt0 : MemberState 2 ℕ ℕ := ⟨initPubTree, mkLeafPriv leafBob 2⟩
+private def carolSt0 : MemberState 2 ℕ ℕ := ⟨initPubTree, mkLeafPriv leafCarol 3⟩
 
 private def toyMLSSchedule : MLSSchedule ℕ (GroupContext ℕ ℕ ℕ) where
-  extractJoiner prevInit commitSec := 3 * prevInit + 5 * commitSec + 1
+  extractJoiner prevInit commitSec ctx := 3 * prevInit + 5 * commitSec + 19 * ctx.epoch + 1
   extractEpoch joiner ctx :=
     joiner + 7 * ctx.groupId + 11 * ctx.epoch + 13 * ctx.treeHash + 17 * ctx.confirmedTranscriptHash
   deriveApplication e := 2 * e + 1
   deriveConfirmation e := 2 * e + 2
   deriveNextInit e := 2 * e + 3
 
+private def toyHashTree (t : PublicRatchetTree 2 ℕ) : ℕ :=
+  ((t.node (rootPos 2)).publicKey).getD 10
+
+private def toyHashTranscript (prev : ℕ) (u : UpdatePath 2 ℕ ℕ) : ℕ :=
+  prev + u.pathPublicKeys 2 (by decide)
+
 private def initCtx : GroupContext ℕ ℕ ℕ := ⟨42, 0, 10, 20⟩
-private def ctx1 : GroupContext ℕ ℕ ℕ := ⟨42, 1, 11, 21⟩
-private def ctx2 : GroupContext ℕ ℕ ℕ := ⟨42, 2, 12, 22⟩
+private def ctx1 : GroupContext ℕ ℕ ℕ := ⟨42, 1, 125, 145⟩
+private def ctx2 : GroupContext ℕ ℕ ℕ := ⟨42, 2, 129, 274⟩
 
 private def mlsAlice0 : MLSMemberState 2 ℕ ℕ ℕ ℕ ℕ ℕ := ⟨aliceSt0, initCtx, 7, 0, 0⟩
 private def mlsBob0 : MLSMemberState 2 ℕ ℕ ℕ ℕ ℕ ℕ := ⟨bobSt0, initCtx, 7, 0, 0⟩
@@ -116,13 +121,13 @@ private def aliceUpd1 : UpdatePath 2 ℕ ℕ where
     | 0, _ => [⟨leafPos leafBob, 117⟩]
     | _, _ => [⟨leafPos leafCarol, 128⟩]
 
-private def aliceSt1 : MemberState 2 ℕ ℕ ℕ :=
+private def aliceSt1 : MemberState 2 ℕ ℕ :=
   ⟨applyUpdatePathPublic initPubTree aliceUpd1,
     applyUpdateSenderPrivate toyTreeKEMScheme leafAlice 5⟩
 
 /-- Epoch-1 positive witness: Bob and Carol process Alice's commit, recover `commitSecret = 32`,
 update their public ratchet trees to match Alice's new public keys (`105`, `115`, `125`), and
-update their private direct-path secrets on shared ancestors with Alice. -/
+update their private direct-path secret keys on shared ancestors with Alice. -/
 theorem treeKEM_epoch1_receiver_state_updates :
     (match treeKEMProcessCommit toyTreeKEMScheme bobSt0 aliceUpd1 with
       | some (bobSt1, cs) =>
@@ -130,9 +135,9 @@ theorem treeKEM_epoch1_receiver_state_updates :
           (bobSt1.tree.node (leafPos leafAlice)).publicKey = some 105 ∧
           (bobSt1.tree.node (directNode leafBob 1 (by decide))).publicKey = some 115 ∧
           (bobSt1.tree.node (rootPos 2)).publicKey = some 125 ∧
-          bobSt1.priv.directSecret 0 (by decide) = some ⟨2, 2⟩ ∧
-          bobSt1.priv.directSecret 1 (by decide) = some ⟨15, 15⟩ ∧
-          bobSt1.priv.directSecret 2 (by decide) = some ⟨25, 25⟩ ∧
+          bobSt1.priv.directSecret 0 (by decide) = some ⟨2⟩ ∧
+          bobSt1.priv.directSecret 1 (by decide) = some ⟨15⟩ ∧
+          bobSt1.priv.directSecret 2 (by decide) = some ⟨25⟩ ∧
           bobSt1.tree.node (leafPos leafAlice) = aliceSt1.tree.node (leafPos leafAlice) ∧
           bobSt1.tree.node (rootPos 2) = aliceSt1.tree.node (rootPos 2))
       | none => false) = true ∧
@@ -141,9 +146,9 @@ theorem treeKEM_epoch1_receiver_state_updates :
         decide (cs = 32 ∧
           (carolSt1.tree.node (leafPos leafAlice)).publicKey = some 105 ∧
           (carolSt1.tree.node (rootPos 2)).publicKey = some 125 ∧
-          carolSt1.priv.directSecret 0 (by decide) = some ⟨3, 3⟩ ∧
+          carolSt1.priv.directSecret 0 (by decide) = some ⟨3⟩ ∧
           carolSt1.priv.directSecret 1 (by decide) = none ∧
-          carolSt1.priv.directSecret 2 (by decide) = some ⟨25, 25⟩)
+          carolSt1.priv.directSecret 2 (by decide) = some ⟨25⟩)
       | none => false) = true := by
   decide
 
@@ -162,23 +167,25 @@ private def carolUpd2 : UpdatePath 2 ℕ ℕ where
     | _, _ => [⟨directNode leafBob 1 (by decide), 144⟩]
 
 /-- Two-epoch MLS chained agreement witness: Bob processes Alice's epoch-1 MLS commit into
-`mlsBob1` (updating tree, shared level-1 private key, epoch, and `initSecret`), then processes
-Carol's epoch-2 commit encrypted ONLY to the newly installed level-1 shared key `115` and recovers
-the exact epoch-2 `applicationSecret` and updated epoch-2 tree! -/
+`mlsBob1` (updating tree, shared level-1 private key, hash-verified `GroupContext`, and
+`initSecret`), then processes Carol's epoch-2 commit encrypted ONLY to the newly installed level-1
+shared key `115` and recovers the exact epoch-2 `currentAppSecret` and updated epoch-2 tree! -/
 theorem mls_twoEpoch_chained_receiver_update :
-    (match mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsBob0 aliceUpd1 ctx1,
-           mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsCarol0 aliceUpd1 ctx1 with
-      | some (mlsBob1, sec1), some (_, sec1Carol) =>
-        match mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsBob1 carolUpd2 ctx2 with
+    (match mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+             aliceUpd1 ctx1,
+           mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsCarol0
+             aliceUpd1 ctx1 with
+      | some mlsBob1, some mlsCarol1 =>
+        match mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob1
+                carolUpd2 ctx2 with
         | none => false
-        | some (mlsBob2, sec2) =>
+        | some mlsBob2 =>
           let expected1 := toyMLSSchedule.deriveEpoch 7 32 ctx1
           let expected2 := toyMLSSchedule.deriveEpoch expected1.nextInitSecret 36 ctx2
           decide (mlsBob1.context = ctx1 ∧
             mlsBob2.context = ctx2 ∧
-            sec1.applicationSecret = expected1.applicationSecret ∧
-            sec1Carol.applicationSecret = expected1.applicationSecret ∧
-            sec2.applicationSecret = expected2.applicationSecret ∧
+            mlsBob1.currentAppSecret = expected1.applicationSecret ∧
+            mlsCarol1.currentAppSecret = expected1.applicationSecret ∧
             mlsBob2.currentAppSecret = expected2.applicationSecret ∧
             (mlsBob2.memberState.tree.node (leafPos leafCarol)).publicKey = some 109 ∧
             (mlsBob2.memberState.tree.node (rootPos 2)).publicKey = some 129)
@@ -207,13 +214,12 @@ theorem treeKEM_pathPublicKeys_updates_public_tree :
 1. Self-commit is rejected (`none`).
 2. Tampered shared-ancestor `pathPublicKeys` (root changed from `125` to `999`) is rejected.
 3. Removed member retaining stale pre-removal private keys rejects both a post-removal empty-copath
-   commit and `aliceUpd1` (whose ciphertext targets Carol's now-blank leaf, outside the copath
-   resolution).
+   commit and `aliceUpd1` (and even a post-`applyUpdatePublic` commit after another leaf repopulates
+   shared ancestors, because `leafPos leafCarol` is blank).
 4. Receiver `bobSt1` rejects a crafted `UpdatePath` from `leafAlice` (`k = 0`) whose ciphertext
-   targets non-copath shared ancestor `rootPos 2` (even though `rootPos 2` is populated, Bob holds
-   its private key, and decryption matches `pathPublicKeys`).
-5. `mlsProcessCommit` rejects stale (`epoch = 0`), skipped (`epoch = 2`), and wrong-`groupId`
-   `GroupContext`s. -/
+   targets non-copath shared ancestor `rootPos 2`.
+5. `mlsProcessCommit` rejects stale (`epoch = 0`), skipped (`epoch = 2`), wrong-`groupId`,
+   wrong-`treeHash`, and wrong-`confirmedTranscriptHash` `GroupContext`s. -/
 theorem treeKEM_mls_invalid_commits_rejected :
     let tamperedUpd : UpdatePath 2 ℕ ℕ :=
       ⟨leafAlice, fun k hk => if k = 2 then 999 else aliceUpd1.pathPublicKeys k hk,
@@ -224,20 +230,31 @@ theorem treeKEM_mls_invalid_commits_rejected :
     let rootTargetUpd : UpdatePath 2 ℕ ℕ :=
       ⟨leafAlice, aliceUpd1.pathPublicKeys,
         fun k _ => if k = 0 then [⟨rootPos 2, 140⟩] else []⟩
-    let staleCarolSt : MemberState 2 ℕ ℕ ℕ :=
+    let staleCarolSt : MemberState 2 ℕ ℕ :=
       ⟨applyRemovePublic initPubTree leafCarol, carolSt0.priv⟩
+    let staleCarolAfterUpdateSt : MemberState 2 ℕ ℕ :=
+      ⟨applyUpdatePublic toyTreeKEMScheme staleCarolSt.tree leafAlice 5, carolSt0.priv⟩
     (treeKEMProcessCommit toyTreeKEMScheme aliceSt0 aliceUpd1).isNone = true ∧
-    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsAlice0 aliceUpd1 ctx1).isNone = true ∧
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsAlice0
+      aliceUpd1 ctx1).isNone = true ∧
     (treeKEMProcessCommit toyTreeKEMScheme bobSt0 tamperedUpd).isNone = true ∧
     (treeKEMProcessCommit toyTreeKEMScheme staleCarolSt postRemoveUpd).isNone = true ∧
     (treeKEMProcessCommit toyTreeKEMScheme staleCarolSt aliceUpd1).isNone = true ∧
+    (staleCarolAfterUpdateSt.tree.node (rootPos 2)).isBlank = false ∧
+    (treeKEMProcessCommit toyTreeKEMScheme staleCarolAfterUpdateSt aliceUpd1).isNone = true ∧
     (match treeKEMProcessCommit toyTreeKEMScheme bobSt0 aliceUpd1 with
       | some (bobSt1, _) => (treeKEMProcessCommit toyTreeKEMScheme bobSt1 rootTargetUpd).isNone
       | none => false) = true ∧
-    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsBob0 aliceUpd1 initCtx).isNone = true ∧
-    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsBob0 aliceUpd1 ctx2).isNone = true ∧
-    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule mlsBob0 aliceUpd1
-      ⟨99, 1, 11, 21⟩).isNone = true := by
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+      aliceUpd1 initCtx).isNone = true ∧
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+      aliceUpd1 ctx2).isNone = true ∧
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+      aliceUpd1 ⟨99, 1, 125, 145⟩).isNone = true ∧
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+      aliceUpd1 ⟨42, 1, 999, 145⟩).isNone = true ∧
+    (mlsProcessCommit toyTreeKEMScheme toyMLSSchedule toyHashTree toyHashTranscript mlsBob0
+      aliceUpd1 ⟨42, 1, 125, 999⟩).isNone = true := by
   decide
 
 /-- Direct instantiation of `treeKEM_group_key_agreement` on `toyTreeKEMScheme` and the separated
@@ -246,7 +263,7 @@ theorem treeKEM_mls_invalid_commits_rejected :
 `treeKEMProcessCommit toyTreeKEMScheme bobSt0 commit.updatePath` succeeds with a synchronized
 updated state and matching `commit.commitSecret`, preserving `MemberInvariant` for both parties. -/
 theorem toyTreeKEM_agreement_instantiated (s0 : ℕ)
-    {nextAliceSt : MemberState 2 ℕ ℕ ℕ} {commit : TreeCommit 2 ℕ ℕ ℕ}
+    {nextAliceSt : MemberState 2 ℕ ℕ} {commit : TreeCommit 2 ℕ ℕ ℕ}
     (hcomm : (nextAliceSt, commit) ∈
       (ProbComp.eval (treeKEMCreateCommit toyTreeKEMScheme aliceSt0 s0)).support) :
     (∃ nextBobSt,
@@ -262,7 +279,7 @@ theorem toyTreeKEM_agreement_instantiated (s0 : ℕ)
           (bobSt0.tree.node (directNode bobSt0.priv.leaf 0 (by decide))).publicKey = some 102 := by
         decide
       rw [hval, Option.some.injEq] at hpk
-      exact ⟨⟨2, 2⟩, rfl, hpk.symm, rfl⟩
+      exact ⟨⟨2⟩, 2, rfl, Prod.ext hpk.symm rfl⟩
     · have hval :
           (bobSt0.tree.node (directNode bobSt0.priv.leaf 1 (by decide))).publicKey = none := by
         decide
@@ -279,24 +296,26 @@ theorem toyTreeKEM_agreement_instantiated (s0 : ℕ)
 private def hkdfExpand32 (prk info : List Byte) : List Byte :=
   (hkdfExpandSHA256 prk info 32).get ((hkdfExpandSHA256_isSome_iff ..).mpr (by decide))
 
-/-- Toy RFC 5869 `HKDF-SHA256` instantiation of `MLSSchedule` using unframed byte concatenation
-for `GroupContext` and single-byte expansion labels (`0x01`/`0x02`/`0x03`); this is a minimal
-unframed test encoding, not the RFC 9420 `ExpandWithLabel`/`KDFLabel` wire format. -/
+private def encodeToyCtx (ctx : GroupContext (List Byte) (List Byte) (List Byte)) : List Byte :=
+  ctx.groupId ++ [⟨ctx.epoch % 256, Nat.mod_lt _ (by decide)⟩] ++
+    ctx.treeHash ++ ctx.confirmedTranscriptHash
+
+/-- Toy RFC 5869 `HKDF-SHA256` instantiation of `MLSSchedule` binding `GroupContext` into both
+`joinerSecret` (`0x00` label) and `epochSecret` (`0x01` label) via `hkdfExpandSHA256`; this is a
+minimal unframed test encoding, not the RFC 9420 `ExpandWithLabel`/`KDFLabel` wire format. -/
 private def hkdfMLSSchedule :
     MLSSchedule (List Byte) (GroupContext (List Byte) (List Byte) (List Byte)) where
-  extractJoiner prevInit commitSec := hkdfExtractSHA256 prevInit commitSec
-  extractEpoch joiner ctx :=
-    let info := ctx.groupId ++ [⟨ctx.epoch % 256, Nat.mod_lt _ (by decide)⟩] ++
-      ctx.treeHash ++ ctx.confirmedTranscriptHash
-    hkdfExpand32 joiner info
-  deriveApplication epochSec := hkdfExpand32 epochSec [0x01]
-  deriveConfirmation epochSec := hkdfExpand32 epochSec [0x02]
-  deriveNextInit epochSec := hkdfExpand32 epochSec [0x03]
+  extractJoiner prevInit commitSec ctx :=
+    hkdfExpand32 (hkdfExtractSHA256 prevInit commitSec) ([0x00] ++ encodeToyCtx ctx)
+  extractEpoch joiner ctx := hkdfExpand32 joiner ([0x01] ++ encodeToyCtx ctx)
+  deriveApplication epochSec := hkdfExpand32 epochSec [0x02]
+  deriveConfirmation epochSec := hkdfExpand32 epochSec [0x03]
+  deriveNextInit epochSec := hkdfExpand32 epochSec [0x04]
 
 /-- Kernel-verified concrete RFC 5869 `HKDF-SHA256` MLS key-schedule witness (under the toy
 unframed `hkdfMLSSchedule` encoding): `joinerSecret` has 32 bytes, differs from bytewise XOR of
 `(prevInit, commitSecret)`, and distinct `GroupContext` epochs produce distinct 32-byte
-`applicationSecret`s. -/
+`joinerSecret`s and `applicationSecret`s. -/
 theorem mls_hkdfSHA256_schedule_concrete :
     let prevInit : List Byte := List.replicate 32 0x11
     let commitSec : List Byte := List.replicate 32 0x22
@@ -307,6 +326,7 @@ theorem mls_hkdfSHA256_schedule_concrete :
     secA.joinerSecret.length = 32 ∧
     secA.applicationSecret.length = 32 ∧
     secA.joinerSecret ≠ List.replicate 32 0x33 ∧
+    secA.joinerSecret ≠ secB.joinerSecret ∧
     secA.applicationSecret ≠ secB.applicationSecret ∧
     secA.applicationSecret ≠ secA.confirmationKey ∧
     secA.applicationSecret ≠ secA.nextInitSecret := by
@@ -323,7 +343,7 @@ private def toyDRScheme (chainKDF : ℕ → ℕ × ℕ) :
     DoubleRatchetScheme ℕ ℕ ℕ ℕ ℕ ℕ ℕ where
   cka := detCKA
   initRootKey := pure 100
-  initChainKey rk := rk + 1
+  initChainKey := pure 101
   rootKDF rk ckaKey := ⟨rk + ckaKey, rk + 2 * ckaKey⟩
   chainKDF := chainKDF
 
