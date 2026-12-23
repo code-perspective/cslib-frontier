@@ -139,7 +139,7 @@ on every combinatorial rectangle `rectangle X A B` with `K ≤ |A|` and `K ≤ |
 `f : (X → U) → (↥Xᶜ → U) → Bool` satisfying `IsHalfspaceComb t f` agrees and disagrees with `S`
 within `2 b |rectangle X A B|`. -/
 @[expose]
-def HalfspaceCombBias (t : ℕ) {ι U : Type*} [Finite ι] [Finite U]
+def HalfspaceCombBias (t : ℕ) {ι U : Type*}
     (S : Set (ι → U)) (K : ℕ) (b : ℝ) : Prop :=
   ∀ (X : Set ι) (A : Set (X → U)) (B : Set (↥Xᶜ → U)),
     K ≤ A.ncard → K ≤ B.ncard →
@@ -148,7 +148,7 @@ def HalfspaceCombBias (t : ℕ) {ι U : Type*} [Finite ι] [Finite U]
         (rectangle X A B)| ≤ 2 * b * (rectangle X A B).ncard
 
 /-- `HalfspaceCombBias` is monotone in the side threshold `K`. -/
-theorem HalfspaceCombBias.mono {t : ℕ} {ι U : Type*} [Finite ι] [Finite U]
+theorem HalfspaceCombBias.mono {t : ℕ} {ι U : Type*}
     {S : Set (ι → U)} {K K' : ℕ} {b : ℝ}
     (h : HalfspaceCombBias t S K b) (hK : K ≤ K') : HalfspaceCombBias t S K' b :=
   fun X A B hA hB f hf => h X A B (hK.trans hA) (hK.trans hB) f hf
@@ -172,7 +172,7 @@ theorem HalfspaceCombBias.rectangleBias {t : ℕ} {ι U : Type*} [Finite ι] [Fi
   linarith
 
 /-- A signed count on `R` depends only on the counted set's trace on `R`. -/
-theorem signedCount_congr {ι U : Type*} [Finite ι] [Finite U] {D D' R : Set (ι → U)}
+theorem signedCount_congr {ι U : Type*} {D D' R : Set (ι → U)}
     (h : ∀ x ∈ R, x ∈ D ↔ x ∈ D') : signedCount D R = signedCount D' R := by
   rw [signedCount, signedCount,
     show R ∩ D = R ∩ D' from Set.ext fun x => and_congr_right (h x),

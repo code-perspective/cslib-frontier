@@ -14,8 +14,6 @@ public import Mathlib.Data.Set.Restrict
 public import Mathlib.Logic.Function.DependsOn
 import CslibFrontier.Foundations.Data.Set.Card
 import CslibFrontier.Tactic.LinarithCast
-import Mathlib.Logic.Equiv.Prod
-import Mathlib.SetTheory.Cardinal.Finite
 import Mathlib.Tactic.Ring
 
 /-!
@@ -236,8 +234,7 @@ theorem rectangleFree_iff [Finite ι] [Finite U] {S : Set (ι → U)} {K : ℕ} 
 
 /-- The *signed count* of `S` on `R`: the number of inputs of `R` in `S` minus the number of
 inputs of `R` outside `S`. -/
-@[nolint unusedArguments]
-noncomputable def signedCount [Finite ι] [Finite U] (S R : Set (ι → U)) : ℝ :=
+noncomputable def signedCount (S R : Set (ι → U)) : ℝ :=
   ((R ∩ S).ncard : ℝ) - (R \ S).ncard
 
 /-- The signed count of `S` on `R` is the sum of `±1` over `R`: `+1` on the inputs in `S` and `-1`
@@ -293,8 +290,7 @@ within `b` of `1/2`:
 
 Sizes are counted with `Set.ncard`, so the notion is meant for finitely many coordinates and a
 finite alphabet. -/
-@[nolint unusedArguments]
-def RectangleBias [Finite ι] [Finite U] (S : Set (ι → U)) (K : ℕ) (b : ℝ) : Prop :=
+def RectangleBias (S : Set (ι → U)) (K : ℕ) (b : ℝ) : Prop :=
   ∀ (X : Set ι) (A : Set (X → U)) (B : Set (↥Xᶜ → U)), K ≤ A.ncard → K ≤ B.ncard →
     |((rectangle X A B ∩ S).ncard : ℝ) - (rectangle X A B).ncard / 2| ≤
       b * (rectangle X A B).ncard
@@ -312,7 +308,7 @@ namespace RectangleBias
 variable {S : Set (ι → U)} {K K' : ℕ} {b : ℝ}
 
 /-- A bias bound for rectangles with sides of size at least `K` holds for larger sides. -/
-theorem mono [Finite ι] [Finite U] (h : RectangleBias S K b) (hK : K ≤ K') :
+theorem mono (h : RectangleBias S K b) (hK : K ≤ K') :
     RectangleBias S K' b :=
   fun X A B hA hB => h X A B (hK.trans hA) (hK.trans hB)
 

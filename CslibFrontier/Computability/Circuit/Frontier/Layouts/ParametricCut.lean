@@ -102,13 +102,13 @@ theorem ncard_edgeCut_inter_add_union_le [Finite E] (G : Multigraph V E) (A B : 
 
 /-- Parametric random-field Ising (`s`–`t` cut) energy
 `E_{α, t}(S) = |δ_G(S)| + α ∑_{v ∈ S} (y v - t)`. -/
-@[expose, nolint unusedArguments] noncomputable def rfimEnergy [Finite E]
+@[expose] noncomputable def rfimEnergy
     (G : Multigraph V E) (y : V → ℝ) (α t : ℝ)
     (S : Finset V) : ℝ :=
   ((G.edgeCut (S : Set V)).ncard : ℝ) + α * ∑ v ∈ S, (y v - t)
 
 /-- `S` is a global minimizer of `rfimEnergy G y α t`. -/
-@[expose] def IsRFIMMinCut [Finite E] (G : Multigraph V E) (y : V → ℝ) (α t : ℝ)
+@[expose] def IsRFIMMinCut (G : Multigraph V E) (y : V → ℝ) (α t : ℝ)
     (S : Finset V) : Prop :=
   ∀ T : Finset V, G.rfimEnergy y α t S ≤ G.rfimEnergy y α t T
 
@@ -170,7 +170,7 @@ theorem IsRFIMMinCut.union [DecidableEq V] [Finite E] {G : Multigraph V E} {y : 
   linarith [G.rfimEnergy_inter_add_union_le y α t A B, hA (A ∩ B), hB T]
 
 /-- Existence of a global minimizer of `rfimEnergy G y α t`. -/
-theorem exists_isRFIMMinCut [Finite V] [Finite E]
+theorem exists_isRFIMMinCut [Finite V]
     (G : Multigraph V E) (y : V → ℝ) (α t : ℝ) :
     ∃ S : Finset V, G.IsRFIMMinCut y α t S := by
   let _ := Fintype.ofFinite V
@@ -178,7 +178,7 @@ theorem exists_isRFIMMinCut [Finite V] [Finite E]
 
 /-- Canonical minimal minimizer `S_α(t)` of `rfimEnergy G y α t`: the intersection of all global
 minimizers. -/
-noncomputable def rfimMinCut [Finite V] [Finite E]
+noncomputable def rfimMinCut [Finite V]
     (G : Multigraph V E) (y : V → ℝ) (α t : ℝ) : Finset V :=
   open scoped Classical in
   letI := Fintype.ofFinite V
@@ -202,7 +202,7 @@ theorem isRFIMMinCut_rfimMinCut [Finite V] [Finite E] (G : Multigraph V E) (y : 
         (ih fun b hb => hall b (Finset.mem_cons_of_mem hb))
 
 /-- `rfimMinCut G y α t` is contained in every global minimizer at `(α, t)`. -/
-theorem rfimMinCut_subset [Finite V] [Finite E]
+theorem rfimMinCut_subset [Finite V]
     {G : Multigraph V E} {y : V → ℝ} {α t : ℝ} {S : Finset V}
     (hS : G.IsRFIMMinCut y α t S) : G.rfimMinCut y α t ⊆ S := by
   classical

@@ -99,15 +99,15 @@ section Divergence
 variable {V E : Type*} (G : Multigraph V E)
 
 /-- The out-degree of `v`: the number of non-loop edges with source `v`. -/
-@[expose, nolint unusedArguments] noncomputable def outDeg [Finite E] (v : V) : ℕ :=
+@[expose] noncomputable def outDeg (v : V) : ℕ :=
   (G.outCut {v}).ncard
 
 /-- The in-degree of `v`: the number of non-loop edges with target `v`. -/
-@[expose, nolint unusedArguments] noncomputable def inDeg [Finite E] (v : V) : ℕ :=
+@[expose] noncomputable def inDeg (v : V) : ℕ :=
   (G.inCut {v}).ncard
 
 /-- The net *divergence* `σ(v) = deg⁺(v) - deg⁻(v)` of a vertex. -/
-@[expose] noncomputable def divergence [Finite E] (v : V) : ℤ :=
+@[expose] noncomputable def divergence (v : V) : ℤ :=
   (G.outDeg v : ℤ) - (G.inDeg v : ℤ)
 
 /-- In a loopless finite-edge multigraph, `outDeg v + inDeg v` is the incident degree of `v`. -/
@@ -125,7 +125,7 @@ theorem one_le_abs_divergence_of_cubic [Finite E] (hloop : G.Loopless)
   rcases abs_cases ((G.outDeg v : ℤ) - G.inDeg v) with ⟨h, _⟩ | ⟨h, _⟩ <;> omega
 
 /-- `|V| ≤ ∑ v, |σ(v)|` when no divergence vanishes. -/
-private theorem card_le_sum_abs_divergence [Fintype V] [Finite E]
+private theorem card_le_sum_abs_divergence [Fintype V]
     (hodd : ∀ v : V, (1 : ℤ) ≤ |G.divergence v|) :
     (Fintype.card V : ℝ) ≤ ∑ v : V, |(G.divergence v : ℝ)| := by
   simpa using Finset.sum_le_sum fun v (_ : v ∈ Finset.univ) =>
@@ -347,13 +347,13 @@ open _root_.Cslib.Circuits.Frontier.Multigraph
 
 /-- The divergence-shifted vertex cut `{v | M v ≤ d · sgn(σ(v))}` (using `+d` on `0 < σ(v)` and
 `-d` otherwise). -/
-@[expose] def shiftedCut {V E : Type*} [Finite E] (G : Multigraph V E)
+@[expose] def shiftedCut {V E : Type*} (G : Multigraph V E)
     (M : V → ℝ) (d : ℝ) : Set V :=
   {v | M v ≤ if 0 < G.divergence v then d else -d}
 
 /-- When the source has positive divergence and the target has nonpositive divergence, a common
 score in `(-d, d]` puts the source inside the shifted cut and the target outside it. -/
-theorem tie_mem_edgeCut_shiftedCut {V E : Type*} [Finite E] (G : Multigraph V E)
+theorem tie_mem_edgeCut_shiftedCut {V E : Type*} (G : Multigraph V E)
     (M : V → ℝ) {d : ℝ} {e : E} (hsrc : 0 < G.divergence (G.src e))
     (htgt : ¬ 0 < G.divergence (G.tgt e))
     (htie : M (G.src e) = M (G.tgt e)) (hlo : -d < M (G.src e)) (hhi : M (G.src e) ≤ d) :

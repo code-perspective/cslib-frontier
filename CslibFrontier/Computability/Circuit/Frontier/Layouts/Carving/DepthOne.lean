@@ -94,7 +94,7 @@ private noncomputable def degThreeVertices [Fintype β] (Q : Multigraph β ε) :
 /-- Symmetric (`t = 0`) side event on a subcubic multigraph `Q`: degree-`3` vertices follow the
 Gaussian `lowSide` score using the first coordinate, while lower-degree vertices use an independent
 fair sign `(ω B).2 < 0`. -/
-private noncomputable def blockSideEvent [Fintype β] [Finite ε] (Q : Multigraph β ε)
+private noncomputable def blockSideEvent [Fintype β] (Q : Multigraph β ε)
     (q : ℝ) (R : ℕ) (B : β) : Set (β → ℝ × ℝ) :=
   if (Q.incidenceSet B).ncard = 3 then
     fstProj ⁻¹' {ω | B ∈ lowSide Q (edgeScore Q q R ω) 0}
@@ -111,7 +111,7 @@ private theorem measurableSet_blockSideEvent [Fintype β] [Finite ε]
   · exact measurableSet_Iio.preimage (by fun_prop)
 
 /-- Locality of `blockSideEvent`: depends only on coordinates inside `closedBall _ B (R + 1)`. -/
-private theorem dependsOn_blockSideEvent [Fintype β] [Finite ε] (Q : Multigraph β ε)
+private theorem dependsOn_blockSideEvent [Fintype β] (Q : Multigraph β ε)
     (q : ℝ) (R : ℕ) (B : β) :
     DependsOn (· ∈ blockSideEvent Q q R B) (closedBall Q.toSimpleGraph B (R + 1)) := by
   intro ω₁ ω₂ hω

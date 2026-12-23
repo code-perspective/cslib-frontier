@@ -42,7 +42,7 @@ namespace Cslib.Circuits.Frontier
 
 open Set
 
-variable {ι U : Type*} [Finite ι] [Finite U] {S : Set (ι → U)} {K : ℕ} {b : ℝ}
+variable {ι U : Type*} {S : Set (ι → U)} {K : ℕ} {b : ℝ}
 
 private theorem rectangleBias_contradiction (hS : RectangleBias S K b) (hb : b < 1 / 2)
     (hK : 0 < K) {X : Set ι} {A : Set (X → U)} {B : Set (↥Xᶜ → U)}

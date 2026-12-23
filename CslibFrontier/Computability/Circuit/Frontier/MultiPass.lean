@@ -211,7 +211,7 @@ theorem RectangleFree.restrictSlice {S : Set (ι → U)} {K : ℕ} (hS : Rectang
 
 /-- **Exact restriction invariance of `RectangleBias`.** Fixing any coordinate subset `O` to any
 assignment `a : O → U` preserves `(K, b)`-rectangle-bias on `restrictSlice S O a`. -/
-theorem RectangleBias.restrictSlice [Finite ι] [Finite U] {S : Set (ι → U)} {K : ℕ} {b : ℝ}
+theorem RectangleBias.restrictSlice {S : Set (ι → U)} {K : ℕ} {b : ℝ}
     (hS : RectangleBias S K b) (O : Set ι) (a : O → U) :
     RectangleBias (Frontier.restrictSlice S O a) K b := by
   intro Y A B hA hB

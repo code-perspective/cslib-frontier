@@ -245,8 +245,7 @@ def PairStraddlesBoth {α : Type*} [LinearOrder α] (score : E → α) (t : α) 
 /-- The threshold cost of a matching `M` at threshold `t`: each unpaired straddling vertex pays
 `1`, each matched edge whose outer edges straddle `t` pays `1`, and each matched edge whose two
 outer pairs *both* straddle `t` pays an additional `1` (matching `twoVertexCost`). -/
-@[nolint unusedArguments]
-noncomputable def matchingCost [Finite V] [Finite E] {α : Type*} [LinearOrder α]
+noncomputable def matchingCost {α : Type*} [LinearOrder α]
     (M : Set E) (score : E → α)
     (t : α) : ℕ :=
   {v | v ∉ G.matchedVertices M ∧ G.EdgeStraddles score t v}.ncard +
@@ -258,7 +257,7 @@ theorem isMatching_empty : G.IsMatching (∅ : Set E) := Set.pairwise_empty _
 theorem matchedVertices_empty : G.matchedVertices (∅ : Set E) = ∅ := by
   ext v; simp [matchedVertices]
 
-theorem matchingCost_empty [Finite V] [Finite E] {α : Type*} [LinearOrder α]
+theorem matchingCost_empty {α : Type*} [LinearOrder α]
     (score : E → α) (t : α) :
     G.matchingCost ∅ score t = {v | G.EdgeStraddles score t v}.ncard := by
   simp [matchingCost, matchedVertices_empty]

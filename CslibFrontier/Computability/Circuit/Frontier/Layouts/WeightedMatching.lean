@@ -233,8 +233,8 @@ def activeCleanPairs (G : Multigraph V E) (M M_clean : Set E) (score : E → ℝ
 satisfying `PairStraddlesAny` pay `1`, dirty matched edges (`M \ M_clean`) satisfying
 `PairStraddlesBoth` pay `1`, and clean edges in `M_clean ∩ M` satisfying `PairStraddlesBoth` pay
 `lam`. -/
-@[expose, nolint unusedArguments]
-noncomputable def weightedMatchingCost [Finite V] [Finite E] (G : Multigraph V E)
+@[expose]
+noncomputable def weightedMatchingCost (G : Multigraph V E)
     (M M_clean : Set E) (lam : ℝ)
     (score : E → ℝ) (t : ℝ) : ℝ :=
   ({v | v ∉ G.matchedVertices M ∧ G.EdgeStraddles score t v}.ncard : ℝ) +

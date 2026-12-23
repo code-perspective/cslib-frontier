@@ -109,8 +109,7 @@ def transition (t : ℕ) (x : ι → U) : M × M × (P.newly t → U) :=
   (P.message t x, P.message (t + 1) x, (P.newly t).domRestrict x)
 
 /-- The number of transitions taken by inputs of `S`, summed over the steps of the sweep. -/
-@[nolint unusedArguments]
-noncomputable def transitionCount [Finite ι] [Finite U] : ℕ :=
+noncomputable def transitionCount : ℕ :=
   ∑ t ∈ Finset.range P.length, (P.transition t '' S).ncard
 
 /-- Counting transitions by what determines them: if on `S` the transition at step `t` is a
