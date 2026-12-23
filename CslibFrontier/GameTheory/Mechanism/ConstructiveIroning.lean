@@ -701,12 +701,13 @@ end HasValueDensity
 
 /-- Shared quantile pullback of an arbitrary `IsIronedVirtualValue μ f h φBar`: measurability,
 integrability on `ℝ`, and the tail-integral representation via `∫ t in 0..μ.real (Ioi w), ψ t`. -/
-private theorem IsIronedVirtualValue.quantilePullback_props {μ : Measure ℝ} [IsFiniteMeasure μ]
+private theorem IsIronedVirtualValue.quantilePullback_props {μ : Measure ℝ}
     {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ} (hμ : HasValueDensity μ f h) (hh : 0 ≤ h)
     (hφ : IsIronedVirtualValue μ f h φBar) :
     let ψ : ℝ → ℝ := (Ioo 0 (μ.real univ)).indicator fun q => φBar (quantileValue μ h q)
     Measurable ψ ∧ Integrable ψ volume ∧
       ∀ w ∈ Icc 0 h, ∫ z in Ioi w, φBar z ∂μ = ∫ t in (0 : ℝ)..(μ.real (Ioi w)), ψ t := by
+  have := hφ.isFiniteMeasure
   intro ψ
   have hmp := hμ.measurePreserving_measureReal_Ioi hh
   have hmatch : ∀ z ∈ Ioo 0 h, φBar z = ψ (μ.real (Ioi z)) := fun z hz => by
@@ -732,10 +733,11 @@ private theorem IsIronedVirtualValue.quantilePullback_props {μ : Measure ℝ} [
 /-- **Uniqueness of cumulative tail integrals for any continuous `IsIronedVirtualValue`:** every
 `φBar` satisfying `IsIronedVirtualValue μ f h φBar` has tail integral
 `∫ z in Ioi v, φBar z ∂μ = revenueEnvelope μ h (μ.real (Ioi v))` for all `v ∈ [0, h]`. -/
-theorem IsIronedVirtualValue.setIntegral_Ioi_eq_revenueEnvelope {μ : Measure ℝ} [IsFiniteMeasure μ]
+theorem IsIronedVirtualValue.setIntegral_Ioi_eq_revenueEnvelope {μ : Measure ℝ}
     {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ} (hμ : HasValueDensity μ f h) (hh : 0 < h)
     (hφ : IsIronedVirtualValue μ f h φBar) {v : ℝ} (hv : v ∈ Icc 0 h) :
     ∫ z in Ioi v, φBar z ∂μ = revenueEnvelope μ h (μ.real (Ioi v)) := by
+  have := hφ.isFiniteMeasure
   obtain ⟨_, _, _, _, _, hRB⟩ := hμ.revenueCurve_props hh.le
   obtain ⟨_, hconcEnv, hcontEnv, hEnv0, hEnvM, _, _, _⟩ := hμ.revenueEnvelope_props hh
   obtain ⟨_, hψ_int, hG_eq⟩ := hφ.quantilePullback_props hμ hh.le
@@ -821,9 +823,10 @@ theorem IsIronedVirtualValue.setIntegral_Ioi_eq_revenueEnvelope {μ : Measure �
 `IsIronedVirtualValue μ f h φBar` and is continuous at `v ∈ (0, h)`, then
 `ironedVirtualValue μ h v = φBar v`. -/
 theorem IsIronedVirtualValue.eq_ironedVirtualValue_of_continuousAt {μ : Measure ℝ}
-    [IsFiniteMeasure μ] {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ} (hμ : HasValueDensity μ f h)
-    (hh : 0 < h) (hφ : IsIronedVirtualValue μ f h φBar) {v : ℝ} (hv : v ∈ Ioo 0 h)
+    {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ} (hμ : HasValueDensity μ f h) (hh : 0 < h)
+    (hφ : IsIronedVirtualValue μ f h φBar) {v : ℝ} (hv : v ∈ Ioo 0 h)
     (hcont : ContinuousAt φBar v) : ironedVirtualValue μ h v = φBar v := by
+  have := hφ.isFiniteMeasure
   obtain ⟨hψ_meas, hψ_int, htail_pull⟩ := hφ.quantilePullback_props hμ hh.le
   set ψ : ℝ → ℝ := (Ioo 0 (μ.real univ)).indicator fun q => φBar (quantileValue μ h q)
   set q₀ : ℝ := μ.real (Ioi v)
