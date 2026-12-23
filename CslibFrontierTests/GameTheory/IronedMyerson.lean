@@ -746,6 +746,8 @@ private theorem setIntegral_Ioi_bimodalIroned {v : ℝ} (hv0 : 0 ≤ v) (hv3 : v
 `IsIronedVirtualValue bimodal bimodalDensity 3` (including positive pooling on `[1, 2]`). -/
 theorem isIronedVirtualValue_bimodal :
     IsIronedVirtualValue bimodal bimodalDensity 3 bimodalIroned where
+  isFiniteMeasure := inferInstance
+  integrable_virtualValue := hasValueDensity_bimodal.integrable_virtualValue
   measurable := continuous_bimodalIroned.measurable
   integrable := integrable_bimodalIroned
   monotoneOn := monotone_bimodalIroned.monotoneOn _
@@ -856,7 +858,7 @@ theorem isMonopolyPrice_bimodal : IsMonopolyPrice bimodal (3 / 4) := by
     rw [measureReal_congr (Ioi_ae_eq_Ici (μ := bimodal) (a := 3 / 4)).symm,
       bimodal_real_Ioi (by norm_num) (by norm_num)]
     norm_num
-  refine ⟨by norm_num, fun p hp => ?_⟩
+  refine ⟨inferInstance, by norm_num, fun p hp => ?_⟩
   rw [h34, measureReal_congr (Ioi_ae_eq_Ici (μ := bimodal) (a := p)).symm]
   rcases lt_or_ge 3 p with hp3 | hp3
   · rw [measureReal_def, hasValueDensity_bimodal.measure_Ioi_eq_zero hp3.le, ENNReal.toReal_zero,

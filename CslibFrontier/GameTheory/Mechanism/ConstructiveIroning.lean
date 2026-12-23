@@ -671,8 +671,8 @@ theorem isIronedVirtualValue_ironedVirtualValue [IsFiniteMeasure μ] (hμ : HasV
       hψ_int).congr <| hμ.ae_mem_Ioo.mono fun v hv => by
       simp only [Function.comp_apply, ironedVirtualValue, not_le.2 hv.1, hv.2, ↓reduceIte, ψ,
         indicator_of_mem (hμ.measureReal_Ioi_mem_Ioo hv)]
-  refine ⟨hmeas, hint, (hμ.monotoneOn_ironedVirtualValue_Ioi hh).mono Ioc_subset_Ioi_self,
-    ?_, ?_, ?_⟩
+  refine ⟨inferInstance, hμ.integrable_virtualValue, hmeas, hint,
+    (hμ.monotoneOn_ironedVirtualValue_Ioi hh).mono Ioc_subset_Ioi_self, ?_, ?_, ?_⟩
   · intro v hv
     rw [hμ.setIntegral_Ioi_virtualValue_eq hv.1, hμ.setIntegral_Ioi_ironedVirtualValue_eq hh hv,
       hμ.revenueCurve_measureReal_Ioi hv]

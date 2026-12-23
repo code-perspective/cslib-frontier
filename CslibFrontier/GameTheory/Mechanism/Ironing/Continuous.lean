@@ -10,9 +10,8 @@ module
 public import CslibFrontier.GameTheory.Mechanism.OptimalAuction
 import CslibFrontier.Foundations.Data.Finset.ApplyUpdate
 import CslibFrontier.Foundations.MeasureTheory.Integral.PiUpdate
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Integral.Pi
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
 /-!
 # Continuous Myerson ironing and ironed allocation rules
@@ -138,9 +137,16 @@ theorem integral_mul_sub_eq_setIntegral_Ioi {μ : Measure ℝ} [SFinite μ]
   rw [integral_congr_ae hae_ind, integral_indicator measurableSet_Ioi]
 
 /-- `φBar` is an **ironed virtual valuation** for `(μ, f, h)` ([Myerson1981];
-[HartlineKarlin2007], §13.2.2, p. 337). -/
+[HartlineKarlin2007], §13.2.2, p. 337). Requiring `IsFiniteMeasure μ` and
+`Integrable (virtualValue μ f) μ` prevents infinite tails from collapsing `μ.real (Ioi v)` to `0`
+and prevents non-integrable virtual valuations from satisfying the tail and total integral
+conditions vacuously via `MeasureTheory.integral_undef`. -/
 structure IsIronedVirtualValue (μ : Measure ℝ) (f : ℝ → NNReal) (h : ℝ) (φBar : ℝ → ℝ) :
     Prop where
+  /-- The underlying valuation measure is finite. -/
+  isFiniteMeasure : IsFiniteMeasure μ
+  /-- The un-ironed virtual valuation is integrable against `μ`. -/
+  integrable_virtualValue : Integrable (virtualValue μ f) μ
   /-- The ironed virtual valuation is measurable. -/
   measurable : Measurable φBar
   /-- The ironed virtual valuation is integrable against `μ`. -/
@@ -162,6 +168,8 @@ structure IsIronedVirtualValue (μ : Measure ℝ) (f : ℝ → NNReal) (h : ℝ)
 theorem IsRegular.isIronedVirtualValue {μ : Measure ℝ} [IsFiniteMeasure μ] {f : ℝ → NNReal}
     {h : ℝ} (hreg : IsRegular μ f h) (hμ : HasValueDensity μ f h) :
     IsIronedVirtualValue μ f h (virtualValue μ f) where
+  isFiniteMeasure := inferInstance
+  integrable_virtualValue := hμ.integrable_virtualValue
   measurable := hμ.measurable_virtualValue
   integrable := hμ.integrable_virtualValue
   monotoneOn := (hreg.strictMonoOn_Ioi hμ).monotoneOn.mono Ioc_subset_Ioi_self
@@ -171,7 +179,7 @@ theorem IsRegular.isIronedVirtualValue {μ : Measure ℝ} [IsFiniteMeasure μ] {
 
 namespace IsIronedVirtualValue
 
-variable {μ : Measure ℝ} [IsFiniteMeasure μ] {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ}
+variable {μ : Measure ℝ} {f : ℝ → NNReal} {h : ℝ} {φBar : ℝ → ℝ}
 
 private theorem upperLevel_spec {h t : ℝ} {g : ℝ → ℝ} (hh : 0 ≤ h) (ht : t ≤ g h) :
     ({z ∈ Icc 0 h | t ≤ g z}).Nonempty ∧ BddBelow {z ∈ Icc 0 h | t ≤ g z} ∧
@@ -180,7 +188,6 @@ private theorem upperLevel_spec {h t : ℝ} {g : ℝ → ℝ} (hh : 0 ≤ h) (ht
     le_csInf ⟨h, ⟨hh, le_rfl⟩, ht⟩ fun _ hz => hz.1.1,
     csInf_le ⟨0, fun _ hz => hz.1.1⟩ ⟨⟨hh, le_rfl⟩, ht⟩⟩
 
-omit [IsFiniteMeasure μ] in
 private theorem integrable_mul_of_monotoneOn (hμ : HasValueDensity μ f h) (hh : 0 ≤ h)
     {ω g : ℝ → ℝ} (hωm : Measurable ω) (hωi : Integrable ω μ)
     (hg : Measurable g) (hgm : MonotoneOn g (Icc 0 h)) :
@@ -199,12 +206,13 @@ private theorem integral_mul_sub_eq_setIntegral_tail (hμ : HasValueDensity μ f
       ∫ t in Ioc (g 0) (g h),
         (∫ z in Ioi (sInf {z ∈ Icc 0 h | t ≤ g z}), φBar z ∂μ -
           ∫ z in Ioi (sInf {z ∈ Icc 0 h | t ≤ g z}), virtualValue μ f z ∂μ) := by
+  have := hφ.isFiniteMeasure
   have := hμ.nullSingletonClass
   have hψ_int : Integrable (fun z => φBar z - virtualValue μ f z) μ :=
-    hφ.integrable.sub hμ.integrable_virtualValue
+    hφ.integrable.sub hφ.integrable_virtualValue
   have hint_bar := integrable_mul_of_monotoneOn hμ hh hφ.measurable hφ.integrable hg hgm
   have hint_vv := integrable_mul_of_monotoneOn hμ hh hμ.measurable_virtualValue
-    hμ.integrable_virtualValue hg hgm
+    hφ.integrable_virtualValue hg hgm
   have hL : ∫ z, (φBar z - virtualValue μ f z) * (g z - g 0) ∂μ =
       ∫ z, φBar z * g z ∂μ - ∫ z, virtualValue μ f z * g z ∂μ := by
     have hint_sub : Integrable (fun z => φBar z * g z - virtualValue μ f z * g z) μ :=
@@ -213,15 +221,14 @@ private theorem integral_mul_sub_eq_setIntegral_tail (hμ : HasValueDensity μ f
         fun z => (φBar z * g z - virtualValue μ f z * g z) -
           (φBar z - virtualValue μ f z) * g 0 from funext fun _ => by ring,
       integral_sub hint_sub (hψ_int.mul_const (g 0)), integral_mul_const,
-      integral_sub hφ.integrable hμ.integrable_virtualValue, hφ.integral_eq, sub_self, zero_mul,
+      integral_sub hφ.integrable hφ.integrable_virtualValue, hφ.integral_eq, sub_self, zero_mul,
       sub_zero, integral_sub hint_bar hint_vv]
   rw [← hL, integral_mul_sub_eq_setIntegral_Ioi hμ.ae_mem hψ_int hgm
     fun z hz => ⟨hgm ⟨le_rfl, hh⟩ hz hz.1, hgm hz ⟨hh, le_rfl⟩ hz.2⟩]
   refine setIntegral_congr_fun measurableSet_Ioc fun t ht => ?_
   rw [insert_eq_of_mem (show h ∈ {w ∈ Icc 0 h | t ≤ g w} from ⟨⟨hh, le_rfl⟩, ht.2⟩),
-    integral_sub hφ.integrable.integrableOn hμ.integrable_virtualValue.integrableOn]
+    integral_sub hφ.integrable.integrableOn hφ.integrable_virtualValue.integrableOn]
 
-omit [IsFiniteMeasure μ] in
 private theorem measure_eq_zero_of_lt (hμ : HasValueDensity μ f h) (hh : h < 0) : μ = 0 := by
   rw [hμ.eq_withDensity, Icc_eq_empty (not_le.2 hh), Measure.restrict_empty]
   ext s hs
@@ -461,5 +468,87 @@ theorem isMonotone_ironedAllocation [Finite ι] {φBar : ι → ℝ → ℝ}
   exact SingleParameter.isMonotone_ironedAllocation virtualWinnerAllocation_mem_and_max hmono
 
 end Vickrey
+
+/-! ### Regression witnesses for `IsIronedVirtualValue` -/
+
+private theorem not_integrableOn_inv_one_sub :
+    ¬ IntegrableOn (fun z : ℝ => (1 - z)⁻¹) (Ioc 0 1) volume := by
+  intro hint
+  have hint_iv : IntervalIntegrable (fun z : ℝ => (1 - z)⁻¹) volume 0 1 :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).2 hint
+  have hsub : IntervalIntegrable (fun x : ℝ => x⁻¹) volume 0 1 := by
+    simpa only [sub_self, sub_zero, sub_sub_cancel] using (hint_iv.comp_sub_left 1).symm
+  rcases (intervalIntegrable_inv_iff (a := (0 : ℝ)) (b := 1)).1 hsub with h0 | hnot
+  · norm_num at h0
+  · exact hnot left_mem_uIcc
+
+private example :
+    IsIronedVirtualValue (volume.restrict (Icc (0 : ℝ) 1)) (fun _ => 1) 1
+      (virtualValue (volume.restrict (Icc 0 1)) (fun _ => 1)) := by
+  have : IsFiniteMeasure (volume.restrict (Icc (0 : ℝ) 1)) :=
+    isFiniteMeasure_restrict.2 measure_Icc_lt_top.ne
+  exact isRegular_uniform.isIronedVirtualValue hasValueDensity_uniform
+
+private example (φBar : ℝ → ℝ) :
+    let μU : Measure ℝ := volume.restrict (Icc 0 1)
+    let f₁ : ℝ → NNReal := fun z => ((1 - z) ^ 2).toNNReal
+    IsProbabilityMeasure μU ∧ ¬ IsIronedVirtualValue μU f₁ 1 φBar := by
+  dsimp only
+  refine ⟨⟨by rw [Measure.restrict_apply_univ, Real.volume_Icc, sub_zero, ENNReal.ofReal_one]⟩,
+    fun hφ => ?_⟩
+  set μU : Measure ℝ := volume.restrict (Icc 0 1)
+  set f₁ : ℝ → NNReal := fun z => ((1 - z) ^ 2).toNNReal
+  have hint : IntegrableOn (virtualValue μU f₁) (Ioc 0 1) volume := by
+    simpa only [IntegrableOn, μU, Measure.restrict_restrict measurableSet_Ioc,
+      inter_eq_left.2 Ioc_subset_Icc_self] using
+        hφ.integrable_virtualValue.integrableOn (s := Ioc 0 1)
+  have hcongr : IntegrableOn (fun z : ℝ => z - (1 - z)⁻¹) (Ioc 0 1) volume := by
+    refine hint.congr ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioc, (volume.restrict (Ioc (0 : ℝ) 1)).ae_ne 1]
+      with z hz hz1
+    have hlt1 : z < 1 := lt_of_le_of_ne hz.2 hz1
+    have h1z : 0 < 1 - z := sub_pos.2 hlt1
+    have hμ : μU.real (Ioi z) = 1 - z := by
+      have hinter : Ioi z ∩ Icc (0 : ℝ) 1 = Ioc z 1 := by
+        ext x
+        grind
+      dsimp only [μU]
+      rw [measureReal_restrict_apply measurableSet_Ioi, hinter,
+        Real.volume_real_Ioc_of_le hlt1.le]
+    have hf : (f₁ z : ℝ) = (1 - z) ^ 2 := by
+      simp only [f₁, Real.coe_toNNReal _ (sq_nonneg _)]
+    rw [virtualValue, hμ, hf, sq, div_mul_eq_div_div, div_self h1z.ne', one_div]
+  have hid : IntegrableOn (fun z : ℝ => z) (Ioc 0 1) volume :=
+    continuous_id.continuousOn.integrableOn_Icc.mono_set Ioc_subset_Icc_self
+  exact not_integrableOn_inv_one_sub <|
+    (hid.sub hcongr).congr (Filter.Eventually.of_forall fun z => by
+      simp only [Pi.sub_apply, sub_sub_cancel])
+
+private example (φBar : ℝ → ℝ) :
+    let f₂ : ℝ → NNReal := fun z => (1 - z)⁻¹.toNNReal
+    let μ₂ : Measure ℝ := (volume.restrict (Icc 0 1)).withDensity fun z => (f₂ z : ENNReal)
+    HasValueDensity μ₂ f₂ 1 ∧ ¬ IsIronedVirtualValue μ₂ f₂ 1 φBar := by
+  dsimp only
+  set f₂ : ℝ → NNReal := fun z => (1 - z)⁻¹.toNNReal
+  set μ₂ : Measure ℝ := (volume.restrict (Icc 0 1)).withDensity fun z => (f₂ z : ENNReal)
+  refine ⟨⟨(measurable_const.sub measurable_id).inv.real_toNNReal, rfl, fun _ hv =>
+    Real.toNNReal_pos.2 (inv_pos.2 (sub_pos.2 hv.2))⟩, fun hφ => ?_⟩
+  have hfin : ∫⁻ z in Icc (0 : ℝ) 1, (f₂ z : ENNReal) ∂volume < ⊤ := by
+    simpa only [μ₂, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ] using
+      hφ.isFiniteMeasure.measure_univ_lt_top
+  refine not_integrableOn_inv_one_sub
+    ⟨(measurable_const.sub measurable_id).inv.aestronglyMeasurable, ?_⟩
+  have hle : ∫⁻ z in Ioc (0 : ℝ) 1, ‖(1 - z)⁻¹‖ₑ ∂volume ≤
+      ∫⁻ z in Icc (0 : ℝ) 1, (f₂ z : ENNReal) ∂volume := by
+    have heq : ∫⁻ z in Ioc (0 : ℝ) 1, ‖(1 - z)⁻¹‖ₑ ∂volume =
+        ∫⁻ z in Ioc (0 : ℝ) 1, (f₂ z : ENNReal) ∂volume := by
+      refine setLIntegral_congr_fun measurableSet_Ioc fun z hz => ?_
+      rcases lt_or_eq_of_le hz.2 with hz1 | rfl
+      · rw [Real.eNorm_eq_ofReal (inv_nonneg.2 (sub_pos.2 hz1).le)]
+        rfl
+      · simp only [sub_self, inv_zero, eNorm_zero, f₂, Real.toNNReal_zero, ENNReal.coe_zero]
+    rw [heq]
+    exact lintegral_mono' (Measure.restrict_mono Ioc_subset_Icc_self le_rfl) le_rfl
+  exact hle.trans_lt hfin
 
 end Cslib.GameTheory.SingleParameter

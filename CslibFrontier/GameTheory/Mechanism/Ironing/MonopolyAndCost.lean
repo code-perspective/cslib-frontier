@@ -348,11 +348,17 @@ end Vickrey
 
 /-! ### Monopoly pricing `opt(F)` and Bayesian digital goods without regularity (Theorem 13.18) -/
 
-/-- `pStar ≥ 0` is a **monopoly sale price** (`opt(F)`) for a valuation measure `μ`
-([HartlineKarlin2007], Definition 13.17, p. 338) if `pStar · μ([pStar, ∞))` maximizes
-`p · μ([p, ∞))` over all `p ≥ 0`. -/
-@[expose] def IsMonopolyPrice (μ : Measure ℝ) (pStar : ℝ) : Prop :=
-  0 ≤ pStar ∧ ∀ p, 0 ≤ p → p * μ.real (Ici p) ≤ pStar * μ.real (Ici pStar)
+/-- `pStar ≥ 0` is a **monopoly sale price** (`opt(F)`) for a finite valuation measure `μ`
+([HartlineKarlin2007], Definition 13.17, p. 338) if `μ` is finite and `pStar · μ([pStar, ∞))`
+maximizes `p · μ([p, ∞))` over all `p ≥ 0`. Requiring `IsFiniteMeasure μ` prevents infinite tails
+`μ([p, ∞)) = ⊤` from collapsing to `μ.real ([p, ∞)) = 0` via `ENNReal.toReal_top`. -/
+structure IsMonopolyPrice (μ : Measure ℝ) (pStar : ℝ) : Prop where
+  /-- The valuation measure is finite so `μ.real (Ici p)` never collapses `⊤` to `0`. -/
+  isFiniteMeasure : IsFiniteMeasure μ
+  /-- The monopoly price is nonnegative. -/
+  nonneg : 0 ≤ pStar
+  /-- `pStar` maximizes expected single-buyer revenue `p · μ([p, ∞))` over all `p ≥ 0`. -/
+  rev_le : ∀ p, 0 ≤ p → p * μ.real (Ici p) ≤ pStar * μ.real (Ici pStar)
 
 /-- For a regular distribution with density `f` on `[0, h]`, `reservePrice (virtualValue μ f)` is a
 monopoly sale price ([HartlineKarlin2007], Example 13.16 and Theorem 13.18, p. 338). -/
@@ -362,7 +368,7 @@ theorem IsRegular.isMonopolyPrice_reservePrice {μ : Measure ℝ} [IsFiniteMeasu
   have hnull := hμ.nullSingletonClass
   set r := reservePrice (virtualValue μ f)
   have hr : IsReserveThreshold (virtualValue μ f) r := hreg.isReserveThreshold hμ
-  refine ⟨hr.1, fun p hp => ?_⟩
+  refine ⟨inferInstance, hr.1, fun p hp => ?_⟩
   rw [measureReal_congr (Ioi_ae_eq_Ici (μ := μ) (a := p)).symm,
     measureReal_congr (Ioi_ae_eq_Ici (μ := μ) (a := r)).symm,
     ← hμ.setIntegral_Ioi_virtualValue_eq hp, ← hμ.setIntegral_Ioi_virtualValue_eq hr.1,
@@ -526,7 +532,7 @@ private theorem integral_myersonCurve_le_monopolyPrice {μ : Measure ℝ} [IsPro
       (ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono_ae (hμ.mono fun _ hv huv =>
         upperLevelInv_le_of_le hh hv huv)))
       (upperLevelInv_bounds hh g u).1).trans
-      (hpStar.2 (upperLevelInv h g u) (upperLevelInv_bounds hh g u).1)
+      (hpStar.rev_le (upperLevelInv h g u) (upperLevelInv_bounds hh g u).1)
   · rw [setIntegral_const, Real.volume_real_Ioc_of_le zero_le_one, sub_zero, smul_eq_mul, one_mul]
 
 /-- **Optimal Bayesian digital goods auction without regularity** ([HartlineKarlin2007],
@@ -580,5 +586,26 @@ theorem integral_sum_payment_le_postedPriceDigitalGoods {ι : Type*} [Fintype ι
       (g := fun z => M.allocation (Function.update v i z) i)
       ((hMm i).comp (measurable_update v)) (hM.isMonotone i v hv)
       (fun z hz => hMX _ (update_nonneg hv i hz) i)
+
+/-! ### Regression witnesses for `IsMonopolyPrice` -/
+
+private example : IsMonopolyPrice (volume.restrict (Icc (0 : ℝ) 1)) (1 / 2) := by
+  have : IsFiniteMeasure (volume.restrict (Icc (0 : ℝ) 1)) :=
+    isFiniteMeasure_restrict.2 measure_Icc_lt_top.ne
+  simpa only [reservePrice_uniform] using
+    isRegular_uniform.isMonopolyPrice_reservePrice hasValueDensity_uniform
+
+private example (pStar : ℝ) :
+    let μ : Measure ℝ := (⊤ : ENNReal) • Measure.dirac (1 : ℝ) + Measure.dirac 3
+    μ (Ici 1) = ⊤ ∧ μ (Ici 3) = 1 ∧ ¬ IsMonopolyPrice μ pStar := by
+  refine ⟨?_, ?_, fun h => ?_⟩
+  · simp [Measure.dirac_apply' _ measurableSet_Ici]
+  · simp [Measure.dirac_apply' _ measurableSet_Ici]
+  · exact h.isFiniteMeasure.measure_univ_lt_top.ne (by simp)
+
+private example (pStar : ℝ) :
+    (∀ p : ℝ, (volume : Measure ℝ) (Ici p) = ⊤) ∧
+      ¬ IsMonopolyPrice (volume : Measure ℝ) pStar :=
+  ⟨fun _ => Real.volume_Ici, fun h => h.isFiniteMeasure.measure_univ_lt_top.ne Real.volume_univ⟩
 
 end Cslib.GameTheory.SingleParameter
