@@ -22,7 +22,7 @@ Fixed-parameter strict-PPT (`IsPPTOn`) and strict oracle-PPT (`IsOraclePPTOn`, l
 oracles via `Cslib.OracleCodec.toWord` and `Cslib.Probability.PolyCodec`) efficiency
 certificates for every explicit security reduction defined across:
 
-* `CslibFrontier.Crypto.Protocols.IoT.AuthKEMSecurity` (14 `AuthKEM-EDHOC` reductions), and
+* `CslibFrontier.Crypto.Protocols.IoT.AuthKEMSecurity` (12 `AuthKEM-EDHOC` reductions), and
 * `CslibFrontier.Crypto.Protocols.IoT.GroupOSCORESecurity` (cross-mode PRF, Group Mode insider
   countersignature forger, 6 Pairwise Mode insider reductions, and 6 stateful EDHOC /
   `AuthKEM-EDHOC` → Group OSCORE exporter-composition reductions).
@@ -44,8 +44,7 @@ carry direct `IsOraclePPTOn` certificates in
 
 * `AuthKEM-EDHOC` certificates: `isPPTOn_authKEMRunFromPRK3e2m`,
   `isOraclePPTOn_authKEMPRK3e2mToPRF`, `isPPTOn_authKEMPRK4e3mToKDF`,
-  `isOraclePPTOn_authKEMPRK4e3mToPRF`, `isPPTOn_authKEMTailPostView`,
-  `isPPTOn_authKEMTailPostCont`, `isPPTOn_authKEMFSToKemE`, `isPPTOn_authKEMFSToPRK2eKDF`,
+  `isOraclePPTOn_authKEMPRK4e3mToPRF`, `isPPTOn_authKEMFSToKemE`, `isPPTOn_authKEMFSToPRK2eKDF`,
   `isOraclePPTOn_authKEMFSToPRK2ePRF`, `isPPTOn_authKEMRespAuthToKemR`,
   `isPPTOn_authKEMInitAuthToKemI`, `isPPTOn_authKEMInitAuthExtract`,
   `isPPTOn_authKEMInitAuthToPRK4e3mKDF`, `isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF`.
@@ -171,11 +170,10 @@ abbrev encPairwiseKeyIn (encK : K ↪ List Bool) (encCred : Cred ↪ List Bool)
     (K × Cred × Cred × G × GID × SID) ↪ List Bool :=
   encProd encK (encProd encCred (encProd encCred (encProd encG (encProd encGID encSID))))
 
-/-- Framed encoding of an AuthKEM post-`PRK_3e2m` continuation input
-`(view, ct3, prkOut, ms, salt)`. -/
+/-- Framed encoding of an AuthKEM post-`PRK_3e2m` continuation input `(view, ct3, prkOut)`. -/
 abbrev encAuthKEMTailContIn {V : Type} (encV : V ↪ List Bool) (encCT3 : CT3 ↪ List Bool)
-    (encK : K ↪ List Bool) : (V × CT3 × K × K × K) ↪ List Bool :=
-  encProd encV (encProd encCT3 (encKeyTriple encK))
+    (encK : K ↪ List Bool) : (V × CT3 × K) ↪ List Bool :=
+  encProd encV (encProd encCT3 encK)
 
 end Encodings
 
@@ -333,10 +331,10 @@ abbrev AuthKEMEncCtx.encRAPref :
       List Bool :=
   encProd ctx.encPKE (encProd ctx.encSKE (encProd ctx.encPKI (encProd ctx.encSKI
     (encProd ctx.encPKR (encProd ctx.encM1 (encProd ctx.encM2 ctx.encCTR))))))
-/-- Forward-secrecy adversary input encoding `(view, keys)`. -/
-abbrev AuthKEMEncCtx.encFSAdvIn := encProd ctx.encFSView (encKeyTriple ctx.encK)
-/-- Responder-auth adversary input encoding `(view, keys)`. -/
-abbrev AuthKEMEncCtx.encRAAdvIn := encProd ctx.encRAView (encKeyTriple ctx.encK)
+/-- Forward-secrecy adversary input encoding `(view, prkOut)`. -/
+abbrev AuthKEMEncCtx.encFSAdvIn := encProd ctx.encFSView ctx.encK
+/-- Responder-auth adversary input encoding `(view, prkOut)`. -/
+abbrev AuthKEMEncCtx.encRAAdvIn := encProd ctx.encRAView ctx.encK
 /-- Active KCI phase-1 input encoding `(pkI, pkR, skR)`. -/
 abbrev AuthKEMEncCtx.encInitP1In := encProd ctx.encPKI (encProd ctx.encPKR ctx.encSKR)
 /-- Active KCI phase-2 input encoding `(st, msg2, encE)`. -/
@@ -349,9 +347,9 @@ abbrev AuthKEMEncCtx.encInitExtractOut :=
 /-- **Strict-PPT certificate for `authKEMRunFromPRK3e2m`**. -/
 theorem isPPTOn_authKEMRunFromPRK3e2m
     {encV : V ↪ List Bool} (ideal : Bool)
-    (cont : V → CT3 → K → K → K → ProbComp Bool)
+    (cont : V → CT3 → K → ProbComp Bool)
     (hCont : IsPPTOn (encAuthKEMTailContIn encV ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) => cont v ct3 kOut kMS kSalt) :
+      fun (v, ct3, kOut) => cont v ct3 kOut) :
     IsPPTOn (encProd (encAuthKEMTailPref encV ctx.encD ctx.encSS ctx.encCred ctx.encEAD) ctx.encK)
       encBool fun (pref, prk3e2m) => S.authKEMRunFromPRK3e2m ideal cont pref prk3e2m := by
   have := ctx.hExpand
@@ -360,7 +358,6 @@ theorem isPPTOn_authKEMRunFromPRK3e2m
   have := ctx.hAead3Enc
   have := ctx.hUnifK
   have := ctx.hHashTH4
-  have := ctx.hExportKey
   unfold AuthKEMEDHOCScheme.authKEMRunFromPRK3e2m
   realize_ppt
 
@@ -370,9 +367,9 @@ theorem isOraclePPTOn_authKEMPRK3e2mToPRF
     (samplePref : ProbComp (V × D × SS × Cred × EAD))
     (hPref : IsPPTOn encUnit
       (encAuthKEMTailPref encV ctx.encD ctx.encSS ctx.encCred ctx.encEAD) fun _ => samplePref)
-    (cont : V → CT3 → K → K → K → ProbComp Bool)
+    (cont : V → CT3 → K → ProbComp Bool)
     (hCont : IsPPTOn (encAuthKEMTailContIn encV ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) => cont v ct3 kOut kMS kSalt)
+      fun (v, ct3, kOut) => cont v ct3 kOut)
     {Op : Type} [DecidableEq Op] [Finite Op] (opEncoding : Op ↪ List Bool)
     (c : OracleCodec Op (EDHOCLabel × D) fun _ => K)
     (hEncQ : ComputableInPolyTime c.encodeQuery
@@ -387,7 +384,6 @@ theorem isOraclePPTOn_authKEMPRK3e2mToPRF
   have := ctx.hAead3Enc
   have := ctx.hUnifK
   have := ctx.hHashTH4
-  have := ctx.hExportKey
   have := IsOraclePPTOn.queryWord_const c hEncQ hDecK maxReply
   have heq : (fun _ : Unit => c.toWord (fun _ => maxReply) (fun _ => decK)
       (S.authKEMPRK3e2mToPRF ideal samplePref cont)) = (fun _ => do
@@ -402,15 +398,11 @@ theorem isOraclePPTOn_authKEMPRK3e2mToPRF
         let ct3 := S.aead3.encrypt k3 pt3 th3 iv3
         if ideal then
           let uOut ← ProbOracleComp.sample ($ᵗ K)
-          let uMS ← ProbOracleComp.sample ($ᵗ K)
-          let uSalt ← ProbOracleComp.sample ($ᵗ K)
-          ProbOracleComp.sample (cont view ct3 uOut uMS uSalt)
+          ProbOracleComp.sample (cont view ct3 uOut)
         else
           let th4 := S.hashTH4 th3 pt3
           let prkOut := S.expand prk4e3m .prkOut th4
-          let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-          ProbOracleComp.sample
-            (cont view ct3 prkOut (S.exportKey prkExp false) (S.exportKey prkExp true))) := by
+          ProbOracleComp.sample (cont view ct3 prkOut)) := by
     funext _
     cases ideal <;> simp [AuthKEMEDHOCScheme.authKEMPRK3e2mToPRF, OracleCodec.toWord_bind,
       OracleCodec.toWord_sample, OracleCodec.toWord_query]
@@ -420,9 +412,9 @@ theorem isOraclePPTOn_authKEMPRK3e2mToPRF
 /-- **Strict-PPT certificate for `authKEMPRK4e3mToKDF`**. -/
 theorem isPPTOn_authKEMPRK4e3mToKDF
     {encV : V ↪ List Bool} (ideal : Bool)
-    (cont : V → CT3 → K → K → K → ProbComp Bool)
+    (cont : V → CT3 → K → ProbComp Bool)
     (hCont : IsPPTOn (encAuthKEMTailContIn encV ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) => cont v ct3 kOut kMS kSalt) :
+      fun (v, ct3, kOut) => cont v ct3 kOut) :
     IsPPTOn (encProd (encAuthKEMTailPref encV ctx.encD ctx.encSS ctx.encCred ctx.encEAD) ctx.encK)
       encBool fun (pref, prk4e3m) => S.authKEMPRK4e3mToKDF ideal cont pref prk4e3m := by
   have := ctx.hUnifK
@@ -430,7 +422,6 @@ theorem isPPTOn_authKEMPRK4e3mToKDF
   have := ctx.hExpand
   have := ctx.hAead3Enc
   have := ctx.hHashTH4
-  have := ctx.hExportKey
   unfold AuthKEMEDHOCScheme.authKEMPRK4e3mToKDF
   realize_ppt
 
@@ -440,9 +431,9 @@ theorem isOraclePPTOn_authKEMPRK4e3mToPRF
     (samplePref : ProbComp (V × D × SS × Cred × EAD))
     (hPref : IsPPTOn encUnit
       (encAuthKEMTailPref encV ctx.encD ctx.encSS ctx.encCred ctx.encEAD) fun _ => samplePref)
-    (cont : V → CT3 → K → K → K → ProbComp Bool)
+    (cont : V → CT3 → K → ProbComp Bool)
     (hCont : IsPPTOn (encAuthKEMTailContIn encV ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) => cont v ct3 kOut kMS kSalt)
+      fun (v, ct3, kOut) => cont v ct3 kOut)
     {Op : Type} [DecidableEq Op] [Finite Op] (opEncoding : Op ↪ List Bool)
     (c : OracleCodec Op (EDHOCLabel × D) fun _ => K)
     (hEncQ : ComputableInPolyTime c.encodeQuery
@@ -455,8 +446,6 @@ theorem isOraclePPTOn_authKEMPRK4e3mToPRF
   have := ctx.hHashCtx3
   have := ctx.hAead3Enc
   have := ctx.hHashTH4
-  have := ctx.hExpand
-  have := ctx.hExportKey
   have := IsOraclePPTOn.queryWord_const c hEncQ hDecK maxReply
   have heq : (fun _ : Unit => c.toWord (fun _ => maxReply) (fun _ => decK)
       (S.authKEMPRK4e3mToPRF ideal samplePref cont)) = (fun _ => do
@@ -469,43 +458,15 @@ theorem isOraclePPTOn_authKEMPRK4e3mToPRF
         let ct3 := S.aead3.encrypt k3 pt3 th3 iv3
         if ideal then
           let uOut ← ProbOracleComp.sample ($ᵗ K)
-          let uMS ← ProbOracleComp.sample ($ᵗ K)
-          let uSalt ← ProbOracleComp.sample ($ᵗ K)
-          ProbOracleComp.sample (cont view ct3 uOut uMS uSalt)
+          ProbOracleComp.sample (cont view ct3 uOut)
         else
           let th4 := S.hashTH4 th3 pt3
           let prkOut ← c.queryWord (fun _ => maxReply) (fun _ => decK) (.prkOut, th4)
-          let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-          ProbOracleComp.sample
-            (cont view ct3 prkOut (S.exportKey prkExp false) (S.exportKey prkExp true))) := by
+          ProbOracleComp.sample (cont view ct3 prkOut)) := by
     funext _
     cases ideal <;> simp [AuthKEMEDHOCScheme.authKEMPRK4e3mToPRF, OracleCodec.toWord_bind,
       OracleCodec.toWord_sample, OracleCodec.toWord_query]
   rw [heq]
-  realize_ppt
-
-/-- **Strict-PPT certificate for `authKEMTailPostView`**. -/
-theorem isPPTOn_authKEMTailPostView
-    {encV : V ↪ List Bool}
-    (samplePref : ProbComp (V × D × SS × Cred × EAD))
-    (hPref : IsPPTOn encUnit
-      (encAuthKEMTailPref encV ctx.encD ctx.encSS ctx.encCred ctx.encEAD) fun _ => samplePref) :
-    IsPPTOn encUnit (encProd encV ctx.encCT3) fun _ => S.authKEMTailPostView samplePref := by
-  have := ctx.hUnifK
-  have := ctx.hAead3Enc
-  unfold AuthKEMEDHOCScheme.authKEMTailPostView
-  realize_ppt
-
-/-- **Strict-PPT certificate for `authKEMTailPostCont`**. -/
-theorem isPPTOn_authKEMTailPostCont
-    {encV : V ↪ List Bool}
-    (cont : V → CT3 → K → K → K → ProbComp Bool)
-    (hCont : IsPPTOn (encAuthKEMTailContIn encV ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) => cont v ct3 kOut kMS kSalt) :
-    IsPPTOn (encExporterContIn (encProd encV ctx.encCT3) ctx.encK) encBool
-      fun (vc, prkOut, ms, salt) =>
-        AuthKEMEDHOCScheme.authKEMTailPostCont cont vc prkOut ms salt := by
-  unfold AuthKEMEDHOCScheme.authKEMTailPostCont
   realize_ppt
 
 private theorem computable_authKEM_resp1Det (p : EDHOCSessionParams CID Cred EAD) :
@@ -546,21 +507,19 @@ private theorem computable_authKEM_resp2 [DecidableEq K] :
 
 private theorem isPPTOn_authKEMFSCont
     (A : AuthKEMEDHOCScheme.AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, keys) => A v keys) :
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, k) => A v k) :
     IsPPTOn (encAuthKEMTailContIn ctx.encFSPref ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) =>
-        AuthKEMEDHOCScheme.authKEMFSCont A v ct3 kOut kMS kSalt := by
+      fun (v, ct3, kOut) => AuthKEMEDHOCScheme.authKEMFSCont A v ct3 kOut := by
   unfold AuthKEMEDHOCScheme.authKEMFSCont
   realize_ppt
 
 private theorem isPPTOn_authKEMRespAuthCont
     (A : AuthKEMEDHOCScheme.AuthKEMRespAuthView PKE SKE CTE CTR CTI PKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encRAAdvIn encBool fun (v, keys) => A v keys) :
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encRAAdvIn encBool fun (v, k) => A v k) :
     IsPPTOn (encAuthKEMTailContIn ctx.encRAPref ctx.encCT3 ctx.encK) encBool
-      fun (v, ct3, kOut, kMS, kSalt) =>
-        AuthKEMEDHOCScheme.authKEMRespAuthCont A v ct3 kOut kMS kSalt := by
+      fun (v, ct3, kOut) => AuthKEMEDHOCScheme.authKEMRespAuthCont A v ct3 kOut := by
   unfold AuthKEMEDHOCScheme.authKEMRespAuthCont
   realize_ppt
 
@@ -568,8 +527,8 @@ private theorem isPPTOn_authKEMRespAuthCont
 theorem isPPTOn_authKEMFSToKemE
     (ideal : Bool) (p : EDHOCSessionParams CID Cred EAD)
     (A : AuthKEMEDHOCScheme.AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, keys) => A v keys) :
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, k) => A v k) :
     IsPPTOn (ROBitString.encKemChallenge ctx.encPKE ctx.encCTE ctx.encSS) encBool
       (S.authKEMFSToKemE ideal p A) := by
   have := ctx.hKemIKeyGen
@@ -593,8 +552,8 @@ theorem isPPTOn_authKEMFSToKemE
 theorem isPPTOn_authKEMFSToPRK2eKDF
     (ideal : Bool) (p : EDHOCSessionParams CID Cred EAD)
     (A : AuthKEMEDHOCScheme.AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, keys) => A v keys) :
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, k) => A v k) :
     IsPPTOn (encProd (encProd ctx.encPKE ctx.encCTE) ctx.encK) encBool
       fun (pkct, prk2e) => S.authKEMFSToPRK2eKDF ideal p A pkct prk2e := by
   have := ctx.hKemIKeyGen
@@ -616,8 +575,8 @@ theorem isPPTOn_authKEMFSToPRK2eKDF
 theorem isOraclePPTOn_authKEMFSToPRK2ePRF
     (ideal : Bool) (p : EDHOCSessionParams CID Cred EAD)
     (A : AuthKEMEDHOCScheme.AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, keys) => A v keys)
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encFSAdvIn encBool fun (v, k) => A v k)
     {Op : Type} [DecidableEq Op] [Finite Op] (opEncoding : Op ↪ List Bool)
     (c : OracleCodec Op (EDHOCLabel × D) fun _ => K)
     (hEncQ : ComputableInPolyTime c.encodeQuery
@@ -667,8 +626,8 @@ theorem isOraclePPTOn_authKEMFSToPRK2ePRF
 theorem isPPTOn_authKEMRespAuthToKemR
     (ideal : Bool) (p : EDHOCSessionParams CID Cred EAD)
     (A : AuthKEMEDHOCScheme.AuthKEMRespAuthView PKE SKE CTE CTR CTI PKR PKI SKI CID Cred EAD CT3 →
-      K × K × K → ProbComp Bool)
-    (hA : IsPPTOn ctx.encRAAdvIn encBool fun (v, keys) => A v keys) :
+      K → ProbComp Bool)
+    (hA : IsPPTOn ctx.encRAAdvIn encBool fun (v, k) => A v k) :
     IsPPTOn (ROBitString.encKemChallenge ctx.encPKR ctx.encCTR ctx.encSS) encBool
       (S.authKEMRespAuthToKemR ideal p A) := by
   have := ctx.hKemEKeyGen
@@ -773,8 +732,8 @@ theorem isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF [DecidableEq K]
   rw [heq]
   realize_ppt
 
-private theorem isPPTOn_authKEMHandshakeViewSample (p : EDHOCSessionParams CID Cred EAD) :
-    IsPPTOn encUnit ctx.encFSView fun _ => authKEMHandshakeViewSample S p := by
+private theorem isPPTOn_authKEMFSViewSample (p : EDHOCSessionParams CID Cred EAD) :
+    IsPPTOn encUnit ctx.encFSView fun _ => S.authKEMFSViewSample p := by
   have := ctx.hKemIKeyGen
   have := ctx.hKemRKeyGen
   have := ctx.hKemEKeyGen
@@ -787,7 +746,7 @@ private theorem isPPTOn_authKEMHandshakeViewSample (p : EDHOCSessionParams CID C
   have := ctx.hExpand
   have := ctx.hHashCtx3
   have := ctx.hAead3Enc
-  unfold authKEMHandshakeViewSample
+  unfold AuthKEMEDHOCScheme.authKEMFSViewSample
   dsimp only
   realize_ppt
 
@@ -1171,7 +1130,8 @@ theorem isPPTOn_edhocSigmaOSCOREToFSCPA [DecidableEq SID] [DecidableEq N]
     (hA : IsOraclePPTOn (encProd encSt₃ (encProd encSK encSK)) encBool
       fun (st₃, skI, skR) => AWord st₃ skI skR) :
     IsPPTOn
-      (encProd encSt₃ (encProd encSK (encProd encSK (encSilentOption (encKeyTriple ctxO.encMK)))))
+      (encProd encSt₃
+        (encProd encSK (encProd encSK (encSilentOption (encProd ctxO.encMK ctxO.encMK)))))
       encBool fun (st₃, skI, skR, optKeys) =>
         (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv
           (fun s a b => pc.codec.adapt (AWord s a b)) bit).guess st₃ skI skR optKeys := by
@@ -1233,7 +1193,8 @@ theorem isPPTOn_edhocSigmaOSCOREToFSIntCtxt
       (encOptMultiForgery ctxO.encCT ctxO.encD ctxO.encSID ctxO.encN)
       fun (st₃, skI, skR) => AWord st₃ skI skR) :
     IsPPTOn
-      (encProd encSt₃ (encProd encSK (encProd encSK (encSilentOption (encKeyTriple ctxO.encMK)))))
+      (encProd encSt₃
+        (encProd encSK (encProd encSK (encSilentOption (encProd ctxO.encMK ctxO.encMK)))))
       encBool fun (st₃, skI, skR, optKeys) =>
         (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv
           (fun s a b => pc.codec.adapt (AWord s a b))).guess st₃ skI skR optKeys := by
@@ -1297,7 +1258,7 @@ theorem isPPTOn_authKEMOSCOREToFSCPA [DecidableEq SID] [DecidableEq N]
     (AWord : AuthKEMEDHOCScheme.AuthKEMFSView PKE CTE CTR CTI PKR SKR PKI SKI CID Cred EAD CT3 →
       FunctionOracleComp Unit Bool)
     (hA : IsOraclePPTOn encFSView encBool AWord) :
-    IsPPTOn (encProd encFSView (encKeyTriple ctxO.encMK)) encBool fun (v, keys) =>
+    IsPPTOn (encProd encFSView (encProd ctxO.encMK ctxO.encMK)) encBool fun (v, keys) =>
       authKEMOSCOREToFSCPA SO gid valid validSID validN (fun view => pc.codec.adapt (AWord view))
         bit v keys := by
   have := isPPTOn_multiSender_cpa_of_stateKey ctxO gid valid validSID validN bit
@@ -1318,11 +1279,11 @@ theorem isOraclePPTOn_authKEMOSCOREToMultiSenderCPA [Fintype K] [Nonempty K]
     IsOraclePPTOn encUnit encBool fun _ =>
       pc.codec.toWord pc.replyCap pc.decodeReply
         (authKEMOSCOREToMultiSenderCPA SA p fun view => pc.codec.adapt (AWord view)) := by
-  have := isPPTOn_authKEMHandshakeViewSample ctxA p
+  have := isPPTOn_authKEMFSViewSample ctxA p
   have := isOraclePPTOn_toWord_adapt pc AWord hA
   have heq : (fun _ : Unit => pc.codec.toWord pc.replyCap pc.decodeReply
       (authKEMOSCOREToMultiSenderCPA SA p fun view => pc.codec.adapt (AWord view))) = (fun _ => do
-        let view ← ProbOracleComp.sample (authKEMHandshakeViewSample SA p)
+        let view ← ProbOracleComp.sample (SA.authKEMFSViewSample p)
         pc.codec.toWord pc.replyCap pc.decodeReply (pc.codec.adapt (AWord view))) := by
     funext _
     simp only [authKEMOSCOREToMultiSenderCPA, OracleCodec.toWord_bind, OracleCodec.toWord_sample]
