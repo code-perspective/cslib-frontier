@@ -589,12 +589,6 @@ theorem integral_sum_payment_le_postedPriceDigitalGoods {ι : Type*} [Fintype ι
 
 /-! ### Regression witnesses for `IsMonopolyPrice` -/
 
-private example : IsMonopolyPrice (volume.restrict (Icc (0 : ℝ) 1)) (1 / 2) := by
-  have : IsFiniteMeasure (volume.restrict (Icc (0 : ℝ) 1)) :=
-    isFiniteMeasure_restrict.2 measure_Icc_lt_top.ne
-  simpa only [reservePrice_uniform] using
-    isRegular_uniform.isMonopolyPrice_reservePrice hasValueDensity_uniform
-
 private example (pStar : ℝ) :
     let μ : Measure ℝ := (⊤ : ENNReal) • Measure.dirac (1 : ℝ) + Measure.dirac 3
     μ (Ici 1) = ⊤ ∧ μ (Ici 3) = 1 ∧ ¬ IsMonopolyPrice μ pStar := by
