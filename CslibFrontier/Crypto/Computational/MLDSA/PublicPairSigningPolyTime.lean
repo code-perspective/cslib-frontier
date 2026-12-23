@@ -10,9 +10,11 @@ module
 public import CslibFrontier.Crypto.Computational.MLDSA.FIPS204.PolyTime
 public import CslibFrontier.Crypto.Computational.MLDSA.SignedExtraction
 public import CslibFrontier.Computability.Probabilistic.Oracle
+public import CslibFrontier.Computability.Probabilistic.Oracle.Time.Basic
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString.LsbValue
 import CslibFrontier.Computability.PolyTime.Int.ExactDiv
 import CslibFrontier.Computability.Probabilistic.Oracle.StatefulSubstitution
+import CslibFrontier.Computability.Probabilistic.Oracle.Time
 import CslibFrontier.Foundations.Data.List.Lookup
 import CslibFrontier.Foundations.Data.List.OfFnGetD
 import CslibFrontier.Languages.Probabilistic.Oracle.Norm
@@ -25,28 +27,35 @@ import CslibFrontier.Tactic.SuppCases
 import CslibFrontier.Tactic.UniformRelabel
 
 /-!
-# Certified word-level quantum controllers for ML-DSA public-pair signing and extraction
+# Word-level quantum controllers for ML-DSA public-pair signing and extraction
 
-Constructs explicit strict-oracle-PPT (`IsOraclePPTOn`) word-level classical controllers for the
+Constructs explicit word-level classical controllers (`FunctionOracleComp PublicPairOp`) for the
 fixed-level FIPS 204 ML-DSA public-pair signing simulator (`publicPairSigning`) and self-target
-witness extractor (`publicPairWitness`), proves exact joint `PMF` equalities to the semantic
-`QuantumSigningForger` experiments, and transfers the concrete fresh-mask/fresh-digest extraction
-bound (`freshMask_freshDigest_le_openFullWitness`) directly to the certified controllers.
+witness extractor (`publicPairWitness`), proves fixed-level finite-clock halting fair-coin
+oracle-PTM realizability (`ComputesOracleInTimeOn`), establishes exact joint `PMF` equalities to
+the semantic `QuantumSigningForger` experiments, and transfers the concrete fresh-mask/fresh-digest
+extraction bound (`freshMask_freshDigest_le_openFullWitness`) directly to the controllers.
 
 All private randomness uses exact fair-coin sampling (`BitString.sampleList`) with zero
 distributional approximation error: drawing a uniform signing mask in `(-γ₁, γ₁]^(ℓ×256)` and
 checking `ResponseShort` reproduces `simulateFreshSigningAttempt` exactly via
 `PMF.shiftReject_eq_sampleWithRatio`. The persistent quantum register and raw SHAKE256 prefix
 updates live on the external `PublicPairOp` oracle interface (`publicPairHandler`), while all
-classical preprocessing, Algorithm 29 Fisher–Yates expansion, hint generation, signature packing,
-prefix-override tracking, and witness extraction are certified strictly polynomial-time on
-multitape probabilistic Turing machines.
+classical preprocessing, Algorithm 29 Fisher-Yates expansion, hint generation, signature packing,
+prefix-override tracking, and witness extraction run on multitape probabilistic Turing machines.
 
-Scope and limitations: this module certifies the fixed-level (`s : Level`) classical controller
-runtime (`IsOraclePPTOn`) and exact `PMF` equivalence to `publicPairSigning` / `publicPairWitness`.
-Coherent quantum gate/query-cost accounting and asymptotic hardness reductions identifying the
-joint FIPS key-generation and raw-XOF law with independent SelfTargetMSIS / Module-LWE assumptions
-remain separate steps.
+Scope and limitations: `s : Level` ranges over the three fixed NIST parameter sets (`mlDSA44`,
+`mlDSA65`, `mlDSA87`), so `PublicPairInput s` is a finite domain with bounded encoded length. On a
+finite domain, `IsOraclePPTOn` collapses to arbitrary constant-clock (`d = 0`) realizability
+without certifying any asymptotic polynomial-time bound or quantitative runtime-overhead relation
+to the forger `A`. Accordingly, `exists_computesOracleInTimeOn_publicPairSigningController` and
+`exists_computesOracleInTimeOn_publicPairWitnessController` state only fixed-level finite-clock
+halting fair-coin oracle-PTM realizability (`∃ C : ℕ, ComputesOracleInTimeOn ... (fun _ => C) ...`),
+and every consumer of `publicPairSigning`, `publicPairWitness`, and the two controllers is an
+unconditional fixed-level concrete bound applying no computational hardness assumption. Coherent
+quantum gate/query-cost accounting, quantitative step/query overhead in terms of `A`, and
+asymptotic hardness reductions identifying the joint FIPS key-generation and raw-XOF law with
+independent SelfTargetMSIS / Module-LWE assumptions remain separate steps.
 
 ## Main definitions
 
@@ -56,19 +65,20 @@ remain separate steps.
 * `Cslib.Crypto.MLDSA.FIPS204.encPublicPairSigningOutput`: canonical output encoding of
   `publicPairSigningController`.
 * `Cslib.Crypto.MLDSA.FIPS204.publicPairSigningController`,
-  `Cslib.Crypto.MLDSA.FIPS204.publicPairWitnessController`: certified word-level controllers.
+  `Cslib.Crypto.MLDSA.FIPS204.publicPairWitnessController`: word-level classical controllers.
 * `Cslib.Crypto.MLDSA.FIPS204.publicPairHandler`: stateful quantum-device and SHAKE256 handler.
 
 ## Main results
 
-* `Cslib.Crypto.MLDSA.FIPS204.isOraclePPTOn_publicPairSigningController`,
-  `Cslib.Crypto.MLDSA.FIPS204.isOraclePPTOn_publicPairWitnessController`: strict oracle-PPT
-  certificates for both public-pair controllers from the forger's `IsOraclePPTOn` certificate.
+* `Cslib.Crypto.MLDSA.FIPS204.exists_computesOracleInTimeOn_publicPairSigningController`,
+  `Cslib.Crypto.MLDSA.FIPS204.exists_computesOracleInTimeOn_publicPairWitnessController`:
+  fixed-level finite-clock halting fair-coin oracle-PTM realizability for both public-pair
+  controllers from `IsOraclePPTOn` on the word quantum forger `A`.
 * `Cslib.Crypto.MLDSA.FIPS204.runWith_publicPairSigningController_eq`,
   `Cslib.Crypto.MLDSA.FIPS204.runWith_publicPairWitnessController_eq`: exact `PMF` equalities to
   `QuantumSigningForger.publicPairSigning` and `QuantumSigningForger.publicPairWitness`.
 * `Cslib.Crypto.MLDSA.FIPS204.freshMask_freshDigest_le_publicPairWitnessController`: concrete
-  fixed-level QROM fresh-digest bound stated directly on the two certified controllers.
+  fixed-level QROM fresh-digest bound stated directly on the two word-level controllers.
 
 ## References
 
@@ -265,7 +275,7 @@ private theorem isPPTOn_sampleSigningMask (s : Level) {α : Type} (input : α �
 
 /-! ### External channel interface, word quantum forger, and internal attempt record -/
 
-/-- External oracle channels of the certified ML-DSA public-pair controllers: the three quantum
+/-- External oracle channels of the word-level ML-DSA public-pair controllers: the three quantum
 device channels (`gate`, `query`, `measure`), commitment-digest installation into the shared
 SHAKE256 table (`writeCommitment`), and 64-byte / 221-byte reads from the initial SHAKE256
 stream (`read256_64`, `read256_221`). -/
@@ -395,7 +405,7 @@ private theorem length_encTerminalData_le {s : Level} {td : TerminalData s}
   dsimp only [Level.params] at hpt ⊢
   enc_len [hpt, hdig, hrep]
 
-/-! ### Certified controllers (`publicPairSigningController` and `publicPairWitnessController`) -/
+/-! ### Word-level controllers (`publicPairSigningController` and `publicPairWitnessController`) -/
 
 @[local fun_prop]
 private theorem cpt_fixedBytes_toList {n : ℕ} {α : Type} {input : α ↪ List Bool}
@@ -728,7 +738,25 @@ private theorem publicSigningHandler_step_cons_le (s : Level)
           enc_len [hqEnc, hptLen, haddrLen, hdigLen, hrepLen]
         · exact Or.inl rfl
 
-/-- Certified word-level quantum controller implementing the ML-DSA public-pair signing simulator
+/-- At a fixed security level `s : Level`, `PublicPairInput s` is a finite type. -/
+instance (s : Level) : Finite (PublicPairInput s) := by
+  have : NeZero s.params.q := ⟨by cases s <;> decide⟩
+  refine Finite.of_injective
+    (fun inp : PublicPairInput s => (inp.rho, inp.pair.A, inp.pair.t)) ?_
+  rintro ⟨r₁, ⟨A₁, t₁⟩⟩ ⟨r₂, ⟨A₂, t₂⟩⟩ h
+  simpa only [Prod.mk.injEq, PublicPairInput.mk.injEq, MLDSA.PublicKey.mk.injEq] using h
+
+private theorem exists_const_computesOracleInTimeOn_of_finite
+    {Operation α β : Type} [DecidableEq Operation] [Finite α]
+    {input : α ↪ List Bool} {output : β ↪ List Bool}
+    {program : α → FunctionOracleComp Operation β}
+    (h : IsOraclePPTOn input output program) :
+    ∃ C : ℕ, ComputesOracleInTimeOn input output (fun _ => C) program := by
+  obtain ⟨t, _, hcomp⟩ := isOraclePPTOn_iff_exists_polyBounded_computesOracleInTimeOn.mp h
+  let _ := Fintype.ofFinite α
+  exact ⟨Finset.univ.sup t, hcomp.mono fun a => Finset.le_sup (Finset.mem_univ a)⟩
+
+/-- Word-level quantum controller implementing the fixed-level ML-DSA public-pair signing simulator
 for a word quantum signing forger `A`. -/
 noncomputable def publicPairSigningController (s : Level) (A : WordQuantumForger)
     (inp : PublicPairInput s) :
@@ -742,11 +770,17 @@ noncomputable def publicPairSigningController (s : Level) (A : WordQuantumForger
         (publicSigningHandler s (inp, tr)))
       (A pk)).run []
 
-/-- `publicPairSigningController s A` is strict oracle PPT whenever `A` is strict oracle PPT. -/
-theorem isOraclePPTOn_publicPairSigningController (s : Level) (A : WordQuantumForger)
-    (hA : IsOraclePPTOn Keccak.encByteStringLE encForgery A) :
-    IsOraclePPTOn (encPublicPairInput s) (encPublicPairSigningOutput s)
-      (publicPairSigningController s A) := by
+/-- Fixed-level finite-clock halting fair-coin oracle-PTM realizability for
+`publicPairSigningController s A` from an `IsOraclePPTOn` certificate on the word quantum forger
+`A`. Because `PublicPairInput s` is a finite domain at fixed `s : Level`, this states only a
+fixed-level constant step bound `C : ℕ` (`ComputesOracleInTimeOn ... (fun _ => C) ...`) and
+certifies neither an asymptotic polynomial-time bound nor a quantitative runtime-overhead relation
+to `A`. -/
+theorem exists_computesOracleInTimeOn_publicPairSigningController (s : Level)
+    (A : WordQuantumForger) (hA : IsOraclePPTOn Keccak.encByteStringLE encForgery A) :
+    ∃ C : ℕ,
+      ComputesOracleInTimeOn (encPublicPairInput s) (encPublicPairSigningOutput s)
+        (fun _ => C) (publicPairSigningController s A) := by
   let encC := encProd (encPublicPairInput s) Keccak.encByteStringLE
   have hrun : IsOraclePPTOn encC (encPublicPairSigningOutput s)
       (fun caller =>
@@ -767,11 +801,12 @@ theorem isOraclePPTOn_publicPairSigningController (s : Level) (A : WordQuantumFo
             (2 + writeExtraBound s) * ((encProd encC encBits p).length + 1) := by nlinarith
         simpa only [pow_one] using h1)
       (publicSigningHandler_step_cons_le s)
+  apply exists_const_computesOracleInTimeOn_of_finite
   unfold publicPairSigningController
   realize_ppt
 
-/-- Certified word-level quantum controller implementing the ML-DSA public-pair self-target witness
-extractor for a word quantum signing forger `A`. -/
+/-- Word-level quantum controller implementing the fixed-level ML-DSA public-pair self-target
+witness extractor for a word quantum signing forger `A`. -/
 noncomputable def publicPairWitnessController (s : Level) (A : WordQuantumForger)
     (inp : PublicPairInput s) :
     FunctionOracleComp PublicPairOp (Option (SelfTargetCandidate s.params)) := do
@@ -782,12 +817,22 @@ noncomputable def publicPairWitnessController (s : Level) (A : WordQuantumForger
   let ballBytes ← read256_221_prog (Keccak.bytesToBitsLE (f.signature.take (digestBytes s)))
   pure (extractFullFromReads s inp f repBytes ballBytes)
 
-/-- `publicPairWitnessController s A` is strict oracle PPT whenever `A` is strict oracle PPT. -/
-theorem isOraclePPTOn_publicPairWitnessController (s : Level) (A : WordQuantumForger)
-    (hA : IsOraclePPTOn Keccak.encByteStringLE encForgery A) :
-    IsOraclePPTOn (encPublicPairInput s) (encSelfTargetCandidateOption s)
-      (publicPairWitnessController s A) := by
-  have _ := isOraclePPTOn_publicPairSigningController s A hA
+/-- Fixed-level finite-clock halting fair-coin oracle-PTM realizability for
+`publicPairWitnessController s A` from an `IsOraclePPTOn` certificate on the word quantum forger
+`A`. Because `PublicPairInput s` is a finite domain at fixed `s : Level`, this states only a
+fixed-level constant step bound `C : ℕ` (`ComputesOracleInTimeOn ... (fun _ => C) ...`) and
+certifies neither an asymptotic polynomial-time bound nor a quantitative runtime-overhead relation
+to `A`. -/
+theorem exists_computesOracleInTimeOn_publicPairWitnessController (s : Level)
+    (A : WordQuantumForger) (hA : IsOraclePPTOn Keccak.encByteStringLE encForgery A) :
+    ∃ C : ℕ,
+      ComputesOracleInTimeOn (encPublicPairInput s) (encSelfTargetCandidateOption s)
+        (fun _ => C) (publicPairWitnessController s A) := by
+  obtain ⟨C₀, hsign⟩ := exists_computesOracleInTimeOn_publicPairSigningController s A hA
+  have _ : IsOraclePPTOn (encPublicPairInput s) (encPublicPairSigningOutput s)
+      (publicPairSigningController s A) :=
+    hsign.isOraclePPTOn (.const C₀)
+  apply exists_const_computesOracleInTimeOn_of_finite
   unfold publicPairWitnessController formattedMessage
   realize_ppt
 
@@ -1064,10 +1109,10 @@ theorem runWith_publicPairWitnessController_eq (s : Level) (H : Xofs)
   rw [← PMF.map_comp, hsign, PMF.map_comp]
   rfl
 
-/-! ### Concrete fixed-level QROM bound on the certified controllers -/
+/-! ### Concrete fixed-level QROM bound on the word-level controllers -/
 
 /-- Concrete fixed-level QROM fresh-mask/fresh-digest extraction bound stated directly on the
-certified word-level controllers `publicPairWitnessController` and `publicPairSigningController`.
+word-level controllers `publicPairWitnessController` and `publicPairSigningController`.
 Transfers `QuantumSigningForger.freshMask_freshDigest_le_openFullWitness` via
 `runWith_publicPairWitnessController_eq` and `runWith_publicPairSigningController_eq`. -/
 theorem freshMask_freshDigest_le_publicPairWitnessController (s : Level) (base : Xofs)
@@ -1121,18 +1166,27 @@ theorem freshMask_freshDigest_le_publicPairWitnessController (s : Level) (base :
     exact hkey.trans hproj.symm
   simpa only [hwit, hmatch] using hbase
 
-/-! ### Non-vacuity witness -/
+/-! ### Fixed-level finite-clock realizability witness -/
 
 private example (s : Level) :
-    let trivialForger : WordQuantumForger := fun _ => pure ⟨[], [], []⟩
-    IsOraclePPTOn (encPublicPairInput s) (encPublicPairSigningOutput s)
-        (publicPairSigningController s trivialForger) ∧
-      IsOraclePPTOn (encPublicPairInput s) (encSelfTargetCandidateOption s)
-        (publicPairWitnessController s trivialForger) := by
-  intro trivialForger
-  have htriv : IsOraclePPTOn Keccak.encByteStringLE encForgery trivialForger :=
-    (ComputableInPolyTime.const (⟨[], [], []⟩ : Forgery)).isPPTOn.isOraclePPTOn
-  exact ⟨isOraclePPTOn_publicPairSigningController s trivialForger htriv,
-    isOraclePPTOn_publicPairWitnessController s trivialForger htriv⟩
+    let inlineQueryForger : WordQuantumForger := fun pk => do
+      let msg := Keccak.bytesToBitsLE (pk.take 1)
+      let replyBits ← List.take 8 <$>
+        ProbOracleComp.query (.inr (), encSigningQuery ⟨[], msg⟩)
+      return ⟨pk.take 1, msg, Keccak.bitsToBytesLE 1 replyBits⟩
+    ∃ C₁ C₂ : ℕ,
+      ComputesOracleInTimeOn (encPublicPairInput s) (encPublicPairSigningOutput s)
+        (fun _ => C₁) (publicPairSigningController s inlineQueryForger) ∧
+      ComputesOracleInTimeOn (encPublicPairInput s) (encSelfTargetCandidateOption s)
+        (fun _ => C₂) (publicPairWitnessController s inlineQueryForger) := by
+  intro inlineQueryForger
+  have hforger : IsOraclePPTOn Keccak.encByteStringLE encForgery inlineQueryForger := by
+    unfold inlineQueryForger
+    realize_ppt
+  obtain ⟨C₁, hsign⟩ := exists_computesOracleInTimeOn_publicPairSigningController s
+    inlineQueryForger hforger
+  obtain ⟨C₂, hwit⟩ := exists_computesOracleInTimeOn_publicPairWitnessController s
+    inlineQueryForger hforger
+  exact ⟨C₁, C₂, hsign, hwit⟩
 
 end Cslib.Crypto.MLDSA.FIPS204

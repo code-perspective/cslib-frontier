@@ -7,11 +7,14 @@ Authors: Samuel Schlesinger
 module
 -- upstream: local-only (tests)
 
+import CslibFrontier.Crypto.Computational.MLDSA.PublicPairSigningPolyTime
 import CslibFrontier.Crypto.Computational.MLDSA.RandomXofCoverage
 import CslibFrontier.Crypto.Computational.MLDSA.SharedKeyGame
 import CslibFrontier.Crypto.Computational.MLDSA.RandomXofMask
 import CslibFrontier.Computability.Circuit.Quantum.Oracle.Controller.Circuit
+import CslibFrontier.Computability.Probabilistic.Oracle.Time
 import CslibFrontier.Probability.PMF.Uniform
+import CslibFrontier.Tactic.RealizePPT
 meta import CslibFrontier.Crypto.Computational.MLDSA.RandomXof
 meta import CslibFrontier.Crypto.Computational.MLDSA.FIPS204
 meta import CslibFrontier.Crypto.Computational.MLDSA.SecretRowPrediction
@@ -23,7 +26,9 @@ meta import CslibFrontier.Crypto.Computational.MLDSA.SecretRowServices
 Concrete bit-level checks for pure-mode formatting vs private nonce overlap, expansion-hit
 filtering, terminal write replay, SHAKE128/SHAKE256 wire order, commitment-address collision with
 mask seeds, query-cancellation invariance, independent SHAKE variants, `MessagesFit` boundary,
-and cross-`module` unfolding of the ideal signing-mask box and public signing simulator.
+cross-`module` unfolding of the ideal signing-mask box and public signing simulator, finite-domain
+`IsOraclePPTOn` (`d = 0`) collapse on `PublicPairInput s`, and input-reading/querying end-to-end
+witnesses for `publicPairSigningController` and `publicPairWitnessController`.
 -/
 
 set_option linter.privateModule false
@@ -262,3 +267,313 @@ example :
         have hbit := congrArg List.ofFn eq
         rw [Xofs.queryTable_queryAddress, Xofs.queryTable_queryAddress] at hbit
         exact (by decide : [0] ≠ ([1] : List Byte)) (Keccak.bytesToBitsLE_injective hbit))⟩
+
+section PublicPairSigningPolyTimeWitnesses
+
+/-! ### (a) Negative finite-domain (`d = 0`) `IsOraclePPTOn` collapse on `PublicPairInput s` -/
+
+-- On the finite domain `PublicPairInput s`, any constant-clock oracle PTM with arbitrary constant
+-- fuel `C` satisfies `IsOraclePPTOn` at degree `d = 0` (`C * ((enc inp).length + 1) ^ 0 = C`).
+theorem isOraclePPTOn_publicPairInput_constClock (s : Level) {Operation : Type}
+    [DecidableEq Operation] [Finite Operation] {k : ℕ} {Control : Type} [Finite Control]
+    (machine : Turing.MultiTapePTM k Bool Control Operation) (C : ℕ) :
+    IsOraclePPTOn (encPublicPairInput s) Turing.MultiTapeTM.encBits
+      (fun inp => machine.runOracle C (encPublicPairInput s inp)) := by
+  simpa only [pow_zero, Nat.mul_one] using
+    (IsOraclePPTOn.of_machine (input := encPublicPairInput s) machine C 0)
+
+-- Because `PublicPairInput s` is finite at fixed `s : Level`, `IsOraclePPTOn` over
+-- `encPublicPairInput s` collapses identically to arbitrary finite-clock realizability (`d = 0`)
+-- and cannot distinguish polynomial step schedules from arbitrary `t : PublicPairInput s -> Nat`.
+theorem isOraclePPTOn_publicPairInput_iff_exists_computesOracleInTimeOn (s : Level)
+    {Operation β : Type} [DecidableEq Operation] (encOut : β ↪ List Bool)
+    (prog : PublicPairInput s → FunctionOracleComp Operation β) :
+    IsOraclePPTOn (encPublicPairInput s) encOut prog ↔
+      ∃ t : PublicPairInput s → ℕ,
+        ComputesOracleInTimeOn (encPublicPairInput s) encOut t prog := by
+  constructor
+  · intro h
+    obtain ⟨t, _, hcomp⟩ := isOraclePPTOn_iff_exists_polyBounded_computesOracleInTimeOn.mp h
+    exact ⟨t, hcomp⟩
+  · rintro ⟨t, hcomp⟩
+    let _ := Fintype.ofFinite (PublicPairInput s)
+    let C := Finset.univ.sup t
+    have hconst : ComputesOracleInTimeOn (encPublicPairInput s) encOut (fun _ => C) prog :=
+      hcomp.mono fun inp => Finset.le_sup (Finset.mem_univ inp)
+    exact hconst.isOraclePPTOn
+      (Turing.MultiTapeTM.PolyBounded.of_forall_le C 0 fun _ => by
+        simp only [pow_zero, Nat.mul_one, le_rfl])
+
+/-! ### (b) Positive input-reading, query-making witness for the public-pair controllers -/
+
+@[irreducible] private def zeroSigTail44 : List Byte := List.replicate 2419 0
+
+@[local fun_prop]
+private theorem cpt_zeroSigTail44 {α : Type} {input : α ↪ List Bool} :
+    Turing.MultiTapeTM.ComputableInPolyTime (fun _ : α => zeroSigTail44)
+      input Keccak.encByteStringLE :=
+  Turing.MultiTapeTM.ComputableInPolyTime.const zeroSigTail44
+
+-- Non-trivial word quantum forger that reads the first byte of `pk`, issues a classical signing
+-- query on its 8 little-endian bits, and packs the oracle reply bit-prefix into a canonical
+-- 2420-byte ML-DSA-44 signature candidate.
+private def queryingForger (pk : List Byte) :
+    FunctionOracleComp (DeviceOperation ⊕ Unit) Forgery := do
+  let msg := Keccak.bytesToBitsLE (pk.take 1)
+  let replyBits ← List.take 8 <$>
+    ProbOracleComp.query (.inr (), encSigningQuery ⟨[], msg⟩)
+  return ⟨pk.take 1, msg, Keccak.bitsToBytesLE 1 replyBits ++ zeroSigTail44⟩
+
+private theorem isOraclePPTOn_queryingForger :
+    IsOraclePPTOn Keccak.encByteStringLE encForgery queryingForger := by
+  unfold queryingForger
+  realize_ppt
+
+-- Fixed-level finite-clock oracle-PTM realizability holds for both controllers on `queryingForger`.
+theorem queryingForger_controllers_computesOracleInTimeOn (s : Level) :
+    (∃ C : ℕ,
+      ComputesOracleInTimeOn (encPublicPairInput s) (encPublicPairSigningOutput s)
+        (fun _ => C) (publicPairSigningController s queryingForger)) ∧
+    (∃ C : ℕ,
+      ComputesOracleInTimeOn (encPublicPairInput s) (encSelfTargetCandidateOption s)
+        (fun _ => C) (publicPairWitnessController s queryingForger)) :=
+  ⟨exists_computesOracleInTimeOn_publicPairSigningController s queryingForger
+      isOraclePPTOn_queryingForger,
+    exists_computesOracleInTimeOn_publicPairWitnessController s queryingForger
+      isOraclePPTOn_queryingForger⟩
+
+private def onesStream : ExtendableOutput where
+  read _ n := List.replicate n 255
+  length_read _ _ := List.length_replicate
+  take_read _ _ _ h := by simp only [List.take_replicate, Nat.min_eq_left h]
+
+private def allOnesXofs : Xofs := ⟨onesStream, onesStream⟩
+
+private theorem take_one_encodePublic (s : Level) (rho : FixedBytes 32)
+    (t : Fin s.params.k → Poly) :
+    (encodePublic s rho.toList t).take 1 = [rho 0] := by
+  unfold encodePublic
+  have hlen : 1 ≤ rho.toList.length := by simp [FixedBytes.length_toList]
+  rw [List.take_append_of_le_length hlen]
+  rfl
+
+private theorem parse_replicate_255 (m : ℕ) {i k : ℕ} (hi : i < (255 : Byte).val) :
+    ChallengeRow.parse i (k + 1) (List.replicate m (255 : Byte)) = none := by
+  induction m with
+  | zero => exact ChallengeRow.parse_nil i k
+  | succ m ih =>
+    rw [List.replicate_succ, ChallengeRow.parse_cons]
+    simp only [hi, ↓reduceDIte, ih, Option.map_none]
+
+private theorem parse_replicate_zero_isSome (k : ℕ) :
+    ∀ (i m : ℕ), k ≤ m → (ChallengeRow.parse i k (List.replicate m (0 : Byte))).isSome = true := by
+  induction k with
+  | zero => intro i m _; simp [ChallengeRow.parse_zero]
+  | succ k ih =>
+    intro i m hkm
+    cases m with
+    | zero => omega
+    | succ m =>
+      have h0 : ¬ i < (0 : Byte).val := Nat.not_lt_zero i
+      rw [List.replicate_succ, ChallengeRow.parse_cons]
+      simp only [h0, ↓reduceDIte, Option.isSome_map]
+      exact ih (i + 1) m (by omega)
+
+private theorem queryingForger_program_eq (pk : List Byte) :
+    (WordQuantumForger.toQuantumSigningForger 2 1 0 queryingForger).program pk =
+      ((fun reply => Forgery.mk (pk.take 1) (Keccak.bytesToBitsLE (pk.take 1))
+          (Keccak.bitsToBytesLE 1 ((encSigningReply reply).take 8) ++ zeroSigTail44)) <$>
+        ProbOracleComp.query
+          (Sum.inr (SigningQuery.mk [] (Keccak.bytesToBitsLE (pk.take 1))))) := by
+  let q : SigningQuery := ⟨[], Keccak.bytesToBitsLE (pk.take 1)⟩
+  have hdec : decSigningQuery.decode (encSigningQuery q) = some q :=
+    (decSigningQuery.decode_eq_some_iff _ _).mpr rfl
+  change OracleComp.interpret _ (queryingForger pk) = _
+  unfold queryingForger
+  rw [bind_pure_comp, Functor.map_map, OracleComp.interpret_map, ProbOracleComp.interpret_query]
+  dsimp only
+  rw [hdec, Functor.map_map]
+  rfl
+
+private theorem publicDraw_allOnesXofs_isSome (pair : MLDSA.PublicKey Level.mlDSA44.params)
+    {firstDraw : Option (QuantumSigningForger.Terminal .mlDSA44 allOnesXofs)}
+    (hdraw : firstDraw ∈ (QuantumSigningForger.publicDraw .mlDSA44 pair allOnesXofs).support) :
+    ∃ w, firstDraw = some w := by
+  have hball (d : FixedBytes (digestBytes .mlDSA44)) :
+      allOnesXofs.sampleInBall .mlDSA44 d.toList = none := by
+    change sampleInBallBytes .mlDSA44 (List.replicate 221 255) = none
+    have hp : ChallengeRow.parse 217 39 (List.replicate 213 (255 : Byte)) = none :=
+      parse_replicate_255 213 (i := 217) (k := 38) (by decide)
+    rw [sampleInBallBytes]
+    dsimp only [Level.params, MLDSA.Params.mldsa44]
+    rw [List.drop_replicate, show 221 - 8 = 213 from rfl, hp]
+    rfl
+  unfold QuantumSigningForger.publicDraw QuantumSigningForger.draw at hdraw
+  rw [PMF.monad_bind_eq_bind, PMF.mem_support_bind_iff] at hdraw
+  obtain ⟨d, _, hdraw2⟩ := hdraw
+  split at hdraw2
+  · rw [PMF.monad_bind_eq_bind, PMF.mem_support_bind_iff] at hdraw2
+    obtain ⟨_, _, hpure⟩ := hdraw2
+    rw [PMF.monad_pure_eq_pure, PMF.mem_support_pure_iff] at hpure
+    exact ⟨_, hpure⟩
+  · rename_i c hsb
+    rw [hball d] at hsb
+    cases hsb
+
+-- Running `publicPairSigningController` with `queryingForger` genuinely reads `inp.rho` and
+-- executes a classical signing query that installs one `TerminalSigningWrite` in `writes`
+-- (unlike `trivialForger`, which ignores `pk` and produces `writes = []`).
+theorem publicPairSigningController_queryingForger_reads_and_queries
+    (rho : FixedBytes 32) (pair : MLDSA.PublicKey Level.mlDSA44.params) :
+    ((ProbOracleComp.runWith (publicPairHandler allOnesXofs 2 1 0)
+        (publicPairSigningController .mlDSA44 queryingForger ⟨rho, pair⟩)
+        (initialQuantumDevice (2 + 2 + 8 * 1 + 0), allOnesXofs)).map
+      fun ((f, writes), _) => (f.context, writes.map TerminalSigningWrite.request)) =
+    PMF.pure ([rho 0], [⟨[], Keccak.bytesToBitsLE [rho 0]⟩]) := by
+  have hlaw := congrArg
+    (PMF.map fun (f, writes, _, _) => (f.context, writes.map TerminalSigningWrite.request))
+    (runWith_publicPairSigningController_eq .mlDSA44 allOnesXofs rho pair 2 1 0 queryingForger)
+  simp only [PMF.map_comp, Function.comp_def] at hlaw
+  rw [hlaw]
+  let pk := encodePublic .mlDSA44 rho.toList pair.t
+  have hpk1 : pk.take 1 = [rho 0] := take_one_encodePublic .mlDSA44 rho pair.t
+  let q : SigningQuery := ⟨[], Keccak.bytesToBitsLE [rho 0]⟩
+  refine (PMF.map_congr_on_support _ _ (fun _ => ([rho 0], [q])) fun r hr => ?_).trans
+    (PMF.map_const _ _)
+  let C := WordQuantumForger.toQuantumSigningForger 2 1 0 queryingForger
+  change r ∈ (C.publicPairSigning .mlDSA44 allOnesXofs rho pair).support at hr
+  dsimp only [QuantumSigningForger.publicPairSigning, QuantumSigningForger.runProgrammed] at hr
+  rw [PMF.monad_bind_eq_bind, PMF.mem_support_bind_iff] at hr
+  obtain ⟨⟨f, dev, hist⟩, hrun, hrRet⟩ := hr
+  rw [PMF.monad_pure_eq_pure, PMF.mem_support_pure_iff] at hrRet
+  subst hrRet
+  dsimp only [QuantumSigningForger.runSigningProgram] at hrun
+  change (f, dev, hist) ∈ (ProbOracleComp.runWith _ (C.program pk) _).support at hrun
+  rw [queryingForger_program_eq pk, hpk1, ProbOracleComp.runWith_map,
+    ProbOracleComp.runWith_query, PMF.mem_support_map_iff] at hrun
+  obtain ⟨⟨reply, dev', hist'⟩, hcall, hpair0⟩ := hrun
+  dsimp only [Prod.map, id] at hpair0
+  obtain ⟨rfl, rfl, rfl⟩ := Prod.mk.inj hpair0 |>.imp id Prod.mk.inj
+  dsimp only [QuantumSigningForger.programmedCommands, QuantumSigningForger.statefulSigningCommands,
+    OracleComp.sumHandler, StateT.run, QuantumSigningForger.signingCall] at hcall
+  rw [PMF.mem_support_map_iff] at hcall
+  obtain ⟨⟨rep, hist''⟩, hcall', hpair⟩ := hcall
+  obtain ⟨_, rfl⟩ := Prod.mk.inj (Prod.mk.inj hpair).2
+  have hctx : ¬ 255 < ([] : List Byte).length := by decide
+  simp only [hctx, ↓reduceIte] at hcall'
+  rw [PMF.monad_bind_eq_bind] at hcall'
+  obtain ⟨x0, tail813, h814⟩ : ∃ x xs, List.range 814 = x :: xs :=
+    ⟨0, List.map Nat.succ (List.range 813), List.range_succ_eq_map (n := 813)⟩
+  rw [h814, List.findSomeM?_cons, PMF.mem_support_bind_iff] at hcall'
+  obtain ⟨optW, hfind, hret⟩ := hcall'
+  rw [PMF.monad_bind_eq_bind, PMF.mem_support_bind_iff] at hfind
+  obtain ⟨firstDraw, hdraw, hfirst⟩ := hfind
+  obtain ⟨w, rfl⟩ := publicDraw_allOnesXofs_isSome pair hdraw
+  dsimp only at hfirst
+  rw [PMF.monad_pure_eq_pure, PMF.mem_support_pure_iff] at hfirst
+  subst hfirst
+  dsimp only at hret
+  rw [PMF.monad_pure_eq_pure, PMF.mem_support_pure_iff] at hret
+  obtain ⟨_, rfl⟩ := Prod.mk.inj hret
+  rfl
+
+-- Distinct inputs `rho` yield distinct controller output distributions under `queryingForger`.
+theorem publicPairSigningController_queryingForger_ne
+    (pair : MLDSA.PublicKey Level.mlDSA44.params) :
+    let rho₀ : FixedBytes 32 := fun _ => 0
+    let rho₁ : FixedBytes 32 := fun _ => 1
+    ProbOracleComp.runWith (publicPairHandler allOnesXofs 2 1 0)
+        (publicPairSigningController .mlDSA44 queryingForger ⟨rho₀, pair⟩)
+        (initialQuantumDevice (2 + 2 + 8 * 1 + 0), allOnesXofs) ≠
+      ProbOracleComp.runWith (publicPairHandler allOnesXofs 2 1 0)
+        (publicPairSigningController .mlDSA44 queryingForger ⟨rho₁, pair⟩)
+        (initialQuantumDevice (2 + 2 + 8 * 1 + 0), allOnesXofs) := by
+  intro rho₀ rho₁ heq
+  have hproj := congrArg
+    (PMF.map fun ((f, writes), _) => (f.context, writes.map TerminalSigningWrite.request)) heq
+  rw [publicPairSigningController_queryingForger_reads_and_queries rho₀ pair,
+    publicPairSigningController_queryingForger_reads_and_queries rho₁ pair] at hproj
+  have hval := congrArg (fun p => p ([0], [⟨[], Keccak.bytesToBitsLE [0]⟩])) hproj
+  simp [rho₀, rho₁, PMF.pure_apply] at hval
+
+-- Running `publicPairWitnessController` with `queryingForger` on `zeroStream` extracts `some`
+-- self-target candidate on every supported path (whereas `trivialForger` always yields `none`).
+theorem publicPairWitnessController_queryingForger_extracts_some
+    (rho : FixedBytes 32) (pair : MLDSA.PublicKey Level.mlDSA44.params) :
+    let zeroXofs : Xofs := ⟨zeroStream, zeroStream⟩
+    ((ProbOracleComp.runWith (publicPairHandler zeroXofs 2 1 0)
+        (publicPairWitnessController .mlDSA44 queryingForger ⟨rho, pair⟩)
+        (initialQuantumDevice (2 + 2 + 8 * 1 + 0), zeroXofs)).map
+      fun (cand, _) => cand.isSome) =
+    PMF.pure true := by
+  intro zeroXofs
+  have hwit := congrArg (PMF.map Option.isSome)
+    (runWith_publicPairWitnessController_eq .mlDSA44 zeroXofs rho pair 2 1 0 queryingForger)
+  simp only [PMF.map_comp, Function.comp_def] at hwit
+  rw [hwit]
+  dsimp only [QuantumSigningForger.publicPairWitness]
+  rw [PMF.map_comp]
+  refine (PMF.map_congr_on_support _ _ (fun _ => true) fun res hres => ?_).trans
+    (PMF.map_const _ _)
+  dsimp only [Function.comp_apply]
+  let C := WordQuantumForger.toQuantumSigningForger 2 1 0 queryingForger
+  let pk := encodePublic .mlDSA44 rho.toList pair.t
+  change res ∈ (C.publicPairSigning .mlDSA44 zeroXofs rho pair).support at hres
+  dsimp only [QuantumSigningForger.publicPairSigning, QuantumSigningForger.runProgrammed] at hres
+  rw [PMF.monad_bind_eq_bind, PMF.mem_support_bind_iff] at hres
+  obtain ⟨⟨f, dev, hist⟩, hrun, hret⟩ := hres
+  rw [PMF.monad_pure_eq_pure, PMF.mem_support_pure_iff] at hret
+  subst hret
+  dsimp only [QuantumSigningForger.runSigningProgram] at hrun
+  change (f, dev, hist) ∈ (ProbOracleComp.runWith _ (C.program pk) _).support at hrun
+  rw [queryingForger_program_eq pk, ProbOracleComp.runWith_map, ProbOracleComp.runWith_query,
+    PMF.mem_support_map_iff] at hrun
+  obtain ⟨⟨reply, _, _⟩, _, hpair0⟩ := hrun
+  obtain ⟨rfl, _⟩ := Prod.mk.inj hpair0
+  have hheadLen : (Keccak.bitsToBytesLE 1 ((encSigningReply reply).take 8)).length = 1 :=
+    Keccak.length_bitsToBytesLE 1 _
+  obtain ⟨b0, hb0⟩ : ∃ b0 : Byte,
+      Keccak.bitsToBytesLE 1 ((encSigningReply reply).take 8) = [b0] := by
+    cases hlist : Keccak.bitsToBytesLE 1 ((encSigningReply reply).take 8) with
+    | nil => simp [hlist] at hheadLen
+    | cons x xs =>
+      have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simpa [hlist] using hheadLen)
+      exact ⟨x, by simp [hxs]⟩
+  have hsigDec : (sigDecode .mlDSA44 ([b0] ++ zeroSigTail44)).isSome = true := by
+    unfold sigDecode zeroSigTail44
+    have hlen : ([b0] ++ List.replicate 2419 (0 : Byte)).length =
+        digestBytes .mlDSA44 +
+          32 * (Level.mlDSA44.params.γ₁.log2 + 1) * Level.mlDSA44.params.ℓ +
+          hintLimit .mlDSA44 + Level.mlDSA44.params.k := by
+      rw [List.length_append, List.length_singleton, List.length_replicate]
+      decide
+    have hdrop : ([b0] ++ List.replicate 2419 (0 : Byte)).drop
+        (digestBytes .mlDSA44 +
+          32 * (Level.mlDSA44.params.γ₁.log2 + 1) * Level.mlDSA44.params.ℓ) =
+        List.replicate 84 0 := by
+      change (b0 :: List.replicate 2419 (0 : Byte)).drop 2336 = List.replicate 84 0
+      rw [List.drop_succ_cons, List.drop_replicate]
+    simp only [hlen, guard, Option.pure_def, Option.bind_eq_bind, hdrop]
+    have hunpack : (unpackHint .mlDSA44 (List.replicate 84 0)).isSome = true := by decide
+    cases h : unpackHint .mlDSA44 (List.replicate 84 0) with
+    | none => rw [h] at hunpack; cases hunpack
+    | some _ => rfl
+  have hball0 : (sampleInBallBytes .mlDSA44 (List.replicate 221 0)).isSome = true := by
+    have hp : (ChallengeRow.parse 217 39 (List.replicate 213 (0 : Byte))).isSome = true :=
+      parse_replicate_zero_isSome 39 217 213 (by decide)
+    rw [sampleInBallBytes]
+    dsimp only [Level.params, MLDSA.Params.mldsa44]
+    rw [List.drop_replicate, show 221 - 8 = 213 from rfl]
+    cases hc : ChallengeRow.parse 217 39 (List.replicate 213 (0 : Byte)) with
+    | none => rw [hc] at hp; cases hp
+    | some _ => rfl
+  dsimp only [Xofs.extractFull, Xofs.sampleInBall, ExtendableOutput.readBytes, zeroXofs, zeroStream]
+  rw [hb0]
+  cases hs : sigDecode .mlDSA44 ([b0] ++ zeroSigTail44) with
+  | none => rw [hs] at hsigDec; cases hsigDec
+  | some σ =>
+    cases hc : sampleInBallBytes .mlDSA44 (List.replicate 221 0) with
+    | none => rw [hc] at hball0; cases hball0
+    | some c => rfl
+
+end PublicPairSigningPolyTimeWitnesses
