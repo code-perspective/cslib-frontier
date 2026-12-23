@@ -24,7 +24,7 @@ per-instance concrete reduction bounds (in `ℝ≥0`, parameterized by `sampleEx
 `HandshakePattern` satisfying the corresponding token-schedule invariant, specializes them to
 `Noise_XX`, `Noise_IK`, `Noise_NK`, and `Noise_IKpsk2` (WireGuard), and proves minimal defensive
 separation counterexamples. Uniform `(1^n, d)` strict-PPT / strict oracle-PPT efficiency
-certificates and asymptotic `PrimeOrderGroupFamily.DDH` corollaries live in
+certificates and `PrimeOrderGroupFamily.DDHDistinguisher.IsPPT` witnesses live in
 `CslibFrontier.Crypto.Protocols.Handshake.NoiseCompiler.Efficiency`.
 
 ## Main definitions
@@ -234,8 +234,8 @@ for any `HandshakePattern` `p` whose mixing schedule contains `.dhEE` at unique 
 post-handshake compromise of `(s_i, s_r, psk)` yields distinguishing advantage bounded in `ℝ≥0` by
 DDH on `(e_i, e_r)`, Dual-PRF on `ee`, the inductive post-`ee` PRF suffix chain, `Split` KDF
 advantage, plus `8 * δ` exponent-sampling transfer. This is a per-instance concrete reduction step;
-uniform `(1^n, d)` efficiency certificates and asymptotic `PrimeOrderGroupFamily.DDH` corollaries
-live in `CslibFrontier.Crypto.Protocols.Handshake.NoiseCompiler.Efficiency`. -/
+uniform `(1^n, d)` efficiency certificates and `PrimeOrderGroupFamily.DDHDistinguisher.IsPPT`
+witnesses live in `CslibFrontier.Crypto.Protocols.Handshake.NoiseCompiler.Efficiency`. -/
 theorem noiseCompiler_forwardSecrecy_adv_le
     (hg : Function.Bijective fun c : ZMod q => c • S.g)
     (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
@@ -964,8 +964,9 @@ distinguishing candidate initiator static keys `(S₀, S₁)` from the flight-1 
 ciphertext `(E_i, ct_s)` (linked to `evalPattern` via `evalPattern_ik_flight1_staticCipher`;
 excludes the trailing `ss`-encrypted empty payload) reduces to DDH on `(e_i, s_r)`, Dual-PRF
 security of `hkdf2` keyed by `es`, one-time nonce-0 IND-CPA security of `aeadStatic`, plus `4 * δ`
-exponent-sampling transfer. Uniform `(1^n, d)` efficiency certificates and asymptotic DDH
-corollaries live in `CslibFrontier.Crypto.Protocols.Handshake.NoiseCompiler.Efficiency`. -/
+exponent-sampling transfer. Uniform `(1^n, d)` efficiency certificates and
+`PrimeOrderGroupFamily.DDHDistinguisher.IsPPT` witnesses live in
+`CslibFrontier.Crypto.Protocols.Handshake.NoiseCompiler.Efficiency`. -/
 theorem noiseIK_initStaticInd_adv_le
     (hg : Function.Bijective fun c : ZMod q => c • S.g)
     (sampleExp : ProbComp (ZMod q)) {δ : ℝ≥0}
