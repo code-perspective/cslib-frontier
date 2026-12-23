@@ -8,11 +8,7 @@ module
 -- upstream: local-only (tests)
 
 import CslibFrontier.Foundations.Data.Code.ProximityGap.Capacity
-import Mathlib.Data.ZMod.Basic
-import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.FieldTheory.Finite.GaloisField
-import Mathlib.GroupTheory.OrderOfElement
-import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum.Prime
 
 /-!
@@ -41,10 +37,12 @@ imports (no `import all`, no `native_decide`, zero public exports):
    `friTreeWeight_avg_eq_pass_fraction`, `bundleFRI_query_soundness`, `bundleFRI_zeroDrift_sum_lt`,
    `bundleFRI_quasilinear_sum_lt`, `mleEval_fold_decomp`, and `whir_constraint_badSet_card_le`
    with `p = 5` simultaneous constraints.
-5. **Crites–Stewart quotient-line, error-probability-1, and MCA-vs-CA witnesses:** discharges all
-   hypotheses of `critesStewart_listCounterexample_to_lineBadSet` on `ZMod 11`,
-   `critesStewart_errorProbOne_affineLine` on `GaloisField 3 2` and `GaloisField 2 4`, and
-   `critesStewart_mca_strictly_stronger_than_ca` on `GaloisField 2 4`.
+5. **Crites–Stewart quotient-line, large-field, error-probability-1, and single-line MCA-vs-CA
+   witnesses:** discharges all hypotheses of `critesStewart_listCounterexample_to_lineBadSet` on
+   `ZMod 11`, instantiates `critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca` at exponential
+   field size `2 ^ |Fq| ≤ |K|`, `critesStewart_errorProbOne_affineLine` on `GaloisField 3 2` and
+   `GaloisField 2 4`, and `exists_line_correlatedAgree_and_mcaBadSet_ge` on `GaloisField 2 4`
+   alongside the negative control `¬HasLineCorrelatedAgreement Code2 13 15`.
 -/
 
 -- This regression module checks ordinary imports and exports no test fixtures.
@@ -447,7 +445,7 @@ private theorem fri_query_tree_concrete
       (1 / 2 : ℝ) ^ 3 :=
   bundleFRI_query_soundness 2 2 2 3 (by decide) (by decide) (by decide) pass hlt
 
-/-! ### 5. Crites–Stewart Quotient-Line, Error-Probability-1, and MCA-vs-CA Witnesses -/
+/-! ### 5. Crites–Stewart Quotient-Line, Large-Field, Error-1, and Single-Line MCA Witnesses -/
 
 /-- Concrete `(X - β)` quotient-line witness over `ZMod 11` (`n = 5, k = 1, e = 2`):
 `u = ![0, 1, 2, 0, 0]` agrees on `3` points with both `0` and `X` in `reedSolomon alpha5_11 2`. -/
@@ -513,19 +511,22 @@ private theorem gf9_critesStewart_errorProbOne :
       hcard le_rfl (by decide) (by decide)
   exact ⟨hline, hmca⟩
 
-/-- Concrete `𝔽₁₆ = GaloisField 2 4` (`q = 4`) higher-dimension error-1 and pure MCA-vs-CA
-separation witnesses. -/
-private theorem gf16_critesStewart_higherDim_and_mcaSeparation :
+-- Concrete `𝔽₁₆ = GaloisField 2 4` (`q = 4`) higher-dimension error-1 witness, single-line
+-- CA-consequent vs. MCA-bad-set witness, and negative control showing `Code2` itself fails
+-- `HasLineCorrelatedAgreement Code2 13 15`.
+example :
     let F := GaloisField 2 4
     letI : Fintype F := Fintype.ofFinite F
     letI : DecidableEq F := Classical.decEq F
     let Code3 : Set (F → F) := (reedSolomon (id : F → F) 3 : Set (F → F))
     let Code2 : Set (F → F) := (reedSolomon (id : F → F) 2 : Set (F → F))
     mcaBadSet Code3 11 (frobPowerBase 4 2) (frobPowerDir 4 2) = univ ∧
-    ∃ u₀' u₁' : F → F,
+    (∃ u₀' u₁' : F → F,
       (∃ (T : Finset F) (v₀ v₁ : F → F),
         v₀ ∈ Code2 ∧ v₁ ∈ Code2 ∧ 3 ≤ T.card ∧ ∀ x ∈ T, u₀' x = v₀ x ∧ u₁' x = v₁ x) ∧
-      15 ≤ (mcaBadSet Code2 13 u₀' u₁').card := by
+      (∀ z : F, z ≠ 0 → z ∈ mcaBadSet Code2 13 u₀' u₁') ∧
+      15 ≤ (mcaBadSet Code2 13 u₀' u₁').card) ∧
+    ¬HasLineCorrelatedAgreement Code2 13 15 := by
   classical
   let F := GaloisField 2 4
   let : Fintype F := Fintype.ofFinite F
@@ -534,8 +535,58 @@ private theorem gf16_critesStewart_higherDim_and_mcaSeparation :
   obtain ⟨_, _, _, _, hmca3, _⟩ :=
     critesStewart_errorProbOne_affineLine (F := F) (p := 2) (a := 2) (r := 2)
       hcard (by decide) (by decide) (by decide)
-  obtain ⟨_, u₀', u₁', hca2, hmca2⟩ :=
-    critesStewart_mca_strictly_stronger_than_ca (F := F) (p := 2) (a := 2) hcard (by decide)
-  exact ⟨hmca3, u₀', u₁', hca2, hmca2⟩
+  obtain ⟨_, u₀', u₁', hca2, hmca2_nz, hmca2⟩ :=
+    exists_line_correlatedAgree_and_mcaBadSet_ge (F := F) (p := 2) (a := 2) hcard (by decide)
+  have hnot_ca : ¬HasLineCorrelatedAgreement (reedSolomon (id : F → F) 2 : Set (F → F)) 13 15 := by
+    intro hca_contract
+    obtain ⟨_, _, hca1, hline11, _, _⟩ :=
+      critesStewart_errorProbOne_affineLine (F := F) (p := 2) (a := 2) (r := 1)
+        hcard le_rfl (by decide) (by decide)
+    have hline13 :
+        lineBadSet (reedSolomon (id : F → F) 2 : Set (F → F)) 13
+          (frobPowerBase (2 ^ 2) 1) (frobPowerDir (2 ^ 2) 1) = univ :=
+      Finset.eq_univ_iff_forall.2 fun z => by
+        obtain ⟨c, hc, hd⟩ := mem_lineBadSet.1 (hline11.symm ▸ mem_univ z)
+        exact mem_lineBadSet.2 ⟨c, hc, hd.trans (by decide)⟩
+    have hle := hca_contract.card_lineBadSet_le (by rw [hcard]; decide)
+      (fun T v₀ v₁ hv₀ hv₁ hT => (hca1 T v₀ v₁ hv₀ hv₁ hT).trans (by rw [hcard]; decide))
+    rw [hline13, Finset.card_univ, hcard] at hle
+    omega
+  exact ⟨hmca3, ⟨u₀', u₁', hca2, hmca2_nz, hmca2⟩, hnot_ca⟩
+
+-- Exponential-field-size instantiation of
+-- `critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca` at `C₀ = 1, c = 2` with
+-- `Q_min := 2 ^ (2 ^ m)`, refuting any `|K| ≥ 2 ^ |Fq|`-guarded `n ^ 2` CA/MCA bound on a fixed
+-- subfield domain.
+example :
+    ∃ (m k e : ℕ) (Fq K : Type) (_ : Field Fq) (_ : Fintype Fq)
+      (_ : Field K) (_ : Fintype K) (_ : DecidableEq K) (_ : Algebra Fq K),
+      Fintype.card Fq = 2 ^ m ∧
+      2 ^ Fintype.card Fq ≤ Fintype.card K ∧
+      1 - Real.sqrt ((k : ℝ) / Fintype.card Fq) < (e : ℝ) / Fintype.card Fq ∧
+      (e : ℝ) / Fintype.card Fq < 1 - (k : ℝ) / Fintype.card Fq ∧
+      ¬HasLineCorrelatedAgreement (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e
+          ((2 ^ m) ^ 2) ∧
+      ¬HasLineMutualCorrelatedAgreement (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e
+          ((2 ^ m) ^ 2) := by
+  obtain ⟨m, k, e, _, _, hke, hlo, hhi, hQ⟩ :=
+    critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca 1 2
+  obtain ⟨Fq, K, _, _, _, _, _, _, u₀, u₁, hcardq, hcardK, hca_line, hmca_eq, hgt, _⟩ :=
+    hQ (2 ^ (2 ^ m))
+  have hnot_ca :
+      ¬HasLineCorrelatedAgreement (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e
+        ((2 ^ m) ^ 2) := by
+    intro hca_contract
+    have hle := hca_contract.card_lineBadSet_le (by omega)
+      (fun T v₀ v₁ hv₀ hv₁ hT => (hca_line T v₀ v₁ hv₀ hv₁ hT).trans (by omega))
+    rw [← hmca_eq] at hle
+    have hleR :
+        ((mcaBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁).card : ℝ) ≤
+          (1 : ℝ) * ((2 ^ m : ℕ) : ℝ) ^ 2 := by
+      simpa only [one_mul, Nat.cast_pow] using (Nat.cast_le (α := ℝ).2 hle)
+    linarith
+  exact ⟨m, k, e, Fq, K, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance,
+    inferInstance, hcardq, hcardq.symm ▸ hcardK, by rwa [hcardq], by rwa [hcardq],
+    hnot_ca, fun hmca => hnot_ca hmca.to_correlatedAgreement⟩
 
 end CslibFrontierTests.Foundations.Data.Code.ProximityGap.Capacity

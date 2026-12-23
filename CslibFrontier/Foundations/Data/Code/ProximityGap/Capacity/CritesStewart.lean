@@ -58,21 +58,26 @@ canonical `Cslib.Code.reedSolomon`, `Cslib.Code.IsListDecodable`, and
    [BenSassonKoppartyRadhakrishnan2006]) refutes the DEEP-FRI up-to-capacity list-decodability
    conjecture ([BenSassonGoldbergKoppartySaraf2020]) directly via `¬ IsListDecodable`
    (`critesStewart_refutes_deepfri_listDecodability`), and refutes polynomial-numerator CA and WHIR
-   MCA bounds (`C₀ * n ^ c / |K|`) over **arbitrarily large** finite field extensions `K / Fq`
-   (`Q_min ≤ |K|`), escaping the fixed-extension `Q = n ^ d` regime of `SubfieldObstruction`
+   MCA bounds (`C₀ * n ^ c / |K|`) for a fixed subfield block length `n = 2 ^ m`, dimension `k`,
+   and distance `e` over **arbitrarily large** finite field extensions `K / Fq` (`Q_min ≤ |K|`),
+   escaping the fixed-extension `Q = n ^ d` regime of `SubfieldObstruction`
    (`critesStewart_bkr_superpolynomial_ca_mca_lower_bound`,
    `critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca`).
 
-3. **All-characteristic error-probability-1 affine lines and pure MCA-vs-CA separation:** Over any
-   quadratic finite field `F` of size `q ^ 2` (`q = p ^ a ≥ 3`) and every dimension `k = r + 1`
-   with `1 ≤ r` and `2 * r ≤ q`, the explicit affine line
+3. **All-characteristic error-probability-1 affine lines and single-line CA-consequent vs. MCA
+   witness:** Over any quadratic finite field `F` of size `q ^ 2` (`q = p ^ a ≥ 3`) and every
+   dimension `k = r + 1` with `1 ≤ r` and `2 * r ≤ q`, the explicit affine line
    `(x ↦ x ^ (r * (q + 1)), x ↦ x ^ (r * q))` has correlated agreement `≤ 2 * r < q + 1`, lies
    strictly past the Johnson bound and strictly below capacity, and makes **every** scalar `z ∈ F`
    bad for both CA and WHIR MCA (`lineBadSet = univ`, `mcaBadSet = univ`, exact error probability
    `1`; `critesStewart_errorProbOne_affineLine`). Modifying the `r = 1` line to `(0, 0)` on one
-   norm fiber of size `q + 1` yields a pair that **satisfies** correlated agreement at agreement
-   `q - 1` yet breaks WHIR MCA on every nonzero scalar `z ≠ 0` (error probability `≥ 1 - 1 / q ^ 2`;
-   `critesStewart_mca_strictly_stronger_than_ca`).
+   norm fiber of size `q + 1` yields a single affine line that **satisfies** the correlated
+   agreement consequent at agreement `q - 1` yet puts every nonzero scalar `z ≠ 0` into `mcaBadSet`
+   (`q ^ 2 - 1 ≤ |mcaBadSet|`, error probability `≥ 1 - 1 / q ^ 2`;
+   `exists_line_correlatedAgree_and_mcaBadSet_ge`). On this `(Code, e)`, `Code` itself fails
+   `HasLineCorrelatedAgreement Code e E` for every `E < q ^ 2`, so this is a single-line witness
+   rather than a code-level separation between `HasLineCorrelatedAgreement` and
+   `HasLineMutualCorrelatedAgreement`.
 
 ## Main definitions
 
@@ -104,8 +109,8 @@ canonical `Cslib.Code.reedSolomon`, `Cslib.Code.IsListDecodable`, and
   DEEP-FRI list-decodability refutation and arbitrarily-large-field superpolynomial CA/MCA error
   lower bounds.
 * `Cslib.Code.Capacity.critesStewart_errorProbOne_affineLine`,
-  `Cslib.Code.Capacity.critesStewart_mca_strictly_stronger_than_ca`: all-characteristic
-  error-probability-1 CA/MCA affine line and pure MCA-vs-CA separation.
+  `Cslib.Code.Capacity.exists_line_correlatedAgree_and_mcaBadSet_ge`: all-characteristic
+  error-probability-1 CA/MCA affine line and single-line CA-consequent vs. MCA-bad-set witness.
 
 ## References
 
@@ -680,35 +685,61 @@ private theorem johnson_and_capacity_of_nat {k a n : ℕ} (han : a ≤ n) (hka :
   linarith
 
 /-- **Arbitrarily-Large-Field Refutation of Polynomial-Numerator CA & WHIR MCA Bounds
-([CritesStewart2026]):** For every constant `C₀ : ℝ`, every fixed exponent `c : ℕ`, and every
-minimum field-size floor `Q_min : ℕ`, there exist a finite field `K` of size `|K| ≥ Q_min`, an
-injective subfield domain `α : ι → K` (`n = 2 ^ m`), a degree bound `k`, a distance
-`δ ∈ (1 - √ρ, 1 - ρ)`, and an explicit affine line `(u₀, u₁)` with correlated agreement `≤ k` whose
-CA and WHIR MCA bad-scalar sets coincide and satisfy both `C₀ * n ^ c < |mcaBadSet|` and
-`C₀ * n ^ c / |K| < |mcaBadSet| / |K|`. -/
+([CritesStewart2026]):** For every constant `C₀ : ℝ` and fixed exponent `c : ℕ`, there exist a
+fixed subfield block length `n = 2 ^ m` (`4 ≤ m`), degree bound `k`, and distance `e` strictly
+between the Johnson bound and capacity (`1 - √(k / n) < e / n < 1 - k / n`) such that for **every**
+minimum field-size floor `Q_min : ℕ`, there exist a finite field `Fq` of cardinality `2 ^ m`, a
+finite field extension `K / Fq` of cardinality `|K| ≥ Q_min`, and an explicit affine line
+`(u₀, u₁ : Fq → K)` over the injective subfield domain `algebraMap Fq K` with correlated agreement
+`≤ k` whose CA and WHIR MCA bad-scalar sets coincide and satisfy both `C₀ * n ^ c < |mcaBadSet|`
+and `C₀ * n ^ c / |K| < |mcaBadSet| / |K|`. -/
 theorem critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca
-    (C₀ : ℝ) (c Q_min : ℕ) :
-    ∃ (K ι : Type) (_ : Field K) (_ : Fintype K) (_ : DecidableEq K) (_ : Fintype ι)
-      (α : ι → K) (_ : Function.Injective α) (k e : ℕ) (u₀ u₁ : ι → K),
-      Q_min ≤ Fintype.card K ∧
-      0 < k ∧ k + e < Fintype.card ι ∧
-      1 - Real.sqrt ((k : ℝ) / Fintype.card ι) < (e : ℝ) / Fintype.card ι ∧
-      (e : ℝ) / Fintype.card ι < 1 - (k : ℝ) / Fintype.card ι ∧
-      IsCorrelatedAgreeLe (reedSolomon α k : Set (ι → K)) u₀ u₁ k ∧
-      mcaBadSet (reedSolomon α k : Set (ι → K)) e u₀ u₁ =
-        lineBadSet (reedSolomon α k : Set (ι → K)) e u₀ u₁ ∧
-      C₀ * (Fintype.card ι : ℝ) ^ c <
-        (mcaBadSet (reedSolomon α k : Set (ι → K)) e u₀ u₁).card ∧
-      C₀ * (Fintype.card ι : ℝ) ^ c / (Fintype.card K : ℝ) <
-        ((mcaBadSet (reedSolomon α k : Set (ι → K)) e u₀ u₁).card : ℝ) /
-          (Fintype.card K : ℝ) := by
+    (C₀ : ℝ) (c : ℕ) :
+    ∃ (m k e : ℕ),
+      4 ≤ m ∧ 0 < k ∧ k + e < 2 ^ m ∧
+      1 - Real.sqrt ((k : ℝ) / ((2 ^ m : ℕ) : ℝ)) < (e : ℝ) / ((2 ^ m : ℕ) : ℝ) ∧
+      (e : ℝ) / ((2 ^ m : ℕ) : ℝ) < 1 - (k : ℝ) / ((2 ^ m : ℕ) : ℝ) ∧
+      ∀ Q_min : ℕ,
+        ∃ (Fq K : Type) (_ : Field Fq) (_ : Fintype Fq)
+          (_ : Field K) (_ : Fintype K) (_ : DecidableEq K) (_ : Algebra Fq K)
+          (u₀ u₁ : Fq → K),
+          Fintype.card Fq = 2 ^ m ∧
+          Q_min ≤ Fintype.card K ∧
+          IsCorrelatedAgreeLe (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) u₀ u₁ k ∧
+          mcaBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁ =
+            lineBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁ ∧
+          C₀ * ((2 ^ m : ℕ) : ℝ) ^ c <
+            (mcaBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁).card ∧
+          C₀ * ((2 ^ m : ℕ) : ℝ) ^ c / (Fintype.card K : ℝ) <
+            ((mcaBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁).card : ℝ) /
+              (Fintype.card K : ℝ) := by
   classical
   have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   obtain ⟨M₀, hM₀⟩ := exists_nat_gt (2 * max 0 C₀)
   set m := max 4 (4 * c + 2 * M₀ + 4)
   set t := m / 2
   set k := 2 ^ (t - 1)
+  set e := 2 ^ m - 2 ^ t
   set L := gaussianBinom 2 m t
+  have h2t_le : 2 ^ t ≤ 2 ^ m := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hk_lt : k < 2 ^ t := Nat.pow_lt_pow_right (by norm_num) (by omega)
+  have hJ : (2 ^ t) ^ 2 < k * 2 ^ m := by
+    rw [← pow_mul, mul_comm, ← pow_add]
+    exact Nat.pow_lt_pow_right (by norm_num) (by omega)
+  have ⟨hδ_lo, hδ_hi⟩ := johnson_and_capacity_of_nat h2t_le hk_lt hJ
+  have hpow_dom : 2 * M₀ * (2 ^ m) ^ c < L := by
+    have hexp : M₀ + c * m + 1 ≤ t * (m - t) := by
+      have : 2 * c + M₀ + 2 ≤ t := by omega
+      have : 2 * c + M₀ + 2 ≤ m - t := by omega
+      have : m ≤ 2 * t + 1 := by omega
+      nlinarith
+    have hlt : 2 * M₀ * (2 ^ m) ^ c < 2 ^ (M₀ + c * m + 1) := by
+      rw [← pow_mul, show M₀ + c * m + 1 = 1 + M₀ + m * c by ring, pow_add, pow_add, pow_one]
+      exact Nat.mul_lt_mul_of_pos_right
+        (Nat.mul_lt_mul_of_pos_left Nat.lt_two_pow_self (by norm_num)) (by positivity)
+    exact (hlt.trans_le (Nat.pow_le_pow_right (by norm_num) hexp)).trans
+      (pow_lt_gaussianBinom (p := 2) (by omega) (by omega))
+  refine ⟨m, k, e, le_max_left _ _, by positivity, by omega, hδ_lo, hδ_hi, fun Q_min => ?_⟩
   set d := max 2 (Q_min + L * k + 2)
   obtain ⟨Fq, K, _, _, _, _, _, _, _, _, _, hcardq, hcardK, _⟩ :=
     exists_finiteField_powerBasis 2 m d (by omega) (by omega)
@@ -722,10 +753,9 @@ theorem critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca
       rw [← pow_succ', show d - 1 + 1 = d by omega]]
     nlinarith [Nat.mul_le_mul_left (2 ^ m) h1,
       Nat.le_mul_of_pos_left (Q_min + L * k + 1) (Nat.pow_pos (by norm_num : 0 < 2) (n := m))]
-  obtain ⟨hJ, hk_lt, hgb_gt, β, _, hca_line, hmca_eq, hbound⟩ :=
+  obtain ⟨_, _, _, β, _, hca_line, hmca_eq, hbound⟩ :=
     critesStewart_bkr_superpolynomial_ca_mca_lower_bound (p := 2) (m := m) (Fq := Fq) (K := K)
       (le_max_left _ _) hcardq (by omega)
-  set e := 2 ^ m - 2 ^ t
   set u₀ := quotientLineBase (algebraMap Fq K) β (fun x : Fq => (algebraMap Fq K x) ^ (2 ^ t))
   set u₁ := quotientLineDir (algebraMap Fq K) β
   set Nbad := (mcaBadSet (reedSolomon (algebraMap Fq K) k : Set (Fq → K)) e u₀ u₁).card
@@ -735,36 +765,16 @@ theorem critesStewart_arbitrarilyLargeField_refutes_poly_ca_mca
     exact Nat.le_of_mul_le_mul_right (c := Fintype.card K - 2 ^ m)
       (by nlinarith [hbound.trans (Nat.mul_le_mul_left Nbad (Nat.add_le_add_left hgap _))])
       (by omega)
-  have hpow_dom : 2 * M₀ * (2 ^ m) ^ c < L := by
-    have hexp : M₀ + c * m + 1 ≤ t * (m - t) := by
-      have : 2 * c + M₀ + 2 ≤ t := by omega
-      have : 2 * c + M₀ + 2 ≤ m - t := by omega
-      have : m ≤ 2 * t + 1 := by omega
-      nlinarith
-    have hlt : 2 * M₀ * (2 ^ m) ^ c < 2 ^ (M₀ + c * m + 1) := by
-      rw [← pow_mul, show M₀ + c * m + 1 = 1 + M₀ + m * c by ring, pow_add, pow_add, pow_one]
-      exact Nat.mul_lt_mul_of_pos_right
-        (Nat.mul_lt_mul_of_pos_left Nat.lt_two_pow_self (by norm_num)) (by positivity)
-    exact (hlt.trans_le (Nat.pow_le_pow_right (by norm_num) hexp)).trans hgb_gt
-  have hNbad_gt : C₀ * (Fintype.card Fq : ℝ) ^ c < (Nbad : ℝ) := by
-    rw [hcardq]
+  have hNbad_gt : C₀ * ((2 ^ m : ℕ) : ℝ) ^ c < (Nbad : ℝ) := by
     cast_nlinarith [le_max_right (0 : ℝ) C₀, show (0 : ℝ) < ((2 ^ m : ℕ) : ℝ) ^ c by positivity,
       hpow_dom, h2Nbad, hM₀]
-  have h2t_le : 2 ^ t ≤ 2 ^ m := Nat.pow_le_pow_right (by norm_num) (by omega)
-  have ⟨hδ_lo, hδ_hi⟩ := johnson_and_capacity_of_nat h2t_le hk_lt hJ
-  have hke : k + e < Fintype.card Fq := by
-    rw [hcardq]
-    dsimp only [e, k, t] at hk_lt h2t_le ⊢
-    omega
-  refine ⟨K, Fq, inferInstance, inferInstance, inferInstance, inferInstance,
-    algebraMap Fq K, (algebraMap Fq K).injective, k, e, u₀, u₁,
-    by omega, by positivity, hke,
-    by rwa [hcardq], by rwa [hcardq],
-    hca_line, hmca_eq, hNbad_gt, div_lt_div_of_pos_right hNbad_gt (Nat.cast_pos.2 (by omega))⟩
+  exact ⟨Fq, K, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance,
+    inferInstance, u₀, u₁, hcardq, by omega, hca_line, hmca_eq, hNbad_gt,
+    div_lt_div_of_pos_right hNbad_gt (Nat.cast_pos.2 (by omega))⟩
 
 end LargeFieldDisproof
 
-/-! ### Layer B.3: All-Characteristic Error-Probability-1 Affine Line & MCA-vs-CA Separation -/
+/-! ### Layer B.3: Error-Probability-1 Affine Line & Single-Line MCA-vs-CA Witness -/
 
 section ErrorProbOne
 
@@ -952,12 +962,19 @@ private theorem normFiber_shift_inter_card_le [DecidableEq F] {p a : ℕ} [Fact 
       linear_combination -(y - z) * hexp - z * (mem_filter.1 hxW).2 + z * pow_succ (y - z) q).trans
     hQ_deg.le
 
-/-- **Pure MCA-vs-CA Separation over `𝔽_{q^2}` (`q ≥ 4`, `k = 2`):** Zeroing out the `r = 1`
-Frobenius-power line `(x ↦ x ^ (q + 1), x ↦ x ^ q)` on a single norm fiber `W` of size `≥ q + 1`
-yields a pair `(u₀', u₁')` that **satisfies** correlated agreement at agreement threshold `q - 1`
-(distance `e = q ^ 2 - (q - 1)`, strictly past the Johnson bound), yet puts **every nonzero scalar**
-`z ≠ 0` into `mcaBadSet` (`q ^ 2 - 1 ≤ |mcaBadSet|`, MCA error probability `≥ 1 - 1 / q ^ 2`). -/
-theorem critesStewart_mca_strictly_stronger_than_ca [DecidableEq F] {p a : ℕ} [Fact p.Prime]
+/-- **Single-Line CA-Consequent vs. WHIR MCA Bad-Set Witness over `𝔽_{q^2}` (`q ≥ 4`, `k = 2`):**
+Zeroing out the `r = 1` Frobenius-power line `(x ↦ x ^ (q + 1), x ↦ x ^ q)` on a single norm fiber
+`W` of size `≥ q + 1` yields a single affine line `(u₀', u₁')` that satisfies the correlated
+agreement consequent at agreement threshold `q - 1` (distance `e = q ^ 2 - (q - 1)`, strictly past
+the Johnson bound), yet puts **every nonzero scalar** `z ≠ 0` into `mcaBadSet`
+(`q ^ 2 - 1 ≤ |mcaBadSet|`, MCA error probability `≥ 1 - 1 / q ^ 2`).
+
+This is a single-line witness rather than a code-level separation between
+`HasLineCorrelatedAgreement` and `HasLineMutualCorrelatedAgreement`: on this `(Code, e)`, the
+unmodified `r = 1` Frobenius-power line already refutes `HasLineCorrelatedAgreement Code e E` for
+every `E < q ^ 2` (by `critesStewart_errorProbOne_affineLine` and monotonicity in `e`), so both
+code-level contracts fail for all `E < q ^ 2` and hold trivially for all `E ≥ q ^ 2`. -/
+theorem exists_line_correlatedAgree_and_mcaBadSet_ge [DecidableEq F] {p a : ℕ} [Fact p.Prime]
     [CharP F p] (hcard : Fintype.card F = (p ^ a) ^ 2) (hq4 : 4 ≤ p ^ a) :
     let q := p ^ a
     let Code : Set (F → F) := (reedSolomon (id : F → F) 2 : Set (F → F))
@@ -966,6 +983,7 @@ theorem critesStewart_mca_strictly_stronger_than_ca [DecidableEq F] {p a : ℕ} 
     ∃ u₀' u₁' : F → F,
       (∃ (T : Finset F) (v₀ v₁ : F → F),
         v₀ ∈ Code ∧ v₁ ∈ Code ∧ q - 1 ≤ T.card ∧ ∀ x ∈ T, u₀' x = v₀ x ∧ u₁' x = v₁ x) ∧
+      (∀ z : F, z ≠ 0 → z ∈ mcaBadSet Code e u₀' u₁') ∧
       q ^ 2 - 1 ≤ (mcaBadSet Code e u₀' u₁').card := by
   intro q Code e
   have hq4' : 4 ≤ q := hq4
@@ -977,35 +995,35 @@ theorem critesStewart_mca_strictly_stronger_than_ca [DecidableEq F] {p a : ℕ} 
   have hW_card : q + 1 ≤ W.card := by simpa [W] using hW_ge
   let u₀' : F → F := fun x => if x ∈ W then 0 else x ^ (q + 1)
   let u₁' : F → F := fun x => if x ∈ W then 0 else x ^ q
-  refine ⟨hJ, u₀', u₁', ⟨W, 0, 0, (reedSolomon id 2).zero_mem, (reedSolomon id 2).zero_mem,
-    by omega, fun x hx => by simp [u₀', u₁', hx]⟩, ?_⟩
+  have hmca_nz : ∀ z : F, z ≠ 0 → z ∈ mcaBadSet Code e u₀' u₁' := fun z hz0 => by
+    let Wz : Finset F := W.image fun y => y - z
+    have hWz_card : q + 1 ≤ Wz.card := by
+      rwa [Finset.card_image_of_injective _ fun _ _ h => sub_left_inj.1 h]
+    let S : Finset F := Wz \ W
+    have hS_ge : q - 1 ≤ S.card := by
+      have hsd : S.card + (Wz ∩ W).card = Wz.card := Finset.card_sdiff_add_card_inter Wz W
+      have hinter : (Wz ∩ W).card ≤ 2 := normFiber_shift_inter_card_le (a := a) c₀ z hz0
+      omega
+    obtain ⟨g, hg_deg, hagree⟩ :=
+      frobPower_norm_fiber_poly_agree (F := F) (p := p) (a := a) (r := 1) c₀ z
+    have hS_agree (x : F) (hx : x ∈ S) : u₀' x + z * u₁' x = g.eval x := by
+      obtain ⟨hxWz, hxNotW⟩ := mem_sdiff.1 hx
+      obtain ⟨y, hyW, rfl⟩ := mem_image.1 hxWz
+      simpa only [u₀', u₁', hxNotW, ↓reduceIte, frobPowerBase_apply, frobPowerDir_apply, one_mul]
+        using hagree (y - z) (by simpa [pow_one, sub_add_cancel] using (mem_filter.1 hyW).2)
+    refine mem_mcaBadSet.2 ⟨fun x => g.eval x, eval_mem_reedSolomon id hg_deg,
+      (hcard ▸ Cslib.ForMathlib.hammingDist_le_card_sub_of_eqOn hS_agree).trans
+        (Nat.sub_le_sub_left hS_ge _), ?_⟩
+    rintro ⟨v₀, hv₀, v₁, hv₁, hagr⟩
+    have hle2 := frobPower_isCorrelatedAgreeLe (r := 1) hcard le_rfl S v₀ v₁ hv₀ hv₁ fun x hx => by
+      simpa [u₀', u₁', (mem_sdiff.1 hx).2, frobPowerBase_apply, frobPowerDir_apply] using
+        hagr x (hS_agree x hx)
+    omega
   have hcard_er : (univ.erase (0 : F)).card = q ^ 2 - 1 := by
     rw [Finset.card_erase_of_mem (mem_univ _), Finset.card_univ, hcard]
-  refine hcard_er ▸ Finset.card_le_card fun z hz => ?_
-  have hz0 : z ≠ 0 := Finset.ne_of_mem_erase hz
-  let Wz : Finset F := W.image fun y => y - z
-  have hWz_card : q + 1 ≤ Wz.card := by
-    rwa [Finset.card_image_of_injective _ fun _ _ h => sub_left_inj.1 h]
-  let S : Finset F := Wz \ W
-  have hS_ge : q - 1 ≤ S.card := by
-    have hsd : S.card + (Wz ∩ W).card = Wz.card := Finset.card_sdiff_add_card_inter Wz W
-    have hinter : (Wz ∩ W).card ≤ 2 := normFiber_shift_inter_card_le (a := a) c₀ z hz0
-    omega
-  obtain ⟨g, hg_deg, hagree⟩ :=
-    frobPower_norm_fiber_poly_agree (F := F) (p := p) (a := a) (r := 1) c₀ z
-  have hS_agree (x : F) (hx : x ∈ S) : u₀' x + z * u₁' x = g.eval x := by
-    obtain ⟨hxWz, hxNotW⟩ := mem_sdiff.1 hx
-    obtain ⟨y, hyW, rfl⟩ := mem_image.1 hxWz
-    simpa only [u₀', u₁', hxNotW, ↓reduceIte, frobPowerBase_apply, frobPowerDir_apply, one_mul]
-      using hagree (y - z) (by simpa [pow_one, sub_add_cancel] using (mem_filter.1 hyW).2)
-  refine mem_mcaBadSet.2 ⟨fun x => g.eval x, eval_mem_reedSolomon id hg_deg,
-    (hcard ▸ Cslib.ForMathlib.hammingDist_le_card_sub_of_eqOn hS_agree).trans
-      (Nat.sub_le_sub_left hS_ge _), ?_⟩
-  rintro ⟨v₀, hv₀, v₁, hv₁, hagr⟩
-  have hle2 := frobPower_isCorrelatedAgreeLe (r := 1) hcard le_rfl S v₀ v₁ hv₀ hv₁ fun x hx => by
-    simpa [u₀', u₁', (mem_sdiff.1 hx).2, frobPowerBase_apply, frobPowerDir_apply] using
-      hagr x (hS_agree x hx)
-  omega
+  exact ⟨hJ, u₀', u₁', ⟨W, 0, 0, (reedSolomon id 2).zero_mem, (reedSolomon id 2).zero_mem,
+    by omega, fun x hx => by simp [u₀', u₁', hx]⟩, hmca_nz,
+    hcard_er ▸ Finset.card_le_card fun z hz => hmca_nz z (Finset.ne_of_mem_erase hz)⟩
 
 end ErrorProbOne
 
