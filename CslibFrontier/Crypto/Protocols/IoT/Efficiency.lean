@@ -22,7 +22,8 @@ Fixed-parameter strict-PPT (`IsPPTOn`) and strict oracle-PPT (`IsOraclePPTOn`, l
 oracles via `Cslib.OracleCodec.toWord` and `Cslib.Probability.PolyCodec`) efficiency
 certificates for every explicit security reduction defined across:
 
-* `CslibFrontier.Crypto.Protocols.IoT.AuthKEMSecurity` (12 `AuthKEM-EDHOC` reductions), and
+* `CslibFrontier.Crypto.Protocols.IoT.AuthKEMSecurity` (15 `AuthKEM-EDHOC` reductions and view
+  samplers), and
 * `CslibFrontier.Crypto.Protocols.IoT.GroupOSCORESecurity` (cross-mode PRF, Group Mode insider
   countersignature forger, 6 Pairwise Mode insider reductions, and 6 stateful EDHOC /
   `AuthKEM-EDHOC` → Group OSCORE exporter-composition reductions).
@@ -44,10 +45,12 @@ carry direct `IsOraclePPTOn` certificates in
 
 * `AuthKEM-EDHOC` certificates: `isPPTOn_authKEMRunFromPRK3e2m`,
   `isOraclePPTOn_authKEMPRK3e2mToPRF`, `isPPTOn_authKEMPRK4e3mToKDF`,
-  `isOraclePPTOn_authKEMPRK4e3mToPRF`, `isPPTOn_authKEMFSToKemE`, `isPPTOn_authKEMFSToPRK2eKDF`,
-  `isOraclePPTOn_authKEMFSToPRK2ePRF`, `isPPTOn_authKEMRespAuthToKemR`,
-  `isPPTOn_authKEMInitAuthToKemI`, `isPPTOn_authKEMInitAuthExtract`,
-  `isPPTOn_authKEMInitAuthToPRK4e3mKDF`, `isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF`.
+  `isOraclePPTOn_authKEMPRK4e3mToPRF`, `isPPTOn_authKEMExporterToKeyInd`,
+  `isPPTOn_authKEMFSToKemE`, `isPPTOn_authKEMFSToPRK2eKDF`, `isOraclePPTOn_authKEMFSToPRK2ePRF`,
+  `isPPTOn_authKEMFSViewSample`, `isPPTOn_authKEMRespAuthToKemR`,
+  `isPPTOn_authKEMRespAuthViewSample`, `isPPTOn_authKEMInitAuthToKemI`,
+  `isPPTOn_authKEMInitAuthExtract`, `isPPTOn_authKEMInitAuthToPRK4e3mKDF`,
+  `isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF`.
 * RFC 10021 Group OSCORE & exporter-composition certificates:
   `isOraclePPTOn_groupOSCORECrossModeToPRF`, `isOraclePPTOn_groupOSCOREToCounterSigForger`,
   `isPPTOn_groupOSCOREPairwiseCPAToDDH`, `isPPTOn_groupOSCOREPairwiseCPAToKDF`,
@@ -732,8 +735,22 @@ theorem isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF [DecidableEq K]
   rw [heq]
   realize_ppt
 
-private theorem isPPTOn_authKEMFSViewSample (p : EDHOCSessionParams CID Cred EAD) :
-    IsPPTOn encUnit ctx.encFSView fun _ => S.authKEMFSViewSample p := by
+/-- **Strict-PPT certificate for `authKEMExporterToKeyInd`**. -/
+theorem isPPTOn_authKEMExporterToKeyInd
+    {encV : V ↪ List Bool}
+    (A : V → K × K → ProbComp Bool)
+    (hA : IsPPTOn (encExporterContIn encV ctx.encK) encBool fun (v, keys) => A v keys) :
+    IsPPTOn (encProd encV ctx.encK) encBool fun (v, prkOut) =>
+      S.authKEMExporterToKeyInd A v prkOut := by
+  have := ctx.hExpand
+  have := ctx.hExportKey
+  unfold AuthKEMEDHOCScheme.authKEMExporterToKeyInd
+  realize_ppt
+
+/-- **Strict-PPT certificate for `authKEMFSViewSample`**. -/
+theorem isPPTOn_authKEMFSViewSample {Caller : Type} {encCaller : Caller ↪ List Bool}
+    (p : EDHOCSessionParams CID Cred EAD) :
+    IsPPTOn encCaller ctx.encFSView fun _ => S.authKEMFSViewSample p := by
   have := ctx.hKemIKeyGen
   have := ctx.hKemRKeyGen
   have := ctx.hKemEKeyGen
@@ -747,6 +764,26 @@ private theorem isPPTOn_authKEMFSViewSample (p : EDHOCSessionParams CID Cred EAD
   have := ctx.hHashCtx3
   have := ctx.hAead3Enc
   unfold AuthKEMEDHOCScheme.authKEMFSViewSample
+  dsimp only
+  realize_ppt
+
+/-- **Strict-PPT certificate for `authKEMRespAuthViewSample`**. -/
+theorem isPPTOn_authKEMRespAuthViewSample {Caller : Type} {encCaller : Caller ↪ List Bool}
+    (p : EDHOCSessionParams CID Cred EAD) :
+    IsPPTOn encCaller ctx.encRAView fun _ => S.authKEMRespAuthViewSample p := by
+  have := ctx.hKemRKeyGen
+  have := ctx.hKemREncaps
+  have := ctx.hKemEKeyGen
+  have := ctx.hKemIKeyGen
+  have := ctx.hKemEEncaps
+  have := ctx.hKemIEncaps
+  have := computable_authKEM_resp1Det ctx p
+  have := ctx.hExtractNext
+  have := ctx.hHashTH3
+  have := ctx.hExpand
+  have := ctx.hHashCtx3
+  have := ctx.hAead3Enc
+  unfold AuthKEMEDHOCScheme.authKEMRespAuthViewSample
   dsimp only
   realize_ppt
 
@@ -1279,7 +1316,7 @@ theorem isOraclePPTOn_authKEMOSCOREToMultiSenderCPA [Fintype K] [Nonempty K]
     IsOraclePPTOn encUnit encBool fun _ =>
       pc.codec.toWord pc.replyCap pc.decodeReply
         (authKEMOSCOREToMultiSenderCPA SA p fun view => pc.codec.adapt (AWord view)) := by
-  have := isPPTOn_authKEMFSViewSample ctxA p
+  have := isPPTOn_authKEMFSViewSample (encCaller := encUnit) ctxA p
   have := isOraclePPTOn_toWord_adapt pc AWord hA
   have heq : (fun _ : Unit => pc.codec.toWord pc.replyCap pc.decodeReply
       (authKEMOSCOREToMultiSenderCPA SA p fun view => pc.codec.adapt (AWord view))) = (fun _ => do

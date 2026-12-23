@@ -1690,20 +1690,6 @@ theorem closeTo_edhocSigmaHandshakeView (sampleExp : ProbComp (ZMod q)) {δ : �
   peel_binds keysI keysR
   simpa only [two_mul, ENNReal.coe_add] using hExp.bind fun _ _ => hExp.bind_left _
 
-omit [DecidableEq G] [DecidableEq K] [DecidableEq D] [DecidableEq CID] [DecidableEq Cred]
-  [DecidableEq EAD] [DecidableEq Sig] [Fintype D] [Inhabited Sig] in
-private theorem eval_edhocSigmaExporterInd_false_eq (p : EDHOCSessionParams CID Cred EAD)
-    (A : EDHOCSigmaFSAdversary G CID Cred EAD PK SK Sig CT3 (K × K) St₁ St₂ St₃) :
-    ProbComp.eval (S.edhocSigmaExporterIndExperiment p A false) =
-      ProbComp.eval (S.edhocSigmaKeyIndExperiment p (S.edhocSigmaExporterToKeyInd A) false) := by
-  simp only [edhocSigmaExporterIndExperiment, edhocSigmaKeyIndExperiment,
-    edhocSigmaExporterToKeyInd, Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind, init2]
-  peel_binds keysI keysR x y p1 r1 p2
-  split_ifs with hv
-  · simp only [ProbComp.eval_bind, ProbComp.eval_pure, init2WithSig, hv, ↓reduceIte,
-      Option.map_some, pmf_norm]
-  · simp only [ProbComp.eval_pure, Option.map_none, pmf_norm]
-
 omit [DecidableEq Sig] in
 /-- **Active Forward-Secret OSCORE Exporter Indistinguishability for RFC 9528 EDHOC SIGMA-I:**
 against any active MITM `A` who learns BOTH `(sk_I, sk_R)` after the handshake, distinguishing the
@@ -1753,63 +1739,47 @@ theorem edhocSigma_exporterInd_adv_le (sampleExp : ProbComp (ZMod q)) {δ : ℝ�
       PRF.advantage S.exportKey (edhocExporterToPRF V (edhocSigmaExporterPostCont A)) +
       10 * δ := by
   intro B V
-  have hMidEq :
-      ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true) =
-      (ProbComp.eval (S.edhocSigmaHandshakeView ($ᵗ ZMod q) p A.toEDHOCSigmaMitm)).bind fun v =>
-        (PMF.uniformOfFintype K).bind fun prkOut =>
-          let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-          ProbComp.eval (edhocSigmaExporterPostCont A v
-            (S.exportKey prkExp false) (S.exportKey prkExp true)) := by
-    simp only [edhocSigmaKeyIndExperiment, B, edhocSigmaExporterToKeyInd, edhocSigmaHandshakeView,
-      ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-    peel_binds keysI keysR x y p1 r1 p2 optInit p3
-    cases optInit with
-    | none => simp only [edhocSigmaExporterPostCont, Option.isSome_none, Bool.false_eq_true,
-        ↓reduceIte, PMF.bind_const]
-    | some _ => simp only [edhocSigmaExporterPostCont, Option.isSome_some, ↓reduceIte,
-        ProbComp.eval_bind, ProbComp.eval_uniform]
-  have hIdealEq :
-      ProbComp.eval (S.edhocSigmaExporterIndExperiment p A true) =
-      (ProbComp.eval (S.edhocSigmaHandshakeView ($ᵗ ZMod q) p A.toEDHOCSigmaMitm)).bind fun v =>
-        (PMF.uniformOfFintype K).bind fun uMS =>
-          (PMF.uniformOfFintype K).bind fun uSalt =>
-            ProbComp.eval (edhocSigmaExporterPostCont A v uMS uSalt) := by
-    simp only [edhocSigmaExporterIndExperiment, edhocSigmaHandshakeView, ↓reduceIte,
-      ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-    peel_binds keysI keysR x y p1 r1 p2 optInit p3
-    cases optInit with
-    | none =>
-      simp only [edhocSigmaExporterPostCont, Option.isSome_none, Bool.false_eq_true, ↓reduceIte,
-        PMF.bind_const]
-    | some _ => simp only [edhocSigmaExporterPostCont, Option.isSome_some, ↓reduceIte,
-        ProbComp.eval_bind, ProbComp.eval_uniform]
-  have hClose := S.closeTo_edhocSigmaHandshakeView sampleExp hExp p A.toEDHOCSigmaMitm
-  have hShift1 : Game.advantage (ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true))
-      ((ProbComp.eval V).bind fun v => (PMF.uniformOfFintype K).bind fun prkOut =>
-        let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-        ProbComp.eval (edhocSigmaExporterPostCont A v
-          (S.exportKey prkExp false) (S.exportKey prkExp true))) ≤ 2 * δ :=
-    hMidEq ▸ Game.advantage_bind_le_of_closeTo hClose _
-  have hShift2 : Game.advantage
-      ((ProbComp.eval V).bind fun v => (PMF.uniformOfFintype K).bind fun uMS =>
-        (PMF.uniformOfFintype K).bind fun uSalt =>
-          ProbComp.eval (edhocSigmaExporterPostCont A v uMS uSalt))
-      (ProbComp.eval (S.edhocSigmaExporterIndExperiment p A true)) ≤ 2 * δ := by
-    rw [hIdealEq, Game.advantage_comm]
-    exact Game.advantage_bind_le_of_closeTo hClose _
-  rw [Experiment.advantage, S.eval_edhocSigmaExporterInd_false_eq p A]
-  game_trans [
-    ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true),
-    (ProbComp.eval V).bind fun v => (PMF.uniformOfFintype K).bind fun prkOut =>
+  let V₀ := ProbComp.eval (S.edhocSigmaHandshakeView ($ᵗ ZMod q) p A.toEDHOCSigmaMitm)
+  let kReal : St₃ × SK × SK × Bool → Game := fun v =>
+    (PMF.uniformOfFintype K).bind fun prkOut =>
       let prkExp := S.expand prkOut .prkExporter S.emptyDigest
       ProbComp.eval (edhocSigmaExporterPostCont A v
-        (S.exportKey prkExp false) (S.exportKey prkExp true)),
-    (ProbComp.eval V).bind fun v => (PMF.uniformOfFintype K).bind fun uMS =>
+        (S.exportKey prkExp false) (S.exportKey prkExp true))
+  let kIdeal : St₃ × SK × SK × Bool → Game := fun v =>
+    (PMF.uniformOfFintype K).bind fun uMS =>
       (PMF.uniformOfFintype K).bind fun uSalt =>
-        ProbComp.eval (edhocSigmaExporterPostCont A v uMS uSalt)]
-    using [S.edhocSigma_keyInd_adv_le sampleExp hExp p B, hShift1,
+        ProbComp.eval (edhocSigmaExporterPostCont A v uMS uSalt)
+  have hFalse : ProbComp.eval (S.edhocSigmaExporterIndExperiment p A false) =
+      ProbComp.eval (S.edhocSigmaKeyIndExperiment p B false) := by
+    simp only [edhocSigmaExporterIndExperiment, edhocSigmaKeyIndExperiment, B,
+      edhocSigmaExporterToKeyInd, Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind, init2]
+    peel_binds keysI keysR x y p1 r1 p2
+    split_ifs with hv <;> simp only [ProbComp.eval_bind, ProbComp.eval_pure, init2WithSig, hv,
+      ↓reduceIte, Option.map_some, Option.map_none, pmf_norm]
+  have hMidEq : ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true) = V₀.bind kReal := by
+    simp only [V₀, edhocSigmaKeyIndExperiment, B, edhocSigmaExporterToKeyInd,
+      edhocSigmaHandshakeView, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform,
+      ProbComp.eval_pure, pmf_norm]
+    peel_binds keysI keysR x y p1 r1 p2 optInit p3
+    cases optInit <;> simp only [kReal, edhocSigmaExporterPostCont, Option.isSome_none,
+      Option.isSome_some, Bool.false_eq_true, ↓reduceIte, PMF.bind_const, ProbComp.eval_bind,
+      ProbComp.eval_uniform]
+  have hIdealEq : ProbComp.eval (S.edhocSigmaExporterIndExperiment p A true) = V₀.bind kIdeal := by
+    simp only [V₀, edhocSigmaExporterIndExperiment, edhocSigmaHandshakeView, ↓reduceIte,
+      ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
+    peel_binds keysI keysR x y p1 r1 p2 optInit p3
+    cases optInit <;> simp only [kIdeal, edhocSigmaExporterPostCont, Option.isSome_none,
+      Option.isSome_some, Bool.false_eq_true, ↓reduceIte, PMF.bind_const, ProbComp.eval_bind,
+      ProbComp.eval_uniform]
+  have hClose := S.closeTo_edhocSigmaHandshakeView sampleExp hExp p A.toEDHOCSigmaMitm
+  rw [Experiment.advantage, hFalse]
+  game_trans [ProbComp.eval (S.edhocSigmaKeyIndExperiment p B true),
+    (ProbComp.eval V).bind kReal, (ProbComp.eval V).bind kIdeal]
+    using [S.edhocSigma_keyInd_adv_le sampleExp hExp p B,
+      hMidEq ▸ Game.advantage_bind_le_of_closeTo hClose kReal,
       edhocExporterTail_adv_le S.expand S.emptyDigest S.exportKey V (edhocSigmaExporterPostCont A),
-      hShift2]
+      hIdealEq ▸ (Game.advantage_comm _ _).le.trans
+        (Game.advantage_bind_le_of_closeTo hClose kIdeal)]
 
 end SecurityProofs
 

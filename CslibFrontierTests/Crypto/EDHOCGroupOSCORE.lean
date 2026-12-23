@@ -598,7 +598,7 @@ example :
         ((ProbComp.eval (pure ())).bind fun v =>
           (PMF.uniformOfFintype Bool).bind fun uMS =>
             (PMF.uniformOfFintype Bool).bind fun uSalt =>
-              ProbComp.eval (cont v uMS uSalt)) ≤ rhs ∧ rhs < 1 := by
+              ProbComp.eval (cont v uMS uSalt)) ≤ rhs ∧ rhs = 0 ∧ rhs < 1 := by
   intro cont rhs
   refine ⟨edhocExporterTail_adv_le edhocZMod7Scheme.expand edhocZMod7Scheme.emptyDigest
     edhocZMod7Scheme.exportKey (pure ()) cont, ?_⟩
@@ -637,7 +637,7 @@ example :
       rw [PRF.eval_ideal_two false true (by decide) (cont ())]
       simp only [cont, ProbComp.eval_pure, PMF.bind_const, PMF.bind_pure]
     rw [hR, hI, Game.advantage_self]
-  dsimp only [rhs]; rw [hKDF, hPRF, add_zero]; exact zero_lt_one
+  dsimp only [rhs]; rw [hKDF, hPRF, add_zero]; exact ⟨rfl, zero_lt_one⟩
 
 /-- Positive non-vacuity check for EDHOC SIGMA-I active transcript consistency and `PRK_out`-only
 forward secrecy (`edhocSigma_keyInd_adv_le`) with non-constant adversary `toyEDHOCFSAdv`. -/
@@ -1366,6 +1366,52 @@ example (w : ℕ) :
       (fun _ _ => true) (fun _ => true) false (by realize_ppt) (by realize_ppt)
       (toyCPAPolyCodec w) (fun _ _ => pure false) (by realize_ppt)⟩
 
+/-- Concrete non-vacuity witnesses for the strict-PPT exporter reduction and handshake view
+sampler certificates in `EDHOCEfficiency.lean` and `Efficiency.lean`, including chaining into
+`isPPTOn_edhocExporterKDFDist`. -/
+example (w : ℕ) :
+    IsPPTOn (edhocZMod7Ctx w).encGuessIn encBool
+      (fun (st₃, skI, skR, o) =>
+        (edhocZMod7Scheme.edhocSigmaExporterToKeyInd toyEDHOCExporterAdv).guess st₃ skI skR o) ∧
+    IsPPTOn (encExporterContIn (edhocZMod7Ctx w).encHandshakeView encBool) encBool
+      (fun (v, ms, salt) =>
+        EDHOCSigmaScheme.edhocSigmaExporterPostCont toyEDHOCExporterAdv v ms salt) ∧
+    IsPPTOn encBool (edhocZMod7Ctx w).encHandshakeView
+      (fun _ => edhocZMod7Scheme.edhocSigmaHandshakeView (zmod7SampleExp w) toyEDHOCParams
+        toyEDHOCMitm) ∧
+    IsPPTOn (encProd authKEMToyCtx.encFSView encBool) encBool
+      (fun (v, k) => authKEMToyScheme.authKEMExporterToKeyInd (fun _ (ms, _) => pure ms) v k) ∧
+    IsPPTOn encBool authKEMToyCtx.encFSView
+      (fun _ => authKEMToyScheme.authKEMFSViewSample toyEDHOCParams) ∧
+    IsPPTOn encBool authKEMToyCtx.encRAView
+      (fun _ => authKEMToyScheme.authKEMRespAuthViewSample toyEDHOCParams) ∧
+    IsPPTOn (encProd encUnit encBool) encBool
+      (fun (u, prkExp) => edhocExporterKDFDist edhocZMod7Scheme.exportKey
+        (edhocZMod7Scheme.edhocSigmaHandshakeView (zmod7SampleExp w) toyEDHOCParams toyEDHOCMitm)
+        (EDHOCSigmaScheme.edhocSigmaExporterPostCont toyEDHOCExporterAdv) u prkExp) := by
+  have hP1 : IsPPTOn (edhocZMod7Ctx w).encP1In (edhocZMod7Ctx w).encP1Out
+      (fun (pkI, pkR, m1) => toyEDHOCMitm.phase1 pkI pkR m1) := by
+    dsimp only [toyEDHOCMitm]; realize_ppt
+  have hP2 : IsPPTOn (edhocZMod7Ctx w).encP2In (edhocZMod7Ctx w).encP2Out
+      (fun (st₁, m2) => toyEDHOCMitm.phase2 st₁ m2) := by
+    dsimp only [toyEDHOCMitm]; realize_ppt
+  have hP3 : IsPPTOn (edhocZMod7Ctx w).encP3In (edhocZMod7Ctx w).encP3Out
+      (fun (st₂, om3) => toyEDHOCMitm.phase3 st₂ om3) := by
+    dsimp only [toyEDHOCMitm]; realize_ppt
+  have hGuess : IsPPTOn (edhocZMod7Ctx w).encExporterGuessIn encBool
+      (fun (st₃, skI, skR, o) => toyEDHOCExporterAdv.guess st₃ skI skR o) := by
+    dsimp only [toyEDHOCExporterAdv]; realize_ppt
+  exact ⟨isPPTOn_edhocSigmaExporterToKeyInd (edhocZMod7Ctx w) toyEDHOCExporterAdv hGuess,
+    isPPTOn_edhocSigmaExporterPostCont (edhocZMod7Ctx w) toyEDHOCExporterAdv hGuess,
+    isPPTOn_edhocSigmaHandshakeView (edhocZMod7Ctx w) toyEDHOCParams toyEDHOCMitm hP1 hP2 hP3,
+    isPPTOn_authKEMExporterToKeyInd (encV := authKEMToyCtx.encFSView) authKEMToyCtx
+      (fun _ (ms, _) => pure ms) (by realize_ppt),
+    isPPTOn_authKEMFSViewSample authKEMToyCtx toyEDHOCParams,
+    isPPTOn_authKEMRespAuthViewSample authKEMToyCtx toyEDHOCParams,
+    isPPTOn_edhocExporterKDFDist edhocZMod7Scheme.exportKey (edhocZMod7Ctx w).hExportKey _
+      (isPPTOn_edhocSigmaHandshakeView (edhocZMod7Ctx w) toyEDHOCParams toyEDHOCMitm hP1 hP2 hP3) _
+      (isPPTOn_edhocSigmaExporterPostCont (edhocZMod7Ctx w) toyEDHOCExporterAdv hGuess)⟩
+
 /-! ## 7. Negative / Boundary Soundness Witnesses -/
 
 /-- Exact advantage `1 / 2` between `PMF.pure true` and `PMF.uniformOfFintype Bool`. -/
@@ -1510,34 +1556,41 @@ example :
           bool_uniform_match_dist (fun u => edhocZMod7Scheme.exportKey (derive u) false)⟩
   rw [Experiment.advantage, hF, hT]; exact adv_pure_true_uniform_bool
 
-/-- Negative witness (joint `AuthKEM-EDHOC` exporter leak): exposing
-`(prkOut, oscoreMasterSecret, oscoreMasterSalt)` jointly in `AuthKEM-EDHOC` against three
-independent uniform keys is broken with exact advantage `1 / 2` on `authKEMToyScheme`. -/
+/-- Negative witness (joint `AuthKEM-EDHOC` exporter leak): running `authKEMToyScheme`'s handshake
+and exposing `(sessI.prkOut, sessI.oscoreMasterSecret, sessI.oscoreMasterSalt)` jointly against
+three independent uniform keys is broken with exact advantage `1 / 2`. -/
 example :
     let S := authKEMToyScheme
     let f : Bool → Bool := fun kOut => S.exportKey (S.expand kOut .prkExporter S.emptyDigest) false
     let jointAuthKEM (ideal : Bool) : Experiment := do
-      let prkOut ← $ᵗ Bool
-      if ideal then
-        let uOut ← $ᵗ Bool; let uMS ← $ᵗ Bool; let _ ← $ᵗ Bool
-        return decide (uMS = f uOut)
-      else
-        let prkExp := S.expand prkOut .prkExporter S.emptyDigest
-        let kMS := S.exportKey prkExp false
-        return decide (kMS = f prkOut)
+      let (pkI, skI) ← S.kemI.keyGen
+      let (pkR, _) ← S.kemR.keyGen
+      let (pkE, skE) ← S.kemE.keyGen
+      let msg1 : AuthKEMMsg1 Bool Bool Bool := ⟨0, 2, pkE, false, false⟩
+      let encE ← S.kemE.encaps pkE
+      let encI ← S.kemI.encaps pkI
+      let encR ← S.kemR.encaps pkR
+      let (msg2, _) := S.resp1Det false false false msg1 encE encI
+      match S.init2Det skE skI false false msg1 msg2 encR with
+      | none => return false
+      | some (_, sessI) =>
+        if ideal then
+          let uOut ← $ᵗ Bool; let uMS ← $ᵗ Bool; let _ ← $ᵗ Bool
+          return decide (uMS = f uOut)
+        else
+          return decide (sessI.oscoreMasterSecret = f sessI.prkOut)
     Experiment.advantage (jointAuthKEM false) (jointAuthKEM true) = 1 / 2 := by
   intro S f jointAuthKEM
-  rw [Experiment.advantage]
-  have hEqF : ProbComp.eval (jointAuthKEM false) =
-      (PMF.uniformOfFintype Bool).bind fun x => PMF.pure (decide (f x = f x)) := by
-    simp only [jointAuthKEM, Bool.false_eq_true, ↓reduceIte, f, ProbComp.eval_bind,
-      ProbComp.eval_uniform, ProbComp.eval_pure]
-  have hEqT : ProbComp.eval (jointAuthKEM true) =
-      (PMF.uniformOfFintype Bool).bind fun x =>
-        (PMF.uniformOfFintype Bool).bind fun z => PMF.pure (decide (z = f x)) := by
-    simp only [jointAuthKEM, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform,
-      ProbComp.eval_pure, PMF.bind_const]
-  rw [hEqF, hEqT]; exact bool_deterministic_match_adv_eq_half f
+  have hF : ProbComp.eval (jointAuthKEM false) = PMF.pure true := by
+    simp only [jointAuthKEM, S, f, authKEMToyScheme, toyBoolKEM, AuthKEMEDHOCScheme.resp1Det,
+      AuthKEMEDHOCScheme.init2Det, toyAuthKEMAEAD3, Bool.false_eq_true, ↓reduceIte,
+      ProbComp.eval_bind, ProbComp.eval_pure, PMF.pure_bind, decide_true]
+  have hT : ProbComp.eval (jointAuthKEM true) = PMF.uniformOfFintype Bool := by
+    simp only [jointAuthKEM, S, authKEMToyScheme, toyBoolKEM, AuthKEMEDHOCScheme.resp1Det,
+      AuthKEMEDHOCScheme.init2Det, toyAuthKEMAEAD3, ↓reduceIte, ProbComp.eval_bind,
+      ProbComp.eval_uniform, ProbComp.eval_pure, PMF.bind_const]
+    exact bool_uniform_match_dist f
+  rw [Experiment.advantage, hF, hT]; exact adv_pure_true_uniform_bool
 
 private def brokenExportEDHOCScheme :
     EDHOCSigmaScheme (ZMod 7) 7 Bool Bool Bool Bool Bool Unit Unit Bool

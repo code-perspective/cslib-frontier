@@ -42,7 +42,9 @@ live in `CslibFrontier.Crypto.Protocols.IoT.Efficiency`.
   `isPPTOn_edhocSigmaToMsg3CRHF`, `isPPTOn_edhocSigmaToDDH`, `isPPTOn_edhocSigmaToDDHIdeal`,
   `isPPTOn_edhocSigmaToPRK2eKDF`, `isPPTOn_edhocSigmaToPRK2eKDFIdeal`,
   `isOraclePPTOn_edhocSigmaToPRK2ePRFAux`, `isOraclePPTOn_edhocSigmaToPRK2ePRF`,
-  `isOraclePPTOn_edhocSigmaToPRK2ePRFIdeal`, `isPPTOn_edhocSigmaHandshakeSample`.
+  `isOraclePPTOn_edhocSigmaToPRK2ePRFIdeal`, `isPPTOn_edhocSigmaExporterToKeyInd`,
+  `isPPTOn_edhocSigmaExporterPostCont`, `isPPTOn_edhocSigmaHandshakeView`,
+  `isPPTOn_edhocSigmaHandshakeSample`.
 -/
 
 public section
@@ -61,7 +63,6 @@ variable {G K D CID Cred EAD Sig CT3 PT2 : Type} {q : ℕ}
 abbrev encEDHOCLabel : EDHOCLabel ↪ List Bool :=
   encFinEnum EDHOCLabel
 
-
 /-- Polynomial-time encoding of `EDHOCRole`. -/
 abbrev encEDHOCRole : EDHOCRole ↪ List Bool :=
   encFinEnum EDHOCRole
@@ -69,7 +70,6 @@ abbrev encEDHOCRole : EDHOCRole ↪ List Bool :=
 /-- Framed triple encoding of a DDH challenge `(X, Y, Z)`. -/
 abbrev encIoTDDHTriple (encG : G ↪ List Bool) : (G × G × G) ↪ List Bool :=
   encProd encG (encProd encG encG)
-
 
 /-- Polynomial-time encoding of `EDHOCMsg1`. -/
 enc_structure encEDHOCMsg1 (encG : G ↪ List Bool) (encCID : CID ↪ List Bool)
@@ -113,12 +113,10 @@ enc_structure encEDHOCMsg3Binding (encD : D ↪ List Bool) (encCred : Cred ↪ L
     (encEAD : EAD ↪ List Bool) : EDHOCMsg3Binding D Cred EAD where
   idCredI : encCred, th3 : encD, ead3 : encEAD
 
-
 /-- Framed encoding of an exporter-tail continuation input `(v, ms, salt)`. -/
 abbrev encExporterContIn {V : Type} (encV : V ↪ List Bool) (encK : K ↪ List Bool) :
     (V × K × K) ↪ List Bool :=
   encProd encV (encProd encK encK)
-
 
 /-- Framed encoding of a DH public-key pair with a derived key `((X, Y), k)`. -/
 abbrev encGroupPairKey (encG : G ↪ List Bool) (encK : K ↪ List Bool) :
@@ -135,7 +133,6 @@ abbrev encHashCtx2In (encCID : CID ↪ List Bool) (encCred : Cred ↪ List Bool)
 abbrev encHashCtx3In (encCred : Cred ↪ List Bool) (encD : D ↪ List Bool)
     (encEAD : EAD ↪ List Bool) : (Cred × D × EAD) ↪ List Bool :=
   encProd encCred (encProd encD encEAD)
-
 
 /-- Polynomial-time encoding of `EDHOCSession`. -/
 enc_structure encEDHOCSession (encCred : Cred ↪ List Bool) (encEAD : EAD ↪ List Bool)
@@ -341,6 +338,13 @@ abbrev EDHOCSigmaEncCtx.encP3Out := encProd (encSilentOption ctx.encM3) ctx.encS
 /-- Forward-secrecy `guess` input encoding `(st₃, skI, skR, optPrkOut)`. -/
 abbrev EDHOCSigmaEncCtx.encGuessIn :=
   encProd ctx.encSt₃ (encProd ctx.encSK (encProd ctx.encSK (encSilentOption ctx.encK)))
+/-- Forward-secrecy exporter `guess` input encoding `(st₃, skI, skR, optExporterKeys)`. -/
+abbrev EDHOCSigmaEncCtx.encExporterGuessIn :=
+  encProd ctx.encSt₃
+    (encProd ctx.encSK (encProd ctx.encSK (encSilentOption (encProd ctx.encK ctx.encK))))
+/-- Active-handshake view encoding `(st₃, skI, skR, accepted)`. -/
+abbrev EDHOCSigmaEncCtx.encHandshakeView :=
+  encProd ctx.encSt₃ (encProd ctx.encSK (encProd ctx.encSK encBool))
 /-- `EDHOCMsg2Binding` pair encoding. -/
 abbrev EDHOCSigmaEncCtx.encM2BindPair :=
   encProd (encEDHOCMsg2Binding ctx.encG ctx.encCID ctx.encCred ctx.encEAD)
@@ -886,6 +890,48 @@ theorem isOraclePPTOn_edhocSigmaToPRK2ePRFIdeal
   isOraclePPTOn_edhocSigmaToPRK2ePRFAux ctx true p A hP1 hP2 hP3 hGuess opEncoding c hEncQ
     decK hDecK maxReply
 
+/-- **Strict-PPT certificate for `(edhocSigmaExporterToKeyInd A).guess`**. -/
+theorem isPPTOn_edhocSigmaExporterToKeyInd
+    (A : EDHOCSigmaFSAdversary G CID Cred EAD PK SK Sig CT3 (K × K) St₁ St₂ St₃)
+    (hGuess : IsPPTOn ctx.encExporterGuessIn encBool
+      fun (st₃, skI, skR, o) => A.guess st₃ skI skR o) :
+    IsPPTOn ctx.encGuessIn encBool fun (st₃, skI, skR, o) =>
+      (S.edhocSigmaExporterToKeyInd A).guess st₃ skI skR o := by
+  have := ctx.hExpand
+  have := ctx.hExportKey
+  unfold EDHOCSigmaScheme.edhocSigmaExporterToKeyInd
+  dsimp only
+  realize_ppt
+
+/-- **Strict-PPT certificate for `edhocSigmaExporterPostCont`**. -/
+theorem isPPTOn_edhocSigmaExporterPostCont
+    (A : EDHOCSigmaFSAdversary G CID Cred EAD PK SK Sig CT3 (K × K) St₁ St₂ St₃)
+    (hGuess : IsPPTOn ctx.encExporterGuessIn encBool
+      fun (st₃, skI, skR, o) => A.guess st₃ skI skR o) :
+    IsPPTOn (encExporterContIn ctx.encHandshakeView ctx.encK) encBool
+      fun (view, ms, salt) => EDHOCSigmaScheme.edhocSigmaExporterPostCont A view ms salt := by
+  unfold EDHOCSigmaScheme.edhocSigmaExporterPostCont
+  realize_ppt
+
+/-- **Strict-PPT certificate for `edhocSigmaHandshakeView`**. -/
+theorem isPPTOn_edhocSigmaHandshakeView
+    {Caller : Type} {encCaller : Caller ↪ List Bool}
+    (p : EDHOCSessionParams CID Cred EAD)
+    (Madv : EDHOCSigmaMitm G CID Cred EAD PK Sig CT3 St₁ St₂ St₃)
+    (hP1 : IsPPTOn ctx.encP1In ctx.encP1Out fun (pkI, pkR, m1) => Madv.phase1 pkI pkR m1)
+    (hP2 : IsPPTOn ctx.encP2In ctx.encP2Out fun (st₁, m2) => Madv.phase2 st₁ m2)
+    (hP3 : IsPPTOn ctx.encP3In ctx.encP3Out fun (st₂, om3) => Madv.phase3 st₂ om3) :
+    IsPPTOn encCaller ctx.encHandshakeView fun _ =>
+      S.edhocSigmaHandshakeView sampleExp p Madv := by
+  have := ctx.hSigKeyGen
+  have := ctx.hSampleExp
+  have := ctx.hSmul
+  have := isPPTOn_edhocSigma_resp1 ctx p
+  have := isPPTOn_edhocSigma_init2 ctx p
+  unfold EDHOCSigmaScheme.edhocSigmaHandshakeView EDHOCSigmaScheme.init1
+  dsimp only
+  realize_ppt
+
 /-- **Strict-PPT certificate for `edhocSigmaHandshakeSample`** used in stateful EDHOC SIGMA-I →
 Group OSCORE exporter composition. -/
 theorem isPPTOn_edhocSigmaHandshakeSample
@@ -896,13 +942,8 @@ theorem isPPTOn_edhocSigmaHandshakeSample
     (hP3 : IsPPTOn ctx.encP3In ctx.encP3Out fun (st₂, om3) => Madv.phase3 st₂ om3) :
     IsPPTOn encUnit (encSilentOption (encProd ctx.encSt₃ (encProd ctx.encSK ctx.encSK)))
       fun _ => edhocSigmaHandshakeSample S sampleExp p Madv := by
-  have := ctx.hSigKeyGen
-  have := ctx.hSampleExp
-  have := ctx.hSmul
-  have := isPPTOn_edhocSigma_resp1 ctx p
-  have := isPPTOn_edhocSigma_init2 ctx p
-  unfold edhocSigmaHandshakeSample EDHOCSigmaScheme.edhocSigmaHandshakeView EDHOCSigmaScheme.init1
-  dsimp only
+  have := isPPTOn_edhocSigmaHandshakeView (encCaller := encUnit) ctx p Madv hP1 hP2 hP3
+  unfold edhocSigmaHandshakeSample
   realize_ppt
 
 end EDHOCSigmaCerts

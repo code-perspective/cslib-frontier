@@ -1071,20 +1071,11 @@ theorem authKEM_exporterInd_adv_le (sampleSS : ProbComp SS)
             ProbComp.eval (A v (uMS, uSalt)) := by
     simp only [authKEMExporterIndExperiment, authKEMFSViewSample, ↓reduceIte,
       ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-  have hTail : Game.advantage (ProbComp.eval (S.authKEMKeyIndExperiment p B true))
-      (ProbComp.eval (S.authKEMExporterIndExperiment p A true)) ≤
-      KeyDerivation.advantage (PMF.uniformOfFintype K) (fun _ => ())
-        (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest) (PMF.uniformOfFintype K)
-        (fun u prkExp => ProbComp.eval (edhocExporterKDFDist S.exportKey (S.authKEMFSViewSample p)
-          (fun v ms salt => A v (ms, salt)) u prkExp)) +
-      PRF.advantage S.exportKey
-        (edhocExporterToPRF (S.authKEMFSViewSample p) (fun v ms salt => A v (ms, salt))) := by
-    rw [hMid, hTrue]
-    exact edhocExporterTail_adv_le S.expand S.emptyDigest S.exportKey
-      (S.authKEMFSViewSample p) (fun v ms salt => A v (ms, salt))
   rw [Experiment.advantage, hFalse]
   game_trans [ProbComp.eval (S.authKEMKeyIndExperiment p B true)]
-    using [S.authKEM_keyInd_adv_le sampleSS p B, hTail]
+    using [S.authKEM_keyInd_adv_le sampleSS p B,
+      hMid ▸ hTrue ▸ edhocExporterTail_adv_le S.expand S.emptyDigest S.exportKey
+        (S.authKEMFSViewSample p) (fun v ms salt => A v (ms, salt))]
 
 omit [Fintype D] [DecidableEq D] in
 private theorem authKEMRespAuth_prefix_adv_le (ideal : Bool) (sampleSS : ProbComp SS)
@@ -1273,21 +1264,11 @@ theorem authKEM_respImplicitAuth_exporter_adv_le (sampleSS : ProbComp SS)
             ProbComp.eval (A v (uMS, uSalt)) := by
     simp only [authKEMRespAuthExporterExperiment, authKEMRespAuthViewSample, ↓reduceIte,
       ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-  have hTail : Game.advantage (ProbComp.eval (S.authKEMRespAuthExperiment p B true))
-      (ProbComp.eval (S.authKEMRespAuthExporterExperiment p A true)) ≤
-      KeyDerivation.advantage (PMF.uniformOfFintype K) (fun _ => ())
-        (fun prkOut => S.expand prkOut .prkExporter S.emptyDigest) (PMF.uniformOfFintype K)
-        (fun u prkExp => ProbComp.eval (edhocExporterKDFDist S.exportKey
-          (S.authKEMRespAuthViewSample p) (fun v ms salt => A v (ms, salt)) u prkExp)) +
-      PRF.advantage S.exportKey
-        (edhocExporterToPRF (S.authKEMRespAuthViewSample p)
-          (fun v ms salt => A v (ms, salt))) := by
-    rw [hMid, hTrue]
-    exact edhocExporterTail_adv_le S.expand S.emptyDigest S.exportKey
-      (S.authKEMRespAuthViewSample p) (fun v ms salt => A v (ms, salt))
   rw [Experiment.advantage, hFalse]
   game_trans [ProbComp.eval (S.authKEMRespAuthExperiment p B true)]
-    using [S.authKEM_respImplicitAuth_adv_le sampleSS p B, hTail]
+    using [S.authKEM_respImplicitAuth_adv_le sampleSS p B,
+      hMid ▸ hTrue ▸ edhocExporterTail_adv_le S.expand S.emptyDigest S.exportKey
+        (S.authKEMRespAuthViewSample p) (fun v ms salt => A v (ms, salt))]
 
 /-- **Active KCI-Resistant Initiator Explicit Authentication for `AuthKEM-EDHOC`:** even when the
 responder's long-term static secret `sk_R` is compromised and given to an active adversary `A` who

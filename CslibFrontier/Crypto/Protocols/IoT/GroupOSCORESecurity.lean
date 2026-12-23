@@ -777,6 +777,31 @@ prefix sampler (`edhocSigmaHandshakeSample`) before invoking `A st₃ skI skR`. 
   | none => return false
   | some (st₃, skI, skR) => A st₃ skI skR
 
+private theorem eval_edhocSigmaExporterInd_true_of_post
+    {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ : Type} {q : ℕ}
+    [NeZero q] [AddCommGroup G] [Module (ZMod q) G] [Fintype K] [Nonempty K]
+    (SE : EDHOCSigmaScheme G q K D CID Cred EAD PK SK Sig CT3)
+    (p : EDHOCSessionParams CID Cred EAD)
+    (A : EDHOCSigmaFSAdversary G CID Cred EAD PK SK Sig CT3 (K × K) St₁ St₂ St₃)
+    (post : Option (St₃ × SK × SK) → Game)
+    (hNone : ∀ st₃ skI skR, ProbComp.eval (A.guess st₃ skI skR none) = post none)
+    (hSome : ∀ st₃ skI skR,
+      (PMF.uniformOfFintype K).bind (fun ms =>
+        (PMF.uniformOfFintype K).bind fun salt =>
+          ProbComp.eval (A.guess st₃ skI skR (some (ms, salt)))) =
+      post (some (st₃, skI, skR))) :
+    ProbComp.eval (SE.edhocSigmaExporterIndExperiment p A true) =
+      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p A.toEDHOCSigmaMitm)).bind
+        post := by
+  simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, edhocSigmaHandshakeSample,
+    EDHOCSigmaScheme.edhocSigmaHandshakeView, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform,
+    ProbComp.eval_pure, pmf_norm]
+  peel_binds keysI keysR x y p1 r1 p2 optInit p3
+  cases optInit with
+  | none => simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, hNone]
+  | some _ => simp only [Option.isSome_some, ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_uniform,
+      hSome]
+
 /-- **End-to-End EDHOC SIGMA-I → Group OSCORE Multi-Sender IND-CPA Composition:**
 replaces the EDHOC-exported `oscoreMasterSecret` with an independent uniform Group OSCORE master
 key via `edhocSigma_exporterInd_adv_le` on `edhocSigmaOSCOREToFSCPA`, then bounds the stateful
@@ -821,90 +846,50 @@ theorem edhocSigmaToGroupOSCORE_cpa_adv_le
           (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A true) true) +
       4 * δ := by
   intro B
+  let ext := SO.groupOSCOREExtendedCipher gid
+  let vn := validNoncePair validSID validN
+  let F (b : Bool) := edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A b
+  let gIdeal (b : Bool) := ProbComp.eval (SE.edhocSigmaExporterIndExperiment p (F b) true)
+  let gMulti (b : Bool) := ProbComp.eval (ext.cpaExperiment ($ᵗ K) valid vn B b)
+  let postCPA (b : Bool) : Option (St₃ × SK × SK) → Game
+    | none => PMF.pure false
+    | some (st₃, skI, skR) => ProbComp.eval (ext.cpaExperiment ($ᵗ K) valid vn (A st₃ skI skR) b)
   have hBudget : PrefixBudgeted cpaQueryPrefix (fun _ => none) [] q₁ B :=
     PrefixBudgeted.sample_bind _ fun
       | none => PrefixBudgeted.pureSeen (fun _ h => by cases h)
       | some (st₃, skI, skR) => hA st₃ skI skR
   have hEqReal (b : Bool) :
       ProbComp.eval (edhocSigmaGroupOSCORECPAExperiment SE SO p gid valid validSID validN
-        Madv A b) =
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A b) false) := by
+        Madv A b) = ProbComp.eval (SE.edhocSigmaExporterIndExperiment p (F b) false) := by
     simp only [edhocSigmaGroupOSCORECPAExperiment, EDHOCSigmaScheme.edhocSigmaExporterIndExperiment,
-      edhocSigmaOSCOREToFSCPA, Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind]
+      F, edhocSigmaOSCOREToFSCPA, Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind]
     peel_binds keysI keysR x y p1 r1 p2 optInit p3
     cases optInit <;> rfl
-  let postCPA (b : Bool) (opt : Option (St₃ × SK × SK)) : Game :=
-    match opt with
-    | none => PMF.pure false
-    | some (st₃, skI, skR) =>
-      ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-        valid (validNoncePair validSID validN) (A st₃ skI skR) b)
-  have hIdealEq (b : Bool) :
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A b) true) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind (postCPA b) := by
-    simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, edhocSigmaOSCOREToFSCPA,
-      edhocSigmaHandshakeSample, EDHOCSigmaScheme.edhocSigmaHandshakeView, ↓reduceIte,
-      ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-    peel_binds keysI keysR x y p1 r1 p2 optInit p3
-    cases optInit with
-    | none =>
-      simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, postCPA, ProbComp.eval_pure]
-    | some _ =>
-      simp only [Option.isSome_some, ↓reduceIte, postCPA, ProbComp.eval_bind, ProbComp.eval_uniform,
-        PMF.bind_const, NonceCipher.eval_cpaExperiment, ProbComp.eval_pure, PMF.pure_bind]
-  have hMultiEq (b : Bool) :
-      ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-        valid (validNoncePair validSID validN) B b) =
+  have hIdealEq (b : Bool) : gIdeal b =
+      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind (postCPA b) :=
+    eval_edhocSigmaExporterInd_true_of_post SE p (F b) (postCPA b) (fun _ _ _ => rfl)
+      fun _ _ _ => by
+        simp only [F, edhocSigmaOSCOREToFSCPA, postCPA, ext, vn, PMF.bind_const,
+          NonceCipher.eval_cpaExperiment, ProbComp.eval_pure, PMF.pure_bind, ProbComp.eval_uniform]
+  have hMultiEq (b : Bool) : gMulti b =
       (ProbComp.eval (edhocSigmaHandshakeSample SE sampleExp p Madv)).bind (postCPA b) := by
-    simp only [NonceCipher.eval_cpaExperiment, B, edhocSigmaOSCOREToMultiSenderCPA,
+    simp only [gMulti, NonceCipher.eval_cpaExperiment, B, edhocSigmaOSCOREToMultiSenderCPA,
       ProbOracleComp.runWith_bind, ProbOracleComp.runWith_sample, ProbComp.eval_uniform,
       PMF.map_bind, pmf_norm]
     rw [PMF.bind_comm]
     refine PMF.bind_congr_on_support _ _ _ fun opt _ => ?_
     cases opt with
-    | none =>
-      simp only [postCPA, ProbOracleComp.runWith_pure, PMF.pure_map, Bool.and_false, PMF.bind_const]
-    | some v => simp only [postCPA, NonceCipher.eval_cpaExperiment, ProbComp.eval_uniform]
-  have hClose (b : Bool) :
-      Game.advantage
-        (ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A b) true))
-        (ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-          valid (validNoncePair validSID validN) B b)) ≤ 2 * δ := by
-    rw [hIdealEq b, hMultiEq b]
-    exact Game.advantage_bind_le_of_closeTo
+    | none => simp only [postCPA, ProbOracleComp.runWith_pure, PMF.pure_map, Bool.and_false,
+        PMF.bind_const]
+    | some _ => simp only [postCPA, NonceCipher.eval_cpaExperiment, ProbComp.eval_uniform]
+  have hClose (b : Bool) : Game.advantage (gIdeal b) (gMulti b) ≤ 2 * δ :=
+    hIdealEq b ▸ hMultiEq b ▸ Game.advantage_bind_le_of_closeTo
       (closeTo_edhocSigmaHandshakeSample SE sampleExp hExp p Madv) (postCPA b)
-  have hMulti :
-      Game.advantage
-        (ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-          valid (validNoncePair validSID validN) B false))
-        (ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-          valid (validNoncePair validSID validN) B true)) ≤
-      PRF.advantage (fun mk sid => SO.deriveSenderKey mk gid sid)
-        (kdfCPAReduction SO.aead valid validSID validN false B) +
-      PRF.advantage (fun mk sid => SO.deriveSenderKey mk gid sid)
-        (kdfCPAReduction SO.aead valid validSID validN true B) +
-      ∑ j ∈ Finset.range q₁,
-        SO.aead.cpaAdvantage sampleKey' valid validN
-          (hybridCPAReduction SO.aead valid validSID validN sampleKey' j B) :=
-    SO.groupOSCORE_multiSender_cpa_adv_le gid valid validSID validN hSample hBudget
+  have hMulti := SO.groupOSCORE_multiSender_cpa_adv_le gid valid validSID validN hSample hBudget
+  rw [NonceCipher.cpaAdvantage] at hMulti
   rw [Experiment.advantage, hEqReal false, hEqReal true]
-  game_trans [
-    ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-      (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A false) true),
-    ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-      valid (validNoncePair validSID validN) B false),
-    ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).cpaExperiment (ProbComp.uniform K)
-      valid (validNoncePair validSID validN) B true),
-    ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-      (edhocSigmaOSCOREToFSCPA SO gid valid validSID validN Madv A true) true)]
-    using [
-      le_rfl,
-      hClose false,
-      hMulti,
-      (Game.advantage_comm _ _).le.trans (hClose true),
+  game_trans [gIdeal false, gMulti false, gMulti true, gIdeal true]
+    using [le_rfl, hClose false, hMulti, (Game.advantage_comm _ _).le.trans (hClose true),
       (Game.advantage_comm _ _).le]
 
 /-- **Composed EDHOC SIGMA-I → Group OSCORE Multi-Sender INT-CTXT Experiment:** runs active EDHOC
@@ -1011,85 +996,55 @@ theorem edhocSigmaToGroupOSCORE_intCtxt_adv_le
           (slotIntCtxtReduction SO.aead validMsg validSID validN sampleKey' j B)) +
       2 * δ := by
   intro B
+  let ext := SO.groupOSCOREExtendedCipher gid
+  let vn := validNoncePair validSID validN
+  let F := edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A
+  let gReal := ProbComp.eval (SE.edhocSigmaExporterIndExperiment p F false)
+  let gIdeal := ProbComp.eval (SE.edhocSigmaExporterIndExperiment p F true)
+  let gMulti := ProbComp.eval (ext.intCtxtExperiment ($ᵗ K) validMsg vn B)
+  let postIC : Option (St₃ × SK × SK) → Game
+    | none => PMF.pure false
+    | some (st₃, skI, skR) =>
+      ProbComp.eval (ext.intCtxtExperiment ($ᵗ K) validMsg vn (A st₃ skI skR))
   have hBudget : PrefixBudgeted encQueryPrefix forgeryPrefix [] q₁ B :=
     PrefixBudgeted.sample_bind _ fun
       | none => PrefixBudgeted.pureSeen (fun _ h => by cases h)
       | some (st₃, skI, skR) => hA st₃ skI skR
   have hEqReal :
       ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid validMsg validSID validN
-        Madv A) =
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) false) := by
-    simp only [edhocSigmaGroupOSCOREIntCtxtExperiment,
-      EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, edhocSigmaOSCOREToFSIntCtxt,
+        Madv A) = gReal := by
+    simp only [edhocSigmaGroupOSCOREIntCtxtExperiment, gReal,
+      EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, F, edhocSigmaOSCOREToFSIntCtxt,
       Bool.false_eq_true, ↓reduceIte, ProbComp.eval_bind]
     peel_binds keysI keysR x y p1 r1 p2 optInit p3
     cases optInit <;> rfl
-  let postIC (opt : Option (St₃ × SK × SK)) : Game :=
-    match opt with
-    | none => PMF.pure false
-    | some (st₃, skI, skR) =>
-      ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).intCtxtExperiment (ProbComp.uniform K)
-        validMsg (validNoncePair validSID validN) (A st₃ skI skR))
-  have hIdealEq :
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) true) =
-      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind postIC := by
-    simp only [EDHOCSigmaScheme.edhocSigmaExporterIndExperiment, edhocSigmaOSCOREToFSIntCtxt,
-      edhocSigmaHandshakeSample, EDHOCSigmaScheme.edhocSigmaHandshakeView, ↓reduceIte,
-      ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, pmf_norm]
-    peel_binds keysI keysR x y p1 r1 p2 optInit p3
-    cases optInit with
-    | none =>
-      simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, postIC, ProbComp.eval_pure]
-    | some _ =>
-      simp only [Option.isSome_some, ↓reduceIte, postIC, ProbComp.eval_bind, ProbComp.eval_uniform,
-        PMF.bind_const, NonceCipher.eval_intCtxtExperiment, ProbComp.eval_pure, PMF.pure_bind]
-  have hMultiEq :
-      ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).intCtxtExperiment (ProbComp.uniform K)
-        validMsg (validNoncePair validSID validN) B) =
+  have hIdealEq : gIdeal =
+      (ProbComp.eval (edhocSigmaHandshakeSample SE ($ᵗ ZMod q) p Madv)).bind postIC :=
+    eval_edhocSigmaExporterInd_true_of_post SE p F postIC (fun _ _ _ => rfl) fun _ _ _ => by
+      simp only [F, edhocSigmaOSCOREToFSIntCtxt, postIC, ext, vn, PMF.bind_const,
+        NonceCipher.eval_intCtxtExperiment, ProbComp.eval_pure, PMF.pure_bind,
+        ProbComp.eval_uniform]
+  have hMultiEq : gMulti =
       (ProbComp.eval (edhocSigmaHandshakeSample SE sampleExp p Madv)).bind postIC := by
-    simp only [NonceCipher.eval_intCtxtExperiment, B, edhocSigmaOSCOREToMultiSenderIntCtxt,
+    simp only [gMulti, NonceCipher.eval_intCtxtExperiment, B, edhocSigmaOSCOREToMultiSenderIntCtxt,
       ProbOracleComp.runWith_bind, ProbOracleComp.runWith_sample, ProbComp.eval_uniform,
       PMF.map_bind, pmf_norm]
     rw [PMF.bind_comm]
     refine PMF.bind_congr_on_support _ _ _ fun opt _ => ?_
     cases opt with
-    | none =>
-      simp only [postIC, ProbOracleComp.runWith_pure, PMF.pure_map, NonceCipher.intCtxtWins_none,
-        PMF.bind_const]
-    | some v => simp only [postIC, NonceCipher.eval_intCtxtExperiment, ProbComp.eval_uniform]
-  have hClose :
-      Game.advantage
-        (ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) true))
-        (ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).intCtxtExperiment (ProbComp.uniform K)
-          validMsg (validNoncePair validSID validN) B)) ≤ 2 * δ := by
-    rw [hIdealEq, hMultiEq]
-    exact Game.advantage_bind_le_of_closeTo
-      (closeTo_edhocSigmaHandshakeSample SE sampleExp hExp p Madv) postIC
-  have hRealToMulti :
-      Game.advantage
-        (ProbComp.eval (edhocSigmaGroupOSCOREIntCtxtExperiment SE SO p gid validMsg validSID validN
-          Madv A))
-        (ProbComp.eval ((SO.groupOSCOREExtendedCipher gid).intCtxtExperiment (ProbComp.uniform K)
-          validMsg (validNoncePair validSID validN) B)) ≤
-      Experiment.advantage
-        (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) false)
-        (SE.edhocSigmaExporterIndExperiment p
-          (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) true) + 2 * δ := by
-    rw [hEqReal]
-    game_trans [
-      ProbComp.eval (SE.edhocSigmaExporterIndExperiment p
-        (edhocSigmaOSCOREToFSIntCtxt SO gid validMsg validSID validN Madv A) true)]
-      using [le_rfl, hClose]
-  have hSucc := Game.succProbability_le_add_of_advantage_le hRealToMulti
+    | none => simp only [postIC, ProbOracleComp.runWith_pure, PMF.pure_map,
+        NonceCipher.intCtxtWins_none, PMF.bind_const]
+    | some _ => simp only [postIC, NonceCipher.eval_intCtxtExperiment, ProbComp.eval_uniform]
+  have hRealToMulti : Game.advantage gReal gMulti ≤ Game.advantage gReal gIdeal + 2 * δ :=
+    (Game.advantage_triangle gReal gIdeal gMulti).trans <| add_le_add le_rfl <|
+      hIdealEq ▸ hMultiEq ▸ Game.advantage_bind_le_of_closeTo
+        (closeTo_edhocSigmaHandshakeSample SE sampleExp hExp p Madv) postIC
   have hBound := SO.groupOSCORE_multiSender_intCtxt_adv_le gid validMsg validSID validN hSample
     hBudget
   rw [NonceCipher.intCtxtAdvantage] at hBound
-  rw [Experiment.succProbability]
-  exact hSucc.trans ((add_le_add hBound le_rfl).trans (le_of_eq (by ring)))
+  rw [Experiment.succProbability, hEqReal]
+  exact (Game.succProbability_le_add_of_advantage_le hRealToMulti).trans
+    ((add_le_add hBound le_rfl).trans (le_of_eq (by ring)))
 
 /-- **Composed `AuthKEM-EDHOC` → Group OSCORE Multi-Sender IND-CPA Experiment:** runs an honest
 `AuthKEM-EDHOC` session, exports `oscoreMasterSecret`, and runs the stateful multi-sender Group
