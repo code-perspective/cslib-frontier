@@ -44,4 +44,5 @@ register_result "solid-codes-in-a-plus-b-plus" where
     inside `a⁺b⁺` is a solid code iff it has at most one element), are elementary consequences \
     of the definition, since `a^m b^n` has no nonempty proper border. The printed converse part \
     of Lemma 11.1 is for positive `k` and is not used. The general Lemma 11.1 is the entry \
-    `solid-codes-in-zero-plus-x-star-one-plus`; Theorems 11.8–11.11 are not formalized."
+    `solid-codes-in-zero-plus-x-star-one-plus`, and Theorem 11.8 is the entry \
+    `non-extendable-solid-codes-two-or-four-blocks`; Theorems 11.9–11.11 are not formalized."

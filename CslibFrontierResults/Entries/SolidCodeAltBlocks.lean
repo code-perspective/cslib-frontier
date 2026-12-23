@@ -53,5 +53,5 @@ register_result "solid-codes-in-zero-plus-x-star-one-plus" where
     whose words have the shape of a positive `2k`-tuple for one fixed `k` is solid iff such `f`, \
     `g` exist (combining both parts), and a solid code has at most one word of `a⁺ w b⁺` for any \
     word `w` (the uniqueness step). As the source remarks, Sol does not control different `k`, so \
-    no characterization of all solid codes in `0⁺X*1⁺` is claimed. Not formalized: Theorems \
-    11.8–11.11 (non-extendable and maximal solid codes in `0⁺1⁺ ∪ 0⁺1⁺0⁺1⁺`)."
+    no characterization of all solid codes in `0⁺X*1⁺` is claimed. Theorem 11.8 is the entry \
+    `non-extendable-solid-codes-two-or-four-blocks`. Not formalized: Theorems 11.9–11.11."

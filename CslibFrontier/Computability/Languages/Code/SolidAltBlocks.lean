@@ -324,7 +324,7 @@ theorem IsSolid.exists_solidityCondition {C : Set (List α)} (hC : IsSolid C) :
 
 /-- A nonempty word `u` that is a prefix of `altBlocks a b X` and a suffix of `altBlocks a b Y`
 starts inside an `a`-block of `Y` and ends inside a block of `X`, with matching blocks. -/
-private theorem exists_border (hab : a ≠ b) {u p r : List α} {X Y : List ℕ}
+theorem exists_border (hab : a ≠ b) {u p r : List α} {X Y : List ℕ}
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hu : u ≠ [])
     (hXu : u ++ r = altBlocks a b X) (hYu : p ++ u = altBlocks a b Y) :
     ∃ P₁ x P₂ Q₁ y Q₂ c d, X = P₁ ++ x :: P₂ ∧ Y = Q₁ ++ y :: Q₂ ∧ Even Q₁.length ∧
@@ -406,36 +406,47 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
     ← replicate_add, Nat.add_sub_cancel' hdx]
   simp [hP₁]
 
+/-- If `altBlocks a b X` (with `X ≠ []` and positive blocks) is an infix of `altBlocks a b Y`,
+then `X = c :: Q₂` is a factor of `Y` except for its first and last block: `Y = L₁ ++ q :: L₂`
+with `L₁ ++ [d] = Q₁ ++ y :: Q₂`, `Q₁` of even length, `c ≤ y` and `d ≤ q`. -/
+theorem exists_of_altBlocks_infix (hab : a ≠ b) {X Y : List ℕ} (hX : ∀ z ∈ X, 0 < z)
+    (hY : ∀ z ∈ Y, 0 < z) (hXne : X ≠ []) (h : altBlocks a b X <:+: altBlocks a b Y) :
+    ∃ L₁ q L₂ d Q₁ y Q₂ c, Y = L₁ ++ q :: L₂ ∧ d ≤ q ∧ L₁ ++ [d] = Q₁ ++ y :: Q₂ ∧
+      Even Q₁.length ∧ c ≤ y ∧ X = c :: Q₂ := by
+  obtain ⟨p, s, h⟩ := h
+  have hW : altBlocks a b X ≠ [] := by
+    obtain ⟨z, Z, rfl⟩ := exists_cons_of_ne_nil hXne
+    have := head?_altBlocks_cons (a := a) (b := b) (hX z mem_cons_self) Z
+    rintro h
+    simp [h] at this
+  obtain ⟨L₁, q, L₂, d, rfl, hd, hdq, hpW⟩ := exists_eq_altBlocks_of_append_eq_left
+    (u := p ++ altBlocks a b X) (append_ne_nil_of_right_ne_nil p hW) h
+  have hQ : ∀ z ∈ L₁ ++ [d], 0 < z :=
+    forall_mem_append.mpr ⟨fun z hz => hY z (by simp [hz]), by simpa using hd⟩
+  obtain ⟨-, -, -, Q₁, y, Q₂, c, -, -, hQ₁, hQe, hc, hcy, -, -, -, hWQ⟩ :=
+    exists_border hab hX hQ hW (append_nil _) hpW
+  have hcQ : ∀ z ∈ c :: Q₂, 0 < z :=
+    forall_mem_cons.mpr ⟨hc, fun z hz => hQ z (by simp [hQ₁, hz])⟩
+  exact ⟨L₁, q, L₂, d, Q₁, y, Q₂, c, rfl, hdq, hQ₁, hQe, hcy,
+    altBlocks_injective hab hX hcQ hWQ⟩
+
 /-- The infix step of the converse of Lemma 11.1: if the codeword of `X` is an infix of the
 codeword of `Y`, with the same number of inner blocks, then `X = Y`. -/
 private theorem eq_of_altBlockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
     (hn' : 0 < n') (hXY : X.length = Y.length) (hXe : Even X.length)
     (h : altBlockWord a b m X n <:+: altBlockWord a b m' Y n') : X = Y := by
-  obtain ⟨p, s, h⟩ := h
   rw [altBlockWord_eq_altBlocks a b m hXe, altBlockWord_eq_altBlocks a b m' (hXY ▸ hXe)] at h
-  have hW : altBlocks a b (m :: (X ++ [n])) ≠ [] := by
-    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt hm
-    simp [replicate_succ]
-  obtain ⟨Q₁, q, Q₂, d, hYQ, hd, -, hpW⟩ := exists_eq_altBlocks_of_append_eq_left
-    (u := p ++ altBlocks a b (m :: (X ++ [n]))) (append_ne_nil_of_right_ne_nil p hW) h
-  have hY' := pos_cons_append hm' hn' hY
-  have hQ : ∀ z ∈ Q₁ ++ [d], 0 < z :=
-    forall_mem_append.mpr ⟨fun z hz => hY' z (by simp [hYQ, hz]), by simpa using hd⟩
-  obtain ⟨-, -, -, R₁, y, R₂, c, -, -, hQR, -, hc, -, -, -, -, hWR⟩ :=
-    exists_border hab (pos_cons_append hm hn hX) hQ hW (append_nil _) hpW
-  have hR : ∀ z ∈ c :: R₂, 0 < z :=
-    forall_mem_cons.mpr ⟨hc, fun z hz => hQ z (by simp [hQR, hz])⟩
-  have hXR := altBlocks_injective hab (pos_cons_append hm hn hX) hR hWR
-  have h₁ := congrArg length hXR
-  have h₂ := congrArg length hQR
-  have h₃ := congrArg length hYQ
-  simp only [length_cons, length_append, length_nil] at h₁ h₂ h₃
-  obtain rfl : R₁ = [] := length_eq_zero_iff.mp (by omega)
-  obtain rfl : Q₂ = [] := length_eq_zero_iff.mp (by omega)
-  obtain ⟨-, rfl⟩ := cons_eq_cons.mp hXR
-  obtain ⟨rfl, -⟩ := append_inj' (hQR.trans (by simp : [] ++ y :: (X ++ [n]) = y :: X ++ [n])) rfl
-  obtain ⟨-, hYX⟩ := cons_eq_cons.mp (hYQ.trans (by simp : y :: X ++ [q] = y :: (X ++ [q])))
+  obtain ⟨L₁, q, L₂, d, Q₁, y, Q₂, c, hYL, -, hLQ, -, -, hXQ⟩ := exists_of_altBlocks_infix hab
+    (pos_cons_append hm hn hX) (pos_cons_append hm' hn' hY) (cons_ne_nil _ _) h
+  obtain ⟨rfl, rfl⟩ := cons_eq_cons.mp hXQ
+  have h₁ := congrArg length hYL
+  have h₂ := congrArg length hLQ
+  simp only [length_cons, length_append, length_nil] at h₁ h₂
+  obtain rfl : Q₁ = [] := length_eq_zero_iff.mp (by omega)
+  obtain rfl : L₂ = [] := length_eq_zero_iff.mp (by omega)
+  obtain ⟨rfl, -⟩ := append_inj' (hLQ.trans (by simp : [] ++ y :: (X ++ [n]) = y :: X ++ [n])) rfl
+  obtain ⟨-, hYX⟩ := cons_eq_cons.mp (hYL.trans (by simp : y :: X ++ [q] = y :: (X ++ [q])))
   exact (append_inj' hYX rfl).1.symm
 
 /-- **[JurgensenKonstantinidis1997, §11, Lemma 11.1, converse part, p. 592]** Let `N` be a set
