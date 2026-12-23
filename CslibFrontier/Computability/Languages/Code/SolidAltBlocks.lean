@@ -57,7 +57,7 @@ interaction between different `k`, so no such characterization is claimed for al
 ## Main definitions
 
 * `Cslib.Language.altBlocks`: the word `a^{n₁} b^{n₂} a^{n₃} ⋯` of alternating blocks.
-* `Cslib.Language.blockWord`: the codeword `a^m b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b^n` of a tuple.
+* `Cslib.Language.altBlockWord`: the codeword `a^m b^{x₁} a^{x₂} ⋯ a^{x_{2k}} b^n` of a tuple.
 * `Cslib.Language.blockShapes`: the set `N_k` of tuples whose shape meets a language.
 * `Cslib.Language.SolidityConditionAt`, `Cslib.Language.SolidityCondition`: `Sol(N, f, g)` at
   one index `k`, and for all `k`.
@@ -65,7 +65,7 @@ interaction between different `k`, so no such characterization is claimed for al
 ## Main results
 
 * `IsSolid.exists_solidityCondition`: Lemma 11.1, forward direction.
-* `isSolid_setOf_blockWord`: Lemma 11.1, converse.
+* `isSolid_setOf_altBlockWord`: Lemma 11.1, converse.
 * `isSolid_iff_exists_solidityConditionAt`: both directions for a language of one block count.
 
 ## References
@@ -92,7 +92,7 @@ def altBlocks (a b : α) : List ℕ → List α
 [JurgensenKonstantinidis1997, p. 592], written
 `0^{f_k(x)}1^{x₁}0^{x₂}⋯1^{x_{2k-1}}0^{x_{2k}}1^{g_k(x)}` there, with `0 = a`, `1 = b`, and the
 tuple `x` given as the list `[x₁, …, x_{2k}]`. -/
-abbrev blockWord (a b : α) (m : ℕ) (x : List ℕ) (n : ℕ) : List α :=
+abbrev altBlockWord (a b : α) (m : ℕ) (x : List ℕ) (n : ℕ) : List α :=
   replicate m a ++ altBlocks b a x ++ replicate n b
 
 /-- The set `N_k` of Lemma 11.1 [JurgensenKonstantinidis1997, p. 592]: the `2k`-tuples `x` of
@@ -138,10 +138,10 @@ theorem altBlocks_append (a b : α) (L M : List ℕ) :
     by_cases h : Even L.length <;>
       simp [ih, h, Nat.even_add_one]
 
-/-- `blockWord` as one word of alternating blocks, for an even number of inner blocks. -/
-theorem blockWord_eq_altBlocks (a b : α) (m : ℕ) {x : List ℕ} (hx : Even x.length) (n : ℕ) :
-    blockWord a b m x n = altBlocks a b (m :: (x ++ [n])) := by
-  simp [blockWord, altBlocks_append, hx]
+/-- `altBlockWord` as one word of alternating blocks, for an even number of inner blocks. -/
+theorem altBlockWord_eq_altBlocks (a b : α) (m : ℕ) {x : List ℕ} (hx : Even x.length) (n : ℕ) :
+    altBlockWord a b m x n = altBlocks a b (m :: (x ++ [n])) := by
+  simp [altBlockWord, altBlocks_append, hx]
 
 private theorem head?_altBlocks_cons {n : ℕ} (hn : 0 < n) (l : List ℕ) :
     (altBlocks a b (n :: l)).head? = some a := by
@@ -233,13 +233,13 @@ section Lemma111
 
 variable {a b : α}
 
-/-- `blockWord a b m X n` splits after the first `i` inner blocks, for odd `i ≤ |X|`. -/
-private theorem blockWord_eq_append_of_odd (a b : α) (m n : ℕ) {X : List ℕ} {i : ℕ}
+/-- `altBlockWord a b m X n` splits after the first `i` inner blocks, for odd `i ≤ |X|`. -/
+private theorem altBlockWord_eq_append_of_odd (a b : α) (m n : ℕ) {X : List ℕ} {i : ℕ}
     (hi : ¬Even i) (hiX : i ≤ X.length) :
-    blockWord a b m X n =
+    altBlockWord a b m X n =
       (replicate m a ++ altBlocks b a (X.take i)) ++
         (altBlocks a b (X.drop i) ++ replicate n b) := by
-  conv_lhs => rw [blockWord, ← take_append_drop i X, altBlocks_append]
+  conv_lhs => rw [altBlockWord, ← take_append_drop i X, altBlocks_append]
   simp [length_take_of_le hiX, hi]
 
 /-- A solid code has no word `a^m w a^n` with `m, n ≥ 1`: its last letter `a` is a nonempty
@@ -257,15 +257,15 @@ private theorem IsSolid.replicate_append_replicate_not_mem {C : Set (List α)} (
 
 /-- The forward step of the solidity condition: a word in both sets of `Sol` yields a nonempty
 proper suffix of the codeword of `Y` that is a proper prefix of the codeword of `X`. -/
-private theorem IsSolid.append_ne_of_blockWord_mem (hab : a ≠ b) {C : Set (List α)}
+private theorem IsSolid.append_ne_of_altBlockWord_mem (hab : a ≠ b) {C : Set (List α)}
     (hC : IsSolid C) {m n m' n' : ℕ} {X Y : List ℕ} (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
-    (hn' : 0 < n') (hX : blockWord a b m X n ∈ C) (hY : blockWord a b m' Y n' ∈ C) {i j : ℕ}
+    (hn' : 0 < n') (hX : altBlockWord a b m X n ∈ C) (hY : altBlockWord a b m' Y n' ∈ C) {i j : ℕ}
     (hi : ¬Even i) (hiX : i ≤ X.length) (hj : ¬Even j) (hjY : j ≤ Y.length) (c e : ℕ) :
     replicate c a ++ (replicate m a ++ altBlocks b a (X.take i)) ≠
       altBlocks a b (Y.drop j) ++ replicate n' b ++ replicate e b := by
   intro h
-  rw [blockWord_eq_append_of_odd a b m n hi hiX] at hX
-  rw [blockWord_eq_append_of_odd a b m' n' hj hjY] at hY
+  rw [altBlockWord_eq_append_of_odd a b m n hi hiX] at hX
+  rw [altBlockWord_eq_append_of_odd a b m' n' hj hjY] at hY
   rcases append_eq_append_iff.mp h with ⟨u, hS, hP⟩ | ⟨u, hc, -⟩
   · have hu : u ≠ [] := by
       rintro rfl
@@ -299,9 +299,9 @@ theorem IsSolid.exists_solidityCondition {C : Set (List α)} (hC : IsSolid C) :
       (∀ k, ∀ x ∈ blockShapes a b C k, 0 < f k x ∧ 0 < g k x) ∧
       SolidityCondition a b (blockShapes a b C) f g ∧
       ∀ k, ∀ x ∈ blockShapes a b C k, C ∩ posPowWrap a (altBlocks b a (ofFn x)) b =
-        {blockWord a b (f k x) (ofFn x) (g k x)} := by
+        {altBlockWord a b (f k x) (ofFn x) (g k x)} := by
   have : ∀ k (x : Fin (2 * k) → ℕ), ∃ m n, x ∈ blockShapes a b C k →
-      0 < m ∧ 0 < n ∧ blockWord a b m (ofFn x) n ∈ C := by
+      0 < m ∧ 0 < n ∧ altBlockWord a b m (ofFn x) n ∈ C := by
     intro k x
     by_cases hx : x ∈ blockShapes a b C k
     · obtain ⟨w, hw, m, n, hm, hn, rfl⟩ := hx.2
@@ -315,7 +315,7 @@ theorem IsSolid.exists_solidityCondition {C : Set (List α)} (hC : IsSolid C) :
     by_cases hab : a = b
     · subst hab
       exact (hC.replicate_append_replicate_not_mem hfx hgx _ hX).elim
-    exact hC.append_ne_of_blockWord_mem hab hfx hgx hfy hgy hX hY
+    exact hC.append_ne_of_altBlockWord_mem hab hfx hgx hfy hgy hX hY
       (not_even_two_mul_sub_one ht) (by simp; omega) (not_even_two_mul_sub_one (by omega))
       (by simp; omega) c e
   · obtain ⟨hfx, hgx, hX⟩ := hfg k x hx
@@ -360,12 +360,12 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
     (hn' : 0 < n') (hXk : X.length = 2 * k) (hYk : Y.length = 2 * k)
     (hXY : X = Y → m = m' ∧ n = n') {u₁ u₂ u₃ : List α} (h₂ : u₂ ≠ []) (h₃ : u₃ ≠ [])
-    (hY₁ : u₁ ++ u₂ = blockWord a b m' Y n') (hX₂ : u₂ ++ u₃ = blockWord a b m X n) :
+    (hY₁ : u₁ ++ u₂ = altBlockWord a b m' Y n') (hX₂ : u₂ ++ u₃ = altBlockWord a b m X n) :
     ∃ t, 1 ≤ t ∧ t ≤ k ∧ ∃ c e : ℕ,
       replicate c a ++ (replicate m a ++ altBlocks b a (X.take (2 * t - 1))) =
         altBlocks a b (Y.drop (2 * (k - t + 1) - 1)) ++ replicate n' b ++ replicate e b := by
-  rw [blockWord_eq_altBlocks a b m ⟨k, by omega⟩] at hX₂
-  rw [blockWord_eq_altBlocks a b m' ⟨k, by omega⟩] at hY₁
+  rw [altBlockWord_eq_altBlocks a b m ⟨k, by omega⟩] at hX₂
+  rw [altBlockWord_eq_altBlocks a b m' ⟨k, by omega⟩] at hY₁
   obtain ⟨P₁, x, P₂, Q₁, y, Q₂, c, d, hXP, hYQ, ⟨r, hr⟩, hc, hcy, hd, hdx, hPQ, rfl⟩ :=
     exists_border hab (pos_cons_append hm hn hX) (pos_cons_append hm' hn' hY) h₂ hX₂ hY₁
   rcases P₁ with _ | ⟨p₀, P₁⟩
@@ -408,12 +408,12 @@ private theorem exists_sol_of_overlap (hab : a ≠ b) {k m n m' n' : ℕ} {X Y :
 
 /-- The infix step of the converse of Lemma 11.1: if the codeword of `X` is an infix of the
 codeword of `Y`, with the same number of inner blocks, then `X = Y`. -/
-private theorem eq_of_blockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
+private theorem eq_of_altBlockWord_infix (hab : a ≠ b) {m n m' n' : ℕ} {X Y : List ℕ}
     (hX : ∀ z ∈ X, 0 < z) (hY : ∀ z ∈ Y, 0 < z) (hm : 0 < m) (hn : 0 < n) (hm' : 0 < m')
     (hn' : 0 < n') (hXY : X.length = Y.length) (hXe : Even X.length)
-    (h : blockWord a b m X n <:+: blockWord a b m' Y n') : X = Y := by
+    (h : altBlockWord a b m X n <:+: altBlockWord a b m' Y n') : X = Y := by
   obtain ⟨p, s, h⟩ := h
-  rw [blockWord_eq_altBlocks a b m hXe, blockWord_eq_altBlocks a b m' (hXY ▸ hXe)] at h
+  rw [altBlockWord_eq_altBlocks a b m hXe, altBlockWord_eq_altBlocks a b m' (hXY ▸ hXe)] at h
   have hW : altBlocks a b (m :: (X ++ [n])) ≠ [] := by
     obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_lt hm
     simp [replicate_succ]
@@ -447,10 +447,10 @@ for `x ∈ N` (`0^{f_k(x)}1^{x₁}0^{x₂}⋯1^{x_{2k-1}}0^{x_{2k}}1^{g_k(x)}` i
 The source states this for `k ≥ 1` with `N_k ≠ ∅`, assuming `Sol(N, f, g)` for all indices;
 here every `k` is allowed and only the condition at `k` is used. The source refers to [55] for
 the proof; this proof is original. -/
-theorem isSolid_setOf_blockWord (hab : a ≠ b) {k : ℕ} {N : Set (Fin (2 * k) → ℕ)}
+theorem isSolid_setOf_altBlockWord (hab : a ≠ b) {k : ℕ} {N : Set (Fin (2 * k) → ℕ)}
     {f g : (Fin (2 * k) → ℕ) → ℕ} (hN : ∀ x ∈ N, ∀ i, 0 < x i) (hf : ∀ x ∈ N, 0 < f x)
     (hg : ∀ x ∈ N, 0 < g x) (hSol : SolidityConditionAt a b k N f g) :
-    IsSolid {w | ∃ x ∈ N, w = blockWord a b (f x) (ofFn x) (g x)} := by
+    IsSolid {w | ∃ x ∈ N, w = altBlockWord a b (f x) (ofFn x) (g x)} := by
   have hpos : ∀ x ∈ N, ∀ z ∈ ofFn x, 0 < z := fun x hx z hz => by
     obtain ⟨i, rfl⟩ := mem_ofFn.mp hz; exact hN x hx i
   refine ⟨?_, ?_, ?_⟩
@@ -460,7 +460,7 @@ theorem isSolid_setOf_blockWord (hab : a ≠ b) {k : ℕ} {N : Set (Fin (2 * k) 
     have := hf x hx
     omega
   · rintro _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩ h
-    obtain rfl := ofFn_injective (eq_of_blockWord_infix hab (hpos x hx) (hpos y hy) (hf x hx)
+    obtain rfl := ofFn_injective (eq_of_altBlockWord_infix hab (hpos x hx) (hpos y hy) (hf x hx)
       (hg x hx) (hf y hy) (hg y hy) (by simp) ⟨k, by simp; omega⟩ h)
     rfl
   · rintro u₁ u₂ u₃ - h₂ h₃ ⟨y, hy, hY⟩ ⟨x, hx, hX⟩
@@ -476,7 +476,7 @@ some `2k`-tuple `x` of positive integers, for a fixed `k`. Then `C` is a solid c
 are `f`, `g`, positive on `N_k = blockShapes a b C k`, satisfying the solidity condition at `k`
 and such that `a^{f(x)} b^{x₁} ⋯ a^{x_{2k}} b^{g(x)}` is the only word of `C` of the shape of
 each `x ∈ N_k`. This combination of the two parts of Lemma 11.1 is not stated in the source;
-its proof (via `IsSolid.exists_solidityCondition` and `isSolid_setOf_blockWord`) is
+its proof (via `IsSolid.exists_solidityCondition` and `isSolid_setOf_altBlockWord`) is
 original. -/
 theorem isSolid_iff_exists_solidityConditionAt (hab : a ≠ b) {k : ℕ} {C : Set (List α)}
     (hC : ∀ w ∈ C, ∃ x : Fin (2 * k) → ℕ, (∀ i, 0 < x i) ∧
@@ -485,13 +485,13 @@ theorem isSolid_iff_exists_solidityConditionAt (hab : a ≠ b) {k : ℕ} {C : Se
       (∀ x ∈ blockShapes a b C k, 0 < f x ∧ 0 < g x) ∧
       SolidityConditionAt a b k (blockShapes a b C k) f g ∧
       ∀ x ∈ blockShapes a b C k, C ∩ posPowWrap a (altBlocks b a (ofFn x)) b =
-        {blockWord a b (f x) (ofFn x) (g x)} := by
+        {altBlockWord a b (f x) (ofFn x) (g x)} := by
   constructor
   · intro h
     obtain ⟨f, g, h₁, h₂, h₃⟩ := h.exists_solidityCondition
     exact ⟨f k, g k, h₁ k, h₂ k, h₃ k⟩
   · rintro ⟨f, g, hfg, hSol, hC'⟩
-    convert isSolid_setOf_blockWord hab (N := blockShapes a b C k) (fun x hx => hx.1)
+    convert isSolid_setOf_altBlockWord hab (N := blockShapes a b C k) (fun x hx => hx.1)
       (fun x hx => (hfg x hx).1)
       (fun x hx => (hfg x hx).2) hSol using 1
     ext w

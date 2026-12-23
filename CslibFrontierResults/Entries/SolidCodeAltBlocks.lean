@@ -23,7 +23,7 @@ register_result "solid-codes-in-zero-plus-x-star-one-plus" where
   ]
   theorems := [
     Cslib.Language.IsSolid.exists_solidityCondition,
-    Cslib.Language.isSolid_setOf_blockWord
+    Cslib.Language.isSolid_setOf_altBlockWord
   ]
   corollaries := [
     Cslib.Language.isSolid_iff_exists_solidityConditionAt,
