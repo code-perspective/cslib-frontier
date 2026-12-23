@@ -9,6 +9,7 @@ module
 
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.BitString
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DecoderPrimitives
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DecoderWordMachines
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.FrameMachines
 import Cslib.Computability.Machines.Turing.MultiTape.Combinators.AlmostConstant

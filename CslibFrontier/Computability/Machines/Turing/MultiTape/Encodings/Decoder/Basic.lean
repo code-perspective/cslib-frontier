@@ -6,13 +6,14 @@ Authors: Samuel Schlesinger
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DecoderPrimitives
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.Bounds
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Bounds
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimePrimitives
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DegreeOptionPrimitives
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DegreePrimitives
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DegreeComposition
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Bounds -- shake: keep
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Option
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Pair
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Unary
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DecoderPrimitives
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DegreeOptionPrimitives
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.DegreePrimitives
 
 /-!
 # Total decoders with plain degree certificates
@@ -58,25 +59,25 @@ theorem computableInPolyTime (D : Decoder enc) : ComputableInPolyTime D.decode e
 def bits : Decoder encBits where
   decode := id
   decode_enc _ := rfl
-  computable := ⟨1, 1, Internal.DecoderWords.bits_degree⟩
+  computable := by exact ⟨1, 1, Internal.DecoderWords.bits_degree⟩
 
 /-- Unary numbers are decoded by the length of the word. -/
 def unary : Decoder encUnary where
   decode w := w.length
   decode_enc n := by simp
-  computable := ⟨1, 1, Internal.DecoderWords.unary_degree⟩
+  computable := by exact ⟨1, 1, Internal.DecoderWords.unary_degree⟩
 
 /-- Booleans are decoded from the first symbol. -/
 def bool : Decoder encBool where
   decode w := w.headD false
   decode_enc _ := rfl
-  computable := ⟨1, 1, Internal.DecoderWords.bool_degree⟩
+  computable := by exact ⟨1, 1, Internal.DecoderWords.bool_degree⟩
 
 /-- The unique unit value is decoded from any word. -/
 def unit : Decoder encUnit where
   decode _ := ()
   decode_enc _ := rfl
-  computable := ⟨_, _, ComputableInDegree.const ()⟩
+  computable := by exact ⟨_, _, ComputableInDegree.const ()⟩
 
 private theorem option_decode_degree {decode : List Bool → α} {d e : ℕ}
     (h : ComputableInDegree decode encBits enc d e) :
@@ -126,9 +127,9 @@ def map (D : Decoder enc) (f : α → β) (g : β → α) (hfg : ∀ b, f (g b) 
   decode_enc b := by
     conv_lhs => rw [← hfg b, henc, D.decode_enc]
     exact hfg b
-  computable :=
-    let ⟨d, e, h⟩ := D.computable
-    ⟨d, e, h.of_enc_eq fun w => henc _⟩
+  computable := by
+    obtain ⟨d, e, h⟩ := D.computable
+    exact ⟨d, e, h.of_enc_eq fun w => henc _⟩
 
 /-- Transport a decoder along an equivalence, decoding words of `e.toEmbedding.trans enc`. -/
 def mapEquiv (D : Decoder enc) (e : β ≃ α) : Decoder (e.toEmbedding.trans enc) :=

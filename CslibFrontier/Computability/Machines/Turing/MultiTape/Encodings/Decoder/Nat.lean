@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.Basic
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Nat.Words
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.BinaryNormalization
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.BinaryNormalization
 import CslibFrontier.Foundations.Data.Nat.Bits
 
 /-! # Total binary-number decoding
@@ -29,8 +29,8 @@ def nat : Decoder encNat where
   decode := ofBits
   -- A tactic proof keeps the foundational binary-digit lemma a proof-only dependency.
   decode_enc n := by exact Nat.foldr_bit_bits n
-  computable :=
-    (ComputableInOWithOutput.bitsToNat.computableInPolyTime
+  computable := by
+    exact (ComputableInOWithOutput.bitsToNat.computableInPolyTime
       (PolyBounded.of_forall_le 1 1 (fun _ => by simp))
       (PolyBounded.of_forall_le 1 1 (fun _ => by simp))).exists_degree
 
