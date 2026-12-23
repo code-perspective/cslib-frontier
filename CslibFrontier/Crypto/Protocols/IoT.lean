@@ -23,6 +23,7 @@ public import CslibFrontier.Crypto.Protocols.IoT.SHA256Suite
 
 Umbrella module re-exporting the deterministic CBOR subset, RFC 9528 EDHOC SIGMA-I and
 `AuthKEM-EDHOC` specifications and security reductions, RFC 10021 Group OSCORE (Group Mode and
-Pairwise Mode) specifications and reductions, end-to-end EDHOC → Group OSCORE exporter
-compositions, defensive missing-check counterexamples, and strict-PPT efficiency certificates.
+Pairwise Mode) specifications and packet-level reductions, modular EDHOC → Group OSCORE exporter
+compositions, defensive missing-check counterexamples, uniform security-parameter-indexed PPT
+certificates, and fixed-parameter realizability helpers.
 -/

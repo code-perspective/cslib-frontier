@@ -47,9 +47,15 @@ multi-sender AEAD construction:
      with exact honest correctness theorems `groupOSCORE_groupMode_correct` and
      `groupOSCORE_pairwiseMode_correct`.
 
+3. **Part C: Part A to Part B Bridge (`groupOSCOREByteScheme`):**
+   * Instantiates `GroupOSCOREScheme` directly from any `EDHOCHashKDF` suite (such as
+     `edhocSuiteSHA256`) over fixed-length byte strings (`FixedBytes`), proving nonce injectivity
+     (`groupOSCOREByteScheme_mkNonce_injective`) directly from `groupOSCORENonce_injective` and
+     HKDF `Common IV` vs `Sender Key` info separation (`groupOSCORE_keyOrIVInfo_injective`) from
+     `oscoreKeyTypeKey_ne_iv` and `oscoreInfo_injective`.
+
 ## Main definitions
 
-* `Cslib.Crypto.Protocols.IoT.GroupOSCOREMode`: Group Mode vs Pairwise Mode tag.
 * `Cslib.Crypto.Protocols.IoT.oscoreInfo`, `Cslib.Crypto.Protocols.IoT.oscoreInfoBytes`,
   `Cslib.Crypto.Protocols.IoT.groupOSCOREDeriveCommonIV`,
   `Cslib.Crypto.Protocols.IoT.groupOSCOREDeriveSenderKey`,
@@ -57,21 +63,28 @@ multi-sender AEAD construction:
   `Cslib.Crypto.Protocols.IoT.groupOSCOREDerivePairwiseKey`: RFC 8613 / RFC 10021 HKDF derivation.
 * `Cslib.Crypto.Protocols.IoT.groupOSCORENonceRaw`, `Cslib.Crypto.Protocols.IoT.groupOSCORENonce`:
   exact RFC 8613 §5.2 / RFC 10021 AEAD nonce construction.
-* `Cslib.Crypto.Protocols.IoT.edhocByteScheduleToGroupOSCORE`: byte-level EDHOC → Group OSCORE
+* `Cslib.Crypto.Protocols.IoT.edhocByteScheduleToGroupOSCORE`: byte-level EDHOC -> Group OSCORE
   context bridge.
 * `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme`,
-  `Cslib.Crypto.Protocols.IoT.GroupOSCOREGroupPacket`: typed Group Mode and Pairwise Mode scheme.
+  `Cslib.Crypto.Protocols.IoT.GroupOSCOREGroupPacket`: typed Group Mode and Pairwise Mode scheme
+  with partial nonce derivation `mkNonce : N → SID → ℕ → Option N`.
+* `Cslib.Crypto.Protocols.IoT.groupOSCOREByteScheme`: Part A -> `GroupOSCOREScheme` constructor
+  over `FixedBytes` backed by `EDHOCHashKDF`.
 
 ## Main results
 
-* `Cslib.Crypto.Protocols.IoT.oscoreInfo_injective`: exact domain-separation injectivity of the
-  5-element OSCORE/Group OSCORE HKDF `info` CBOR array.
+* `Cslib.Crypto.Protocols.IoT.oscoreInfo_injective`,
+  `Cslib.Crypto.Protocols.IoT.groupOSCORE_keyOrIVInfo_injective`: exact domain-separation
+  injectivity of the 5-element OSCORE/Group OSCORE HKDF `info` CBOR array and separation between
+  `Common IV` and per-sender `Sender Key` info strings.
 * `Cslib.Crypto.Protocols.IoT.length_groupOSCORENonce`,
   `Cslib.Crypto.Protocols.IoT.groupOSCORENonce_injective`: length preservation and strict
   collision-freeness of `groupOSCORENonce` across all valid `(Sender ID, Partial IV)` pairs.
 * `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme.groupOSCORE_groupMode_correct`,
   `Cslib.Crypto.Protocols.IoT.GroupOSCOREScheme.groupOSCORE_pairwiseMode_correct`: exact honest
   decryption and authentication correctness for Group Mode and Pairwise Mode.
+* `Cslib.Crypto.Protocols.IoT.groupOSCOREByteScheme_mkNonce_injective`: nonce injectivity of the
+  bridged Part A scheme derived from `groupOSCORENonce_injective`.
 
 ## References
 
@@ -93,19 +106,6 @@ open Cslib Cslib.Crypto Cslib.Probability
 /-! ## Part A: Byte-Level RFC 8613 / RFC 10021 HKDF and Nonce Construction -/
 
 @[expose] section ByteLevel
-
-/-- Communication mode in RFC 10021 Group OSCORE separating multicast/authenticated Group Mode
-from unicast static-static DH Pairwise Mode. -/
-inductive GroupOSCOREMode where
-  /-- Group Mode: per-sender symmetric AEAD plus asymmetric countersignature. -/
-  | groupMode
-  /-- Pairwise Mode: static-static DH derived symmetric pairwise key with distinct HKDF info. -/
-  | pairwiseMode
-  deriving DecidableEq, Repr
-
-instance : FinEnum GroupOSCOREMode :=
-  FinEnum.ofList [.groupMode, .pairwiseMode]
-    (by rintro (_ | _) <;> decide)
 
 /-- OSCORE / Group OSCORE HKDF `type` text octets for Group Mode Sender Keys (`"Key"`). -/
 def oscoreKeyTypeKey : List Byte := asciiBytes "Key"
@@ -169,6 +169,29 @@ theorem oscoreInfo_injective
   have hrest4' : bL₁ ++ [] = bL₂ ++ [] := by simpa only [List.append_nil] using hrest4
   obtain ⟨rfl, _⟩ := cborUInt_append_inj hbL₁ hbL₂ hrest4'
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Domain-separation injectivity between Group OSCORE `Common IV` HKDF info (`none`, `id = []`,
+`type = "IV"`) and per-sender `Sender Key` HKDF info (`some sid`, `id = sid`, `type = "Key"`),
+combining `oscoreKeyTypeKey_ne_iv` and `oscoreInfo_injective`. -/
+theorem groupOSCORE_keyOrIVInfo_injective
+    {gid : Option (List Byte)} {algAead keyLen ivLen : ℕ}
+    {q₁ q₂ : Option (List Byte)} {out : List Byte}
+    (h₁ : (match q₁ with
+      | none => oscoreInfo [] gid algAead oscoreKeyTypeIV ivLen
+      | some sid => oscoreInfo sid gid algAead oscoreKeyTypeKey keyLen) = some out)
+    (h₂ : (match q₂ with
+      | none => oscoreInfo [] gid algAead oscoreKeyTypeIV ivLen
+      | some sid => oscoreInfo sid gid algAead oscoreKeyTypeKey keyLen) = some out) :
+    q₁ = q₂ := by
+  cases q₁ with
+  | none =>
+    cases q₂ with
+    | none => rfl
+    | some sid₂ => exact absurd (oscoreInfo_injective h₂ h₁).2.2.2.1 oscoreKeyTypeKey_ne_iv
+  | some sid₁ =>
+    cases q₂ with
+    | none => exact absurd (oscoreInfo_injective h₁ h₂).2.2.2.1 oscoreKeyTypeKey_ne_iv
+    | some sid₂ => exact congrArg some (oscoreInfo_injective h₁ h₂).1
 
 /-- Derive the RFC 8613 / RFC 10021 Group OSCORE `Common IV` via `suite` HKDF (`id = []`,
 `type = "IV"`), returning `none` when `ivLen > suite.maxExpandLen`. -/
@@ -370,88 +393,244 @@ structure GroupOSCOREScheme
   deriveSenderKey : MK → GID → SID → K
   /-- Derive Pairwise Mode key from `(senderKey, senderCred, recipCred, dhShared, gid, sid)`. -/
   derivePairwiseKey : K → Cred → Cred → G → GID → SID → K
-  /-- Construct AEAD nonce from `(commonIV, senderID, partialIV)`. -/
-  mkNonce : N → SID → ℕ → N
+  /-- Construct AEAD nonce from `(commonIV, senderID, partialIV)`, returning `none` when outside
+  the valid nonce domain (such as `piv ≥ 256 ^ 5` or oversized `senderID`). -/
+  mkNonce : N → SID → ℕ → Option N
 
 namespace GroupOSCOREScheme
 
 variable {G MK K M D CT N SID GID Cred PK SK Sig : Type} {q : ℕ}
   (S : GroupOSCOREScheme G q MK K M D CT N SID GID Cred PK SK Sig)
 
-/-- Group Mode probabilistic protection: encrypt under `Sender Key` and countersign
-`(ct, ad, nonce)` under the sender's signing key `skS`. -/
+/-- Group Mode probabilistic protection: derive `nonce` via `S.mkNonce`, encrypt under
+`Sender Key`, and countersign `(ct, ad, nonce)` under `skS`; returns `none` if `mkNonce` fails. -/
 @[expose] def groupProtect (mk : MK) (gid : GID) (sid : SID) (skS : SK) (piv : ℕ)
-    (msg : M) (ad : D) : ProbComp (GroupOSCOREGroupPacket CT Sig) := do
-  let key := S.deriveSenderKey mk gid sid
-  let nonce := S.mkNonce (S.deriveCommonIV mk gid) sid piv
-  let ct := S.aead.encrypt key msg ad nonce
-  let sig ← S.counterSig.sign skS (ct, ad, nonce)
-  return ⟨ct, sig⟩
+    (msg : M) (ad : D) : ProbComp (Option (GroupOSCOREGroupPacket CT Sig)) := do
+  match S.mkNonce (S.deriveCommonIV mk gid) sid piv with
+  | none => return none
+  | some nonce =>
+    let key := S.deriveSenderKey mk gid sid
+    let ct := S.aead.encrypt key msg ad nonce
+    let sig ← S.counterSig.sign skS (ct, ad, nonce)
+    return some ⟨ct, sig⟩
 
-/-- Group Mode verification and decryption: verify sender countersignature `pkS` first, then
-AEAD-decrypt under the sender's Group Mode `Sender Key`. -/
+/-- Group Mode verification and decryption: derive `nonce` via `S.mkNonce`, verify sender
+countersignature `pkS` first, then AEAD-decrypt under the sender's Group Mode `Sender Key`. -/
 @[expose] def groupDecrypt (mk : MK) (gid : GID) (sid : SID) (pkS : PK) (piv : ℕ)
     (ad : D) (pkt : GroupOSCOREGroupPacket CT Sig) : Option M :=
-  let key := S.deriveSenderKey mk gid sid
-  let nonce := S.mkNonce (S.deriveCommonIV mk gid) sid piv
-  if S.counterSig.verify pkS (pkt.ciphertext, ad, nonce) pkt.counterSig then
-    S.aead.decrypt key pkt.ciphertext ad nonce
-  else
-    none
+  match S.mkNonce (S.deriveCommonIV mk gid) sid piv with
+  | none => none
+  | some nonce =>
+    let key := S.deriveSenderKey mk gid sid
+    if S.counterSig.verify pkS (pkt.ciphertext, ad, nonce) pkt.counterSig then
+      S.aead.decrypt key pkt.ciphertext ad nonce
+    else
+      none
 
 /-- Pairwise Mode encryption from sender `sid` (`skS`, `credS`) to recipient (`pkR`, `credR`):
-derives the pairwise key via static-static DH `skS • pkR` and encrypts with `S.aead`. -/
+derives the pairwise key via static-static DH `skS • pkR`, derives `nonce` via `S.mkNonce`, and
+encrypts with `S.aead` (returning `none` when `mkNonce` fails). -/
 @[expose] def pairwiseEncrypt [AddCommGroup G] [Module (ZMod q) G]
     (mk : MK) (gid : GID) (sid : SID)
-    (credS credR : Cred) (skS : ZMod q) (pkR : G) (piv : ℕ) (msg : M) (ad : D) : CT :=
-  let baseKey := S.deriveSenderKey mk gid sid
-  let pwKey := S.derivePairwiseKey baseKey credS credR (skS • pkR) gid sid
-  let nonce := S.mkNonce (S.deriveCommonIV mk gid) sid piv
-  S.aead.encrypt pwKey msg ad nonce
+    (credS credR : Cred) (skS : ZMod q) (pkR : G) (piv : ℕ) (msg : M) (ad : D) : Option CT :=
+  (S.mkNonce (S.deriveCommonIV mk gid) sid piv).map fun nonce =>
+    let baseKey := S.deriveSenderKey mk gid sid
+    let pwKey := S.derivePairwiseKey baseKey credS credR (skS • pkR) gid sid
+    S.aead.encrypt pwKey msg ad nonce
 
 /-- Pairwise Mode decryption by recipient (`skR`, `credR`) of a message from sender `sid`
-(`pkS`, `credS`): derives the same pairwise key via static-static DH `skR • pkS`. -/
+(`pkS`, `credS`): derives the same pairwise key via static-static DH `skR • pkS` and `nonce` via
+`S.mkNonce`. -/
 @[expose] def pairwiseDecrypt [AddCommGroup G] [Module (ZMod q) G]
     (mk : MK) (gid : GID) (sid : SID)
     (credS credR : Cred) (pkS : G) (skR : ZMod q) (piv : ℕ) (ct : CT) (ad : D) : Option M :=
-  let baseKey := S.deriveSenderKey mk gid sid
-  let pwKey := S.derivePairwiseKey baseKey credS credR (skR • pkS) gid sid
-  let nonce := S.mkNonce (S.deriveCommonIV mk gid) sid piv
-  S.aead.decrypt pwKey ct ad nonce
+  (S.mkNonce (S.deriveCommonIV mk gid) sid piv).bind fun nonce =>
+    let baseKey := S.deriveSenderKey mk gid sid
+    let pwKey := S.derivePairwiseKey baseKey credS credR (skR • pkS) gid sid
+    S.aead.decrypt pwKey ct ad nonce
 
-/-- **Honest correctness of Group Mode:** any packet produced by `groupProtect` under a supported
-signing keypair decrypts to the exact plaintext under `NonceCipher.Correct` and
+/-- **Honest correctness of Group Mode:** any packet `some pkt` produced by `groupProtect` under a
+supported signing keypair decrypts to the exact plaintext under `NonceCipher.Correct` and
 `Signature.Scheme.Correct`. -/
 theorem groupOSCORE_groupMode_correct
     (haead : S.aead.Correct) (hsig : S.counterSig.Correct)
     (mk : MK) (gid : GID) (sid : SID) (piv : ℕ) (msg : M) (ad : D)
     {keys : PK × SK} (hkeys : keys ∈ (ProbComp.eval S.counterSig.keyGen).support)
     {pkt : GroupOSCOREGroupPacket CT Sig}
-    (hpkt : pkt ∈ (ProbComp.eval (S.groupProtect mk gid sid keys.2 piv msg ad)).support) :
+    (hpkt : some pkt ∈ (ProbComp.eval (S.groupProtect mk gid sid keys.2 piv msg ad)).support) :
     S.groupDecrypt mk gid sid keys.1 piv ad pkt = some msg := by
-  simp only [groupProtect, ProbComp.eval_bind, ProbComp.eval_pure, PMF.mem_support_bind_iff,
-    PMF.support_pure, Set.mem_singleton_iff] at hpkt
-  obtain ⟨sig, hsigMem, rfl⟩ := hpkt
-  have hver := hsig keys hkeys _ sig hsigMem
-  simp only [groupDecrypt, hver, ↓reduceIte]
-  exact haead _ _ _ _
+  simp only [groupProtect] at hpkt
+  cases hN : S.mkNonce (S.deriveCommonIV mk gid) sid piv with
+  | none =>
+    simp only [hN, ProbComp.eval_pure, PMF.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hpkt
+  | some nonce =>
+    simp only [hN, ProbComp.eval_bind, ProbComp.eval_pure, PMF.mem_support_bind_iff,
+      PMF.support_pure, Set.mem_singleton_iff, Option.some.injEq] at hpkt
+    obtain ⟨sig, hsigMem, rfl⟩ := hpkt
+    have hver := hsig keys hkeys _ sig hsigMem
+    simp only [groupDecrypt, hN, hver, ↓reduceIte]
+    exact haead _ _ _ _
 
-/-- **Honest correctness of Pairwise Mode:** because static-static Diffie–Hellman is symmetric
+/-- **Honest correctness of Pairwise Mode:** because static-static Diffie-Hellman is symmetric
 (`skS • (skR • g) = skR • (skS • g)`), recipient decryption recovers every honestly encrypted
 Pairwise Mode plaintext under `NonceCipher.Correct`. -/
 theorem groupOSCORE_pairwiseMode_correct [AddCommGroup G] [Module (ZMod q) G]
     (haead : S.aead.Correct)
     (mk : MK) (gid : GID) (sid : SID) (credS credR : Cred)
-    (skS skR : ZMod q) (piv : ℕ) (msg : M) (ad : D) :
-    S.pairwiseDecrypt mk gid sid credS credR (skS • S.g) skR piv
-      (S.pairwiseEncrypt mk gid sid credS credR skS (skR • S.g) piv msg ad) ad =
-      some msg := by
+    (skS skR : ZMod q) (piv : ℕ) (msg : M) (ad : D) {ct : CT}
+    (hct : S.pairwiseEncrypt mk gid sid credS credR skS (skR • S.g) piv msg ad = some ct) :
+    S.pairwiseDecrypt mk gid sid credS credR (skS • S.g) skR piv ct ad = some msg := by
+  simp only [pairwiseEncrypt, Option.map_eq_some_iff] at hct
+  obtain ⟨nonce, hN, rfl⟩ := hct
   have hdh : skR • (skS • S.g) = skS • (skR • S.g) := by
     rw [smul_smul, smul_smul, mul_comm]
-  simp only [pairwiseDecrypt, pairwiseEncrypt, hdh]
+  simp only [pairwiseDecrypt, hN, Option.bind_some, hdh]
   exact haead _ _ _ _
 
 end GroupOSCOREScheme
+
+/-! ## Part C: Bridge from Part A Byte-Level HKDF and Nonce Construction to `GroupOSCOREScheme` -/
+
+section ByteSchemeBridge
+
+/-- Extract a `FixedBytes len` from a `suite.expand` call whose output length `len` is within
+`suite.maxExpandLen`. -/
+@[expose] def expandFixedBytes (suite : EDHOCHashKDF) (prk info : List Byte)
+    (len : ℕ) (hlen : len ≤ suite.maxExpandLen) : FixedBytes len :=
+  let hSome : (suite.expand prk info len).isSome = true :=
+    (suite.toByteKDF.expand_isSome_iff prk info len).mpr hlen
+  let out := (suite.expand prk info len).get hSome
+  FixedBytes.ofListExact out
+    (KDF.ByteKDF.length_of_expand_eq_some (Option.some_get hSome).symm)
+
+/-- `expandFixedBytes`'s list view agrees with `suite.expand prk info len`. -/
+theorem toList_expandFixedBytes (suite : EDHOCHashKDF) (prk info : List Byte)
+    (len : ℕ) (hlen : len ≤ suite.maxExpandLen) :
+    some (expandFixedBytes suite prk info len hlen).toList = suite.expand prk info len := by
+  simp only [expandFixedBytes, FixedBytes.toList_ofListExact, Option.some_get]
+
+/-- Canonical Part A -> `GroupOSCOREScheme` bridge over fixed-length byte strings (`FixedBytes`)
+backed by an arbitrary `EDHOCHashKDF` suite (such as `edhocSuiteSHA256`), using exact
+`groupOSCOREDeriveCommonIV`, `groupOSCOREDeriveSenderKey`, `groupOSCOREDerivePairwiseKey`, and
+`groupOSCORENonce`. -/
+@[expose] def groupOSCOREByteScheme
+    {G M D CT SID GID Cred PK SK Sig : Type} {q msLen keyLen ivLen : ℕ}
+    (suite : EDHOCHashKDF) (masterSalt : List Byte) (algAead : ℕ)
+    (hKey : keyLen ≤ suite.maxExpandLen) (hIv : ivLen ≤ suite.maxExpandLen)
+    (g : G) (encodeDH : G → List Byte) (sidBytes : SID → List Byte)
+    (gidBytes : GID → Option (List Byte)) (credBytes : Cred → List Byte)
+    (aead : NonceCipher (FixedBytes keyLen) M D CT (FixedBytes ivLen))
+    (counterSig : Signature.Scheme PK SK (CT × D × FixedBytes ivLen) Sig) :
+    GroupOSCOREScheme G q (FixedBytes msLen) (FixedBytes keyLen) M D CT (FixedBytes ivLen)
+      SID GID Cred PK SK Sig where
+  g := g
+  aead := aead
+  counterSig := counterSig
+  deriveCommonIV mk gid :=
+    expandFixedBytes suite (suite.extract masterSalt mk.toList)
+      (oscoreInfoBytes [] (gidBytes gid) algAead oscoreKeyTypeIV ivLen) ivLen hIv
+  deriveSenderKey mk gid sid :=
+    expandFixedBytes suite (suite.extract masterSalt mk.toList)
+      (oscoreInfoBytes (sidBytes sid) (gidBytes gid) algAead oscoreKeyTypeKey keyLen) keyLen hKey
+  derivePairwiseKey senderKey credS credR dhShared gid sid :=
+    let ikm := cborBstrBytes (credBytes credS) ++ cborBstrBytes (credBytes credR) ++
+      cborBstrBytes (encodeDH dhShared)
+    expandFixedBytes suite (suite.extract senderKey.toList ikm)
+      (oscoreInfoBytes (sidBytes sid) (gidBytes gid) algAead oscoreKeyTypePairwise keyLen)
+      keyLen hKey
+  mkNonce commonIV sid piv :=
+    match h : groupOSCORENonce commonIV.toList (sidBytes sid) piv with
+    | none => none
+    | some n =>
+      some (FixedBytes.ofListExact n
+        (by rw [length_groupOSCORENonce h, FixedBytes.length_toList]))
+
+/-- `groupOSCOREByteScheme.deriveCommonIV` agrees bit-for-bit with Part A's
+`groupOSCOREDeriveCommonIV`. -/
+theorem groupOSCOREByteScheme_deriveCommonIV_toList
+    {G M D CT SID GID Cred PK SK Sig : Type} {q msLen keyLen ivLen : ℕ}
+    (suite : EDHOCHashKDF) (masterSalt : List Byte) (algAead : ℕ)
+    (hKey : keyLen ≤ suite.maxExpandLen) (hIv : ivLen ≤ suite.maxExpandLen)
+    (g : G) (encodeDH : G → List Byte) (sidBytes : SID → List Byte)
+    (gidBytes : GID → Option (List Byte)) (credBytes : Cred → List Byte)
+    (aead : NonceCipher (FixedBytes keyLen) M D CT (FixedBytes ivLen))
+    (counterSig : Signature.Scheme PK SK (CT × D × FixedBytes ivLen) Sig)
+    (mk : FixedBytes msLen) (gid : GID) :
+    some ((groupOSCOREByteScheme (q := q) suite masterSalt algAead hKey hIv g encodeDH sidBytes
+        gidBytes credBytes aead counterSig).deriveCommonIV mk gid).toList =
+      groupOSCOREDeriveCommonIV suite mk.toList masterSalt (gidBytes gid) algAead ivLen :=
+  toList_expandFixedBytes _ _ _ _ hIv
+
+/-- `groupOSCOREByteScheme.deriveSenderKey` agrees bit-for-bit with Part A's
+`groupOSCOREDeriveSenderKey`. -/
+theorem groupOSCOREByteScheme_deriveSenderKey_toList
+    {G M D CT SID GID Cred PK SK Sig : Type} {q msLen keyLen ivLen : ℕ}
+    (suite : EDHOCHashKDF) (masterSalt : List Byte) (algAead : ℕ)
+    (hKey : keyLen ≤ suite.maxExpandLen) (hIv : ivLen ≤ suite.maxExpandLen)
+    (g : G) (encodeDH : G → List Byte) (sidBytes : SID → List Byte)
+    (gidBytes : GID → Option (List Byte)) (credBytes : Cred → List Byte)
+    (aead : NonceCipher (FixedBytes keyLen) M D CT (FixedBytes ivLen))
+    (counterSig : Signature.Scheme PK SK (CT × D × FixedBytes ivLen) Sig)
+    (mk : FixedBytes msLen) (gid : GID) (sid : SID) :
+    some ((groupOSCOREByteScheme (q := q) suite masterSalt algAead hKey hIv g encodeDH sidBytes
+        gidBytes credBytes aead counterSig).deriveSenderKey mk gid sid).toList =
+      groupOSCOREDeriveSenderKey suite mk.toList masterSalt (sidBytes sid) (gidBytes gid)
+        algAead keyLen :=
+  toList_expandFixedBytes _ _ _ _ hKey
+
+/-- `groupOSCOREByteScheme.derivePairwiseKey` agrees bit-for-bit with Part A's
+`groupOSCOREDerivePairwiseKey`. -/
+theorem groupOSCOREByteScheme_derivePairwiseKey_toList
+    {G M D CT SID GID Cred PK SK Sig : Type} {q msLen keyLen ivLen : ℕ}
+    (suite : EDHOCHashKDF) (masterSalt : List Byte) (algAead : ℕ)
+    (hKey : keyLen ≤ suite.maxExpandLen) (hIv : ivLen ≤ suite.maxExpandLen)
+    (g : G) (encodeDH : G → List Byte) (sidBytes : SID → List Byte)
+    (gidBytes : GID → Option (List Byte)) (credBytes : Cred → List Byte)
+    (aead : NonceCipher (FixedBytes keyLen) M D CT (FixedBytes ivLen))
+    (counterSig : Signature.Scheme PK SK (CT × D × FixedBytes ivLen) Sig)
+    (sk : FixedBytes keyLen) (credS credR : Cred) (dh : G) (gid : GID) (sid : SID) :
+    some ((groupOSCOREByteScheme (q := q) (msLen := msLen) suite masterSalt algAead hKey hIv g
+        encodeDH sidBytes gidBytes credBytes aead counterSig).derivePairwiseKey sk credS credR dh
+        gid sid).toList =
+      groupOSCOREDerivePairwiseKey suite sk.toList (credBytes credS) (credBytes credR)
+        (encodeDH dh) (sidBytes sid) (gidBytes gid) algAead keyLen :=
+  toList_expandFixedBytes _ _ _ _ hKey
+
+/-- **Nonce injectivity of `groupOSCOREByteScheme`:** whenever `sidBytes` is injective, equal
+nonces returned by `(groupOSCOREByteScheme ...).mkNonce commonIV` force equal `(sid, piv)`,
+inherited directly from Part A's `groupOSCORENonce_injective`. -/
+theorem groupOSCOREByteScheme_mkNonce_injective
+    {G M D CT SID GID Cred PK SK Sig : Type} {q msLen keyLen ivLen : ℕ}
+    (suite : EDHOCHashKDF) (masterSalt : List Byte) (algAead : ℕ)
+    (hKey : keyLen ≤ suite.maxExpandLen) (hIv : ivLen ≤ suite.maxExpandLen)
+    (g : G) (encodeDH : G → List Byte) {sidBytes : SID → List Byte}
+    (hSidInj : Function.Injective sidBytes)
+    (gidBytes : GID → Option (List Byte)) (credBytes : Cred → List Byte)
+    (aead : NonceCipher (FixedBytes keyLen) M D CT (FixedBytes ivLen))
+    (counterSig : Signature.Scheme PK SK (CT × D × FixedBytes ivLen) Sig)
+    (commonIV : FixedBytes ivLen) {sid₁ sid₂ : SID} {piv₁ piv₂ : ℕ} {n : FixedBytes ivLen}
+    (h₁ : (groupOSCOREByteScheme (q := q) (msLen := msLen) suite masterSalt algAead hKey hIv g
+      encodeDH sidBytes gidBytes credBytes aead counterSig).mkNonce commonIV sid₁ piv₁ = some n)
+    (h₂ : (groupOSCOREByteScheme (q := q) (msLen := msLen) suite masterSalt algAead hKey hIv g
+      encodeDH sidBytes gidBytes credBytes aead counterSig).mkNonce commonIV sid₂ piv₂ = some n) :
+    sid₁ = sid₂ ∧ piv₁ = piv₂ := by
+  simp only [groupOSCOREByteScheme] at h₁ h₂
+  split at h₁
+  · cases h₁
+  · split at h₂
+    · cases h₂
+    · rename_i n₁ hn₁ n₂ hn₂
+      have hEq : n₁ = n₂ := by
+        have h1' := Option.some.inj h₁
+        have h2' := Option.some.inj h₂
+        have htl := congrArg FixedBytes.toList (h1'.trans h2'.symm)
+        simpa only [FixedBytes.toList_ofListExact] using htl
+      subst hEq
+      obtain ⟨hSid, hPiv⟩ := groupOSCORENonce_injective hn₁ hn₂
+      exact ⟨hSidInj hSid, hPiv⟩
+
+end ByteSchemeBridge
 
 end TypedGroupOSCORE
 
