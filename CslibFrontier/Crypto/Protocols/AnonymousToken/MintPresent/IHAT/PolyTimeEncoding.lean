@@ -42,13 +42,14 @@ three Commit-and-Prove IHAT security theorems (`OMUF`, `ChallengeBinding`, and `
   parametric `Nullifier` carrier supporting fixed-length `BitString (nfLen n)` nullifiers for
   lazy-PRF reductions).
 * **Bijective word encodings and total decoders**: `dec_structure` / `dec_inductive` encodings and
-  decoders with `@[fun_prop]` certificates for `IhatComMsg`, `IhatTagPair`, `IhatDeriveArg`,
+  decoders with `@[fun_prop]` certificates for `IhatComMsg`, `IhatTagTuple`, `IhatDeriveArg`,
   `IhatDerivePreimage`, `IhatIssueStmt`, `IhatIssueWit`, `IhatRedeemStmt`, `IhatRedeemWit`,
-  `IhatIssueRequest`, `IhatRedeemRequest`, `IhatPendingToken`, `IhatToken`, `IhatRedeemAux`,
-  `IhatSimToken`, `IhatZKStmt`, `IhatZKWit`, `IhatZKProof`, `IhatZKAux`, `SecretOpeningZKQuery`,
-  `OpenedMsg`, `IHAT.RedeemParams`, `IHAT.OmufRedemption`, `IHAT.OmufOutput`, `WordIhatOmufQuery`,
-  `WordIhatIssueRecord`, `WordIhatChalBindQuery`, `IHAT.ClientIssueReply`, `IHAT.ChalBindOutput`,
-  `IHAT.ChalBindEntry`, `IHAT.UnlinkNormRecord`, `IHAT.UnlinkChalRecord`, and `IHAT.UnlinkQuery`.
+  `IhatIssueRequest`, `IhatIssueResponse`, `IhatRedeemRequest`, `IhatPendingToken`, `IhatToken`,
+  `IhatRedeemAux`, `IhatSimToken`, `IhatZKStmt`, `IhatZKWit`, `IhatZKProof`, `IhatZKAux`,
+  `SecretOpeningZKQuery`, `OpenedMsg`, `IHAT.RedeemParams`, `IHAT.OmufRedemption`,
+  `IHAT.OmufOutput`, `WordIhatOmufQuery`, `WordIhatIssueRecord`, `WordIhatChalBindQuery`,
+  `IHAT.ClientIssueReply`, `IHAT.ChalBindOutput`, `IHAT.ChalBindEntry`, `IHAT.UnlinkNormRecord`,
+  `IHAT.UnlinkChalRecord`, and `IHAT.UnlinkQuery`.
 * **Word protocol interfaces (`WordPresentationSystem`, `WordIhatConfig`, `WordIhatExtractors`)**:
   extends `Unlinkability.WordProverSystem` with polynomial-time `verify`, bundles the full
   word-level IHAT configuration with `.toTyped` (`IhatConfig wordIhatCarriers`) and
@@ -109,6 +110,7 @@ abbrev wordIhatCarriersOf (Nullifier : Type) : IhatCarriers where
   Nullifier := Nullifier
   Com := List Bool
   Opening := List Bool
+  Salt := List Bool
   Target := List Bool
   Sig := List Bool
   IssueProof := List Bool
@@ -131,12 +133,13 @@ dec_structure encIhatComMsg ihatComMsgDecoder : IhatComMsg (List Bool) (List Boo
 attribute [fun_prop] encIhatComMsg_nfKey_polyTime encIhatComMsg_ctxIss_polyTime
   encIhatComMsg_mk_polyTime
 
-/-- Word encoding and total decoder for `IhatTagPair (List Bool) (List Bool)`. -/
-dec_structure encIhatTagPair ihatTagPairDecoder : IhatTagPair (List Bool) (List Bool) where
-  c : Decoder.bits, ctxIss : Decoder.bits
+/-- Word encoding and total decoder for `IhatTagTuple (List Bool) (List Bool) (List Bool)`. -/
+dec_structure encIhatTagTuple ihatTagTupleDecoder :
+    IhatTagTuple (List Bool) (List Bool) (List Bool) where
+  c : Decoder.bits, salt : Decoder.bits, ctxIss : Decoder.bits
 
-attribute [fun_prop] encIhatTagPair_c_polyTime encIhatTagPair_ctxIss_polyTime
-  encIhatTagPair_mk_polyTime
+attribute [fun_prop] encIhatTagTuple_c_polyTime encIhatTagTuple_salt_polyTime
+  encIhatTagTuple_ctxIss_polyTime encIhatTagTuple_mk_polyTime
 
 /-- Word encoding and total decoder for `IhatDeriveArg (List Bool)` (binary `showIndex`). -/
 dec_structure encIhatDeriveArg ihatDeriveArgDecoder : IhatDeriveArg (List Bool) where
@@ -181,13 +184,13 @@ attribute [fun_prop] encIhatRedeemStmt_anchors_polyTime encIhatRedeemStmt_ctxIss
 /-- Word encoding and total decoder for `IhatRedeemWit` over bit strings (binary `anchorIdx` and
 `showIndex`). -/
 dec_structure encIhatRedeemWit ihatRedeemWitDecoder :
-    IhatRedeemWit (List Bool) (List Bool) (List Bool) where
-  anchorIdx : Decoder.nat, nfKey : Decoder.bits, r : Decoder.bits,
+    IhatRedeemWit (List Bool) (List Bool) (List Bool) (List Bool) where
+  anchorIdx : Decoder.nat, nfKey : Decoder.bits, r : Decoder.bits, salt : Decoder.bits,
   showIndex : Decoder.nat, sig : Decoder.bits
 
 attribute [fun_prop] encIhatRedeemWit_anchorIdx_polyTime encIhatRedeemWit_nfKey_polyTime
-  encIhatRedeemWit_r_polyTime encIhatRedeemWit_showIndex_polyTime encIhatRedeemWit_sig_polyTime
-  encIhatRedeemWit_mk_polyTime
+  encIhatRedeemWit_r_polyTime encIhatRedeemWit_salt_polyTime encIhatRedeemWit_showIndex_polyTime
+  encIhatRedeemWit_sig_polyTime encIhatRedeemWit_mk_polyTime
 
 /-- Word encoding and total decoder for `IhatIssueRequest (List Bool) (List Bool)`. -/
 dec_structure encIhatIssueRequest ihatIssueRequestDecoder :
@@ -196,6 +199,14 @@ dec_structure encIhatIssueRequest ihatIssueRequestDecoder :
 
 attribute [fun_prop] encIhatIssueRequest_c_polyTime encIhatIssueRequest_proof_polyTime
   encIhatIssueRequest_mk_polyTime
+
+/-- Word encoding and total decoder for `IhatIssueResponse (List Bool) (List Bool)`. -/
+dec_structure encIhatIssueResponse ihatIssueResponseDecoder :
+    IhatIssueResponse (List Bool) (List Bool) where
+  salt : Decoder.bits, sig : Decoder.bits
+
+attribute [fun_prop] encIhatIssueResponse_salt_polyTime encIhatIssueResponse_sig_polyTime
+  encIhatIssueResponse_mk_polyTime
 
 /-- Word encoding and total decoder for `IhatRedeemRequest (List Bool) (List Bool)`. -/
 dec_structure encIhatRedeemRequest ihatRedeemRequestDecoder :
@@ -213,28 +224,30 @@ dec_structure encIhatPendingToken ihatPendingTokenDecoder :
 attribute [fun_prop] encIhatPendingToken_nfKey_polyTime encIhatPendingToken_r_polyTime
   encIhatPendingToken_c_polyTime encIhatPendingToken_mk_polyTime
 
-/-- Word encoding and total decoder for `IhatToken (List Bool) (List Bool) (List Bool)`. -/
-dec_structure encIhatToken ihatTokenDecoder : IhatToken (List Bool) (List Bool) (List Bool) where
-  nfKey : Decoder.bits, r : Decoder.bits, sig : Decoder.bits
+/-- Word encoding and total decoder for
+`IhatToken (List Bool) (List Bool) (List Bool) (List Bool)`. -/
+dec_structure encIhatToken ihatTokenDecoder :
+    IhatToken (List Bool) (List Bool) (List Bool) (List Bool) where
+  nfKey : Decoder.bits, r : Decoder.bits, salt : Decoder.bits, sig : Decoder.bits
 
 attribute [fun_prop] encIhatToken_nfKey_polyTime encIhatToken_r_polyTime
-  encIhatToken_sig_polyTime encIhatToken_mk_polyTime
+  encIhatToken_salt_polyTime encIhatToken_sig_polyTime encIhatToken_mk_polyTime
 
 /-- Word encoding and total decoder for `IhatRedeemAux wordIhatCarriers`. -/
 dec_structure encIhatRedeemAux ihatRedeemAuxDecoder : IhatRedeemAux wordIhatCarriers where
-  anchorIdx : Decoder.nat, showIndex : Decoder.nat, sig : Decoder.bits
+  anchorIdx : Decoder.nat, salt : Decoder.bits, showIndex : Decoder.nat, sig : Decoder.bits
 
-attribute [fun_prop] encIhatRedeemAux_anchorIdx_polyTime encIhatRedeemAux_showIndex_polyTime
-  encIhatRedeemAux_sig_polyTime encIhatRedeemAux_mk_polyTime
+attribute [fun_prop] encIhatRedeemAux_anchorIdx_polyTime encIhatRedeemAux_salt_polyTime
+  encIhatRedeemAux_showIndex_polyTime encIhatRedeemAux_sig_polyTime encIhatRedeemAux_mk_polyTime
 
 /-- Word encoding and total decoder for `IhatSimToken wordIhatCarriers`. -/
 dec_structure encIhatSimToken ihatSimTokenDecoder : IhatSimToken wordIhatCarriers where
   cid : Decoder.nat, pk : Decoder.bits, ctxIss : Decoder.bits, nfKey : Decoder.bits,
-  c : Decoder.bits, sig : Decoder.bits
+  c : Decoder.bits, salt : Decoder.bits, sig : Decoder.bits
 
 attribute [fun_prop] encIhatSimToken_cid_polyTime encIhatSimToken_pk_polyTime
   encIhatSimToken_ctxIss_polyTime encIhatSimToken_nfKey_polyTime encIhatSimToken_c_polyTime
-  encIhatSimToken_sig_polyTime encIhatSimToken_mk_polyTime
+  encIhatSimToken_salt_polyTime encIhatSimToken_sig_polyTime encIhatSimToken_mk_polyTime
 
 /-- Word encoding and total decoder for
 `OpenedMsg (IhatComMsg (List Bool) (List Bool)) (List Bool)`. -/
@@ -398,22 +411,25 @@ structure WordIhatIssueRecord where
   ctxIss : List Bool
   /-- Submitted commitment `c`. -/
   c : List Bool
+  /-- Fresh Anchor-sampled signing salt `salt`. -/
+  salt : List Bool
   /-- Accepted issuance proof. -/
   proof : List Bool
   deriving DecidableEq
 
 /-- Word encoding and total decoder for `WordIhatIssueRecord`. -/
 dec_structure encWordIhatIssueRecord wordIhatIssueRecordDecoder : WordIhatIssueRecord where
-  anchor : Decoder.unary, ctxIss : Decoder.bits, c : Decoder.bits, proof : Decoder.bits
+  anchor : Decoder.unary, ctxIss : Decoder.bits, c : Decoder.bits, salt : Decoder.bits,
+  proof : Decoder.bits
 
 attribute [fun_prop] encWordIhatIssueRecord_anchor_polyTime encWordIhatIssueRecord_ctxIss_polyTime
-  encWordIhatIssueRecord_c_polyTime encWordIhatIssueRecord_proof_polyTime
-  encWordIhatIssueRecord_mk_polyTime
+  encWordIhatIssueRecord_c_polyTime encWordIhatIssueRecord_salt_polyTime
+  encWordIhatIssueRecord_proof_polyTime encWordIhatIssueRecord_mk_polyTime
 
 /-- Word encoding and total decoder for `IHAT.ClientIssueReply wordIhatTypes`. -/
 dec_structure encIhatClientIssueReply ihatClientIssueReplyDecoder :
     IHAT.ClientIssueReply wordIhatTypes where
-  tid : Decoder.nat, req : ihatIssueRequestDecoder, resp : Decoder.bits
+  tid : Decoder.nat, req : ihatIssueRequestDecoder, resp : ihatIssueResponseDecoder
 
 attribute [fun_prop] encIhatClientIssueReply_tid_polyTime encIhatClientIssueReply_req_polyTime
   encIhatClientIssueReply_resp_polyTime encIhatClientIssueReply_mk_polyTime
@@ -476,7 +492,7 @@ total decoding. -/
 def ihatUnlinkQueryEquivSum :
     IHAT.UnlinkQuery wordIhatTypes ≃
       (List Bool × List Bool) ⊕
-        ((ℕ × List Bool) ⊕
+        ((ℕ × IhatIssueResponse (List Bool) (List Bool)) ⊕
           ((ℕ × List (List Bool) × List Bool × List Bool × ℕ × ℕ) ⊕
             (ℕ × ℕ × List (List Bool) × List Bool × List Bool × ℕ × ℕ × ℕ))) where
   toFun
@@ -501,7 +517,7 @@ def ihatUnlinkQueryEquivSum :
 abbrev encIhatUnlinkQuery : IHAT.UnlinkQuery wordIhatTypes ↪ List Bool :=
   encOfEquiv ihatUnlinkQueryEquivSum
     (encSum (encProd encBits encBits)
-      (encSum (encProd encNat encBits)
+      (encSum (encProd encNat encIhatIssueResponse)
         (encSum (encProd encNat (encProd (encList encBits)
             (encProd encBits (encProd encBits (encProd encNat encNat)))))
           (encProd encNat (encProd encNat (encProd (encList encBits)
@@ -510,7 +526,7 @@ abbrev encIhatUnlinkQuery : IHAT.UnlinkQuery wordIhatTypes ↪ List Bool :=
 /-- Total decoder for `encIhatUnlinkQuery`. -/
 def ihatUnlinkQueryDecoder : Decoder encIhatUnlinkQuery :=
   (Decoder.sum (Decoder.pair Decoder.bits Decoder.bits)
-    (Decoder.sum (Decoder.pair Decoder.nat Decoder.bits)
+    (Decoder.sum (Decoder.pair Decoder.nat ihatIssueResponseDecoder)
       (Decoder.sum
         (Decoder.pair Decoder.nat (Decoder.pair (Decoder.list Decoder.bits)
           (Decoder.pair Decoder.bits (Decoder.pair Decoder.bits
@@ -535,29 +551,30 @@ def encIhatUnlinkReplyFor :
 /-- Encode a dependent `IHAT.chalBindReply wordIhatTypes` value as a bit string. -/
 def encIhatChalBindReplyFor {N : ℕ} :
     (q : IHAT.ChalBindQuery wordIhatTypes N) → IHAT.chalBindReply wordIhatTypes q → List Bool
-  | .issue _ _ _, r => encSilentOption encBits r
+  | .issue _ _ _, r => encSilentOption encIhatIssueResponse r
   | .clientIssue _ _, r => encSilentOption encIhatClientIssueReply r
   | .clientRedeem _ _ _ _ _ _, r => encSilentOption encIhatRedeemRequest r
 
 /-- Adaptive word-level `IHAT-OMUF` adversary receiving unary `n` and
 `encProd encBits (encList encBits) (ck, pks)`, querying encoded `WordIhatOmufQuery` words on the
-single `Unit` port, receiving `encSilentOption encBits resp?`, and outputting an
+single `Unit` port, receiving `encSilentOption encIhatIssueResponse resp?`, and outputting an
 `IHAT.OmufOutput wordIhatTypes`. -/
 abbrev WordIhatOmufAdversary : Type :=
   ℕ → List Bool → FunctionOracleComp Unit (IHAT.OmufOutput wordIhatTypes)
 
 /-- Adapt a `WordIhatOmufAdversary` to a typed `IHAT.OmufAdversary wordIhatTypes N` at `(n, ck)`.
-Out-of-range anchor queries (`q.anchor ≥ N`) return `encSilentOption encBits none` locally without
-querying any Anchor. -/
+Out-of-range anchor queries (`q.anchor ≥ N`) return `encSilentOption encIhatIssueResponse none`
+locally without querying any Anchor. -/
 def WordIhatOmufAdversary.toTyped (A : WordIhatOmufAdversary) (n : ℕ) (ck : List Bool) (N : ℕ) :
     IHAT.OmufAdversary wordIhatTypes N := fun pks =>
   ProbOracleComp.simulate
     (fun req : Unit × List Bool =>
       let q := wordIhatOmufQueryDecoder.decode req.2
       if h : q.anchor < N then
-        encSilentOption encBits <$> ProbOracleComp.query ⟨⟨q.anchor, h⟩, q.req, q.ctxIss⟩
+        encSilentOption encIhatIssueResponse <$>
+          ProbOracleComp.query ⟨⟨q.anchor, h⟩, q.req, q.ctxIss⟩
       else
-        pure (encSilentOption encBits none))
+        pure (encSilentOption encIhatIssueResponse none))
     (A n (encProd encBits (encList encBits) (ck, List.ofFn pks)))
 
 /-- Adaptive word-level `IHAT-ChalBind` adversary receiving unary `n` and
@@ -575,9 +592,9 @@ def WordIhatChalBindAdversary.toTyped (A : WordIhatChalBindAdversary) (n : ℕ) 
       match wordIhatChalBindQueryDecoder.decode req.2 with
       | .issue anchor ireq ctxIss =>
         if h : anchor < N then
-          encSilentOption encBits <$>
+          encSilentOption encIhatIssueResponse <$>
             ProbOracleComp.query (IHAT.ChalBindQuery.issue ⟨anchor, h⟩ ireq ctxIss)
-        else pure (encSilentOption encBits none)
+        else pure (encSilentOption encIhatIssueResponse none)
       | .clientIssue anchor ctxIss =>
         if h : anchor < N then
           encSilentOption encIhatClientIssueReply <$>
@@ -629,11 +646,13 @@ structure WordIhatConfig where
   com : WordOpeningCommitment
   /-- Uniform strict-PPT sampler for fresh secret nullifier keys `nf_key`. -/
   nfKeyGen : ℕ → ProbComp (List Bool)
+  /-- Uniform strict-PPT sampler for fresh Anchor signing salts `salt`. -/
+  saltSample : ℕ → ProbComp (List Bool)
   /-- Deterministic polynomial-time multishow nullifier derivation `(n, nfKey, ctxRed, showIndex)`.
   -/
   deriveNf : ℕ → List Bool → List Bool → ℕ → List Bool
-  /-- Deterministic polynomial-time target binding `(n, ck, c, ctxIss)`. -/
-  tag : ℕ → List Bool → List Bool → List Bool → List Bool
+  /-- Deterministic polynomial-time salted target binding `(n, ck, c, salt, ctxIss)`. -/
+  tag : ℕ → List Bool → List Bool → List Bool → List Bool → List Bool
   /-- `false` for proof-bearing issuance; `true` for proof-free tagged issuance. -/
   proofFreeIssue : Bool := false
   /-- Optional polynomial-time wire cap on `maxShows` (`fun _ => none` for unbounded). -/
@@ -646,14 +665,16 @@ structure WordIhatConfig where
   redeemSys : WordPresentationSystem
   /-- `nfKeyGen` is uniform strict PPT in unary `n`. -/
   nfKeyGen_ppt : IsPPTOn encUnary encBits nfKeyGen
+  /-- `saltSample` is uniform strict PPT in unary `n`. -/
+  saltSample_ppt : IsPPTOn encUnary encBits saltSample
   /-- `deriveNf` is computable in plain polynomial time (binary `showIndex`). -/
   deriveNf_polyTime : ComputableInPolyTime
     (fun ⟨n, k, ctxRed, idx⟩ => deriveNf n k ctxRed idx)
     (encProd encUnary (encProd encBits (encProd encBits encNat))) encBits
   /-- `tag` is computable in plain polynomial time. -/
   tag_polyTime : ComputableInPolyTime
-    (fun ⟨n, ck, c, ctxIss⟩ => tag n ck c ctxIss)
-    encSecWordTriple encBits
+    (fun ⟨n, ck, c, salt, ctxIss⟩ => tag n ck c salt ctxIss)
+    (encProd encUnary (encProd encBits (encProd encBits (encProd encBits encBits)))) encBits
   /-- `maxShowsCap` is computable in plain polynomial time from unary `n`. -/
   maxShowsCap_polyTime : ComputableInPolyTime maxShowsCap encUnary (encSilentOption encNat)
   /-- `maxAnchorsCap` is computable in plain polynomial time from unary `n`. -/
@@ -661,7 +682,7 @@ structure WordIhatConfig where
 
 namespace WordIhatConfig
 
-attribute [program_certificate] nfKeyGen_ppt deriveNf_polyTime tag_polyTime
+attribute [program_certificate] nfKeyGen_ppt saltSample_ppt deriveNf_polyTime tag_polyTime
   maxShowsCap_polyTime maxAnchorsCap_polyTime
 
 /-- Curried strict-PPT certificate for `WordIhatConfig.nfKeyGen`. -/
@@ -670,6 +691,13 @@ theorem isPPTOn_nfKeyGen_comp (cfg : WordIhatConfig) {γ : Type} {encIn : γ ↪
     {n : γ → ℕ} (hn : ComputableInPolyTime n encIn encUnary) :
     IsPPTOn encIn encBits (fun a => cfg.nfKeyGen (n a)) :=
   cfg.nfKeyGen_ppt.preprocess hn
+
+/-- Curried strict-PPT certificate for `WordIhatConfig.saltSample`. -/
+@[program_certificate, fun_prop]
+theorem isPPTOn_saltSample_comp (cfg : WordIhatConfig) {γ : Type} {encIn : γ ↪ List Bool}
+    {n : γ → ℕ} (hn : ComputableInPolyTime n encIn encUnary) :
+    IsPPTOn encIn encBits (fun a => cfg.saltSample (n a)) :=
+  cfg.saltSample_ppt.preprocess hn
 
 /-- Curried polynomial-time certificate for `WordIhatConfig.deriveNf`. -/
 @[program_certificate, fun_prop]
@@ -685,13 +713,14 @@ theorem computableInPolyTime_deriveNf_comp (cfg : WordIhatConfig)
 /-- Curried polynomial-time certificate for `WordIhatConfig.tag`. -/
 @[program_certificate, fun_prop]
 theorem computableInPolyTime_tag_comp (cfg : WordIhatConfig)
-    {γ : Type} {encIn : γ ↪ List Bool} {n : γ → ℕ} {ck c ctxIss : γ → List Bool}
+    {γ : Type} {encIn : γ ↪ List Bool} {n : γ → ℕ} {ck c salt ctxIss : γ → List Bool}
     (hn : ComputableInPolyTime n encIn encUnary)
     (hck : ComputableInPolyTime ck encIn encBits)
     (hc : ComputableInPolyTime c encIn encBits)
+    (hsalt : ComputableInPolyTime salt encIn encBits)
     (hctx : ComputableInPolyTime ctxIss encIn encBits) :
-    ComputableInPolyTime (fun a => cfg.tag (n a) (ck a) (c a) (ctxIss a)) encIn encBits :=
-  cfg.tag_polyTime.comp (hn.prod (hck.prod (hc.prod hctx)))
+    ComputableInPolyTime (fun a => cfg.tag (n a) (ck a) (c a) (salt a) (ctxIss a)) encIn encBits :=
+  cfg.tag_polyTime.comp (hn.prod (hck.prod (hc.prod (hsalt.prod hctx))))
 
 /-- Curried polynomial-time certificate for `WordIhatConfig.maxShowsCap`. -/
 @[program_certificate, fun_prop]
@@ -707,11 +736,11 @@ theorem computableInPolyTime_maxAnchorsCap_comp (cfg : WordIhatConfig)
     ComputableInPolyTime (fun a => cfg.maxAnchorsCap (n a)) encIn (encSilentOption encNat) :=
   cfg.maxAnchorsCap_polyTime.comp hn
 
-/-- Setup-parameterized word hash view of `cfg.tag` on `IhatTagPair` words under `cfg.com.keyDist`,
+/-- Setup-parameterized word hash view of `cfg.tag` on `IhatTagTuple` words under `cfg.com.keyDist`,
 compatible with standard `CollisionResistantFor (encProd encUnary encBits) cfg.com.keyDist`. -/
 def tagHash (cfg : WordIhatConfig) (k : ℕ × List Bool) (w : List Bool) : List Bool :=
-  let p := ihatTagPairDecoder.decode w
-  cfg.tag k.1 k.2 p.c p.ctxIss
+  let p := ihatTagTupleDecoder.decode w
+  cfg.tag k.1 k.2 p.c p.salt p.ctxIss
 
 /-- Typed `IhatConfig wordIhatCarriers` slice of `cfg` at security parameter `n` and commitment
 key `ck`. -/
@@ -725,6 +754,7 @@ def toTyped (cfg : WordIhatConfig) (n : ℕ) (ck : List Bool) : IhatConfig wordI
     maxAnchorsCap := cfg.maxAnchorsCap n
     mint :=
       { com := com
+        saltSample := cfg.saltSample n
         tag := cfg.tag n ck
         sig := sig
         issueProof := cfg.issueSys.toPresentationSystem
@@ -755,6 +785,7 @@ def toFixedNfTyped (cfg : WordIhatConfig) (nfLen : ℕ → ℕ) (n : ℕ) (ck : 
     maxAnchorsCap := cfg.maxAnchorsCap n
     mint :=
       { com := com
+        saltSample := cfg.saltSample n
         tag := cfg.tag n ck
         sig := sig
         issueProof := cfg.issueSys.toPresentationSystem
@@ -780,6 +811,11 @@ theorem toTyped_mint_sig (cfg : WordIhatConfig) (n : ℕ) (ck : List Bool) :
 @[simp, scoped grind =]
 theorem toTyped_mint_com (cfg : WordIhatConfig) (n : ℕ) (ck : List Bool) :
     (cfg.toTyped n ck).mint.com = ihatBlindComOfWord cfg.com n ck := rfl
+
+/-- The mint salt sampler on `cfg.toTyped n ck` equals `cfg.saltSample n`. -/
+@[simp, scoped grind =]
+theorem toTyped_mint_saltSample (cfg : WordIhatConfig) (n : ℕ) (ck : List Bool) :
+    (cfg.toTyped n ck).mint.saltSample = cfg.saltSample n := rfl
 
 /-- The mint tag map on `cfg.toTyped n ck` equals `cfg.tag n ck`. -/
 @[simp, scoped grind =]
@@ -820,7 +856,7 @@ structure WordIhatExtractors where
   /-- Deterministic redemption-proof extractor taking `(n, ck, stmt, pf)`. -/
   redExtract : ℕ → List Bool →
     IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool) → List Bool →
-    Option (IhatRedeemWit (List Bool) (List Bool) (List Bool))
+    Option (IhatRedeemWit (List Bool) (List Bool) (List Bool) (List Bool))
   /-- `issExtract` is computable in plain polynomial time. -/
   issExtract_polyTime : ComputableInPolyTime
     (fun ⟨n, ck, stmt, pf⟩ => issExtract n ck stmt pf)
@@ -949,7 +985,7 @@ theorem computableInPolyTime_checkIhatRedeemRel (cfg : WordIhatConfig)
     {γ : Type} {encIn : γ ↪ List Bool}
     {n : γ → ℕ} {ck : γ → List Bool}
     {stmt : γ → IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool)}
-    {wit : γ → IhatRedeemWit (List Bool) (List Bool) (List Bool)}
+    {wit : γ → IhatRedeemWit (List Bool) (List Bool) (List Bool) (List Bool)}
     (hn : ComputableInPolyTime n encIn encUnary)
     (hck : ComputableInPolyTime ck encIn encBits)
     (hstmt : ComputableInPolyTime stmt encIn encIhatRedeemStmt)
@@ -1140,8 +1176,9 @@ private example :
             openSample_ppt := by realize_ppt
             eval_polyTime := by realize_ppt }
         nfKeyGen := fun _ => pure []
+        saltSample := fun _ => pure []
         deriveNf := fun _ _ _ _ => []
-        tag := fun _ _ _ _ => []
+        tag := fun _ _ _ _ _ => []
         proofFreeIssue := false
         issueSys :=
           { prove := fun _ _ _ _ => pure [true]
@@ -1158,6 +1195,7 @@ private example :
             simulate_ppt := by realize_ppt
             verify_polyTime := by realize_ppt }
         nfKeyGen_ppt := by realize_ppt
+        saltSample_ppt := by realize_ppt
         deriveNf_polyTime := by realize_ppt
         tag_polyTime := by realize_ppt
         maxShowsCap_polyTime := by realize_ppt

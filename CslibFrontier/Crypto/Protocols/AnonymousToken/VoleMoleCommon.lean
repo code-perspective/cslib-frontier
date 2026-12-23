@@ -11,30 +11,36 @@ public import CslibFrontier.Init
 public import CslibFrontier.Crypto.Primitives.ByteString.LittleEndian
 public import CslibFrontier.Crypto.Protocols.AnonymousToken.VoleMoleLayout
 public import CslibFrontier.Crypto.Protocols.AnonymousToken.Circuits.Keccak800Mitm
-public import CslibFrontier.Crypto.Protocols.AnonymousToken.Circuits.SparseCarryAndRange
+public import CslibFrontier.Crypto.Protocols.AnonymousToken.Circuits.UovRlc
+public import CslibFrontier.Crypto.Protocols.AnonymousToken.Circuits.VoleMoleCircuits
 public import CslibFrontier.Crypto.Protocols.AnonymousToken.MintPresent.Basic
 
 /-!
-# Shared Byte, Bit, and `KP800` Bridges for VOLE-ACT and VOLE-IHAT
+# Shared Byte, Bit, `KP800`, and `UOV` Bridges for `vole-mole-rs` Protocols
 
 This module provides shared little-endian byte-to-`ZMod 2` bit conversions, the `100`-byte
 `Keccak-p[800, 12]` (`KP800`) lane-packing bijection and permutation wrapper, concrete `KP800`
-primitive evaluators, and shared protocol constants used by the concrete `VOLE-ACT` and `VOLE-IHAT`
-instantiations (building on [VOLEACT2026], [VOLEIHAT2026], and [VoleMole2026]).
+primitive evaluators for `VOLE-ACT` and `VOLE-IHAT`, the `FixedBytes` `UOV OV(256, 119, 45)`
+public-map evaluator, and shared protocol constants matching `vole-mole-rs` ([VoleMoleRs2026],
+commit `653e0e88`).
 
 ## Scope
 
-* **Exact finite encodings and permutation wrappers.** Builds on
-  `Cslib.Crypto.natToFixedBytesLE` / `Cslib.Crypto.fixedBytesToNatLE` and
-  `Cslib.BitString.zmodEquivFin` to connect `FixedBytes k` with `Fin (8 * k) → ZMod 2`, and gives
-  the exact `FixedBytes 100 ≃ KState (ZMod 2)` lane-packing equivalence matching [NISTFIPS202],
-  Section 3.1.2 (`w = 32`).
-* **Extensions beyond pinned revisions.** Four-argument `kp800ActTag4OfInput`, `showIndex` in
-  `kp800IhatDeriveBytes` / `kp800IhatDerive`, `ihatMaxShows = 65535`, `ihatMaxAnchors = 2 ^ 30`,
-  and `proofFreeIssueSystem` are extensions aligned with `vole-mole-rs` beyond the pinned
-  [VOLEACT2026] (`8869b725`), [VOLEIHAT2026] (`8869b725`), and [VoleMole2026] (`87af6871`)
-  revisions. Concrete UOV signature instantiations, hash-and-sign adapters, and protocol-level
-  security reductions are outside this module (tracked under `#7068`).
+* **Exact finite encodings and permutation wrappers.** Connects `FixedBytes k` with
+  `Fin (8 * k) → ZMod 2`, gives the exact `FixedBytes 100 ≃ KState (ZMod 2)` lane-packing
+  equivalence matching [NISTFIPS202], Section 3.1.2 (`w = 32`), and wraps `Keccak-p[800, 12]` as
+  `keccakP800Perm rc : Equiv.Perm (FixedBytes 100)`.
+* **Concrete `vole-mole-rs` `KP800` evaluators (`src/act/mod.rs`, `src/ihat/mod.rs`).**
+  - `kp800ActComSplit π t r : FixedBytes 32 × FixedBytes 24` (squeezed `(c, nf)`).
+  - `kp800ActTagOfInput π inp : FixedBytes 45`
+    (salted 5-argument `Tag(c, x, salt, ctx_cred, is_init)`).
+  - `kp800IhatComOfInput π inp : FixedBytes 32` (`Com(r)`).
+  - `kp800IhatTagOfInput π inp : FixedBytes 45` (salted `Tag(c, salt, ctx_iss)`).
+  - `kp800IhatDeriveBytes π r ctxRed showIdx : FixedBytes 24` (`Derive(r, ctx_red, show_index)`).
+* **Concrete `UOV` `FixedBytes` bridge (`uovEvalBytes`).** Evaluates any upper-triangular
+  `Fin m → Matrix (Fin n) (Fin n) UOV.F256` public key (in particular `OV(256, 119, 45)`) on
+  `FixedBytes n` preimages to produce `FixedBytes m` targets, linking directly to
+  `Circuits.UovRlc.qsEvalCombinedPublicMap`.
 
 ## Main definitions
 
@@ -42,35 +48,40 @@ instantiations (building on [VOLEACT2026], [VOLEIHAT2026], and [VoleMole2026]).
 * `fixedBytes100ToKState`, `kStateToFixedBytes100`, `fixedBytes100EquivKState`,
   `keccakP800Bytes`, `keccakP800Perm`: `FixedBytes 100 ≃ KState (ZMod 2)` bijection and
   `Keccak-p[800, 12]` permutation on `100`-byte buffers.
-* `kp800ActTag4OfInput`, `kp800IhatComOfInput`, `kp800IhatDeriveBytes`, `kp800IhatDerive`:
-  concrete `KP800` primitive evaluators parameterized by an arbitrary permutation `π`.
-* `u64Max`, `ihatMaxShows`, `ihatMaxAnchors`, `proofFreeIssueSystem`: shared protocol constants and
-  proof-free issuance `PresentationSystem`.
+* `kp800ActComSplit`, `kp800ActTagOfInput`, `kp800IhatComOfInput`, `kp800IhatTagOfInput`,
+  `kp800IhatDeriveBytes`, `kp800IhatDerive`: concrete `KP800` primitive evaluators.
+* `uovEvalBytes`, `uovVerifyBytes`: byte-level `UOV` public-map evaluation and verification.
+* `u64Max`, `ihatMaxShows`, `ihatMaxAnchors`, `proofFreeIssueSystem`: shared protocol constants
+  and proof-free issuance `PresentationSystem`.
 
 ## Main results
 
-* `bitsToNat_fixedBytesToBits`: `bitsToNat` on `fixedBytesToBits` agrees with `fixedBytesToNatLE`.
+* `bitsToNat_fixedBytesToBits`, `bitsToNat_fixedBytesToBits_natToFixedBytesLE`: byte-to-bit
+  value preservation.
 * `kStateToFixedBytes100_left_inv`, `kStateToFixedBytes100_right_inv`, `keccakP800Bytes_bijective`:
   exact invertibility of the `100`-byte-to-`KState` lane map and bijectivity of `keccakP800Bytes`.
+* `qsEvalCombinedPublicMap_uovEvalBytes`: exact agreement between the `GF(2^128)` QuickSilver RLC
+  circuit and `uovEvalBytes`.
 
 ## References
 
 * [NIST, *SHA-3 Standard*, FIPS PUB 202][NISTFIPS202], Section 3.1.2.
-* [T. Zhang, C. Patton, and S. Schlesinger, *VOLE-ACT*][VOLEACT2026].
-* [T. Zhang and C. Patton, *VOLE-IHAT*][VOLEIHAT2026].
-* [C. Patton and T. Zhang, *vole-mole*][VoleMole2026].
+* [W. Beullens et al., *UOV* v3.0][UOV2026].
+* [C. Patton, S. Schlesinger, and T. Zhang, *vole-mole-rs*][VoleMoleRs2026],
+  `src/act/mod.rs`, `src/ihat/mod.rs`, `src/uov/mod.rs`.
 -/
 
 public section
 
 namespace Cslib.Crypto.AnonymousToken.VoleMole
 
-open Cslib Cslib.Crypto
+open Cslib Cslib.Crypto Cslib.Crypto.UOV
 open Cslib.Crypto.AnonymousToken
 open Cslib.Crypto.AnonymousToken.VoleMoleLayout
 open Cslib.Crypto.AnonymousToken.MintPresent
 open Cslib.Crypto.AnonymousToken.Circuits.Keccak800Mitm
-open Cslib.Crypto.AnonymousToken.Circuits.SparseCarryAndRange
+open Cslib.Crypto.AnonymousToken.Circuits.UovRlc
+open Cslib.Crypto.AnonymousToken.Circuits.VoleMoleCircuits
 
 /-! ### Little-endian byte-to-bit bridge -/
 
@@ -188,59 +199,93 @@ theorem keccakP800Bytes_bijective (rc : Fin 12 → Fin 32 → Bool) :
     Equiv.Perm (FixedBytes 100) :=
   Equiv.ofBijective (keccakP800Bytes rc) (keccakP800Bytes_bijective rc)
 
-/-- Three-segment (`4 + 3 + 5` round) unfolding of `keccakP800Perm`. -/
+/-- Three-segment (`Small`, `4 + 3 + 5` round) unfolding of `keccakP800Perm`. -/
 theorem keccakP800Perm_apply (rc : Fin 12 → Fin 32 → Bool) (s : FixedBytes 100) :
     keccakP800Perm rc s =
       kStateToFixedBytes100
         (forward5 rc (middle3 rc (forward4 rc (fixedBytes100ToKState s)))) :=
   congrArg kStateToFixedBytes100 (keccakP800_def rc (fixedBytes100ToKState s))
 
-/-! ### Concrete `KP800` primitive evaluators -/
+/-! ### Concrete `vole-mole-rs` `KP800` primitive evaluators -/
 
-/-- Four-argument `VOLE-ACT` tag on `ActTagInput`: `π(actTagState inp)[..45]` (extension beyond the
-pinned two-argument `Tag(c, x)` in [VOLEACT2026] and [VoleMole2026]). -/
-@[expose] def kp800ActTag4OfInput (π : Equiv.Perm (FixedBytes 100)) (inp : ActTagInput) :
+/-- Squeezed `VOLE-ACT` commitment and nullifier: `π(actComState(t_le8, r))[..56]` split into
+`(c : FixedBytes 32, nf : FixedBytes 24)` (`src/act/mod.rs::commit`). -/
+@[expose] def kp800ActComSplit (π : Equiv.Perm (FixedBytes 100))
+    (t : ℕ) (r : FixedBytes 24) : FixedBytes 32 × FixedBytes 24 :=
+  actComOutputPair (π (actComState ⟨natToFixedBytesLE 8 t, r⟩))
+
+/-- Salted five-argument `VOLE-ACT` tag on `ActTagInput`: `π(actTagState inp)[..45]`
+(`src/act/mod.rs::tag`). -/
+@[expose] def kp800ActTagOfInput (π : Equiv.Perm (FixedBytes 100)) (inp : ActTagInput) :
     FixedBytes 45 :=
   (uovTargetOutputEquiv (π (actTagState inp))).1
 
-/-- `VOLE-IHAT` commitment on `IhatComInput`: `π(ihatComState inp)[..45]`. -/
+/-- `VOLE-IHAT` commitment on `IhatComInput`: `π(ihatComState inp)[..32]`
+(`src/ihat/mod.rs::commit`). -/
 @[expose] def kp800IhatComOfInput (π : Equiv.Perm (FixedBytes 100)) (inp : IhatComInput) :
-    FixedBytes 45 :=
-  (uovTargetOutputEquiv (π (ihatComState inp))).1
+    FixedBytes 32 :=
+  (kp800Com32OutputEquiv (π (ihatComState inp))).1
 
-/-- `VOLE-IHAT` nullifier derivation `π(ihatDeriveState(nfKey, ctxRed, showIndex))[..24]` on a
-`2`-byte little-endian show index (`showIndex` extends the pinned [VOLEIHAT2026] and [VoleMole2026]
-revisions). -/
+/-- Salted `VOLE-IHAT` tag on `IhatTagInput`: `π(ihatTagState inp)[..45]` (`src/ihat/mod.rs::tag`).
+-/
+@[expose] def kp800IhatTagOfInput (π : Equiv.Perm (FixedBytes 100)) (inp : IhatTagInput) :
+    FixedBytes 45 :=
+  (uovTargetOutputEquiv (π (ihatTagState inp))).1
+
+/-- `VOLE-IHAT` nullifier derivation `π(ihatDeriveState(r, ctxRed, showIndex))[..24]` on a `2`-byte
+little-endian show index (`src/ihat/mod.rs::derive`, reusing opening `r` as the nullifier key). -/
 @[expose] def kp800IhatDeriveBytes (π : Equiv.Perm (FixedBytes 100))
-    (nfKey ctxRed : FixedBytes 16) (showIndex : FixedBytes 2) : FixedBytes 24 :=
-  (ihatDeriveOutputEquiv (π (ihatDeriveState ⟨nfKey, ctxRed, showIndex⟩))).1
+    (r : FixedBytes 24) (ctxRed : FixedBytes 32) (showIndex : FixedBytes 2) : FixedBytes 24 :=
+  (ihatDeriveOutputEquiv (π (ihatDeriveState ⟨r, ctxRed, showIndex⟩))).1
 
 /-- `VOLE-IHAT` nullifier derivation on `ℕ`, encoding `showIndex` as `u16` little-endian via
-`natToFixedBytesLE 2`. Only that `2`-byte input encoding is injective on `showIndex ≤ 65535`, not
-the `24`-byte-truncated permutation output. -/
+`natToFixedBytesLE 2`. -/
 @[expose] def kp800IhatDerive (π : Equiv.Perm (FixedBytes 100))
-    (nfKey ctxRed : FixedBytes 16) (showIndex : ℕ) : FixedBytes 24 :=
-  kp800IhatDeriveBytes π nfKey ctxRed (natToFixedBytesLE 2 showIndex)
+    (r : FixedBytes 24) (ctxRed : FixedBytes 32) (showIndex : ℕ) : FixedBytes 24 :=
+  kp800IhatDeriveBytes π r ctxRed (natToFixedBytesLE 2 showIndex)
+
+/-! ### Byte-level `UOV` public-map evaluation bridge -/
+
+/-- Byte-level evaluation of an upper-triangular `UOV` public quadratic map
+`P : Fin m → Matrix (Fin n) (Fin n) F256` on a byte preimage `s : FixedBytes n`
+(`src/uov/mod.rs::PublicKey::eval`). -/
+@[expose] noncomputable def uovEvalBytes {n m : ℕ}
+    (P : Fin m → Matrix (Fin n) (Fin n) F256) (s : FixedBytes n) : FixedBytes m :=
+  f256VecToBytes fun k => (P k).toQuadraticForm' (bytesToF256Vec s)
+
+/-- Computable Boolean byte-level `UOV` preimage check `uovEvalBytes P s = target`. -/
+@[expose] noncomputable def uovVerifyBytes {n m : ℕ}
+    (P : Fin m → Matrix (Fin n) (Fin n) F256) (target : FixedBytes m) (s : FixedBytes n) : Bool :=
+  decide (uovEvalBytes P s = target)
+
+/-- Exact bridge between `qsEvalCombinedPublicMap` (on `embedByte`-embedded preimage bytes) and
+`combineBytes` on `uovEvalBytes`. -/
+theorem qsEvalCombinedPublicMap_uovEvalBytes {n m : ℕ}
+    (P : Fin m → Matrix (Fin n) (Fin n) F256)
+    (hUT : ∀ k, (P k).IsUpperTriangular)
+    (l : Fin m → GF128) (s : FixedBytes n) :
+    qsEvalCombinedPublicMap P l (fun i => embedByte (s i)) =
+      combineBytes l (uovEvalBytes P s) := by
+  have hemb : (fun i => embedByte (s i)) = fun i => embedF256 (bytesToF256Vec s i) :=
+    funext fun i => (embedF256_f256EquivByte_symm (s i)).symm
+  rw [hemb, qsEvalCombinedPublicMap_eq_combine P hUT l (bytesToF256Vec s),
+    combineBytes_eq_combine, uovEvalBytes, bytesToF256Vec_f256VecToBytes]
 
 /-! ### Shared protocol constants and proof-free issuance system -/
 
 /-- Concrete `u64` maximum single-field credit (`2^64 - 1`). -/
 abbrev u64Max : ℕ := 2 ^ 64 - 1
 
-/-- Concrete `u16` maximum `max_shows` in `VOLE-IHAT` (`65535 = 2^16 - 1`), an extension aligned
-with `vole-mole-rs` beyond the pinned [VOLEIHAT2026] (`8869b725`) and [VoleMole2026] (`87af6871`)
-revisions. -/
+/-- Concrete `u16` maximum `max_shows` in `VOLE-IHAT` (`65535 = 2^16 - 1`, `src/ihat/mod.rs`). -/
 abbrev ihatMaxShows : ℕ := 65535
 
-/-- Concrete maximum Anchor-Set cardinality in `VOLE-IHAT` (`2^30`, so `Nat.clog 2 n ≤ 30` and
-`Nat.clog 2 n + 2 ≤ 32` for pairing with degree-`≤ 2` polynomials via `muxSelect_totalDegree_le`).
-This is an extension aligned with `vole-mole-rs` beyond the pinned [VoleMole2026] (`87af6871`)
-revision (which caps the Anchor Set at `64`). -/
-abbrev ihatMaxAnchors : ℕ := 2 ^ 30
+/-- Concrete `u32` maximum Anchor-Set cardinality in `VOLE-IHAT` (`2^32 - 1`, matching
+`u32::try_from(keys.len())` in `src/ihat/mod.rs::AnchorSet::new`). -/
+abbrev ihatMaxAnchors : ℕ := 2 ^ 32 - 1
 
 /-- Trivial proof-free issuance `PresentationSystem` (`IssueProof := Unit`, `rel := True`,
-`verify := true`), used by proof-free `VOLE-ACT` issuance (an extension aligned with `vole-mole-rs`
-beyond the pinned [VOLEACT2026] (`8869b725`) and [VoleMole2026] (`87af6871`) revisions). -/
+`verify := true`), used by both proof-free `VOLE-ACT` and proof-free `VOLE-IHAT` issuance in
+`vole-mole-rs`. -/
 @[expose] def proofFreeIssueSystem (Stmt Wit : Type) : PresentationSystem Stmt Wit Unit where
   rel _ _ := True
   prove _ _ := pure ()
@@ -257,8 +302,9 @@ theorem proofFreeIssueSystem_complete (Stmt Wit : Type) :
 private example :
     bitsToNat 16 (fixedBytesToBits (natToFixedBytesLE 2 0x1234)) = 0x1234 ∧
     ihatMaxShows = 2 ^ 16 - 1 ∧
+    ihatMaxAnchors = 2 ^ 32 - 1 ∧
     (proofFreeIssueSystem Unit Unit).Complete :=
-  ⟨by decide, by decide, proofFreeIssueSystem_complete Unit Unit⟩
+  ⟨by decide, by decide, by decide, proofFreeIssueSystem_complete Unit Unit⟩
 
 private example :
     let e0 : FixedBytes 100 := fun i => if i.val = 0 then 1 else 0

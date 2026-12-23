@@ -16,18 +16,21 @@ import CslibFrontier.Tactic.SuppCases
 # Generic Commit-and-Prove Issuer-Hiding Anonymous Tokens (IHAT)
 
 Instantiates `Cslib.Crypto.AnonymousToken.IHAT.Scheme` for 1-RTT, multishow, multi-anchor
-Issuer-Hiding Anonymous Tokens from any `MintPresent.TagMint`, `MintPresent.PresentationSystem`,
-and deterministic nullifier derivation `deriveNf : NfKey → Context → ℕ → Nullifier`.
+Issuer-Hiding Anonymous Tokens from any salted `MintPresent.TagMint`,
+`MintPresent.PresentationSystem`, and deterministic nullifier derivation
+`deriveNf : NfKey → Context → ℕ → Nullifier`.
 
 The construction supports both:
 
 * **Proof-bearing issuance (`proofFreeIssue = false`):** the issuance proof checks knowledge of an
-  opening `(nfKey, r)` to `c = Com(nfKey, ctxIss, r)`, allowing `tag c _ := c`.
-* **Proof-free tagged issuance (`proofFreeIssue = true`):** `IssueProof := Unit` and
-  `IhatIssueRel` is `True`, with `tag c ctxIss` binding both the commitment digest and the issuance
-  context.
+  opening `(nfKey, r)` to `c = Com(nfKey, ctxIss, r)`, allowing `tag c _ _ := c`.
+* **Proof-free salted tagged issuance (`proofFreeIssue = true`):** `IssueProof := Unit` and
+  `IhatIssueRel` is `True`, with Anchor-sampled `salt ← mint.saltSample` and
+  `tag c salt ctxIss` binding the commitment digest, signing salt, and issuance context (as in
+  `vole-mole-rs`, [VoleMoleRs2026], commit `653e0e88`, where `Opening := Unit` lets the `24`-byte
+  opening `r` double directly as `NfKey`).
 * **Optional wire caps (`maxShowsCap`, `maxAnchorsCap : Option ℕ`):** `none, none` yields unbounded
-  `IHAT.Scheme.Correct`, while concrete finite caps (such as `some 65535` and `some (2 ^ 30)`)
+  `IHAT.Scheme.Correct`, while concrete finite caps (such as `some 65535` and `some (2 ^ 32 - 1)`)
   yield bounded-wire correctness `commitProveIHAT_redeemCorrect_withinCaps` while remaining directly
   compatible with unmodified `IHAT.omufExperiment`, `IHAT.chalBindExperiment`, and
   `IHAT.unlinkExperiment`.
@@ -36,10 +39,11 @@ The construction supports both:
 
 This module provides the generic protocol construction, exact issuance and redemption relations,
 and correctness and nullifier-determinism theorems. Multishow `showIndex` in `deriveNf`, proof-free
-tagged issuance (`proofFreeIssue = true`), and the optional finite wire caps (such as `some 65535`
-and `some (2 ^ 30)`) are extensions aligned with `vole-mole-rs` beyond the pinned [VOLEIHAT2026]
-(`8869b725`) and [VoleMole2026] (`87af6871`) revisions. No running-time claims are made; security
-reductions are not proved here and are tracked under `#7068`.
+salted tagged issuance (`proofFreeIssue = true`), and optional finite wire caps align directly with
+`vole-mole-rs` ([VoleMoleRs2026]) while preserving compatibility with [VOLEIHAT2026] and
+[VoleMole2026]. No running-time claims are made; concrete security reductions live in
+`CslibFrontier/Crypto/Protocols/AnonymousToken/MintPresent/IHAT/OMUF.lean` and
+`CslibFrontier/Crypto/Protocols/AnonymousToken/MintPresent/IHAT/OMUFPolyTime.lean`.
 
 ## Main definitions
 
@@ -54,6 +58,7 @@ reductions are not proved here and are tracked under `#7068`.
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatPendingToken`,
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatToken`,
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatIssueRequest`,
+  `Cslib.Crypto.AnonymousToken.MintPresent.IhatIssueResponse`,
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatRedeemRequest`,
   `Cslib.Crypto.AnonymousToken.MintPresent.withinCap`: protocol record types, wire types, and
   optional inclusive cap check.
@@ -81,9 +86,8 @@ reductions are not proved here and are tracked under `#7068`.
 ## References
 
 * [T. Zhang and C. Patton, *VOLE-IHAT*][VOLEIHAT2026], Protocol / Issuance and Redemption.
-* [C. Patton and T. Zhang, *vole-mole*][VoleMole2026], base Commit-and-Prove IHAT construction
-  (multishow `showIndex`, proof-free mode, and the `65535` / `2 ^ 30` caps are extensions beyond
-  the pinned `87af6871` revision).
+* [C. Patton and T. Zhang, *vole-mole*][VoleMole2026], base Commit-and-Prove IHAT construction.
+* [C. Patton, S. Schlesinger, and T. Zhang, *vole-mole-rs*][VoleMoleRs2026], `src/ihat/`.
 -/
 
 public section
@@ -111,8 +115,10 @@ structure IhatCarriers : Type 1 where
   Nullifier : Type
   /-- Blind commitment digest type (`= Target` in proof-bearing mode where `tag c _ = c`). -/
   Com : Type
-  /-- Secret commitment opening randomness `r`. -/
+  /-- Secret commitment opening randomness `r` (`Unit` when `NfKey` doubles as the opening). -/
   Opening : Type
+  /-- Per-signature Anchor salt type (`Unit` for unsalted minting). -/
+  Salt : Type
   /-- Target type signed by `mint.sig`. -/
   Target : Type
   /-- Anchor signature / trapdoor-preimage type. -/
@@ -170,16 +176,18 @@ structure IhatRedeemStmt (PK Context Challenge Nullifier : Type) where
   deriving DecidableEq
 
 /-- Private witness for the IHAT redemption proof system. -/
-structure IhatRedeemWit (NfKey Opening Sig : Type) where
+structure IhatRedeemWit (NfKey Opening Salt Sig : Type) where
   /-- Index of the issuing Anchor in `stmt.anchors`. -/
   anchorIdx : ℕ
   /-- Secret nullifier key `nf_key`. -/
   nfKey : NfKey
   /-- Secret commitment opening `r`. -/
   r : Opening
+  /-- Anchor-sampled signing salt `salt`. -/
+  salt : Salt
   /-- Secret multishow index `show_index < stmt.maxShows`. -/
   showIndex : ℕ
-  /-- Anchor signature / preimage certifying `tag (Com(nfKey, ctxIss, r)) ctxIss`. -/
+  /-- Anchor signature / preimage certifying `tag (Com(nfKey, ctxIss, r)) salt ctxIss`. -/
   sig : Sig
   deriving DecidableEq
 
@@ -194,11 +202,13 @@ structure IhatPendingToken (NfKey Com Opening : Type) where
   deriving DecidableEq
 
 /-- Immutable, reusable finalized client IHAT token. -/
-structure IhatToken (NfKey Opening Sig : Type) where
+structure IhatToken (NfKey Opening Salt Sig : Type) where
   /-- Secret nullifier key `nf_key`. -/
   nfKey : NfKey
   /-- Secret commitment opening `r`. -/
   r : Opening
+  /-- Anchor-sampled signing salt `salt`. -/
+  salt : Salt
   /-- Anchor signature / preimage `s`. -/
   sig : Sig
   deriving DecidableEq
@@ -209,6 +219,14 @@ structure IhatIssueRequest (Com IssueProof : Type) where
   c : Com
   /-- Issuance proof (`Unit` in proof-free tagged mode). -/
   proof : IssueProof
+  deriving DecidableEq
+
+/-- Wire issuance response `(salt, sig)` pairing the Anchor's signing salt with its signature. -/
+structure IhatIssueResponse (Salt Sig : Type) where
+  /-- Fresh Anchor-sampled signing salt `salt`. -/
+  salt : Salt
+  /-- Anchor signature on `Tag(c, salt, ctxIss)`. -/
+  sig : Sig
   deriving DecidableEq
 
 /-- Wire redemption request `(nf, proof)`. -/
@@ -227,9 +245,9 @@ abbrev ihatTypes (C : IhatCarriers) : IHAT.Types where
   Challenge := C.Challenge
   Nullifier := C.Nullifier
   PendingToken := IhatPendingToken C.NfKey C.Com C.Opening
-  Token := IhatToken C.NfKey C.Opening C.Sig
+  Token := IhatToken C.NfKey C.Opening C.Salt C.Sig
   IssueRequest := IhatIssueRequest C.Com C.IssueProof
-  IssueResponse := C.Sig
+  IssueResponse := IhatIssueResponse C.Salt C.Sig
   RedeemRequest := IhatRedeemRequest C.Nullifier C.RedeemProof
 
 /-- Convert `IHAT.RedeemParams` and a nullifier into `IhatRedeemStmt`. -/
@@ -259,10 +277,10 @@ structure IhatRedeemRel {C : IhatCarriers} [DecidableEq C.PK]
     (maxShowsCap maxAnchorsCap : Option ℕ)
     (deriveNf : C.NfKey → C.Context → ℕ → C.Nullifier)
     (com : BlindCom (IhatComMsg C.NfKey C.Context) C.Com C.Opening)
-    (tag : C.Com → C.Context → C.Target)
+    (tag : C.Com → C.Salt → C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier)
-    (wit : IhatRedeemWit C.NfKey C.Opening C.Sig) : Prop where
+    (wit : IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig) : Prop where
   /-- Anchor Set is non-empty and duplicate-free. -/
   validAnchors : IHAT.validAnchorSet stmt.anchors = true
   /-- `maxShows` obeys the optional wire cap. -/
@@ -275,20 +293,21 @@ structure IhatRedeemRel {C : IhatCarriers} [DecidableEq C.PK]
   showIndex_lt : wit.showIndex < stmt.maxShows
   /-- Derived nullifier equals the public statement nullifier. -/
   nf_eq : deriveNf wit.nfKey stmt.ctxRed wit.showIndex = stmt.nf
-  /-- Selected Anchor's public key verifies `wit.sig` on `tag (Com(nfKey, ctxIss, r)) ctxIss`. -/
+  /-- Selected Anchor's public key verifies `wit.sig` on
+  `tag (Com(nfKey, ctxIss, r)) salt ctxIss`. -/
   sig_valid :
     sig.verify (stmt.anchors[wit.anchorIdx]'anchorIdx_lt)
-      (tag (com.eval ⟨wit.nfKey, stmt.ctxIss⟩ wit.r) stmt.ctxIss) wit.sig = true
+      (tag (com.eval ⟨wit.nfKey, stmt.ctxIss⟩ wit.r) wit.salt stmt.ctxIss) wit.sig = true
 
 /-- Computable Boolean check equivalent to `IhatRedeemRel`. -/
 @[expose] def checkIhatRedeemRel {C : IhatCarriers} [DecidableEq C.PK] [DecidableEq C.Nullifier]
     (maxShowsCap maxAnchorsCap : Option ℕ)
     (deriveNf : C.NfKey → C.Context → ℕ → C.Nullifier)
     (com : BlindCom (IhatComMsg C.NfKey C.Context) C.Com C.Opening)
-    (tag : C.Com → C.Context → C.Target)
+    (tag : C.Com → C.Salt → C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier)
-    (wit : IhatRedeemWit C.NfKey C.Opening C.Sig) : Bool :=
+    (wit : IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig) : Bool :=
   IHAT.validAnchorSet stmt.anchors &&
   withinCap maxShowsCap stmt.maxShows &&
   withinCap maxAnchorsCap stmt.anchors.length &&
@@ -297,7 +316,7 @@ structure IhatRedeemRel {C : IhatCarriers} [DecidableEq C.PK]
   match stmt.anchors[wit.anchorIdx]? with
   | none => false
   | some pk =>
-    sig.verify pk (tag (com.eval ⟨wit.nfKey, stmt.ctxIss⟩ wit.r) stmt.ctxIss) wit.sig
+    sig.verify pk (tag (com.eval ⟨wit.nfKey, stmt.ctxIss⟩ wit.r) wit.salt stmt.ctxIss) wit.sig
 
 /-- `checkIhatRedeemRel` returns `true` iff `IhatRedeemRel` holds. -/
 theorem checkIhatRedeemRel_eq_true_iff {C : IhatCarriers}
@@ -305,10 +324,10 @@ theorem checkIhatRedeemRel_eq_true_iff {C : IhatCarriers}
     (maxShowsCap maxAnchorsCap : Option ℕ)
     (deriveNf : C.NfKey → C.Context → ℕ → C.Nullifier)
     (com : BlindCom (IhatComMsg C.NfKey C.Context) C.Com C.Opening)
-    (tag : C.Com → C.Context → C.Target)
+    (tag : C.Com → C.Salt → C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier)
-    (wit : IhatRedeemWit C.NfKey C.Opening C.Sig) :
+    (wit : IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig) :
     checkIhatRedeemRel maxShowsCap maxAnchorsCap deriveNf com tag sig stmt wit = true ↔
       IhatRedeemRel maxShowsCap maxAnchorsCap deriveNf com tag sig stmt wit := by
   unfold checkIhatRedeemRel
@@ -338,14 +357,14 @@ structure IhatConfig (C : IhatCarriers) [DecidableEq C.PK] where
   maxShowsCap : Option ℕ := none
   /-- Optional wire cap on `anchors.length` (`none` for unbounded). -/
   maxAnchorsCap : Option ℕ := none
-  /-- Underlying commit-tag-sign-issue layer. -/
-  mint : TagMint C.PK C.SK (IhatComMsg C.NfKey C.Context) C.Com C.Opening
+  /-- Underlying salted commit-tag-sign-issue layer. -/
+  mint : TagMint C.PK C.SK (IhatComMsg C.NfKey C.Context) C.Com C.Opening C.Salt
     C.Context C.Target C.Sig
     (IhatIssueStmt C.Context C.Com) (IhatIssueWit C.NfKey C.Opening) C.IssueProof
   /-- Redemption presentation proof system. -/
   redeemSys : PresentationSystem
     (IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier)
-    (IhatRedeemWit C.NfKey C.Opening C.Sig) C.RedeemProof
+    (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig) C.RedeemProof
   /-- `mint.issueProof.rel` matches `IhatIssueRel` identically. -/
   issueRel_iff : ∀ stmt wit,
     mint.issueProof.rel stmt wit ↔ IhatIssueRel proofFreeIssue mint.com stmt wit
@@ -373,10 +392,13 @@ structure IhatConfig (C : IhatCarriers) [DecidableEq C.PK] where
     return (⟨nfKey, r, c⟩, ⟨c, pf⟩)
   issueResp sk req ctxIss :=
     if !cfg.mint.issueProof.verify ⟨ctxIss, req.c⟩ req.proof then pure none
-    else some <$> cfg.mint.sig.sign sk (cfg.mint.tag req.c ctxIss)
+    else do
+      let salt ← cfg.mint.saltSample
+      let σ ← cfg.mint.sig.sign sk (cfg.mint.tag req.c salt ctxIss)
+      return some ⟨salt, σ⟩
   finalizeIssue pend pk ctxIss resp :=
-    if cfg.mint.sig.verify pk (cfg.mint.tag pend.c ctxIss) resp then
-      some ⟨pend.nfKey, pend.r, resp⟩
+    if cfg.mint.sig.verify pk (cfg.mint.tag pend.c resp.salt ctxIss) resp.sig then
+      some ⟨pend.nfKey, pend.r, resp.salt, resp.sig⟩
     else none
   redeemReq tok params showIndex :=
     if !(IHAT.validAnchorSet params.anchors && cfg.withinCaps params &&
@@ -384,15 +406,15 @@ structure IhatConfig (C : IhatCarriers) [DecidableEq C.PK] where
       pure none
     else
       let c := cfg.mint.com.eval ⟨tok.nfKey, params.ctxIss⟩ tok.r
-      let tgt := cfg.mint.tag c params.ctxIss
+      let tgt := cfg.mint.tag c tok.salt params.ctxIss
       match Cslib.ForMathlib.List.findLastMatchIdx? (fun pk => cfg.mint.sig.verify pk tgt tok.sig)
           params.anchors with
       | none => pure none
       | some idx => do
         let nf := cfg.deriveNf tok.nfKey params.ctxRed showIndex
         let stmt := IhatRedeemStmt.ofParams params nf
-        let wit : IhatRedeemWit C.NfKey C.Opening C.Sig :=
-          ⟨idx, tok.nfKey, tok.r, showIndex, tok.sig⟩
+        let wit : IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig :=
+          ⟨idx, tok.nfKey, tok.r, tok.salt, showIndex, tok.sig⟩
         let pf ← cfg.redeemSys.prove stmt wit
         return some ⟨nf, pf⟩
   verifyRedeem params req :=
@@ -422,8 +444,8 @@ theorem commitProveIHAT_issueCorrect (cfg : IhatConfig C)
         cases cfg.proofFreeIssue <;> simp only [IhatIssueRel, ↓reduceIte, Bool.false_eq_true])
     have hver := hIss _ _ hrel pf hpf
     simp only [hver, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hresp
-    supp_cases hresp with ⟨σ, _, rfl⟩
-    exact ⟨σ, rfl⟩
+    supp_cases hresp with ⟨salt, _, σ, _, rfl⟩
+    exact ⟨⟨salt, σ⟩, rfl⟩
   finalizeIssue_isSome := by
     intro kp ctxIss pending req resp hkey hreq hresp
     dsimp only [commitProveIHAT] at hkey hreq hresp ⊢
@@ -435,18 +457,18 @@ theorem commitProveIHAT_issueCorrect (cfg : IhatConfig C)
       supp_cases hresp
     | true =>
       simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hresp
-      supp_cases hresp with ⟨σ, hσ, heq⟩
+      supp_cases hresp with ⟨salt, _, σ, hσ, heq⟩
       cases Option.some.inj heq
       have hsig := hSig kpair hkpair
-        (cfg.mint.tag (cfg.mint.com.eval ⟨nfKey, ctxIss⟩ r) ctxIss) resp hσ
+        (cfg.mint.tag (cfg.mint.com.eval ⟨nfKey, ctxIss⟩ r) salt ctxIss) σ hσ
       simp only [hsig, ↓reduceIte]
-      exact ⟨⟨nfKey, r, resp⟩, rfl⟩
+      exact ⟨⟨nfKey, r, salt, σ⟩, rfl⟩
 
 /-- Bounded-wire redemption correctness for concrete capped instantiations. -/
 theorem commitProveIHAT_redeemCorrect_withinCaps (cfg : IhatConfig C)
     (hRed : cfg.redeemSys.Complete)
     {kp : IHAT.KeyPair C.PK C.SK} {ctxIss : C.Context}
-    {tok : IhatToken C.NfKey C.Opening C.Sig}
+    {tok : IhatToken C.NfKey C.Opening C.Salt C.Sig}
     {params : IHAT.RedeemParams (ihatTypes C)} {showIndex : ℕ}
     (hiss : (commitProveIHAT cfg).HonestIssue kp ctxIss tok)
     (hval : params.Valid kp.pk ctxIss showIndex)
@@ -469,7 +491,7 @@ theorem commitProveIHAT_redeemCorrect_withinCaps (cfg : IhatConfig C)
     dsimp only at hsig'
     obtain ⟨idx, hidx⟩ := Cslib.ForMathlib.List.exists_findLastMatchIdx?_eq_some_of_mem
       (p := fun pk => cfg.mint.sig.verify pk
-        (cfg.mint.tag (cfg.mint.com.eval ⟨nfKey, params.ctxIss⟩ r) params.ctxIss) _)
+        (cfg.mint.tag (cfg.mint.com.eval ⟨nfKey, params.ctxIss⟩ r) _ params.ctxIss) _)
       hval.issuer_mem hsig'
     obtain ⟨hi, hsigIdx, _⟩ := Cslib.ForMathlib.List.findLastMatchIdx?_eq_some_iff.mp hidx
     dsimp only [commitProveIHAT] at hrreq ⊢
@@ -478,7 +500,7 @@ theorem commitProveIHAT_redeemCorrect_withinCaps (cfg : IhatConfig C)
     have hcaps' := Bool.and_eq_true _ _ |>.mp hcaps
     have hrel := (cfg.redeemRel_iff
         (IhatRedeemStmt.ofParams params (cfg.deriveNf nfKey params.ctxRed showIndex))
-        ⟨idx, nfKey, r, showIndex, _⟩).mpr
+        ⟨idx, nfKey, r, _, showIndex, _⟩).mpr
       ⟨hval.validAnchors, hcaps'.1, hcaps'.2, hi, hval.showIndex_lt, rfl, hsigIdx⟩
     have hpfVer := hRed _ _ hrel pf hpf
     have hge1 : 1 ≤ params.maxShows := Nat.succ_le_of_lt (Nat.lt_of_le_of_lt (Nat.zero_le _)
@@ -518,7 +540,7 @@ theorem commitProveIHAT_correct (cfg : IhatConfig C)
     toRedeemCorrect := commitProveIHAT_redeemCorrect cfg hShows hAnchors hRed }
 
 private lemma commitProveIHAT_redeem_nf_eq (cfg : IhatConfig C)
-    {tok : IhatToken C.NfKey C.Opening C.Sig} {params : IHAT.RedeemParams (ihatTypes C)}
+    {tok : IhatToken C.NfKey C.Opening C.Salt C.Sig} {params : IHAT.RedeemParams (ihatTypes C)}
     {showIndex : ℕ} {rreq : IhatRedeemRequest C.Nullifier C.RedeemProof} {nf : C.Nullifier}
     (hrreq :
       some rreq ∈ (ProbComp.eval ((commitProveIHAT cfg).redeemReq tok params showIndex)).support)
@@ -557,10 +579,11 @@ private example :
         Nullifier := Bool × ℕ
         Com := IhatComMsg Bool Bool
         Opening := Unit
+        Salt := Unit
         Target := IhatComMsg Bool Bool
         Sig := Bool × IhatComMsg Bool Bool
         IssueProof := IhatIssueWit Bool Unit
-        RedeemProof := IhatRedeemWit Bool Unit (Bool × IhatComMsg Bool Bool) }
+        RedeemProof := IhatRedeemWit Bool Unit Unit (Bool × IhatComMsg Bool Bool) }
     let mkCfg (msCap maCap : Option ℕ) : IhatConfig C :=
       let com : BlindCom (IhatComMsg Bool Bool) (IhatComMsg Bool Bool) Unit :=
         ⟨pure (), fun m _ => m⟩
@@ -573,7 +596,8 @@ private example :
         maxAnchorsCap := maCap
         mint :=
           { com := com
-            tag := fun c _ => c
+            saltSample := pure ()
+            tag := fun c _ _ => c
             sig := sig
             issueProof :=
               { rel := fun stmt wit => ⟨wit.nfKey, stmt.ctxIss⟩ = stmt.c
@@ -582,12 +606,12 @@ private example :
                 simProve := fun _ => pure ⟨false, ()⟩ } }
         redeemSys :=
           { rel := IhatRedeemRel msCap maCap (fun k ctxRed idx => (xor k ctxRed, idx))
-              com (fun c _ => c) sig
+              com (fun c _ _ => c) sig
             prove := fun _ wit => pure wit
             verify := fun stmt pf =>
               checkIhatRedeemRel msCap maCap (fun k ctxRed idx => (xor k ctxRed, idx))
-                com (fun c _ => c) sig stmt pf
-            simProve := fun _ => pure ⟨0, false, (), 0, (false, ⟨false, false⟩)⟩ }
+                com (fun c _ _ => c) sig stmt pf
+            simProve := fun _ => pure ⟨0, false, (), (), 0, (false, ⟨false, false⟩)⟩ }
         issueRel_iff := fun _ _ => Iff.rfl
         redeemRel_iff := fun _ _ => Iff.rfl }
     let cfgUnbounded := mkCfg none none

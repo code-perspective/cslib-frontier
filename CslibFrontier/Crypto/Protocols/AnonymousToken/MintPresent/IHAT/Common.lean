@@ -22,8 +22,8 @@ combined issuance-and-redemption `SecretOpeningZK` interface used by concrete se
 
 * `Cslib.Crypto.AnonymousToken.MintPresent.IhatDeriveArg`,
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatDerivePreimage`,
-  `Cslib.Crypto.AnonymousToken.MintPresent.IhatTagPair`: PRF-input, preimage-candidate, and
-  tag-collision input records for IHAT games.
+  `Cslib.Crypto.AnonymousToken.MintPresent.IhatTagTuple`: PRF-input, preimage-candidate, and
+  salted tag-collision input records for IHAT games.
 * `Cslib.Crypto.AnonymousToken.MintPresent.belowCap`,
   `Cslib.Crypto.AnonymousToken.MintPresent.IhatConfig.deriveEval`: strict cap predicate on
   `showIndex` and uncurried nullifier PRF adapter.
@@ -66,10 +66,12 @@ structure IhatDerivePreimage (NfKey Context : Type) where
   showIndex : ℕ
   deriving DecidableEq
 
-/-- Full input pair `(c, ctxIss)` to `mint.tag`. -/
-structure IhatTagPair (Com Context : Type) where
+/-- Full salted input tuple `(c, salt, ctxIss)` to `mint.tag`. -/
+structure IhatTagTuple (Com Salt Context : Type) where
   /-- Commitment digest `c`. -/
   c : Com
+  /-- Anchor-sampled signing salt `salt`. -/
+  salt : Salt
   /-- Issuance context `ctx_iss`. -/
   ctxIss : Context
   deriving DecidableEq
@@ -103,7 +105,7 @@ abbrev IhatZKStmt (C : IhatCarriers) : Type :=
 
 /-- Combined issuance-or-redemption witness type for IHAT `SecretOpeningZK`. -/
 abbrev IhatZKWit (C : IhatCarriers) : Type :=
-  IhatIssueWit C.NfKey C.Opening ⊕ IhatRedeemWit C.NfKey C.Opening C.Sig
+  IhatIssueWit C.NfKey C.Opening ⊕ IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig
 
 /-- Combined issuance-or-redemption proof type for IHAT `SecretOpeningZK`. -/
 abbrev IhatZKProof (C : IhatCarriers) : Type := C.IssueProof ⊕ C.RedeemProof
@@ -112,6 +114,8 @@ abbrev IhatZKProof (C : IhatCarriers) : Type := C.IssueProof ⊕ C.RedeemProof
 structure IhatRedeemAux (C : IhatCarriers) where
   /-- Selected Anchor index in `stmt.anchors`. -/
   anchorIdx : ℕ
+  /-- Anchor-sampled signing salt `salt`. -/
+  salt : C.Salt
   /-- Multishow index `show_index`. -/
   showIndex : ℕ
   /-- Anchor signature `sig`. -/
@@ -131,7 +135,7 @@ reuse). -/
 @[expose] def ihatMkWit :
     List (IhatComMsg C.NfKey C.Context × C.Opening) → IhatZKAux C → Option (IhatZKWit C)
   | [(m, r)], .inl () => some (.inl ⟨m.nfKey, r⟩)
-  | [(m, r)], .inr aux => some (.inr ⟨aux.anchorIdx, m.nfKey, r, aux.showIndex, aux.sig⟩)
+  | [(m, r)], .inr aux => some (.inr ⟨aux.anchorIdx, m.nfKey, r, aux.salt, aux.showIndex, aux.sig⟩)
   | _, _ => none
 
 /-- Oracle reply spec for IHAT `SecretOpeningZK` distinguishers. -/
@@ -152,6 +156,8 @@ structure IhatSimToken (C : IhatCarriers) where
   /-- Public commitment `c` (used by `Cslib.ForMathlib.List.findLastMatchIdx?` without touching
   `r` or `nfKey`). -/
   c : C.Com
+  /-- Anchor-sampled signing salt `salt`. -/
+  salt : C.Salt
   /-- Anchor signature `sig`. -/
   sig : C.Sig
 
@@ -162,7 +168,7 @@ end CombinedZK
 private example :
     let C : IhatCarriers :=
       { PK := Bool, SK := Bool, Context := Bool, Challenge := Unit, NfKey := Bool,
-        Nullifier := Bool, Com := IhatComMsg Bool Bool, Opening := Unit,
+        Nullifier := Bool, Com := IhatComMsg Bool Bool, Opening := Unit, Salt := Unit,
         Target := IhatComMsg Bool Bool, Sig := Bool, IssueProof := Unit, RedeemProof := Unit }
     belowCap (some 2) 1 ∧ ¬ belowCap (some 2) 2 ∧
     ihatMkWit (C := C) [] (.inl ()) = none ∧

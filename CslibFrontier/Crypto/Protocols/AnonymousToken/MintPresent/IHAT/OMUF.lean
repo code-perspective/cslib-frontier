@@ -99,27 +99,31 @@ structure IhatIssueRecord (C : IhatCarriers) (N : ℕ) where
   ctxIss : C.Context
   /-- Submitted commitment `c`. -/
   c : C.Com
+  /-- Fresh Anchor-sampled signing salt `salt`. -/
+  salt : C.Salt
   /-- Accepted issuance proof. -/
   proof : C.IssueProof
 
 /-- Mode-appropriate tag-collision distinction predicate:
 * `proofFreeIssue = false` (proof-bearing issuance): `c₁ ≠ c₂` only.
-* `proofFreeIssue = true` (proof-free tagged issuance): full `(c₁, ctx₁) ≠ (c₂, ctx₂)`. -/
-@[expose] def ihatTagDistinct [DecidableEq C.Com] [DecidableEq C.Context]
-    (proofFreeIssue : Bool) (p₁ p₂ : IhatTagPair C.Com C.Context) : Bool :=
+* `proofFreeIssue = true` (proof-free salted tagged issuance): full `(c₁, salt₁, ctx₁) ≠
+  (c₂, salt₂, ctx₂)`. -/
+@[expose] def ihatTagDistinct [DecidableEq C.Com] [DecidableEq C.Salt] [DecidableEq C.Context]
+    (proofFreeIssue : Bool) (p₁ p₂ : IhatTagTuple C.Com C.Salt C.Context) : Bool :=
   if proofFreeIssue then decide (p₁ ≠ p₂) else decide (p₁.c ≠ p₂.c)
 
 /-- Tag-collision experiment for IHAT (identically `0` when `proofFreeIssue = false` and
-`tag c _ = c`). -/
-@[expose] def ihatTagCollisionExperiment [DecidableEq C.Com] [DecidableEq C.Context]
-    [DecidableEq C.Target] (cfg : IhatConfig C)
-    (B : ProbComp (Option (IhatTagPair C.Com C.Context × IhatTagPair C.Com C.Context))) :
+`tag c _ _ = c`). -/
+@[expose] def ihatTagCollisionExperiment [DecidableEq C.Com] [DecidableEq C.Salt]
+    [DecidableEq C.Context] [DecidableEq C.Target] (cfg : IhatConfig C)
+    (B : ProbComp (Option (IhatTagTuple C.Com C.Salt C.Context ×
+      IhatTagTuple C.Com C.Salt C.Context))) :
     Experiment := do
   match ← B with
   | none => return false
   | some (p₁, p₂) =>
     return ihatTagDistinct cfg.proofFreeIssue p₁ p₂ &&
-      decide (cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss)
+      decide (cfg.mint.tag p₁.c p₁.salt p₁.ctxIss = cfg.mint.tag p₂.c p₂.salt p₂.ctxIss)
 
 private lemma omufState_budgetOn_eq_card_filter [DecidableEq C.Context]
     {N : ℕ} (pks : Fin N → C.PK) (anchors : List C.PK) (ctxIss : C.Context)
@@ -150,12 +154,12 @@ modes): if all `m` redemptions satisfy `IhatRedeemRel` with pairwise-distinct nu
 honest `out.anchors`, all issuances satisfy `IhatIssueRel`, no unsigned target verifies under any
 matching honest Anchor, no `ihatTagDistinct` tag collision occurs, and `com` is message-binding on
 the extracted openings, then `m ≤ out.maxShows * budgetOn`. -/
-theorem ihatOmuf_pigeonhole_le [DecidableEq C.Context] [DecidableEq C.Com]
+theorem ihatOmuf_pigeonhole_le [DecidableEq C.Context] [DecidableEq C.Com] [DecidableEq C.Salt]
     (cfg : IhatConfig C) {N : ℕ} (pks : Fin N → C.PK)
     (issLog : List (IhatIssueRecord C N))
     (issWits : Fin issLog.length → IhatIssueWit C.NfKey C.Opening)
     (out : IHAT.OmufOutput (ihatTypes C))
-    (redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Sig)
+    (redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig)
     (hNodupNf : (out.redemptions.map fun r => r.req.nf).Nodup)
     (hIssRel : ∀ a, IhatIssueRel cfg.proofFreeIssue cfg.mint.com
       ⟨issLog[a].ctxIss, issLog[a].c⟩ (issWits a))
@@ -165,12 +169,15 @@ theorem ihatOmuf_pigeonhole_le [DecidableEq C.Context] [DecidableEq C.Com]
       (redWits j))
     (hNoForge : ∀ j, ∃ a : Fin issLog.length,
       pks issLog[a].anchor = out.anchors[(redWits j).anchorIdx]'(hRedRel j).anchorIdx_lt ∧
-      cfg.mint.tag issLog[a].c issLog[a].ctxIss =
-        cfg.mint.tag (cfg.mint.com.eval ⟨(redWits j).nfKey, out.ctxIss⟩ (redWits j).r) out.ctxIss)
+      cfg.mint.tag issLog[a].c issLog[a].salt issLog[a].ctxIss =
+        cfg.mint.tag (cfg.mint.com.eval ⟨(redWits j).nfKey, out.ctxIss⟩ (redWits j).r)
+          (redWits j).salt out.ctxIss)
     (hNoTagColl : ∀ (a : Fin issLog.length) (j : Fin out.redemptions.length),
       let cj := cfg.mint.com.eval ⟨(redWits j).nfKey, out.ctxIss⟩ (redWits j).r
-      cfg.mint.tag issLog[a].c issLog[a].ctxIss = cfg.mint.tag cj out.ctxIss →
-        ihatTagDistinct cfg.proofFreeIssue ⟨issLog[a].c, issLog[a].ctxIss⟩ ⟨cj, out.ctxIss⟩ = false)
+      cfg.mint.tag issLog[a].c issLog[a].salt issLog[a].ctxIss =
+          cfg.mint.tag cj (redWits j).salt out.ctxIss →
+        ihatTagDistinct cfg.proofFreeIssue ⟨issLog[a].c, issLog[a].salt, issLog[a].ctxIss⟩
+          ⟨cj, (redWits j).salt, out.ctxIss⟩ = false)
     (hComBind :
       let redOpens : List (OpenedMsg (IhatComMsg C.NfKey C.Context) C.Opening) :=
         List.ofFn fun j => ⟨⟨(redWits j).nfKey, out.ctxIss⟩, (redWits j).r⟩
@@ -193,8 +200,9 @@ theorem ihatOmuf_pigeonhole_le [DecidableEq C.Context] [DecidableEq C.Com]
     have hnt := hNoTagColl (aOf j) j (Classical.choose_spec (hNoForge j)).2
     cases hpf : cfg.proofFreeIssue with
     | true =>
-      simpa only [ihatTagDistinct, hpf, ↓reduceIte, decide_eq_false_iff_not, not_not,
-        IhatTagPair.mk.injEq] using hnt
+      simp only [ihatTagDistinct, hpf, ↓reduceIte, decide_eq_false_iff_not, not_not,
+        IhatTagTuple.mk.injEq] at hnt
+      exact ⟨hnt.1, hnt.2.2⟩
     | false =>
       simp only [ihatTagDistinct, hpf, Bool.false_eq_true, ↓reduceIte, decide_eq_false_iff_not,
         not_not] at hnt
@@ -232,17 +240,18 @@ theorem ihatOmuf_pigeonhole_le [DecidableEq C.Context] [DecidableEq C.Com]
   rwa [omufState_budgetOn_eq_card_filter]
 
 /-- Stateful `IHAT-OMUF` handler forwarding accepted issuance queries to the `N`-key signing oracle
-while recording `List (IhatIssueRecord C N)`. -/
+while sampling fresh per-signature salt and recording `List (IhatIssueRecord C N)`. -/
 @[expose] def ihatOmufSignHandler (cfg : IhatConfig C) (N : ℕ)
     (q : IHAT.OmufQuery (ihatTypes C) N) :
     StateT (List (IhatIssueRecord C N))
       (ProbOracleComp (fun _ : MultiKeySignQuery N C.Target => C.Sig))
-      (Option C.Sig) := fun log =>
+      (Option (IhatIssueResponse C.Salt C.Sig)) := fun log =>
   if !cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof then
     pure (none, log)
   else do
-    let σ ← ProbOracleComp.query ⟨q.anchor, cfg.mint.tag q.req.c q.ctxIss⟩
-    return (some σ, ⟨q.anchor, q.ctxIss, q.req.c, q.req.proof⟩ :: log)
+    let salt ← ProbOracleComp.sample cfg.mint.saltSample
+    let σ ← ProbOracleComp.query ⟨q.anchor, cfg.mint.tag q.req.c salt q.ctxIss⟩
+    return (some ⟨salt, σ⟩, ⟨q.anchor, q.ctxIss, q.req.c, salt, q.req.proof⟩ :: log)
 
 /-- Run an `IHAT-OMUF` adversary locally with `N` freshly generated key pairs. -/
 @[expose] def runIhatOmufTranscript (cfg : IhatConfig C) (N : ℕ)
@@ -261,7 +270,7 @@ with `pks e.anchor = pk_j` signed `tgt_j`. -/
     [Inhabited C.Target] [Inhabited C.Sig]
     (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) (n + 1)) :
     MultiKeyForger (n + 1) C.PK C.Target C.Sig := fun pks => do
   let (out, log) ← (ProbOracleComp.simulateState (ihatOmufSignHandler cfg (n + 1)) (A pks)).run []
@@ -275,9 +284,9 @@ with `pks e.anchor = pk_j` signed `tgt_j`. -/
       else match out.anchors[w.anchorIdx]? with
       | none => none
       | some pkJ =>
-        let tgt := cfg.mint.tag (cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r) out.ctxIss
+        let tgt := cfg.mint.tag (cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r) w.salt out.ctxIss
         let alreadySigned := log.any fun e =>
-          decide (pks e.anchor = pkJ ∧ cfg.mint.tag e.c e.ctxIss = tgt)
+          decide (pks e.anchor = pkJ ∧ cfg.mint.tag e.c e.salt e.ctxIss = tgt)
         if alreadySigned then none
         else ((List.finRange (n + 1)).find? fun k => decide (pks k = pkJ)).map
           fun k => (⟨k, tgt, w.sig⟩ : MultiKeyForgery (n + 1) C.Target C.Sig)
@@ -289,7 +298,7 @@ trivially with zero queries; delegates `N = n + 1` to `singleKeyOfMultiKeyForger
     [Inhabited C.Target] [Inhabited C.Sig]
     (cfg : IhatConfig C) (N : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     Signature.Forger C.PK C.Target C.Sig :=
   match N with
@@ -301,7 +310,7 @@ theorem ihatOmufSingleKeyForger_queryBound [DecidableEq C.Nullifier] [DecidableE
     [Inhabited C.Target] [Inhabited C.Sig]
     (cfg : IhatConfig C) (N : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) {q : ℕ}
     (hA : ∀ pks, (A pks).IsQueryBounded q) (pk : C.PK) :
     (ihatOmufSingleKeyForger cfg N redExtract A pk).IsQueryBounded q := by
@@ -315,32 +324,34 @@ theorem ihatOmufSingleKeyForger_queryBound [DecidableEq C.Nullifier] [DecidableE
         unfold ihatOmufSignHandler
         split_ifs
         · exact .pure _ 1
-        · exact (ProbOracleComp.IsQueryBounded.query _).bind_pure)
+        · exact ProbOracleComp.isCostBounded_sample_bind fun _ =>
+            (ProbOracleComp.IsQueryBounded.query _).bind_pure)
       (hA pks) []
     rw [Nat.one_mul] at hsim
     exact hsim.bind_pure
 
 /-- Explicit tag-collision reduction for `IHAT-OMUF` (independent of `issExtract`). -/
-@[expose] def ihatOmufTagCollider [DecidableEq C.Context]
+@[expose] def ihatOmufTagCollider [DecidableEq C.Context] [DecidableEq C.Salt]
     [DecidableEq C.Com] [DecidableEq C.Target]
     (cfg : IhatConfig C) (N : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
-    ProbComp (Option (IhatTagPair C.Com C.Context × IhatTagPair C.Com C.Context)) := do
+    ProbComp (Option (IhatTagTuple C.Com C.Salt C.Context ×
+      IhatTagTuple C.Com C.Salt C.Context)) := do
   let (_, out, log) ← runIhatOmufTranscript cfg N A
   return out.redemptions.findSome? fun r =>
     let stmt := IhatRedeemStmt.ofParams (out.redeemParams r.chal) r.req.nf
     match redExtract stmt r.req.proof with
     | none => none
     | some w =>
-      let p₂ : IhatTagPair C.Com C.Context :=
-        ⟨cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r, out.ctxIss⟩
+      let p₂ : IhatTagTuple C.Com C.Salt C.Context :=
+        ⟨cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r, w.salt, out.ctxIss⟩
       (log.find? fun e =>
-        let p₁ : IhatTagPair C.Com C.Context := ⟨e.c, e.ctxIss⟩
+        let p₁ : IhatTagTuple C.Com C.Salt C.Context := ⟨e.c, e.salt, e.ctxIss⟩
         ihatTagDistinct cfg.proofFreeIssue p₁ p₂ &&
-          decide (cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss)).map
-        fun e => (⟨e.c, e.ctxIss⟩, p₂)
+          decide (cfg.mint.tag p₁.c p₁.salt p₁.ctxIss = cfg.mint.tag p₂.c p₂.salt p₂.ctxIss)).map
+        fun e => (⟨e.c, e.salt, e.ctxIss⟩, p₂)
 
 /-- Explicit `Commitment.Scheme.bindingExperiment` reduction for `IHAT-OMUF`. -/
 @[expose] def ihatOmufComBinder [DecidableEq C.Context] [DecidableEq C.NfKey]
@@ -349,7 +360,7 @@ theorem ihatOmufSingleKeyForger_queryBound [DecidableEq C.Nullifier] [DecidableE
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     Unit → ProbComp (Commitment.BindingCollision
       (IhatComMsg C.NfKey C.Context) C.Com C.Opening) := fun _ => do
@@ -369,6 +380,78 @@ theorem ihatOmufSingleKeyForger_queryBound [DecidableEq C.Nullifier] [DecidableE
     let r₀ ← cfg.mint.com.openSample
     let m₀ : IhatComMsg C.NfKey C.Context := ⟨k₀, out.ctxIss⟩
     return ⟨cfg.mint.com.eval m₀ r₀, m₀, r₀, m₀, r₀⟩
+
+/-- Context-free `NfKey`-only binding reduction derived from `ihatOmufComBinder`: projects both
+opened messages `(nfKey, ctxIss)` onto their `nfKey` component. When `cfg.proofFreeIssue = true`
+and `cfg.mint.com.eval` depends only on `nfKey` (as in `vole-mole-rs` `Com(r)`),
+`eval_bindingExperiment_ihatOmufNfKeyBinder_eq` proves that every binding win of
+`ihatOmufComBinder` is already a genuine `nfKey` collision `nfKey₀ ≠ nfKey₁`. -/
+@[expose] def ihatOmufNfKeyBinder [DecidableEq C.Context] [DecidableEq C.NfKey]
+    [DecidableEq C.Com]
+    (cfg : IhatConfig C) (N : ℕ)
+    (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
+      Option (IhatIssueWit C.NfKey C.Opening))
+    (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
+    (A : IHAT.OmufAdversary (ihatTypes C) N) :
+    Unit → ProbComp (Commitment.BindingCollision C.NfKey C.Com C.Opening) := fun _ =>
+  (fun col => ⟨col.commitment, col.msg₀.nfKey, col.opening₀, col.msg₁.nfKey, col.opening₁⟩) <$>
+    ihatOmufComBinder cfg N issExtract redExtract A ()
+
+/-- When `cfg.proofFreeIssue = true` and `cfg.mint.com.eval` factors through a context-free
+`nfCom : BlindCom C.NfKey C.Com C.Opening`, `ihatOmufComBinder`'s binding experiment has the exact
+same law as `nfCom`'s `NfKey`-only binding experiment with `ihatOmufNfKeyBinder`, because every
+extracted opening in `redOpens` shares `out.ctxIss` so `msg₀ ≠ msg₁ ↔ msg₀.nfKey ≠ msg₁.nfKey`. -/
+theorem eval_bindingExperiment_ihatOmufNfKeyBinder_eq
+    [DecidableEq C.Context] [DecidableEq C.NfKey] [DecidableEq C.Com]
+    [Nontrivial C.NfKey] [Nonempty C.Context]
+    (cfg : IhatConfig C) (N : ℕ)
+    (hpf : cfg.proofFreeIssue = true)
+    (nfCom : BlindCom C.NfKey C.Com C.Opening)
+    (hfac : ∀ m r, cfg.mint.com.eval m r = nfCom.eval m.nfKey r)
+    (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
+      Option (IhatIssueWit C.NfKey C.Opening))
+    (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
+    (A : IHAT.OmufAdversary (ihatTypes C) N) :
+    (cfg.mint.com.toCommitmentScheme.bindingExperiment
+        (ihatOmufComBinder cfg N issExtract redExtract A)).eval =
+      (nfCom.toCommitmentScheme.bindingExperiment
+        (ihatOmufNfKeyBinder cfg N issExtract redExtract A)).eval := by
+  simp only [Commitment.Scheme.bindingExperiment, BlindCom.toCommitmentScheme,
+    Commitment.Scheme.isBindingCollision, ihatOmufNfKeyBinder, ihatOmufComBinder, hpf, ↓reduceIte,
+    List.nil_append, pmf_norm]
+  refine congrArg (ProbComp.eval (runIhatOmufTranscript cfg N A)).bind
+    (funext fun ⟨pks, out, log⟩ => ?_)
+  let redOpens : List (OpenedMsg (IhatComMsg C.NfKey C.Context) C.Opening) :=
+    out.redemptions.filterMap fun r =>
+      (redExtract (IhatRedeemStmt.ofParams (out.redeemParams r.chal) r.req.nf) r.req.proof).map
+        fun w => ⟨⟨w.nfKey, out.ctxIss⟩, w.r⟩
+  cases hcol : findBindingCollision cfg.mint.com.eval redOpens with
+  | some col =>
+    obtain ⟨h0, h1, _, _, _⟩ := findBindingCollision_some hcol
+    have hctx : ∀ x ∈ redOpens, x.msg.ctxIss = out.ctxIss := by
+      intro x hx
+      obtain ⟨r, _, hmap⟩ := List.mem_filterMap.mp hx
+      cases hred : redExtract (IhatRedeemStmt.ofParams (out.redeemParams r.chal) r.req.nf)
+          r.req.proof with
+      | none => simp [hred] at hmap
+      | some w =>
+        simp only [hred, Option.map_some, Option.some.injEq] at hmap
+        rw [← hmap]
+    have hc0 := hctx _ h0
+    have hc1 := hctx _ h1
+    have hneq : (col.msg₀ ≠ col.msg₁) ↔ (col.msg₀.nfKey ≠ col.msg₁.nfKey) := by
+      constructor
+      · intro hne heq
+        apply hne
+        cases hm0 : col.msg₀; cases hm1 : col.msg₁
+        simp only [hm0, hm1] at hc0 hc1 heq
+        rw [heq, hc0, hc1]
+      · intro hne heq; exact hne (congrArg IhatComMsg.nfKey heq)
+    simp only [pmf_norm, hfac, decide_eq_decide.mpr hneq]
+  | none =>
+    simp only [pmf_norm, ne_eq, not_true_eq_false, decide_false, Bool.false_and]
 
 /-- Extractor-independent issuance-proof extraction-failure adversary for `IHAT-OMUF`. -/
 @[expose] def ihatOmufIssueExtractAdv (cfg : IhatConfig C) (N : ℕ)
@@ -391,12 +474,13 @@ abbrev OmufTr (C : IhatCarriers) (N : ℕ) : Type :=
 
 private def omufSignQueries {N : ℕ} (cfg : IhatConfig C)
     (log : List (IhatIssueRecord C N)) : List (MultiKeySignQuery N C.Target) :=
-  (log.map fun e => (⟨e.anchor, cfg.mint.tag e.c e.ctxIss⟩ : MultiKeySignQuery N C.Target)).reverse
+  (log.map fun e =>
+    (⟨e.anchor, cfg.mint.tag e.c e.salt e.ctxIss⟩ : MultiKeySignQuery N C.Target)).reverse
 
 private def omufFindForge [DecidableEq C.Nullifier] [DecidableEq C.Target]
     (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (pks : Fin (n + 1) → C.PK) (out : IHAT.OmufOutput (ihatTypes C))
     (log : List (IhatIssueRecord C (n + 1))) :
     Option (MultiKeyForgery (n + 1) C.Target C.Sig) :=
@@ -410,37 +494,38 @@ private def omufFindForge [DecidableEq C.Nullifier] [DecidableEq C.Target]
       else match out.anchors[w.anchorIdx]? with
       | none => none
       | some pkJ =>
-        let tgt := cfg.mint.tag (cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r) out.ctxIss
+        let tgt := cfg.mint.tag (cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r) w.salt out.ctxIss
         let alreadySigned := log.any fun e =>
-          decide (pks e.anchor = pkJ ∧ cfg.mint.tag e.c e.ctxIss = tgt)
+          decide (pks e.anchor = pkJ ∧ cfg.mint.tag e.c e.salt e.ctxIss = tgt)
         if alreadySigned then none
         else ((List.finRange (n + 1)).find? fun k => decide (pks k = pkJ)).map
           fun k => (⟨k, tgt, w.sig⟩ : MultiKeyForgery (n + 1) C.Target C.Sig)
 
-private def omufFindTagColl [DecidableEq C.Context] [DecidableEq C.Com] [DecidableEq C.Target]
+private def omufFindTagColl [DecidableEq C.Context] [DecidableEq C.Salt]
+    [DecidableEq C.Com] [DecidableEq C.Target]
     (cfg : IhatConfig C) {N : ℕ}
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (out : IHAT.OmufOutput (ihatTypes C)) (log : List (IhatIssueRecord C N)) :
-    Option (IhatTagPair C.Com C.Context × IhatTagPair C.Com C.Context) :=
+    Option (IhatTagTuple C.Com C.Salt C.Context × IhatTagTuple C.Com C.Salt C.Context) :=
   out.redemptions.findSome? fun r =>
     match redExtract (IhatRedeemStmt.ofParams (out.redeemParams r.chal) r.req.nf) r.req.proof with
     | none => none
     | some w =>
-      let p₂ : IhatTagPair C.Com C.Context :=
-        ⟨cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r, out.ctxIss⟩
+      let p₂ : IhatTagTuple C.Com C.Salt C.Context :=
+        ⟨cfg.mint.com.eval ⟨w.nfKey, out.ctxIss⟩ w.r, w.salt, out.ctxIss⟩
       (log.find? fun e =>
-        let p₁ : IhatTagPair C.Com C.Context := ⟨e.c, e.ctxIss⟩
+        let p₁ : IhatTagTuple C.Com C.Salt C.Context := ⟨e.c, e.salt, e.ctxIss⟩
         ihatTagDistinct cfg.proofFreeIssue p₁ p₂ &&
-          decide (cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss)).map
-        fun e => (⟨e.c, e.ctxIss⟩, p₂)
+          decide (cfg.mint.tag p₁.c p₁.salt p₁.ctxIss = cfg.mint.tag p₂.c p₂.salt p₂.ctxIss)).map
+        fun e => (⟨e.c, e.salt, e.ctxIss⟩, p₂)
 
 /-- Committed `(msg, opening)` pairs extracted from logged issuance and output redemption proofs. -/
 @[expose] def omufOpenedMsgs (cfg : IhatConfig C) {N : ℕ}
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (out : IHAT.OmufOutput (ihatTypes C)) (log : List (IhatIssueRecord C N)) :
     List (OpenedMsg (IhatComMsg C.NfKey C.Context) C.Opening) :=
   (if cfg.proofFreeIssue then [] else log.filterMap fun e =>
@@ -458,21 +543,23 @@ private def omufFindTagColl [DecidableEq C.Context] [DecidableEq C.Com] [Decidab
 private def omufEvForge [DecidableEq C.Nullifier] [DecidableEq C.Target]
     [Inhabited C.Target] [Inhabited C.Sig] (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig)) : OmufTr C (n + 1) → Bool
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig)) :
+    OmufTr C (n + 1) → Bool
   | (pks, out, log) =>
     let f := (omufFindForge cfg n redExtract pks out log).getD ⟨0, default, default⟩
     cfg.mint.sig.verify (pks f.slot) f.msg f.sig &&
       decide (⟨f.slot, f.msg⟩ ∉ omufSignQueries cfg log)
 
-private def omufEvTag [DecidableEq C.Context] [DecidableEq C.Com] [DecidableEq C.Target]
+private def omufEvTag [DecidableEq C.Context] [DecidableEq C.Salt]
+    [DecidableEq C.Com] [DecidableEq C.Target]
     (cfg : IhatConfig C) {N : ℕ}
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig)) : OmufTr C N → Bool
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig)) : OmufTr C N → Bool
   | (_, out, log) =>
     match omufFindTagColl cfg redExtract out log with
     | none => false
     | some (p₁, p₂) => ihatTagDistinct cfg.proofFreeIssue p₁ p₂ &&
-        decide (cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss)
+        decide (cfg.mint.tag p₁.c p₁.salt p₁.ctxIss = cfg.mint.tag p₂.c p₂.salt p₂.ctxIss)
 
 /-- Transcript predicate checking whether `findBindingCollision` finds a collision among extracted
 openings in `omufOpenedMsgs`. -/
@@ -481,7 +568,7 @@ openings in `omufOpenedMsgs`. -/
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig)) : OmufTr C N → Bool
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig)) : OmufTr C N → Bool
   | (_, out, log) =>
     (findBindingCollision cfg.mint.com.eval
       (omufOpenedMsgs cfg issExtract redExtract out log)).isSome
@@ -506,7 +593,7 @@ openings in `omufOpenedMsgs`. -/
 /-- Transcript predicate for redemption-proof extraction failure. -/
 @[expose] noncomputable def omufEvRed (cfg : IhatConfig C) {N : ℕ}
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig)) : OmufTr C N → Bool
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig)) : OmufTr C N → Bool
   | (_, out, _) =>
     omufListExtractFail cfg.redeemSys redExtract
       (out.redemptions.map fun r =>
@@ -516,8 +603,9 @@ private lemma ihatOmufSignHandler_run (cfg : IhatConfig C) (N : ℕ)
     (q : IHAT.OmufQuery (ihatTypes C) N) (log : List (IhatIssueRecord C N)) :
     (ihatOmufSignHandler cfg N q).run log =
       if !cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof then pure (none, log)
-      else ProbOracleComp.query ⟨q.anchor, cfg.mint.tag q.req.c q.ctxIss⟩ >>=
-        fun σ => pure (some σ, ⟨q.anchor, q.ctxIss, q.req.c, q.req.proof⟩ :: log) := rfl
+      else ProbOracleComp.sample cfg.mint.saltSample >>= fun salt =>
+        ProbOracleComp.query ⟨q.anchor, cfg.mint.tag q.req.c salt q.ctxIss⟩ >>= fun σ =>
+        pure (some ⟨salt, σ⟩, ⟨q.anchor, q.ctxIss, q.req.c, salt, q.req.proof⟩ :: log) := rfl
 
 /-- Evaluates `IHAT.omufExperiment (commitProveIHAT cfg) N A` by mapping `omufEvAcc cfg` over the
 logged transcript `runIhatOmufTranscript cfg N A`. -/
@@ -544,8 +632,8 @@ theorem eval_omufExperiment_eq_map_transcript [DecidableEq C.Context]
         dsimp only [IHAT.omufOracle, commitProveIHAT]
         cases cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof <;>
           simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-            ProbOracleComp.run_bind, ProbOracleComp.run_query, ProbOracleComp.run_pure,
-            List.map_cons, pmf_norm]) (A fun k => (keys k).1) []]
+            ProbOracleComp.run_bind, ProbOracleComp.run_sample, ProbOracleComp.run_query,
+            ProbOracleComp.run_pure, List.map_cons, pmf_norm]) (A fun k => (keys k).1) []]
   simp only [omufEvAcc, pmf_norm]
 
 private lemma mem_support_runIhatOmufTranscript_verify (cfg : IhatConfig C) (N : ℕ)
@@ -562,7 +650,8 @@ private lemma mem_support_runIhatOmufTranscript_verify (cfg : IhatConfig C) (N :
   rw [ihatOmufSignHandler_run] at hstep
   cases hv : cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof <;>
     simp only [hv, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-      ProbOracleComp.run_pure, ProbOracleComp.run_bind, ProbOracleComp.run_query] at hstep <;>
+      ProbOracleComp.run_pure, ProbOracleComp.run_bind, ProbOracleComp.run_sample,
+      ProbOracleComp.run_query] at hstep <;>
     supp_cases hstep
   · exact hl
   · exact fun e he => (List.mem_cons.mp he).elim (fun h => h ▸ hv) (hl e)
@@ -570,7 +659,7 @@ private lemma mem_support_runIhatOmufTranscript_verify (cfg : IhatConfig C) (N :
 private lemma eval_multiKeyEufCma_eq_map_transcript [DecidableEq C.Nullifier]
     [DecidableEq C.Target] [Inhabited C.Target] [Inhabited C.Sig] (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) (n + 1)) :
     (Signature.multiKeyEufCmaExperiment cfg.mint.sig (n + 1)
         (ihatOmufMultiKeyForger cfg n redExtract A)).eval =
@@ -598,8 +687,8 @@ private lemma eval_multiKeyEufCma_eq_map_transcript [DecidableEq C.Nullifier]
       rw [ihatOmufSignHandler_run] at hstep
       cases hv : cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof <;>
         simp only [hv, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-          ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
-          ProbOracleComp.runWith_pure] at hstep <;> supp_cases hstep
+          ProbOracleComp.runWith_bind, ProbOracleComp.runWith_sample,
+          ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure] at hstep <;> supp_cases hstep
       · exact hq
       · simp only [omufSignQueries, List.map_append, List.map_cons, List.map_nil,
           List.reverse_cons, hq]) (A pks) ([], []) rfl
@@ -609,8 +698,10 @@ private lemma eval_multiKeyEufCma_eq_map_transcript [DecidableEq C.Nullifier]
       rw [ihatOmufSignHandler_run]
       cases cfg.mint.issueProof.verify ⟨q.ctxIss, q.req.c⟩ q.req.proof <;>
         simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-          ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure,
-          ProbOracleComp.run_bind, ProbOracleComp.run_query, ProbOracleComp.run_pure, pmf_norm])
+          ProbOracleComp.runWith_bind, ProbOracleComp.runWith_sample,
+          ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure,
+          ProbOracleComp.run_bind, ProbOracleComp.run_sample, ProbOracleComp.run_query,
+          ProbOracleComp.run_pure, pmf_norm])
     (A pks) ([], [])
   change (ProbOracleComp.runWith jointO (A pks) ([], [])).map _ =
     (ProbOracleComp.runWith trO (A pks) []).map _
@@ -622,10 +713,10 @@ private lemma eval_multiKeyEufCma_eq_map_transcript [DecidableEq C.Nullifier]
   · simp only [h0, ite_self]
   · simp only [hinv out (log, signLog) h0, omufEvForge, omufFindForge, pks]
 
-private lemma eval_tagCollider_eq_map_transcript [DecidableEq C.Context]
+private lemma eval_tagCollider_eq_map_transcript [DecidableEq C.Context] [DecidableEq C.Salt]
     [DecidableEq C.Com] [DecidableEq C.Target] (cfg : IhatConfig C) (N : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     (ihatTagCollisionExperiment cfg (ihatOmufTagCollider cfg N redExtract A)).eval =
       (runIhatOmufTranscript cfg N A).eval.map (omufEvTag cfg redExtract) := by
@@ -644,7 +735,7 @@ theorem eval_comBinder_eq_map_transcript [DecidableEq C.Context] [DecidableEq C.
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     (cfg.mint.com.toCommitmentScheme.bindingExperiment
         (ihatOmufComBinder cfg N issExtract redExtract A)).eval =
@@ -695,7 +786,7 @@ theorem eval_issExtractAdv_eq_map_transcript (cfg : IhatConfig C) (N : ℕ)
 mapping `omufEvRed` over `runIhatOmufTranscript`. -/
 theorem eval_redExtractAdv_eq_map_transcript (cfg : IhatConfig C) (N : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     (multiExtractFailExperiment cfg.redeemSys redExtract
         (ihatOmufRedeemExtractAdv cfg N A)).eval =
@@ -731,7 +822,7 @@ private theorem omufAccept_redemptions_spec (cfg : IhatConfig C)
 private lemma omufFindForge_some_valid [DecidableEq C.Nullifier] [DecidableEq C.Target]
     (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     {pks : Fin (n + 1) → C.PK} {out : IHAT.OmufOutput (ihatTypes C)}
     {log : List (IhatIssueRecord C (n + 1))} {f : MultiKeyForgery (n + 1) C.Target C.Sig}
     (hf : omufFindForge cfg n redExtract pks out log = some f) :
@@ -766,10 +857,10 @@ private lemma omufFindForge_some_valid [DecidableEq C.Nullifier] [DecidableEq C.
 private lemma omufNoForge_of_evForge_false [DecidableEq C.Nullifier] [DecidableEq C.Target]
     [Inhabited C.Target] [Inhabited C.Sig] (cfg : IhatConfig C) (n : ℕ)
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     {pks : Fin (n + 1) → C.PK} {out : IHAT.OmufOutput (ihatTypes C)}
     {log : List (IhatIssueRecord C (n + 1))}
-    {redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Sig}
+    {redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig}
     (hHonest : IHAT.allHonestAnchors pks out.anchors = true)
     (hEv : omufEvForge cfg n redExtract (pks, out, log) = false)
     (hRedExt : ∀ j : Fin out.redemptions.length,
@@ -781,9 +872,9 @@ private lemma omufNoForge_of_evForge_false [DecidableEq C.Nullifier] [DecidableE
           out.redemptions[j].req.nf) (redWits j)) :
     ∀ j : Fin out.redemptions.length, ∃ a : Fin log.length,
       pks log[a].anchor = out.anchors[(redWits j).anchorIdx]'(hRedRel j).anchorIdx_lt ∧
-      cfg.mint.tag log[a].c log[a].ctxIss =
+      cfg.mint.tag log[a].c log[a].salt log[a].ctxIss =
         cfg.mint.tag (cfg.mint.com.eval ⟨(redWits j).nfKey, out.ctxIss⟩ (redWits j).r)
-          out.ctxIss := by
+          (redWits j).salt out.ctxIss := by
   have hFindNone : omufFindForge cfg n redExtract pks out log = none := by
     cases hf : omufFindForge cfg n redExtract pks out log with
     | none => rfl
@@ -810,20 +901,22 @@ private lemma omufNoForge_of_evForge_false [DecidableEq C.Nullifier] [DecidableE
       exact ⟨⟨a, ha⟩, of_decide_eq_true hpred⟩
     · exact nomatch hnone
 
-private lemma omufNoTagColl_of_evTag_false [DecidableEq C.Context] [DecidableEq C.Com]
-    [DecidableEq C.Target] (cfg : IhatConfig C) {N : ℕ}
+private lemma omufNoTagColl_of_evTag_false [DecidableEq C.Context] [DecidableEq C.Salt]
+    [DecidableEq C.Com] [DecidableEq C.Target] (cfg : IhatConfig C) {N : ℕ}
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     {pks : Fin N → C.PK} {out : IHAT.OmufOutput (ihatTypes C)} {log : List (IhatIssueRecord C N)}
-    {redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Sig}
+    {redWits : Fin out.redemptions.length → IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig}
     (hEv : omufEvTag cfg redExtract (pks, out, log) = false)
     (hRedExt : ∀ j : Fin out.redemptions.length,
       redExtract (IhatRedeemStmt.ofParams (out.redeemParams out.redemptions[j].chal)
         out.redemptions[j].req.nf) out.redemptions[j].req.proof = some (redWits j)) :
     ∀ (a : Fin log.length) (j : Fin out.redemptions.length),
       let cj := cfg.mint.com.eval ⟨(redWits j).nfKey, out.ctxIss⟩ (redWits j).r
-      cfg.mint.tag log[a].c log[a].ctxIss = cfg.mint.tag cj out.ctxIss →
-        ihatTagDistinct cfg.proofFreeIssue ⟨log[a].c, log[a].ctxIss⟩ ⟨cj, out.ctxIss⟩ = false := by
+      cfg.mint.tag log[a].c log[a].salt log[a].ctxIss =
+          cfg.mint.tag cj (redWits j).salt out.ctxIss →
+        ihatTagDistinct cfg.proofFreeIssue ⟨log[a].c, log[a].salt, log[a].ctxIss⟩
+          ⟨cj, (redWits j).salt, out.ctxIss⟩ = false := by
   have htcNone : omufFindTagColl cfg redExtract out log = none := by
     cases htc : omufFindTagColl cfg redExtract out log with
     | none => rfl
@@ -861,7 +954,7 @@ per-redemption verification, and per-redemption witness extraction. -/
 theorem omufAccept_unpack [DecidableEq C.Context] [DecidableEq C.Nullifier]
     (cfg : IhatConfig C) {N : ℕ}
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     {pks : Fin N → C.PK} {out : IHAT.OmufOutput (ihatTypes C)}
     {log : List (IhatIssueRecord C N)}
     (hAcc : omufEvAcc cfg (pks, out, log) = true)
@@ -896,12 +989,13 @@ theorem omufAccept_unpack [DecidableEq C.Context] [DecidableEq C.Nullifier]
 
 private lemma omufTranscript_accept_implies_bad
     [DecidableEq C.Context] [DecidableEq C.NfKey] [DecidableEq C.Nullifier]
-    [DecidableEq C.Com] [DecidableEq C.Target] [Inhabited C.Target] [Inhabited C.Sig]
+    [DecidableEq C.Com] [DecidableEq C.Salt] [DecidableEq C.Target]
+    [Inhabited C.Target] [Inhabited C.Sig]
     (cfg : IhatConfig C) (n : ℕ)
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     {pks : Fin (n + 1) → C.PK} {out : IHAT.OmufOutput (ihatTypes C)}
     {log : List (IhatIssueRecord C (n + 1))}
     (hLogVer : ∀ e ∈ log, cfg.mint.issueProof.verify ⟨e.ctxIss, e.c⟩ e.proof = true)
@@ -976,13 +1070,14 @@ asymptotic PPT theorem; `#7068`) covering both proof-bearing and proof-free tagg
 and handling `N = 0` and duplicate Anchor public keys without extra hypotheses. -/
 theorem commitProveIHAT_omufExperiment_succProbability_le
     [DecidableEq C.Context] [DecidableEq C.NfKey] [DecidableEq C.Nullifier]
-    [DecidableEq C.Com] [DecidableEq C.Target] [Inhabited C.Target] [Inhabited C.Sig]
+    [DecidableEq C.Com] [DecidableEq C.Salt] [DecidableEq C.Target]
+    [Inhabited C.Target] [Inhabited C.Sig]
     [Nontrivial (IhatComMsg C.NfKey C.Context)]
     (cfg : IhatConfig C) (N : ℕ)
     (issExtract : IhatIssueStmt C.Context C.Com → C.IssueProof →
       Option (IhatIssueWit C.NfKey C.Opening))
     (redExtract : IhatRedeemStmt C.PK C.Context C.Challenge C.Nullifier →
-      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Sig))
+      C.RedeemProof → Option (IhatRedeemWit C.NfKey C.Opening C.Salt C.Sig))
     (A : IHAT.OmufAdversary (ihatTypes C) N) :
     Experiment.succProbability (IHAT.omufExperiment (commitProveIHAT cfg) N A) ≤
       (N : ℝ≥0) * Experiment.succProbability
@@ -1037,25 +1132,29 @@ theorem commitProveIHAT_omufExperiment_succProbability_le
       ennreal_to_nnreal [Experiment.succProbability, Game.succProbability] using hUnion
 
 /-- When `proofFreeIssue = false` and `tag` is injective in its commitment argument (in particular
-`tag c _ = c`), the tag-collision term is identically `0`. -/
+`tag c _ _ = c`), the tag-collision term is identically `0`. -/
 theorem ihatTagCollisionExperiment_eq_zero_of_com_inj
-    [DecidableEq C.Com] [DecidableEq C.Context] [DecidableEq C.Target]
+    [DecidableEq C.Com] [DecidableEq C.Salt] [DecidableEq C.Context] [DecidableEq C.Target]
     (cfg : IhatConfig C) (hPB : cfg.proofFreeIssue = false)
-    (hInj : ∀ c₁ c₂ ctx₁ ctx₂, cfg.mint.tag c₁ ctx₁ = cfg.mint.tag c₂ ctx₂ → c₁ = c₂)
-    (B : ProbComp (Option (IhatTagPair C.Com C.Context × IhatTagPair C.Com C.Context))) :
+    (hInj : ∀ c₁ c₂ s₁ s₂ ctx₁ ctx₂,
+      cfg.mint.tag c₁ s₁ ctx₁ = cfg.mint.tag c₂ s₂ ctx₂ → c₁ = c₂)
+    (B : ProbComp (Option (IhatTagTuple C.Com C.Salt C.Context ×
+      IhatTagTuple C.Com C.Salt C.Context))) :
     Experiment.succProbability (ihatTagCollisionExperiment cfg B) = 0 := by
-  have hstep : ∀ x : Option (IhatTagPair C.Com C.Context × IhatTagPair C.Com C.Context),
+  have hstep : ∀ x : Option (IhatTagTuple C.Com C.Salt C.Context ×
+      IhatTagTuple C.Com C.Salt C.Context),
       (match x with
         | none => pure false
         | some (p₁, p₂) =>
           pure (ihatTagDistinct cfg.proofFreeIssue p₁ p₂ &&
-            decide (cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss)) :
+            decide (cfg.mint.tag p₁.c p₁.salt p₁.ctxIss =
+              cfg.mint.tag p₂.c p₂.salt p₂.ctxIss)) :
           ProbComp Bool).eval =
         PMF.pure false := by
     rintro (_ | ⟨p₁, p₂⟩)
     · exact ProbComp.eval_pure false
-    · by_cases ht : cfg.mint.tag p₁.c p₁.ctxIss = cfg.mint.tag p₂.c p₂.ctxIss
-      · have hc : p₁.c = p₂.c := hInj _ _ _ _ ht
+    · by_cases ht : cfg.mint.tag p₁.c p₁.salt p₁.ctxIss = cfg.mint.tag p₂.c p₂.salt p₂.ctxIss
+      · have hc : p₁.c = p₂.c := hInj _ _ _ _ _ _ ht
         simp only [ihatTagDistinct, hPB, Bool.false_eq_true, ↓reduceIte, hc, ne_eq,
           not_true_eq_false, decide_false, Bool.false_and, ProbComp.eval_pure]
       · simp only [ht, decide_false, Bool.and_false, ProbComp.eval_pure]
@@ -1071,8 +1170,8 @@ end OMUF
 private example :
     let C : IhatCarriers :=
       { PK := Fin 3, SK := Fin 3, Context := Bool, Challenge := Unit, NfKey := Bool
-        Nullifier := Bool × ℕ, Com := Bool, Opening := Unit, Target := Bool, Sig := Fin 3
-        IssueProof := Unit, RedeemProof := IhatRedeemWit Bool Unit (Fin 3) }
+        Nullifier := Bool × ℕ, Com := Bool, Opening := Unit, Salt := Bool, Target := Bool
+        Sig := Fin 3, IssueProof := Unit, RedeemProof := IhatRedeemWit Bool Unit Bool (Fin 3) }
     let mkCfg (pf : Bool) : IhatConfig C :=
       let com : BlindCom (IhatComMsg Bool Bool) Bool Unit := ⟨pure (), fun m _ => m.nfKey⟩
       let sig : Signature.Scheme (Fin 3) (Fin 3) Bool (Fin 3) :=
@@ -1082,32 +1181,34 @@ private example :
         deriveNf := fun k ctxRed idx => (xor k ctxRed, idx)
         proofFreeIssue := pf
         mint :=
-          { com := com, tag := fun c _ => c, sig := sig
+          { com := com, saltSample := pure false, tag := fun c _ _ => c, sig := sig
             issueProof :=
               { rel := IhatIssueRel pf com, prove := fun _ _ => pure ()
                 verify := fun _ _ => true, simProve := fun _ => pure () } }
         redeemSys :=
           { rel := IhatRedeemRel none none (fun k ctxRed idx => (xor k ctxRed, idx))
-              com (fun c _ => c) sig
+              com (fun c _ _ => c) sig
             prove := fun _ wit => pure wit
             verify := fun stmt pf => checkIhatRedeemRel none none
-              (fun k ctxRed idx => (xor k ctxRed, idx)) com (fun c _ => c) sig stmt pf
-            simProve := fun _ => pure ⟨0, false, (), 0, 0⟩ }
+              (fun k ctxRed idx => (xor k ctxRed, idx)) com (fun c _ _ => c) sig stmt pf
+            simProve := fun _ => pure ⟨0, false, (), false, 0, 0⟩ }
         issueRel_iff := fun _ _ => Iff.rfl, redeemRel_iff := fun _ _ => Iff.rfl }
     let cfgPB := mkCfg false
     let cfgPF := mkCfg true
     let A : IHAT.OmufAdversary (ihatTypes C) 2 := fun pks => do
       let _ ← ProbOracleComp.query (⟨1, ⟨true, ()⟩, false⟩ : IHAT.OmufQuery (ihatTypes C) 2)
-      return ⟨[pks 0], true, false, 1, [⟨⟨(true, 0), ⟨0, true, (), 0, 0⟩⟩, ()⟩]⟩
+      return ⟨[pks 0], true, false, 1, [⟨⟨(true, 0), ⟨0, true, (), false, 0, 0⟩⟩, ()⟩]⟩
     let redExt : IhatRedeemStmt (Fin 3) Bool Unit (Bool × ℕ) →
-        IhatRedeemWit Bool Unit (Fin 3) → Option (IhatRedeemWit Bool Unit (Fin 3)) :=
+        IhatRedeemWit Bool Unit Bool (Fin 3) → Option (IhatRedeemWit Bool Unit Bool (Fin 3)) :=
       fun _ pf => some pf
     let issExt : IhatIssueStmt Bool Bool → Unit → Option (IhatIssueWit Bool Unit) :=
       fun _ _ => none
     (ihatTagCollisionExperiment cfgPB
-      (pure (some (⟨true, false⟩, ⟨true, true⟩)))).succProbability = 0 ∧
+      (pure (some (⟨true, false, false⟩, ⟨true, false, true⟩)))).succProbability = 0 ∧
     (ihatTagCollisionExperiment cfgPF
-      (pure (some (⟨true, false⟩, ⟨true, true⟩)))).succProbability = 1 ∧
+      (pure (some (⟨true, false, false⟩, ⟨true, false, true⟩)))).succProbability = 1 ∧
+    (ihatTagCollisionExperiment cfgPF
+      (pure (some (⟨true, false, false⟩, ⟨true, true, false⟩)))).succProbability = 1 ∧
     (∀ pk, (ihatOmufSingleKeyForger cfgPF 2 redExt A pk).IsQueryBounded 1) ∧
     (IHAT.omufExperiment (commitProveIHAT cfgPF) 0
       (fun _ => pure ⟨[], false, false, 1, []⟩)).succProbability = 0 ∧
@@ -1121,13 +1222,21 @@ private example :
         0 + (multiExtractFailExperiment cfgPF.redeemSys redExt
           (ihatOmufRedeemExtractAdv cfgPF 2 A)).succProbability := by
   intro C mkCfg cfgPB cfgPF A redExt issExt
-  refine ⟨ihatTagCollisionExperiment_eq_zero_of_com_inj cfgPB rfl (fun _ _ _ _ h => h) _,
-    NNReal.eq ?_, fun pk => ihatOmufSingleKeyForger_queryBound cfgPF 2 redExt A
+  refine ⟨ihatTagCollisionExperiment_eq_zero_of_com_inj cfgPB rfl (fun _ _ _ _ _ _ h => h) _,
+    NNReal.eq ?_, NNReal.eq ?_, fun pk => ihatOmufSingleKeyForger_queryBound cfgPF 2 redExt A
       (fun _ => (ProbOracleComp.IsQueryBounded.query _).bind_pure) pk,
     NNReal.eq ?_, NNReal.eq ?_,
     commitProveIHAT_omufExperiment_succProbability_le cfgPF 2 issExt redExt A⟩
-  · have hne : ({ c := true, ctxIss := false } : IhatTagPair Bool Bool) ≠
-        { c := true, ctxIss := true } := fun h => Bool.false_ne_true (congrArg IhatTagPair.ctxIss h)
+  · have hne : ({ c := true, salt := false, ctxIss := false } : IhatTagTuple Bool Bool Bool) ≠
+        { c := true, salt := false, ctxIss := true } :=
+      fun h => Bool.false_ne_true (congrArg IhatTagTuple.ctxIss h)
+    simp only [ihatTagCollisionExperiment, ihatTagDistinct, cfgPF, mkCfg,
+      Experiment.succProbability, Game.succProbability, hne, ne_eq, not_false_eq_true, decide_true,
+      Bool.and_self, ↓reduceIte, pmf_norm, PMF.pure_apply_self, ENNReal.toNNReal_one,
+      NNReal.coe_one]
+  · have hne : ({ c := true, salt := false, ctxIss := false } : IhatTagTuple Bool Bool Bool) ≠
+        { c := true, salt := true, ctxIss := false } :=
+      fun h => Bool.false_ne_true (congrArg IhatTagTuple.salt h)
     simp only [ihatTagCollisionExperiment, ihatTagDistinct, cfgPF, mkCfg,
       Experiment.succProbability, Game.succProbability, hne, ne_eq, not_false_eq_true, decide_true,
       Bool.and_self, ↓reduceIte, pmf_norm, PMF.pure_apply_self, ENNReal.toNNReal_one,

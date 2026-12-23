@@ -125,8 +125,8 @@ Anchors against `A.toTyped n ck (numKeys n)`. -/
 /-- Word-level tag-collision game averaged over `ck ← cfg.com.keyGen n`. -/
 @[expose] def ihatTagCollisionWordGame (cfg : WordIhatConfig)
     (B : ℕ → List Bool →
-      ProbComp (Option (IhatTagPair (List Bool) (List Bool) ×
-        IhatTagPair (List Bool) (List Bool))))
+      ProbComp (Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+        IhatTagTuple (List Bool) (List Bool) (List Bool))))
     (n : ℕ) : ProbComp Bool := do
   let ck ← cfg.com.keyGen n
   ihatTagCollisionExperiment (cfg.toTyped n ck) (B n ck)
@@ -146,7 +146,7 @@ Anchors against `A.toTyped n ck (numKeys n)`. -/
 @[expose] noncomputable def ihatRedeemMultiExtractWordGame (cfg : WordIhatConfig)
     (redExtract : ℕ → List Bool →
       IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool) → List Bool →
-      Option (IhatRedeemWit (List Bool) (List Bool) (List Bool)))
+      Option (IhatRedeemWit (List Bool) (List Bool) (List Bool) (List Bool)))
     (B : ℕ → List Bool →
       ProbComp (List (IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool) × List Bool)))
     (n : ℕ) : ProbComp Bool := do
@@ -155,19 +155,22 @@ Anchors against `A.toTyped n ck (numKeys n)`. -/
 
 /-- Stateful local word-level `IHAT-OMUF` issuance oracle over
 `keys : List (List Bool × List Bool)`. Out-of-range anchor queries (`q.anchor ≥ keys.length`)
-return `encSilentOption encBits none` without signing or logging. -/
+return `encSilentOption encIhatIssueResponse none` without signing or logging. -/
 @[expose] def ihatOmufWordOracle (cfg : WordIhatConfig) (n : ℕ) (ck : List Bool)
     (keys : List (List Bool × List Bool)) (req : Unit × List Bool) :
     StateT (List WordIhatIssueRecord) ProbComp (List Bool) := fun log =>
   let q := wordIhatOmufQueryDecoder.decode req.2
   if q.anchor < keys.length then
     if !cfg.issueSys.verify n ck (encIhatIssueStmt ⟨q.ctxIss, q.req.c⟩) q.req.proof then
-      pure (encSilentOption encBits none, log)
+      pure (encSilentOption encIhatIssueResponse none, log)
     else do
-      let σ ← cfg.sig.sign (keys.getD q.anchor ([], [])).2 (cfg.tag n ck q.req.c q.ctxIss)
-      return (encSilentOption encBits (some σ), ⟨q.anchor, q.ctxIss, q.req.c, q.req.proof⟩ :: log)
+      let salt ← cfg.saltSample n
+      let σ ← cfg.sig.sign (keys.getD q.anchor ([], [])).2
+        (cfg.tag n ck q.req.c salt q.ctxIss)
+      return (encSilentOption encIhatIssueResponse (some ⟨salt, σ⟩),
+        ⟨q.anchor, q.ctxIss, q.req.c, salt, q.req.proof⟩ :: log)
   else
-    pure (encSilentOption encBits none, log)
+    pure (encSilentOption encIhatIssueResponse none, log)
 
 /-- Local word-level `IHAT-OMUF` transcript sampler: generates `numKeys n` Anchor key pairs, runs
 `A` against `ihatOmufWordOracle`, and returns `(pks, out, log)`. -/
@@ -185,8 +188,8 @@ return `encSilentOption encBits none` without signing or logging. -/
 /-! ### 2. Certified word-level OMUF reduction programs -/
 
 /-- Open stateful `IHAT-OMUF` handler forwarding accepted issuance queries to the external
-`WordMultiKeySignQuery` oracle (truncating signature replies to `sigBound n tgt.length` bits) while
-logging `List WordIhatIssueRecord`. -/
+`WordMultiKeySignQuery` oracle (sampling fresh salt and truncating signature replies to
+`sigBound n tgt.length` bits) while logging `List WordIhatIssueRecord`. -/
 @[expose] def ihatOmufSignHandlerWord (cfg : WordIhatConfig) (sigBound : ℕ → ℕ → ℕ)
     (n : ℕ) (ck : List Bool) (numAnchors : ℕ) (req : Unit × List Bool)
     (log : List WordIhatIssueRecord) :
@@ -194,16 +197,17 @@ logging `List WordIhatIssueRecord`. -/
   let q := wordIhatOmufQueryDecoder.decode req.2
   if q.anchor < numAnchors then
     if !cfg.issueSys.verify n ck (encIhatIssueStmt ⟨q.ctxIss, q.req.c⟩) q.req.proof then
-      pure (encSilentOption encBits none, log)
-    else
-      let tgt := cfg.tag n ck q.req.c q.ctxIss
+      pure (encSilentOption encIhatIssueResponse none, log)
+    else do
+      let salt ← ProbOracleComp.sample (cfg.saltSample n)
+      let tgt := cfg.tag n ck q.req.c salt q.ctxIss
       let mq : WordMultiKeySignQuery := ⟨q.anchor, tgt⟩
-      (fun σ => (encSilentOption encBits (some σ),
-        ⟨q.anchor, q.ctxIss, q.req.c, q.req.proof⟩ :: log)) <$>
-        (List.take (sigBound n tgt.length) <$>
-          ProbOracleComp.query ((), encWordMultiKeySignQuery mq))
+      let σ ← List.take (sigBound n tgt.length) <$>
+        ProbOracleComp.query ((), encWordMultiKeySignQuery mq)
+      return (encSilentOption encIhatIssueResponse (some ⟨salt, σ⟩),
+        ⟨q.anchor, q.ctxIss, q.req.c, salt, q.req.proof⟩ :: log)
   else
-    pure (encSilentOption encBits none, log)
+    pure (encSilentOption encIhatIssueResponse none, log)
 
 /-- Word-level `WordMultiKeyForger` realizing `ihatOmufMultiKeyForger` averaged over
 `ck ← cfg.com.keyGen n`: samples `ck`, runs `A` via `ihatOmufSignHandlerWord`, extracts a valid
@@ -229,9 +233,9 @@ corresponding `WordMultiKeyForgery`. -/
               (cfg.tag n ck) (cfg.sig.toScheme n) stmt w then none
         else out.anchors[w.anchorIdx]?.elim none fun pkJ =>
           let tgt := cfg.tag n ck
-            (cfg.com.eval n ck (encIhatComMsg ⟨w.nfKey, out.ctxIss⟩) w.r) out.ctxIss
+            (cfg.com.eval n ck (encIhatComMsg ⟨w.nfKey, out.ctxIss⟩) w.r) w.salt out.ctxIss
           let alreadySigned := log.any fun e =>
-            decide (pks.getD e.anchor [] = pkJ ∧ cfg.tag n ck e.c e.ctxIss = tgt)
+            decide (pks.getD e.anchor [] = pkJ ∧ cfg.tag n ck e.c e.salt e.ctxIss = tgt)
           if alreadySigned then none
           else ((List.range pks.length).find? fun k => decide (pks.getD k [] = pkJ)).map
             fun k => (⟨k, tgt, w.sig⟩ : WordMultiKeyForgery)
@@ -250,8 +254,8 @@ corresponding `WordMultiKeyForgery`. -/
 `ext.issExtract`). -/
 @[expose] def ihatOmufTagColliderWord (cfg : WordIhatConfig) (numKeys : ℕ → ℕ)
     (ext : WordIhatExtractors) (A : WordIhatOmufAdversary) (n : ℕ) (ck : List Bool) :
-    ProbComp (Option (IhatTagPair (List Bool) (List Bool) ×
-      IhatTagPair (List Bool) (List Bool))) :=
+    ProbComp (Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+      IhatTagTuple (List Bool) (List Bool) (List Bool))) :=
   ihatOmufTagCollider (cfg.toTyped n ck) (numKeys n) (ext.redExtract n ck)
     (A.toTyped n ck (numKeys n))
 
@@ -265,6 +269,18 @@ invokes `ihatOmufComBinder`, and encodes the resulting collision messages with `
   (fun col => (col.commitment, (encIhatComMsg col.msg₀, col.opening₀),
       (encIhatComMsg col.msg₁, col.opening₁))) <$>
     ihatOmufComBinder (cfg.toTyped n ck) (numKeys n)
+      (ext.issExtract n ck) (ext.redExtract n ck) (A.toTyped n ck (numKeys n)) ()
+
+/-- Word-level strict-PPT `NfKey`-only commitment-binding reduction realizing
+`ihatOmufNfKeyBinder` against a context-free `nfKeyCom.toCommitmentScheme.bindingGame` when
+`cfg.proofFreeIssue = true` (as in `vole-mole-rs` `VOLE-IHAT`, where `Com(r)` ignores `ctx_iss`).
+-/
+@[expose] def ihatOmufNfKeyBinderWord (cfg : WordIhatConfig) (numKeys : ℕ → ℕ)
+    (ext : WordIhatExtractors) (A : WordIhatOmufAdversary) (n : ℕ) (ckWord : List Bool) :
+    ProbComp (List Bool × (List Bool × List Bool) × (List Bool × List Bool)) :=
+  let ck := dropDelimited ckWord
+  (fun col => (col.commitment, (col.msg₀, col.opening₀), (col.msg₁, col.opening₁))) <$>
+    ihatOmufNfKeyBinder (cfg.toTyped n ck) (numKeys n)
       (ext.issExtract n ck) (ext.redExtract n ck) (A.toTyped n ck (numKeys n)) ()
 
 /-- Extractor-independent word-level strict-PPT issuance extraction-failure adversary realizing
@@ -285,7 +301,7 @@ invokes `ihatOmufComBinder`, and encodes the resulting collision messages with `
 
 private def toWordIssueRecord {N : ℕ} (e : IhatIssueRecord wordIhatCarriers N) :
     WordIhatIssueRecord :=
-  ⟨e.anchor.val, e.ctxIss, e.c, e.proof⟩
+  ⟨e.anchor.val, e.ctxIss, e.c, e.salt, e.proof⟩
 
 /-- Exact `PMF` law equality equating `runIhatOmufTranscriptWord` with the word projection of
 typed `runIhatOmufTranscript` at `cfg.toTyped n ck` and `A.toTyped n ck (numKeys n)`. -/
@@ -314,8 +330,9 @@ private theorem eval_runIhatOmufTranscriptWord_eq (cfg : WordIhatConfig) (numKey
             fun sq => cfg.sig.sign (keys sq.slot).2 sq.msg))
         (let q := wordIhatOmufQueryDecoder.decode req.2
          if h : q.anchor < numKeys n then
-           encSilentOption encBits <$> ProbOracleComp.query ⟨⟨q.anchor, h⟩, q.req, q.ctxIss⟩
-         else pure (encSilentOption encBits none)) log)
+           encSilentOption encIhatIssueResponse <$>
+             ProbOracleComp.query ⟨⟨q.anchor, h⟩, q.req, q.ctxIss⟩
+         else pure (encSilentOption encIhatIssueResponse none)) log)
     (oracle' := fun req log =>
       ProbComp.eval (ihatOmufWordOracle cfg n ck (List.ofFn keys) req log))
     (fun req log => by
@@ -324,7 +341,7 @@ private theorem eval_runIhatOmufTranscriptWord_eq (cfg : WordIhatConfig) (numKey
       by_cases hlt : q.anchor < numKeys n
       · simp only [hlt, List.length_ofFn, ↓reduceDIte, ↓reduceIte, ProbOracleComp.runWith_map,
           ProbOracleComp.runWith_query, ihatOmufSignHandler, WordIhatConfig.toTyped_mint_tag,
-          StateT.run]
+          WordIhatConfig.toTyped_mint_saltSample, StateT.run]
         rw [WordIhatConfig.toTyped_mint_issueProof_verify]
         cases cfg.issueSys.verify n ck (encIhatIssueStmt ⟨q.ctxIss, q.req.c⟩) q.req.proof with
         | false =>
@@ -332,9 +349,9 @@ private theorem eval_runIhatOmufTranscriptWord_eq (cfg : WordIhatConfig) (numKey
             Prod.map_apply, id_eq]
         | true =>
           simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, ProbOracleComp.run_bind,
-            ProbOracleComp.run_query, ProbOracleComp.run_pure, List.getD_ofFn_of_lt keys hlt,
-            pmf_norm, PMF.map_bind, PMF.pure_map, Prod.map_apply, id_eq, List.map_cons,
-            toWordIssueRecord]
+            ProbOracleComp.run_sample, ProbOracleComp.run_query, ProbOracleComp.run_pure,
+            List.getD_ofFn_of_lt keys hlt, pmf_norm, PMF.map_bind, PMF.pure_map, Prod.map_apply,
+            id_eq, List.map_cons, toWordIssueRecord]
       · simp only [hlt, List.length_ofFn, ↓reduceDIte, ↓reduceIte, ProbOracleComp.runWith_pure,
           pmf_norm, PMF.pure_map])
     (A n (encProd encBits (encList encBits) (ck, List.ofFn pks))) []
@@ -344,9 +361,10 @@ private theorem eval_runIhatOmufTranscriptWord_eq (cfg : WordIhatConfig) (numKey
   rfl
 
 private theorem computableInPolyTime_ihatTagDistinct {γ : Type} {encIn : γ ↪ List Bool}
-    (proofFreeIssue : Bool) {p₁ p₂ : γ → IhatTagPair (List Bool) (List Bool)}
-    (hp₁ : ComputableInPolyTime p₁ encIn encIhatTagPair)
-    (hp₂ : ComputableInPolyTime p₂ encIn encIhatTagPair) :
+    (proofFreeIssue : Bool)
+    {p₁ p₂ : γ → IhatTagTuple (List Bool) (List Bool) (List Bool)}
+    (hp₁ : ComputableInPolyTime p₁ encIn encIhatTagTuple)
+    (hp₂ : ComputableInPolyTime p₂ encIn encIhatTagTuple) :
     ComputableInPolyTime
       (fun x => ihatTagDistinct (C := wordIhatCarriers) proofFreeIssue (p₁ x) (p₂ x))
       encIn encBool := by
@@ -355,12 +373,12 @@ private theorem computableInPolyTime_ihatTagDistinct {γ : Type} {encIn : γ ↪
 attribute [local fun_prop] computableInPolyTime_ihatTagDistinct
 
 private theorem exists_issueRecord_growth_bound :
-    ∃ c d : ℕ, ∀ w : List Bool,
+    ∃ c d : ℕ, ∀ (w salt : List Bool),
       let q := wordIhatOmufQueryDecoder.decode w
-      2 * (encWordIhatIssueRecord ⟨q.anchor, q.ctxIss, q.req.c, q.req.proof⟩).length + 1 ≤
-        8 * (c * (w.length + 1) ^ d) + 32 := by
+      2 * (encWordIhatIssueRecord ⟨q.anchor, q.ctxIss, q.req.c, salt, q.req.proof⟩).length + 1 ≤
+        16 * (c * (w.length + 1) ^ d) + 8 * salt.length + 64 := by
   obtain ⟨c, d, hdec⟩ := wordIhatOmufQueryDecoder.computableInPolyTime.polyBounded_length.exists_le
-  refine ⟨c, d, fun w => ?_⟩
+  refine ⟨c, d, fun w salt => ?_⟩
   have hlen := hdec w
   simp only [encBits_apply] at hlen
   set q := wordIhatOmufQueryDecoder.decode w
@@ -377,6 +395,7 @@ private theorem isPPTOn_runIhatOmufTranscriptWord (cfg : WordIhatConfig) {numKey
       (encProd (encList encBits) (encProd encIhatOmufOutput (encList encWordIhatIssueRecord)))
       (fun p => runIhatOmufTranscriptWord cfg numKeys A p.1 p.2) := by
   obtain ⟨c, d, hgrow⟩ := exists_issueRecord_growth_bound
+  obtain ⟨cs, ds, hsalt⟩ := cfg.saltSample_ppt.length_le
   let callerEnc : (ℕ × List Bool) × List (List Bool × List Bool) ↪ List Bool :=
     encProd (encProd encUnary encBits) (encList (encProd encBits encBits))
   have hrun : IsPPTOn callerEnc (encProd encIhatOmufOutput (encList encWordIhatIssueRecord))
@@ -389,7 +408,8 @@ private theorem isPPTOn_runIhatOmufTranscriptWord (cfg : WordIhatConfig) {numKey
       (handler := fun a req log => ihatOmufWordOracle cfg a.1.1 a.1.2 a.2 req log)
       (prepare := fun a => (a.1.1, encProd encBits (encList encBits) (a.1.2, a.2.map Prod.fst)))
       (initial := fun _ => [])
-      (growth := fun _ w => 8 * (c * (w.length + 1) ^ d) + 32)
+      (growth := fun a w =>
+        16 * (c * (w.length + 1) ^ d) + 8 * (cs * ((callerEnc a).length + 1) ^ ds) + 64)
       (by dsimp only [callerEnc]; realize_ppt)
       (by
         dsimp only [callerEnc, encHandlerCall, ihatOmufWordOracle]
@@ -402,8 +422,15 @@ private theorem isPPTOn_runIhatOmufTranscriptWord (cfg : WordIhatConfig) {numKey
         split_ifs at hres
         · supp_cases hres with ⟨rfl⟩
           exact Nat.le_add_right _ _
-        · supp_cases hres with ⟨σ, _, rfl⟩
-          have hg := hgrow req.2
+        · supp_cases hres with ⟨salt, hsMem, σ, _, rfl⟩
+          have hg := hgrow req.2 salt
+          have hs := hsalt a.1.1 salt hsMem
+          simp only [encBits_apply, encUnary_apply, List.length_replicate] at hs
+          have hna : a.1.1 ≤ (callerEnc a).length := by
+            dsimp only [callerEnc]
+            enc_len
+          have hspow : cs * (a.1.1 + 1) ^ ds ≤ cs * ((callerEnc a).length + 1) ^ ds :=
+            Nat.mul_le_mul_left cs (Nat.pow_le_pow_left (Nat.add_le_add_right hna 1) ds)
           enc_len
         · supp_cases hres with ⟨rfl⟩
           exact Nat.le_add_right _ _)
@@ -419,6 +446,7 @@ private theorem isOraclePPT_ihatOmufMultiKeyForgerWord (cfg : WordIhatConfig)
     (hA : IsOraclePPT encIhatOmufOutput A) :
     IsOraclePPT encWordMultiKeyForgery (ihatOmufMultiKeyForgerWord cfg sigBound ext A) := by
   obtain ⟨c, d, hgrow⟩ := exists_issueRecord_growth_bound
+  obtain ⟨cs, ds, hsalt⟩ := cfg.saltSample_ppt.length_le
   let callerEnc : (ℕ × List Bool) × List (List Bool) ↪ List Bool :=
     encProd (encProd encUnary encBits) (encList encBits)
   have hrun : IsOraclePPTOn callerEnc (encProd encIhatOmufOutput (encList encWordIhatIssueRecord))
@@ -433,7 +461,8 @@ private theorem isOraclePPT_ihatOmufMultiKeyForgerWord (cfg : WordIhatConfig)
         ihatOmufSignHandlerWord cfg sigBound a.1.1 a.1.2 a.2.length req log)
       (prepare := fun a => (a.1.1, encProd encBits (encList encBits) (a.1.2, a.2)))
       (initial := fun _ => [])
-      (growth := fun _ w => 8 * (c * (w.length + 1) ^ d) + 32)
+      (growth := fun a w =>
+        16 * (c * (w.length + 1) ^ d) + 8 * (cs * ((callerEnc a).length + 1) ^ ds) + 64)
       (by dsimp only [callerEnc]; realize_ppt)
       (by
         dsimp only [callerEnc, encHandlerCall, ihatOmufSignHandlerWord]
@@ -446,8 +475,17 @@ private theorem isOraclePPT_ihatOmufMultiKeyForgerWord (cfg : WordIhatConfig)
         split_ifs at hres
         · supp_cases hres [OracleComp.support]
           exact Nat.le_add_right _ _
-        · supp_cases hres [OracleComp.support]
-          have hg := hgrow req.2
+        · supp_cases hres [OracleComp.support] with ⟨salt, hsMem, _, _, rfl⟩
+          change salt ∈ OracleComp.support (ProbOracleComp.sample (cfg.saltSample a.1.1)) at hsMem
+          rw [ProbOracleComp.support_sample] at hsMem
+          have hg := hgrow req.2 salt
+          have hs := hsalt a.1.1 salt hsMem
+          simp only [encBits_apply, encUnary_apply, List.length_replicate] at hs
+          have hna : a.1.1 ≤ (callerEnc a).length := by
+            dsimp only [callerEnc]
+            enc_len
+          have hspow : cs * (a.1.1 + 1) ^ ds ≤ cs * ((callerEnc a).length + 1) ^ ds :=
+            Nat.mul_le_mul_left cs (Nat.pow_le_pow_left (Nat.add_le_add_right hna 1) ds)
           enc_len
         · supp_cases hres [OracleComp.support]
           exact Nat.le_add_right _ _)
@@ -468,11 +506,11 @@ private theorem isOraclePPT_ihatOmufMultiKeyForgerWord (cfg : WordIhatConfig)
             else x.2.1.anchors[w.anchorIdx]?.elim none fun pkJ =>
               let tgt := cfg.tag x.1.1.1 x.1.2
                 (cfg.com.eval x.1.1.1 x.1.2 (encIhatComMsg ⟨w.nfKey, x.2.1.ctxIss⟩) w.r)
-                x.2.1.ctxIss
+                w.salt x.2.1.ctxIss
               let pks := (Decoder.list Decoder.bits).decode x.1.1.2
               let alreadySigned := x.2.2.any fun e =>
                 decide (pks.getD e.anchor [] = pkJ ∧
-                  cfg.tag x.1.1.1 x.1.2 e.c e.ctxIss = tgt)
+                  cfg.tag x.1.1.1 x.1.2 e.c e.salt e.ctxIss = tgt)
               if alreadySigned then none
               else ((List.range pks.length).find? fun k =>
                 decide (pks.getD k [] = pkJ)).map fun k =>
@@ -501,9 +539,10 @@ theorem isOraclePPT_ihatOmufSingleKeyForgerWord (cfg : WordIhatConfig)
 
 /-- Framed encoding of an optional pair of colliding IHAT tag inputs. -/
 abbrev encIhatTagCollisionOut :
-    Option (IhatTagPair (List Bool) (List Bool) × IhatTagPair (List Bool) (List Bool)) ↪
+    Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+      IhatTagTuple (List Bool) (List Bool) (List Bool)) ↪
       List Bool :=
-  encSilentOption (encProd encIhatTagPair encIhatTagPair)
+  encSilentOption (encProd encIhatTagTuple encIhatTagTuple)
 
 /-- `ihatOmufTagColliderWord` is uniformly strict PPT in `(n, ck)` whenever `numKeys` is unary
 polynomial-time computable and `A` is uniformly strict oracle PPT. -/
@@ -526,16 +565,16 @@ theorem isPPTOn_ihatOmufTagColliderWord (cfg : WordIhatConfig) {numKeys : ℕ �
         x.2.2.1.redemptions.findSome? fun r =>
           let stmt := IhatRedeemStmt.ofParams (x.2.2.1.redeemParams r.chal) r.req.nf
           (ext.redExtract x.1.1 x.1.2 stmt r.req.proof).elim none fun w =>
-            let p₂ : IhatTagPair (List Bool) (List Bool) :=
+            let p₂ : IhatTagTuple (List Bool) (List Bool) (List Bool) :=
               ⟨cfg.com.eval x.1.1 x.1.2 (encIhatComMsg ⟨w.nfKey, x.2.2.1.ctxIss⟩) w.r,
-                x.2.2.1.ctxIss⟩
+                w.salt, x.2.2.1.ctxIss⟩
             (x.2.2.2.find? fun e =>
-              let p₁ : IhatTagPair (List Bool) (List Bool) := ⟨e.c, e.ctxIss⟩
+              let p₁ : IhatTagTuple (List Bool) (List Bool) (List Bool) := ⟨e.c, e.salt, e.ctxIss⟩
               ihatTagDistinct (C := wordIhatCarriers) cfg.proofFreeIssue p₁ p₂ &&
-                decide (cfg.tag x.1.1 x.1.2 p₁.c p₁.ctxIss =
-                  cfg.tag x.1.1 x.1.2 p₂.c p₂.ctxIss)).map
-              fun e => (⟨e.c, e.ctxIss⟩, p₂))
-      postEnc (encSilentOption (encProd encIhatTagPair encIhatTagPair)) := by
+                decide (cfg.tag x.1.1 x.1.2 p₁.c p₁.salt p₁.ctxIss =
+                  cfg.tag x.1.1 x.1.2 p₂.c p₂.salt p₂.ctxIss)).map
+              fun e => (⟨e.c, e.salt, e.ctxIss⟩, p₂))
+      postEnc (encSilentOption (encProd encIhatTagTuple encIhatTagTuple)) := by
     refine ComputableInPolyTime.listFindSome?_with (by dsimp only [postEnc]; realize_ppt) ?_
     dsimp only [postEnc]
     realize_ppt
@@ -545,13 +584,14 @@ theorem isPPTOn_ihatOmufTagColliderWord (cfg : WordIhatConfig) {numKeys : ℕ �
         return out.redemptions.findSome? fun r =>
           let stmt := IhatRedeemStmt.ofParams (out.redeemParams r.chal) r.req.nf
           (ext.redExtract p.1 p.2 stmt r.req.proof).elim none fun w =>
-            let p₂ : IhatTagPair (List Bool) (List Bool) :=
-              ⟨cfg.com.eval p.1 p.2 (encIhatComMsg ⟨w.nfKey, out.ctxIss⟩) w.r, out.ctxIss⟩
+            let p₂ : IhatTagTuple (List Bool) (List Bool) (List Bool) :=
+              ⟨cfg.com.eval p.1 p.2 (encIhatComMsg ⟨w.nfKey, out.ctxIss⟩) w.r, w.salt, out.ctxIss⟩
             (log.find? fun e =>
-              let p₁ : IhatTagPair (List Bool) (List Bool) := ⟨e.c, e.ctxIss⟩
+              let p₁ : IhatTagTuple (List Bool) (List Bool) (List Bool) := ⟨e.c, e.salt, e.ctxIss⟩
               ihatTagDistinct (C := wordIhatCarriers) cfg.proofFreeIssue p₁ p₂ &&
-                decide (cfg.tag p.1 p.2 p₁.c p₁.ctxIss = cfg.tag p.1 p.2 p₂.c p₂.ctxIss)).map
-              fun e => (⟨e.c, e.ctxIss⟩, p₂)) := by
+                decide (cfg.tag p.1 p.2 p₁.c p₁.salt p₁.ctxIss =
+                  cfg.tag p.1 p.2 p₂.c p₂.salt p₂.ctxIss)).map
+              fun e => (⟨e.c, e.salt, e.ctxIss⟩, p₂)) := by
     realize_ppt
   refine hword.congr fun ⟨n, ck⟩ => ?_
   simp only [ihatOmufTagColliderWord, ihatOmufTagCollider, pmf_norm]
@@ -662,6 +702,29 @@ theorem isPPTOn_ihatOmufComBinderWord (cfg : WordIhatConfig) {numKeys : ℕ → 
   | some col =>
     simp only [Option.map_some, Option.elim, pmf_norm, PMF.pure_map]
 
+/-- `ihatOmufNfKeyBinderWord` is uniformly strict PPT (matching `CommitmentScheme.Binding`)
+whenever `numKeys` is unary polynomial-time computable and `A` is uniformly strict oracle PPT. -/
+@[program_certificate]
+theorem isPPTOn_ihatOmufNfKeyBinderWord (cfg : WordIhatConfig) {numKeys : ℕ → ℕ}
+    (ext : WordIhatExtractors) {A : WordIhatOmufAdversary}
+    (hnumKeys : ComputableInPolyTime numKeys encUnary encUnary)
+    (hA : IsOraclePPT encIhatOmufOutput A) :
+    IsPPTOn (encProd encUnary encBits)
+      (encProd encBits (encProd (encProd encBits encBits) (encProd encBits encBits)))
+      (fun input => ihatOmufNfKeyBinderWord cfg numKeys ext A input.1 input.2) := by
+  have _ := isPPTOn_ihatOmufComBinderWord cfg ext hnumKeys hA
+  have hword : IsPPTOn (encProd encUnary encBits)
+      (encProd encBits (encProd (encProd encBits encBits) (encProd encBits encBits)))
+      (fun input => do
+        let col ← ihatOmufComBinderWord cfg numKeys ext A input.1 input.2
+        return (col.1, ((ihatComMsgDecoder.decode col.2.1.1).nfKey, col.2.1.2),
+          ((ihatComMsgDecoder.decode col.2.2.1).nfKey, col.2.2.2))) := by
+    realize_ppt
+  refine hword.congr fun ⟨n, ckWord⟩ => ?_
+  simp only [ihatOmufNfKeyBinderWord, ihatOmufNfKeyBinder, ihatOmufComBinderWord, pmf_norm,
+    PMF.bind_map, Function.comp_def, ihatComMsgDecoder.decode_enc]
+  rfl
+
 /-- `ihatOmufIssueExtractAdvWord` is uniformly strict PPT in `(n, ck)` whenever `numKeys` is unary
 polynomial-time computable and `A` is uniformly strict oracle PPT. -/
 @[program_certificate]
@@ -684,6 +747,13 @@ theorem isPPTOn_ihatOmufIssueExtractAdvWord (cfg : WordIhatConfig) {numKeys : �
   simp only [Function.comp_apply, List.map_map]
   rfl
 
+/-- Prefix-free encoding of a list of `(IhatRedeemStmt, proof)` pairs for redemption multi-proof
+extraction adversaries. -/
+abbrev encIhatRedeemProofList :
+    List (IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool) × List Bool) ↪
+      List Bool :=
+  encList (encProd encIhatRedeemStmt encBits)
+
 /-- `ihatOmufRedeemExtractAdvWord` is uniformly strict PPT in `(n, ck)` whenever `numKeys` is unary
 polynomial-time computable and `A` is uniformly strict oracle PPT. -/
 @[program_certificate]
@@ -691,10 +761,10 @@ theorem isPPTOn_ihatOmufRedeemExtractAdvWord (cfg : WordIhatConfig) {numKeys : �
     {A : WordIhatOmufAdversary}
     (hnumKeys : ComputableInPolyTime numKeys encUnary encUnary)
     (hA : IsOraclePPT encIhatOmufOutput A) :
-    IsPPTOn (encProd encUnary encBits) (encList (encProd encIhatRedeemStmt encBits))
+    IsPPTOn (encProd encUnary encBits) encIhatRedeemProofList
       (fun p => ihatOmufRedeemExtractAdvWord cfg numKeys A p.1 p.2) := by
   have _ := isPPTOn_runIhatOmufTranscriptWord cfg hnumKeys hA
-  have hword : IsPPTOn (encProd encUnary encBits) (encList (encProd encIhatRedeemStmt encBits))
+  have hword : IsPPTOn (encProd encUnary encBits) encIhatRedeemProofList
       (fun p => do
         let (_, out, _) ← runIhatOmufTranscriptWord cfg numKeys A p.1 p.2
         return out.redemptions.map fun r =>
@@ -742,6 +812,36 @@ theorem eval_bindingGame_ihatOmufComBinderWord_eq (cfg : WordIhatConfig)
   simp only [encIhatComMsg.injective.ne_iff]
   congr!
 
+/-- Exact `PMF` law equality equating a context-free `nfKeyCom`'s `bindingGame` on
+`ihatOmufNfKeyBinderWord` with `cfg.com`'s `bindingGame` on `ihatOmufComBinderWord` whenever
+`cfg.proofFreeIssue = true` and `cfg.com` factors through `nfKeyCom` (independent of `ctx_iss`).
+-/
+theorem eval_bindingGame_ihatOmufNfKeyBinderWord_eq (cfg : WordIhatConfig)
+    (hpf : cfg.proofFreeIssue = true)
+    (nfKeyCom : Unlinkability.WordOpeningCommitment)
+    (hkey : nfKeyCom.keyGen = cfg.com.keyGen)
+    (hfac : ∀ n ck k ctx r, cfg.com.eval n ck (encIhatComMsg ⟨k, ctx⟩) r = nfKeyCom.eval n ck k r)
+    (numKeys : ℕ → ℕ) (ext : WordIhatExtractors)
+    (A : WordIhatOmufAdversary) (n : ℕ) :
+    nfKeyCom.toCommitmentScheme.bindingGame nfKeyCom.keyDist
+        (ihatOmufNfKeyBinderWord cfg numKeys ext A) n =
+      cfg.com.toCommitmentScheme.bindingGame cfg.com.keyDist
+        (ihatOmufComBinderWord cfg numKeys ext A) n := by
+  rw [eval_bindingGame_ihatOmufComBinderWord_eq]
+  simp only [CommitmentScheme.bindingGame, CommitmentScheme.isBindingCollision,
+    Unlinkability.WordOpeningCommitment.keyDist,
+    Unlinkability.WordOpeningCommitment.toCommitmentScheme,
+    ihatOmufNfKeyBinderWord, dropDelimited_encProd_encBits, hkey, pmf_norm, PMF.bind_map,
+    Function.comp_def]
+  refine congrArg (ProbComp.eval (cfg.com.keyGen n)).bind (funext fun ck => ?_)
+  have htyped := eval_bindingExperiment_ihatOmufNfKeyBinder_eq (cfg.toTyped n ck) (numKeys n) hpf
+    (blindComOfWord nfKeyCom n ck) (fun m r => hfac n ck m.nfKey m.ctxIss r)
+    (ext.issExtract n ck) (ext.redExtract n ck) (A.toTyped n ck (numKeys n))
+  rw [htyped]
+  simp only [Commitment.Scheme.bindingExperiment, BlindCom.toCommitmentScheme,
+    Commitment.Scheme.isBindingCollision, blindComOfWord, pmf_norm]
+  rfl
+
 /-- Exact `PMF` law equality between `ihatIssueMultiExtractWordGame` on
 `ihatOmufIssueExtractAdvWord` and the `cfg.com.keyGen n`-averaged typed
 `multiExtractFailExperiment` of `ihatOmufIssueExtractAdv`. -/
@@ -766,7 +866,7 @@ theorem eval_ihatRedeemExtract_ihatOmufAdvWord_eq
     (cfg : WordIhatConfig) (numKeys : ℕ → ℕ)
     (redExtract : ℕ → List Bool →
       IhatRedeemStmt (List Bool) (List Bool) (List Bool) (List Bool) → List Bool →
-      Option (IhatRedeemWit (List Bool) (List Bool) (List Bool)))
+      Option (IhatRedeemWit (List Bool) (List Bool) (List Bool) (List Bool)))
     (A : WordIhatOmufAdversary) (n : ℕ) :
     ProbComp.eval (ihatRedeemMultiExtractWordGame cfg redExtract
         (ihatOmufRedeemExtractAdvWord cfg numKeys A) n) =
@@ -865,11 +965,12 @@ private theorem eval_ihatOmufSignHandlerWord_simulate_eq
     (ProbOracleComp.runWith slotO
       (let q := wordIhatOmufQueryDecoder.decode req.2
        if h : q.anchor < m + 1 then
-         (fun (x : Option (List Bool) × List (IhatIssueRecord wordIhatCarriers (m + 1))) =>
-           (encSilentOption encBits x.1, x.2)) <$>
+         (fun (x : Option (IhatIssueResponse (List Bool) (List Bool)) ×
+             List (IhatIssueRecord wordIhatCarriers (m + 1))) =>
+           (encSilentOption encIhatIssueResponse x.1, x.2)) <$>
            (ihatOmufSignHandler (cfg.toTyped n ck) (m + 1)
              ⟨⟨q.anchor, h⟩, q.req, q.ctxIss⟩).run st.1
-       else pure (encSilentOption encBits none, st.1)) st.2).map
+       else pure (encSilentOption encIhatIssueResponse none, st.1)) st.2).map
       fun ⟨⟨rep, log'⟩, l'⟩ => (rep, (log', l'))
   have hsim := ProbOracleComp.runWith_map_state
     (fun st : List (IhatIssueRecord wordIhatCarriers (m + 1)) × List (List Bool × List Bool) =>
@@ -879,7 +980,7 @@ private theorem eval_ihatOmufSignHandlerWord_simulate_eq
       set q := wordIhatOmufQueryDecoder.decode req.2
       by_cases hlt : q.anchor < m + 1
       · simp only [hlt, ↓reduceDIte, ↓reduceIte, ihatOmufSignHandler,
-          WordIhatConfig.toTyped_mint_tag, StateT.run]
+          WordIhatConfig.toTyped_mint_tag, WordIhatConfig.toTyped_mint_saltSample, StateT.run]
         rw [WordIhatConfig.toTyped_mint_issueProof_verify]
         cases cfg.issueSys.verify n ck (encIhatIssueStmt ⟨q.ctxIss, q.req.c⟩) q.req.proof with
         | false =>
@@ -887,13 +988,15 @@ private theorem eval_ihatOmufSignHandlerWord_simulate_eq
             ProbOracleComp.runWith_pure, pmf_norm, PMF.pure_map, Prod.map_apply, id_eq]
         | true =>
           simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, ProbOracleComp.runWith_map,
-            ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure,
+            ProbOracleComp.runWith_bind, ProbOracleComp.runWith_sample,
+            ProbOracleComp.runWith_query, ProbOracleComp.runWith_pure,
             wordMultiKeySignQueryDecoder.decode_enc, hlt, ↓reduceDIte, pmf_norm, PMF.map_bind,
-            PMF.map_comp, PMF.pure_map, Function.comp_def]
+            PMF.pure_map, Function.comp_def]
+          refine Probability.PMF.bind_congr_on_support _ _ _ fun salt _ => ?_
           refine Probability.PMF.bind_congr_on_support _ _ _ fun ⟨sig, l'⟩ hmem => ?_
           have hlen :=
             slotSignHandler_support_length_le cfg.sig sigBound hkeys hother hsigBound hmem
-          simp only [Function.comp_apply, Prod.map_apply, id_eq, List.take_of_length_le hlen,
+          simp only [Prod.map_apply, id_eq, List.take_of_length_le hlen,
             List.map_cons, toWordIssueRecord]
       · simp only [hlt, ↓reduceDIte, ↓reduceIte, ProbOracleComp.runWith_pure, pmf_norm,
           PMF.pure_map])
@@ -996,12 +1099,12 @@ private theorem eval_singleKey_ihatOmufMultiKeyForgerWord_toTyped_eq
         | some pkJ =>
           dsimp only [Option.elim]
           have hany : (log.map toWordIssueRecord).any (fun e =>
-              decide ((List.ofFn pks).getD e.anchor [] = pkJ ∧ cfg.tag n ck e.c e.ctxIss =
+              decide ((List.ofFn pks).getD e.anchor [] = pkJ ∧ cfg.tag n ck e.c e.salt e.ctxIss =
                 cfg.tag n ck (cfg.com.eval n ck (encIhatComMsg ⟨w.nfKey, out.ctxIss⟩) w.r)
-                  out.ctxIss)) =
-            log.any (fun e => decide (pks e.anchor = pkJ ∧ cfg.tag n ck e.c e.ctxIss =
+                  w.salt out.ctxIss)) =
+            log.any (fun e => decide (pks e.anchor = pkJ ∧ cfg.tag n ck e.c e.salt e.ctxIss =
               cfg.tag n ck ((ihatBlindComOfWord cfg.com n ck).eval ⟨w.nfKey, out.ctxIss⟩ w.r)
-                out.ctxIss)) := by
+                w.salt out.ctxIss)) := by
             rw [List.any_map]
             congr 1
             funext e
@@ -1211,8 +1314,7 @@ theorem negligible_ihatOmufWordGame_of_assumptions
     (hRedExt : Game.Indistinguishable
       (fun B n => ProbComp.eval (ihatRedeemMultiExtractWordGame cfg ext.redExtract B n))
       (fun _ _ => PMF.pure false)
-      (fun B => IsPPTOn (encProd encUnary encBits)
-        (encList (encProd encIhatRedeemStmt encBits)) (fun p => B p.1 p.2)))
+      (fun B => IsPPTOn (encProd encUnary encBits) encIhatRedeemProofList (fun p => B p.1 p.2)))
     (A : WordIhatOmufAdversary) (hA : IsOraclePPT encIhatOmufOutput A) :
     Negligible fun n =>
       Game.succProbability (ProbComp.eval (ihatOmufWordGame cfg numKeys A n)) := by
@@ -1266,13 +1368,80 @@ theorem negligible_ihatOmufWordGame_of_assumptions
       simpa only [issTerm, hpf, ↓reduceIte, Bool.false_eq_true, NNReal.coe_zero] using h
   negligible using hle
 
+/-- Asymptotic word-level `IHAT-OMUF` security step for **proof-free, context-free** commitments
+(`cfg.proofFreeIssue = true`, e.g. `vole-mole-rs` `VOLE-IHAT` where `Com(r)` ignores `ctx_iss`):
+instead of assuming binding on `(nfKey, ctx_iss)` (which is false when `Com` ignores `ctx_iss`),
+assumes `nfKeyCom.toCommitmentScheme.Binding nfKeyCom.keyDist` only on the context-free `nfKey`
+commitment `nfKeyCom`, together with `cfg.sig.EUFCMA`, tag-collision resistance, and redemption
+multi-proof extraction (with no issuance-extraction premise). -/
+theorem negligible_ihatOmufWordGame_proofFree_of_assumptions
+    (cfg : WordIhatConfig) (ext : WordIhatExtractors)
+    (hpf : cfg.proofFreeIssue = true)
+    (nfKeyCom : Unlinkability.WordOpeningCommitment)
+    (hkey : nfKeyCom.keyGen = cfg.com.keyGen)
+    (hfac : ∀ n ck k ctx r, cfg.com.eval n ck (encIhatComMsg ⟨k, ctx⟩) r = nfKeyCom.eval n ck k r)
+    {numKeys : ℕ → ℕ} (hnumKeys : ComputableInPolyTime numKeys encUnary encUnary)
+    (hEUF : cfg.sig.EUFCMA)
+    (hTag : Game.Indistinguishable
+      (fun B n => ProbComp.eval (ihatTagCollisionWordGame cfg B n))
+      (fun _ _ => PMF.pure false)
+      (fun B => IsPPTOn (encProd encUnary encBits)
+        encIhatTagCollisionOut (fun p => B p.1 p.2)))
+    (hBind : nfKeyCom.toCommitmentScheme.Binding nfKeyCom.keyDist)
+    (hRedExt : Game.Indistinguishable
+      (fun B n => ProbComp.eval (ihatRedeemMultiExtractWordGame cfg ext.redExtract B n))
+      (fun _ _ => PMF.pure false)
+      (fun B => IsPPTOn (encProd encUnary encBits) encIhatRedeemProofList (fun p => B p.1 p.2)))
+    (A : WordIhatOmufAdversary) (hA : IsOraclePPT encIhatOmufOutput A) :
+    Negligible fun n =>
+      Game.succProbability (ProbComp.eval (ihatOmufWordGame cfg numKeys A n)) := by
+  obtain ⟨sigBound, hsigPoly, hsigLen⟩ := cfg.sig.toSignatureScheme.exists_sign_length_bound
+  have hSig := hEUF.negligible
+    (ihatOmufSingleKeyForgerWord cfg numKeys sigBound ext A)
+    (isOraclePPT_ihatOmufSingleKeyForgerWord cfg ext hnumKeys hsigPoly hA)
+  have hTagN : Negligible fun n => Game.succProbability (ProbComp.eval
+      (ihatTagCollisionWordGame cfg (ihatOmufTagColliderWord cfg numKeys ext A) n)) := by
+    simpa only [Game.advantage_pure_false] using hTag
+      (ihatOmufTagColliderWord cfg numKeys ext A)
+      (isPPTOn_ihatOmufTagColliderWord cfg ext hnumKeys hA)
+  have hBindN := hBind
+    (ihatOmufNfKeyBinderWord cfg numKeys ext A)
+    (isPPTOn_ihatOmufNfKeyBinderWord cfg ext hnumKeys hA)
+  have hRedN : Negligible fun n => Game.succProbability (ProbComp.eval
+      (ihatRedeemMultiExtractWordGame cfg ext.redExtract
+        (ihatOmufRedeemExtractAdvWord cfg numKeys A) n)) := by
+    simpa only [Game.advantage_pure_false] using hRedExt
+      (ihatOmufRedeemExtractAdvWord cfg numKeys A)
+      (isPPTOn_ihatOmufRedeemExtractAdvWord cfg hnumKeys hA)
+  have hle : ∀ n,
+      (Game.succProbability (ProbComp.eval (ihatOmufWordGame cfg numKeys A n)) : ℝ) ≤
+        ((dyadicSize (numKeys n) : ℕ) : ℝ) *
+          (Game.succProbability (ProbComp.eval
+            (cfg.sig.eufCmaGame
+              (ihatOmufSingleKeyForgerWord cfg numKeys sigBound ext A) n)) : ℝ) +
+        (Game.succProbability (ProbComp.eval
+          (ihatTagCollisionWordGame cfg
+            (ihatOmufTagColliderWord cfg numKeys ext A) n)) : ℝ) +
+        (Game.succProbability
+          (nfKeyCom.toCommitmentScheme.bindingGame nfKeyCom.keyDist
+            (ihatOmufNfKeyBinderWord cfg numKeys ext A) n) : ℝ) +
+        (Game.succProbability (ProbComp.eval
+          (ihatRedeemMultiExtractWordGame cfg ext.redExtract
+            (ihatOmufRedeemExtractAdvWord cfg numKeys A) n)) : ℝ) := fun n => by
+    have h := succProbability_ihatOmufWordGame_le cfg numKeys sigBound ext A n (hsigLen n)
+    rw [← eval_bindingGame_ihatOmufNfKeyBinderWord_eq cfg hpf nfKeyCom hkey hfac numKeys ext A n]
+      at h
+    simpa only [hpf, ↓reduceIte, add_zero] using h
+  negligible using hle
+
 /-- In proof-bearing mode (`proofFreeIssue = false`), whenever `cfg.tag` is injective in its
-commitment argument (e.g. `tag n ck c _ = c`), `ihatTagCollisionWordGame` has success probability
-identically `0`, unconditionally discharging the tag-collision premise of
+commitment argument (e.g. `tag n ck c _ _ = c`), `ihatTagCollisionWordGame` has success
+probability identically `0`, unconditionally discharging the tag-collision premise of
 `negligible_ihatOmufWordGame_of_assumptions`. -/
 theorem ihatTagCollisionIndist_of_com_inj (cfg : WordIhatConfig)
     (hPB : cfg.proofFreeIssue = false)
-    (hInj : ∀ n ck c₁ c₂ ctx₁ ctx₂, cfg.tag n ck c₁ ctx₁ = cfg.tag n ck c₂ ctx₂ → c₁ = c₂) :
+    (hInj : ∀ n ck c₁ c₂ s₁ s₂ ctx₁ ctx₂,
+      cfg.tag n ck c₁ s₁ ctx₁ = cfg.tag n ck c₂ s₂ ctx₂ → c₁ = c₂) :
     Game.Indistinguishable
       (fun B n => ProbComp.eval (ihatTagCollisionWordGame cfg B n))
       (fun _ _ => PMF.pure false)
@@ -1310,18 +1479,18 @@ theorem ihatTagCollisionIndist_of_com_inj (cfg : WordIhatConfig)
 `CollisionResistantFor (encProd encUnary encBits) cfg.com.keyDist cfg.tagHash`. -/
 private def ihatTagCollisionFinder
     (B : ℕ → List Bool →
-      ProbComp (Option (IhatTagPair (List Bool) (List Bool) ×
-        IhatTagPair (List Bool) (List Bool)))) :
+      ProbComp (Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+        IhatTagTuple (List Bool) (List Bool) (List Bool)))) :
     CollisionFinderFor (ℕ × List Bool) := fun n k => do
   match ← B n k.2 with
   | none => return ([], [])
-  | some (p₁, p₂) => return (encIhatTagPair p₁, encIhatTagPair p₂)
+  | some (p₁, p₂) => return (encIhatTagTuple p₁, encIhatTagTuple p₂)
 
 /-- `ihatTagCollisionFinder B` is uniformly strict PPT whenever `B` is uniformly strict PPT. -/
 private theorem isPPTOn_ihatTagCollisionFinder
     {B : ℕ → List Bool →
-      ProbComp (Option (IhatTagPair (List Bool) (List Bool) ×
-        IhatTagPair (List Bool) (List Bool)))}
+      ProbComp (Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+        IhatTagTuple (List Bool) (List Bool) (List Bool)))}
     (hB : IsPPTOn (encProd encUnary encBits)
       encIhatTagCollisionOut (fun p => B p.1 p.2)) :
     IsPPTOn (encProd encUnary (encProd encUnary encBits)) (encProd encBits encBits)
@@ -1356,18 +1525,18 @@ theorem ihatTagCollisionIndist_of_collisionResistantFor (cfg : WordIhatConfig)
     | some pair =>
       rcases pair with ⟨p₁, p₂⟩
       simp only [pmf_norm, PMF.pure_apply, isCollisionFor, WordIhatConfig.tagHash,
-        ihatTagPairDecoder.decode_enc, Bool.true_and, WordIhatConfig.toTyped_proofFreeIssue,
+        ihatTagTupleDecoder.decode_enc, Bool.true_and, WordIhatConfig.toTyped_proofFreeIssue,
         WordIhatConfig.toTyped_mint_tag]
-      by_cases ht : cfg.tag n ck p₁.c p₁.ctxIss = cfg.tag n ck p₂.c p₂.ctxIss
+      by_cases ht : cfg.tag n ck p₁.c p₁.salt p₁.ctxIss = cfg.tag n ck p₂.c p₂.salt p₂.ctxIss
       · by_cases hd : ihatTagDistinct (C := wordIhatCarriers) cfg.proofFreeIssue p₁ p₂ = true
         · have hne : p₁ ≠ p₂ := by
             cases hpf : cfg.proofFreeIssue <;>
               simp only [ihatTagDistinct, hpf, ↓reduceIte, Bool.false_eq_true,
                 decide_eq_true_eq] at hd
-            · intro heq; exact hd (congrArg IhatTagPair.c heq)
+            · intro heq; exact hd (congrArg IhatTagTuple.c heq)
             · exact hd
-          have hneW : encIhatTagPair p₁ ≠ encIhatTagPair p₂ :=
-            encIhatTagPair.injective.ne_iff.mpr hne
+          have hneW : encIhatTagTuple p₁ ≠ encIhatTagTuple p₂ :=
+            encIhatTagTuple.injective.ne_iff.mpr hne
           simp only [ht, hd, bne_iff_ne.mpr hneW, decide_true, Bool.true_and, ↓reduceIte, le_refl]
         · simp only [hd, Bool.false_and, Bool.true_eq_false, ↓reduceIte, zero_le]
       · simp only [ht, decide_false, Bool.and_false, Bool.true_eq_false, ↓reduceIte, zero_le]
@@ -1392,8 +1561,9 @@ private def omufNegWitnessConfig : WordIhatConfig where
       openSample_ppt := by realize_ppt
       eval_polyTime := by realize_ppt }
   nfKeyGen := fun _ => pure []
+  saltSample := fun _ => pure []
   deriveNf := fun _ _ _ _ => []
-  tag := fun _ _ _ _ => []
+  tag := fun _ _ _ _ _ => []
   proofFreeIssue := false
   issueSys :=
     { prove := fun _ _ _ _ => pure []
@@ -1410,6 +1580,7 @@ private def omufNegWitnessConfig : WordIhatConfig where
       simulate_ppt := by realize_ppt
       verify_polyTime := by realize_ppt }
   nfKeyGen_ppt := by realize_ppt
+  saltSample_ppt := by realize_ppt
   deriveNf_polyTime := by realize_ppt
   tag_polyTime := by realize_ppt
   maxShowsCap_polyTime := by realize_ppt
@@ -1441,9 +1612,9 @@ private example :
 
 private example :
     let B : ℕ → List Bool →
-        ProbComp (Option (IhatTagPair (List Bool) (List Bool) ×
-          IhatTagPair (List Bool) (List Bool))) :=
-      fun _ _ => pure (some (⟨[], []⟩, ⟨[true], []⟩))
+        ProbComp (Option (IhatTagTuple (List Bool) (List Bool) (List Bool) ×
+          IhatTagTuple (List Bool) (List Bool) (List Bool))) :=
+      fun _ _ => pure (some (⟨[], [], []⟩, ⟨[true], [], []⟩))
     Game.succProbability (ProbComp.eval (ihatTagCollisionWordGame omufNegWitnessConfig B 0)) =
       1 := by
   intro B

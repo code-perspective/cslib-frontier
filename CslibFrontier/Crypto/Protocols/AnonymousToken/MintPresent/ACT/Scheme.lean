@@ -14,28 +14,31 @@ import CslibFrontier.Tactic.SuppCases
 /-!
 # Generic Commit-and-Prove Anonymous Credit Tokens (`ACT`)
 
-Instantiates the unmodified `Cslib.Crypto.AnonymousToken.ACT.Scheme` interface from a
+Instantiates the unmodified `Cslib.Crypto.AnonymousToken.ACT.Scheme` interface from a salted
 `MintPresent.TagMint`, a spend `MintPresent.PresentationSystem`, and a deterministic nullifier
-derivation map `deriveNf : NfSecret → Nullifier`.
+derivation map `deriveNf : ActComMsg NfSecret Context → Opening → Nullifier` (supporting both
+squeezed `Com(t, r) → (c, nf)` derivation with `NfSecret = Unit` as in `vole-mole-rs`, and legacy
+raw-nullifier derivation `fun m _ => m.nfSec`).
 
 Two issuance modes are supported uniformly via `ActConfig.proofFreeIssue`:
 
-* **Proof-free tagged issuance (`proofFreeIssue = true`):** `IssueProof := Unit`, trivial issuance
-  relation `True`, initial credit `c₀` bound into the four-argument tag
-  `Tag(c, isInit = true, c₀, ctxIss)` with committed balance `t = 0`, and spend relation enforcing
-  `isInit = true → t = 0`.
+* **Proof-free salted tagged issuance (`proofFreeIssue = true`):** `IssueProof := Unit`, trivial
+  issuance relation `True`, issuer-sampled `salt ← mint.saltSample`, initial credit `c₀` bound
+  into the salted five-argument tag `Tag(c, salt, isInit = true, c₀, ctxIss)` with committed
+  balance `t = 0`, and spend relation enforcing `isInit = true → t = 0`.
 * **Proof-bearing issuance (`proofFreeIssue = false`):** initial credit `c₀` committed inside
-  `c = Com(nfSec, ctxIss, c₀, r)` with an issuance proof and tag `Tag(c, false, 0, ctxIss)` (so
-  concrete instantiations may ignore `isInit` and `ctxIss` in `tag`).
+  `c = Com(nfSec, ctxIss, c₀, r)` with an issuance proof and tag `Tag(c, salt, false, 0, ctxIss)`
+  (setting `Salt := Unit` recovers unsalted tagging).
 
 ## Scope
 
 This module defines the generic Commit-and-Prove `ACT.Scheme` construction and proves modular
-multi-round correctness across arbitrary spend-and-refund chains. Proof-free four-argument tagged
-issuance (`proofFreeIssue = true`) is an extension aligned with `vole-mole-rs` beyond the pinned
-[VOLEACT2026] (`8869b725`) and [VoleMole2026] (`87af6871`) revisions, which use two-argument
-`Tag(c, x)`. All algorithms live in `ProbComp` without running-time certificates; security
-reductions are not proved here and are tracked under `#7068`.
+multi-round correctness across arbitrary spend-and-refund chains. Proof-free salted tagged
+issuance (`proofFreeIssue = true`) and squeezed `(c, nf)` nullifier derivation align directly with
+`vole-mole-rs` ([VoleMoleRs2026], commit `653e0e88`) while retaining full compatibility with the
+earlier [VOLEACT2026] (`8869b725`) and [VoleMole2026] (`87af6871`) revisions. All algorithms live
+in `ProbComp` without running-time certificates; security reductions are not proved here and are
+tracked under `#7068`.
 
 ## Main definitions
 
@@ -81,6 +84,7 @@ reductions are not proved here and are tracked under `#7068`.
 * [T. Zhang, C. Patton, and S. Schlesinger, *VOLE-ACT*][VOLEACT2026], Protocol Specification
   (`#issuance`, `#spending`).
 * [C. Patton and T. Zhang, *vole-mole*][VoleMole2026], base commit-and-prove ACT construction.
+* [C. Patton, S. Schlesinger, and T. Zhang, *vole-mole-rs*][VoleMoleRs2026], `src/act/`.
 -/
 
 public section
@@ -111,6 +115,8 @@ structure ActCarriers : Type 1 where
   Com : Type
   /-- Secret commitment opening randomness type. -/
   Opening : Type
+  /-- Per-signature issuer salt type (`Unit` for unsalted minting). -/
+  Salt : Type
   /-- Target type signed by `mint.sig` (output of `mint.tag`). -/
   Target : Type
   /-- Issuer signature / trapdoor-preimage type. -/
@@ -130,7 +136,8 @@ structure ActComMsg (NfSecret Context : Type) where
   credit : ℕ
   deriving DecidableEq
 
-/-- Public attribute bound alongside commitment `c` by `Tag(c, isInit, delta, ctxIss)`. -/
+/-- Public attribute bound alongside commitment `c` and `salt` by
+`Tag(c, salt, isInit, delta, ctxIss)`. -/
 structure ActTagAttr (Context : Type) where
   /-- Initial-token flag (`true` for proof-free issuance, `false` for change/refund tokens). -/
   isInit : Bool
@@ -177,7 +184,7 @@ structure ActSpendStmt (PK Context Challenge Nullifier Com : Type) where
   deriving DecidableEq
 
 /-- Private witness for the ACT spend presentation proof system. -/
-structure ActSpendWit (NfSecret Opening Com Sig : Type) where
+structure ActSpendWit (NfSecret Opening Com Salt Sig : Type) where
   /-- Spent token's secret nullifier seed. -/
   nfSec : NfSecret
   /-- Spent token's committed credit `t`. -/
@@ -190,7 +197,9 @@ structure ActSpendWit (NfSecret Opening Com Sig : Type) where
   isInit : Bool
   /-- Spent token's commitment `c = Com(nfSec, ctxIss, t, r)`. -/
   c : Com
-  /-- Issuer signature / preimage certifying `Tag(c, isInit, x, ctxIss)`. -/
+  /-- Issuer-sampled signing salt bound into `Tag(c, salt, isInit, x, ctxIss)`. -/
+  salt : Salt
+  /-- Issuer signature / preimage certifying `Tag(c, salt, isInit, x, ctxIss)`. -/
   s : Sig
   /-- Change token's fresh secret nullifier seed. -/
   nfSecNext : NfSecret
@@ -202,7 +211,7 @@ structure ActSpendWit (NfSecret Opening Com Sig : Type) where
 
 /-- Authenticated server-side refund state returned by `verifySpend` and passed to `issueRefund`.
 Carries `ctxIss` because `ACT.Scheme.issueRefund` does not take `ctxIss` separately, while
-proof-free tagged issuance binds `ctxIss` into `Tag(cNext, false, refund, ctxIss)`. -/
+proof-free tagged issuance binds `ctxIss` into `Tag(cNext, salt, false, refund, ctxIss)`. -/
 structure ActRefundState (Com Context : Type) where
   /-- Verified change-token commitment `c_next`. -/
   cNext : Com
@@ -211,7 +220,7 @@ structure ActRefundState (Com Context : Type) where
   deriving DecidableEq
 
 /-- Finalized client ACT token holding committed credit `t` and tag-bound delta `x`. -/
-structure ActToken (NfSecret Com Opening Sig : Type) where
+structure ActToken (NfSecret Com Opening Salt Sig : Type) where
   /-- Secret nullifier seed. -/
   nfSec : NfSecret
   /-- Committed credit `t` (`≤ maxCredit`; `0` when `isInit = true`). -/
@@ -224,7 +233,9 @@ structure ActToken (NfSecret Com Opening Sig : Type) where
   isInit : Bool
   /-- Cached commitment `c = Com(nfSec, ctxIss, t, r)`. -/
   c : Com
-  /-- Issuer signature certifying `Tag(c, isInit, x, ctxIss)`. -/
+  /-- Issuer-sampled signing salt `salt`. -/
+  salt : Salt
+  /-- Issuer signature certifying `Tag(c, salt, isInit, x, ctxIss)`. -/
   s : Sig
   deriving DecidableEq
 
@@ -263,10 +274,13 @@ structure ActIssueRequest (Com IssueProof : Type) where
   proof : IssueProof
   deriving DecidableEq
 
-/-- Wire issuance response `(amount, sig)` pairing initial credit amount with issuer signature. -/
-structure ActIssueResponse (Sig : Type) where
+/-- Wire issuance response `(amount, salt, sig)` pairing initial credit amount, issuer signing
+salt, and issuer signature. -/
+structure ActIssueResponse (Salt Sig : Type) where
   /-- Initial credit amount assigned or echoed by the issuer. -/
   amount : ℕ
+  /-- Fresh issuer signing salt bound into the initial tag target. -/
+  salt : Salt
   /-- Issuer signature on the initial tag target. -/
   sig : Sig
   deriving DecidableEq
@@ -283,11 +297,13 @@ structure ActSpendRequest (Nullifier Com SpendProof : Type) where
   proof : SpendProof
   deriving DecidableEq
 
-/-- Wire spend/refund response `(refund, sig)`. -/
-structure ActSpendResponse (Sig : Type) where
+/-- Wire spend/refund response `(refund, salt, sig)`. -/
+structure ActSpendResponse (Salt Sig : Type) where
   /-- Refund amount granted onto `cNext`. -/
   refund : ℕ
-  /-- Issuer signature on `Tag(cNext, false, refund, ctxIss)`. -/
+  /-- Fresh issuer signing salt bound into `Tag(cNext, salt, false, refund, ctxIss)`. -/
+  salt : Salt
+  /-- Issuer signature on `Tag(cNext, salt, false, refund, ctxIss)`. -/
   sig : Sig
   deriving DecidableEq
 
@@ -300,13 +316,13 @@ abbrev actTypes (C : ActCarriers) : ACT.Types where
   Challenge := C.Challenge
   Nullifier := C.Nullifier
   PendingToken := ActPendingToken C.NfSecret C.Context C.Com C.Opening
-  Token := ActToken C.NfSecret C.Com C.Opening C.Sig
+  Token := ActToken C.NfSecret C.Com C.Opening C.Salt C.Sig
   PendingSpend := ActPendingSpend C.NfSecret C.Context C.Com C.Opening
   RefundState := ActRefundState C.Com C.Context
   IssueRequest := ActIssueRequest C.Com C.IssueProof
-  IssueResponse := ActIssueResponse C.Sig
+  IssueResponse := ActIssueResponse C.Salt C.Sig
   SpendRequest := ActSpendRequest C.Nullifier C.Com C.SpendProof
-  SpendResponse := ActSpendResponse C.Sig
+  SpendResponse := ActSpendResponse C.Salt C.Sig
 
 /-- Tag attribute signed during initial issuance of `c₀` credits under `ctxIss`. -/
 @[expose] def actIssueAttr {Context : Type} (proofFreeIssue : Bool) (c₀ : ℕ) (ctxIss : Context) :
@@ -331,17 +347,17 @@ instance {C : ActCarriers} [DecidableEq C.Com] (maxCredit : ℕ) (proofFreeIssue
   | true => isTrue trivial
 
 /-- Exact semantic spend relation combining range bounds, non-wrapping balance conservation, the
-initial-token guard, nullifier derivation, commitment openings, and issuer signature verification.
-All four credit values `t, x, tNext, debit` are individually bounded by `maxCredit`, while
-`t + x = tNext + debit` holds exactly in `ℕ` (allowing `t + x` up to `2 * maxCredit` and
+initial-token guard, nullifier derivation, commitment openings, and salted issuer signature
+verification. All four credit values `t, x, tNext, debit` are individually bounded by `maxCredit`,
+while `t + x = tNext + debit` holds exactly in `ℕ` (allowing `t + x` up to `2 * maxCredit` and
 allowing `debit = 0`). -/
 structure ActSpendRel {C : ActCarriers} (maxCredit : ℕ) (proofFreeIssue : Bool)
-    (deriveNf : C.NfSecret → C.Nullifier)
+    (deriveNf : ActComMsg C.NfSecret C.Context → C.Opening → C.Nullifier)
     (com : BlindCom (ActComMsg C.NfSecret C.Context) C.Com C.Opening)
-    (tag : C.Com → ActTagAttr C.Context → C.Target)
+    (tag : C.Com → C.Salt → ActTagAttr C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : ActSpendStmt C.PK C.Context C.Challenge C.Nullifier C.Com)
-    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Sig) : Prop where
+    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Salt C.Sig) : Prop where
   /-- Old committed credit fits in `[0, maxCredit]`. -/
   t_le : wit.t ≤ maxCredit
   /-- Old tag-bound delta fits in `[0, maxCredit]`. -/
@@ -355,43 +371,45 @@ structure ActSpendRel {C : ActCarriers} (maxCredit : ℕ) (proofFreeIssue : Bool
   /-- Proof-free mode enforces `isInit = true → t = 0`; proof-bearing mode fixes
   `isInit = false`. -/
   init_guard : if proofFreeIssue then (wit.isInit = true → wit.t = 0) else wit.isInit = false
-  /-- Revealed nullifier matches `deriveNf wit.nfSec`. -/
-  nf_eq : deriveNf wit.nfSec = stmt.nf
+  /-- Revealed nullifier matches `deriveNf ⟨wit.nfSec, stmt.ctxIss, wit.t⟩ wit.r`. -/
+  nf_eq : deriveNf ⟨wit.nfSec, stmt.ctxIss, wit.t⟩ wit.r = stmt.nf
   /-- Old commitment opens to `(nfSec, ctxIss, t)` under `r`. -/
   com_eq : com.eval ⟨wit.nfSec, stmt.ctxIss, wit.t⟩ wit.r = wit.c
-  /-- Issuer signature verifies on `tag c (isInit, x, ctxIss)`. -/
-  sig_valid : sig.verify stmt.pk (tag wit.c ⟨wit.isInit, wit.x, stmt.ctxIss⟩) wit.s = true
+  /-- Issuer signature verifies on `tag c salt (isInit, x, ctxIss)`. -/
+  sig_valid :
+    sig.verify stmt.pk (tag wit.c wit.salt ⟨wit.isInit, wit.x, stmt.ctxIss⟩) wit.s = true
   /-- New commitment `cNext` opens to `(nfSecNext, ctxIss, tNext)` under `rNext`. -/
   comNext_eq : com.eval ⟨wit.nfSecNext, stmt.ctxIss, wit.tNext⟩ wit.rNext = stmt.cNext
 
 /-- Computable Boolean check equivalent to `ActSpendRel`. -/
 @[expose] def checkActSpendRel {C : ActCarriers} [DecidableEq C.Nullifier] [DecidableEq C.Com]
     (maxCredit : ℕ) (proofFreeIssue : Bool)
-    (deriveNf : C.NfSecret → C.Nullifier)
+    (deriveNf : ActComMsg C.NfSecret C.Context → C.Opening → C.Nullifier)
     (com : BlindCom (ActComMsg C.NfSecret C.Context) C.Com C.Opening)
-    (tag : C.Com → ActTagAttr C.Context → C.Target)
+    (tag : C.Com → C.Salt → ActTagAttr C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : ActSpendStmt C.PK C.Context C.Challenge C.Nullifier C.Com)
-    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Sig) : Bool :=
+    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Salt C.Sig) : Bool :=
   decide (wit.t ≤ maxCredit) &&
   decide (wit.x ≤ maxCredit) &&
   decide (wit.tNext ≤ maxCredit) &&
   decide (stmt.debit ≤ maxCredit) &&
   decide (wit.t + wit.x = wit.tNext + stmt.debit) &&
   (if proofFreeIssue then (!wit.isInit || decide (wit.t = 0)) else !wit.isInit) &&
-  decide (deriveNf wit.nfSec = stmt.nf) &&
+  decide (deriveNf ⟨wit.nfSec, stmt.ctxIss, wit.t⟩ wit.r = stmt.nf) &&
   decide (com.eval ⟨wit.nfSec, stmt.ctxIss, wit.t⟩ wit.r = wit.c) &&
-  sig.verify stmt.pk (tag wit.c ⟨wit.isInit, wit.x, stmt.ctxIss⟩) wit.s &&
+  sig.verify stmt.pk (tag wit.c wit.salt ⟨wit.isInit, wit.x, stmt.ctxIss⟩) wit.s &&
   decide (com.eval ⟨wit.nfSecNext, stmt.ctxIss, wit.tNext⟩ wit.rNext = stmt.cNext)
 
 /-- `checkActSpendRel` accepts iff the witness satisfies `ActSpendRel`. -/
 theorem checkActSpendRel_eq_true_iff {C : ActCarriers} [DecidableEq C.Nullifier] [DecidableEq C.Com]
-    (maxCredit : ℕ) (proofFreeIssue : Bool) (deriveNf : C.NfSecret → C.Nullifier)
+    (maxCredit : ℕ) (proofFreeIssue : Bool)
+    (deriveNf : ActComMsg C.NfSecret C.Context → C.Opening → C.Nullifier)
     (com : BlindCom (ActComMsg C.NfSecret C.Context) C.Com C.Opening)
-    (tag : C.Com → ActTagAttr C.Context → C.Target)
+    (tag : C.Com → C.Salt → ActTagAttr C.Context → C.Target)
     (sig : Signature.Scheme C.PK C.SK C.Target C.Sig)
     (stmt : ActSpendStmt C.PK C.Context C.Challenge C.Nullifier C.Com)
-    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Sig) :
+    (wit : ActSpendWit C.NfSecret C.Opening C.Com C.Salt C.Sig) :
     checkActSpendRel maxCredit proofFreeIssue deriveNf com tag sig stmt wit = true ↔
       ActSpendRel maxCredit proofFreeIssue deriveNf com tag sig stmt wit := by
   have hinit :
@@ -415,20 +433,21 @@ structure ActConfig (C : ActCarriers) where
   maxCredit : ℕ
   /-- The maximum credit balance is at least `1`. -/
   maxCredit_pos : 1 ≤ maxCredit
-  /-- Sampler for fresh secret nullifier seeds. -/
+  /-- Sampler for fresh secret nullifier seeds (`pure ()` in squeezed-nullifier mode). -/
   nfSecretGen : ProbComp C.NfSecret
-  /-- Deterministic nullifier derivation (`id` for raw-nullifier instantiations). -/
-  deriveNf : C.NfSecret → C.Nullifier
+  /-- Deterministic nullifier derivation from committed message and opening
+  (`fun m _ => m.nfSec` for raw-nullifier mode, or squeezed `Com(t, r).2` in `vole-mole-rs`). -/
+  deriveNf : ActComMsg C.NfSecret C.Context → C.Opening → C.Nullifier
   /-- `true` for proof-free tagged issuance; `false` for proof-bearing issuance. -/
   proofFreeIssue : Bool := true
-  /-- Underlying commit-tag-sign-issue layer. -/
-  mint : TagMint C.PK C.SK (ActComMsg C.NfSecret C.Context) C.Com C.Opening
+  /-- Underlying salted commit-tag-sign-issue layer. -/
+  mint : TagMint C.PK C.SK (ActComMsg C.NfSecret C.Context) C.Com C.Opening C.Salt
     (ActTagAttr C.Context) C.Target C.Sig
     (ActIssueStmt C.Context C.Com) (ActIssueWit C.NfSecret C.Opening) C.IssueProof
   /-- Spend presentation proof system. -/
   spendSys : PresentationSystem
     (ActSpendStmt C.PK C.Context C.Challenge C.Nullifier C.Com)
-    (ActSpendWit C.NfSecret C.Opening C.Com C.Sig) C.SpendProof
+    (ActSpendWit C.NfSecret C.Opening C.Com C.Salt C.Sig) C.SpendProof
   /-- `spendSys.rel` matches `ActSpendRel` identically. -/
   spendRel_iff : ∀ stmt wit,
     spendSys.rel stmt wit ↔
@@ -471,15 +490,17 @@ proof-bearing mode enforces `0 < c₀ ≤ maxCredit`. (All `ACT` security games 
     if !actValidInitCredit cfg c₀ then pure none
     else if !cfg.mint.issueProof.verify ⟨ctxIss, c₀, req.c⟩ req.proof then pure none
     else do
-      let σ ← cfg.mint.sig.sign sk (cfg.mint.tag req.c (actIssueAttr cfg.proofFreeIssue c₀ ctxIss))
-      return some ⟨c₀, σ⟩
+      let salt ← cfg.mint.saltSample
+      let σ ← cfg.mint.sig.sign sk
+        (cfg.mint.tag req.c salt (actIssueAttr cfg.proofFreeIssue c₀ ctxIss))
+      return some ⟨c₀, salt, σ⟩
   finalizeIssue pend pk c₀ ctxIss resp :=
     if decide (resp.amount = c₀ ∧ pend.ctxIss = ctxIss) && actValidInitCredit cfg c₀ &&
         cfg.mint.sig.verify pk
-          (cfg.mint.tag pend.c (actIssueAttr cfg.proofFreeIssue c₀ ctxIss)) resp.sig then
+          (cfg.mint.tag pend.c resp.salt (actIssueAttr cfg.proofFreeIssue c₀ ctxIss)) resp.sig then
       let t := if cfg.proofFreeIssue then 0 else c₀
       let x := if cfg.proofFreeIssue then c₀ else 0
-      some ⟨pend.nfSec, t, pend.r, x, cfg.proofFreeIssue, pend.c, resp.sig⟩
+      some ⟨pend.nfSec, t, pend.r, x, cfg.proofFreeIssue, pend.c, resp.salt, resp.sig⟩
     else none
   balance tok := tok.t + tok.x
   spendReq tok pk ctxIss chal debit :=
@@ -489,18 +510,19 @@ proof-bearing mode enforces `0 < c₀ ≤ maxCredit`. (All `ACT` security games 
             debit ≤ tok.t + tok.x ∧ tok.t + tok.x - debit ≤ cfg.maxCredit) &&
         initOk &&
         decide (cfg.mint.com.eval ⟨tok.nfSec, ctxIss, tok.t⟩ tok.r = tok.c) &&
-        cfg.mint.sig.verify pk (cfg.mint.tag tok.c ⟨tok.isInit, tok.x, ctxIss⟩) tok.s) then
+        cfg.mint.sig.verify pk (cfg.mint.tag tok.c tok.salt ⟨tok.isInit, tok.x, ctxIss⟩) tok.s) then
       pure none
     else do
       let nfSecNext ← cfg.nfSecretGen
       let rNext ← cfg.mint.com.openSample
       let tNext := tok.t + tok.x - debit
       let cNext := cfg.mint.com.eval ⟨nfSecNext, ctxIss, tNext⟩ rNext
-      let nf := cfg.deriveNf tok.nfSec
+      let nf := cfg.deriveNf ⟨tok.nfSec, ctxIss, tok.t⟩ tok.r
       let stmt : ActSpendStmt C.PK C.Context C.Challenge C.Nullifier C.Com :=
         ⟨pk, ctxIss, chal, nf, debit, cNext⟩
-      let wit : ActSpendWit C.NfSecret C.Opening C.Com C.Sig :=
-        ⟨tok.nfSec, tok.t, tok.r, tok.x, tok.isInit, tok.c, tok.s, nfSecNext, tNext, rNext⟩
+      let wit : ActSpendWit C.NfSecret C.Opening C.Com C.Salt C.Sig :=
+        ⟨tok.nfSec, tok.t, tok.r, tok.x, tok.isInit, tok.c, tok.salt, tok.s,
+          nfSecNext, tNext, rNext⟩
       let pf ← cfg.spendSys.prove stmt wit
       return some (⟨nfSecNext, tNext, rNext, ctxIss, cNext⟩, ⟨nf, debit, cNext, pf⟩)
   verifySpend vk req ctxIss chal :=
@@ -511,13 +533,15 @@ proof-bearing mode enforces `0 < c₀ ≤ maxCredit`. (All `ACT` security games 
   issueRefund sk refSt refund :=
     if !decide (refund ≤ cfg.maxCredit) then pure none
     else do
-      let σ ← cfg.mint.sig.sign sk (cfg.mint.tag refSt.cNext ⟨false, refund, refSt.ctxIss⟩)
-      return some ⟨refund, σ⟩
+      let salt ← cfg.mint.saltSample
+      let σ ← cfg.mint.sig.sign sk (cfg.mint.tag refSt.cNext salt ⟨false, refund, refSt.ctxIss⟩)
+      return some ⟨refund, salt, σ⟩
   parseRefund resp := some resp.refund
   finalizeSpend psp pk ctxIss resp :=
     if decide (psp.ctxIss = ctxIss ∧ resp.refund ≤ cfg.maxCredit) &&
-        cfg.mint.sig.verify pk (cfg.mint.tag psp.cNext ⟨false, resp.refund, ctxIss⟩) resp.sig then
-      some ⟨psp.nfSecNext, psp.tNext, psp.rNext, resp.refund, false, psp.cNext, resp.sig⟩
+        cfg.mint.sig.verify pk
+          (cfg.mint.tag psp.cNext resp.salt ⟨false, resp.refund, ctxIss⟩) resp.sig then
+      some ⟨psp.nfSecNext, psp.tNext, psp.rNext, resp.refund, false, psp.cNext, resp.salt, resp.sig⟩
     else none
 
 /-! ### Modular multi-round correctness -/
@@ -544,8 +568,9 @@ private structure ActTokenInv (cfg : ActConfig C)
   bal_eq : tok.t + tok.x = bal
   initOk : (if cfg.proofFreeIssue then !tok.isInit || decide (tok.t = 0) else !tok.isInit) = true
   com_eq : cfg.mint.com.eval ⟨tok.nfSec, ctxIss, tok.t⟩ tok.r = tok.c
-  sig_valid : cfg.mint.sig.verify kt.pk (cfg.mint.tag tok.c ⟨tok.isInit, tok.x, ctxIss⟩) tok.s =
-    true
+  sig_valid :
+    cfg.mint.sig.verify kt.pk (cfg.mint.tag tok.c tok.salt ⟨tok.isInit, tok.x, ctxIss⟩) tok.s =
+      true
 
 omit [DecidableEq C.Context] in
 private lemma spendReq_guard_eq_true (cfg : ActConfig C)
@@ -558,7 +583,8 @@ private lemma spendReq_guard_eq_true (cfg : ActConfig C)
         tok.t + tok.x - debit ≤ cfg.maxCredit) &&
       (if cfg.proofFreeIssue then !tok.isInit || decide (tok.t = 0) else !tok.isInit) &&
       decide (cfg.mint.com.eval ⟨tok.nfSec, ctxIss, tok.t⟩ tok.r = tok.c) &&
-      cfg.mint.sig.verify kt.pk (cfg.mint.tag tok.c ⟨tok.isInit, tok.x, ctxIss⟩) tok.s) = true := by
+      cfg.mint.sig.verify kt.pk (cfg.mint.tag tok.c tok.salt ⟨tok.isInit, tok.x, ctxIss⟩) tok.s) =
+      true := by
   have hbalEq := hinv.bal_eq
   obtain ⟨_, _, _⟩ := hdebit_le
   simp only [Bool.and_eq_true, decide_eq_true_eq]
@@ -649,12 +675,12 @@ theorem commitProveACT_issueCorrect (cfg : ActConfig C)
     cases hpair
     have hver := hIss _ _ (hissRel c₀ ctxIss nfSec r hc₀_le) pf hpf
     supp_cases hresp [commitProveACT, hval, hver, Bool.not_true, Bool.false_eq_true]
-      with ⟨σ, hσ, hrespEq⟩
+      with ⟨salt, _, σ, hσ, hrespEq⟩
     cases hrespEq
     have hsig := hSig kp hkp _ σ hσ
     refine ⟨⟨nfSec, if cfg.proofFreeIssue then 0 else c₀, r,
       if cfg.proofFreeIssue then c₀ else 0, cfg.proofFreeIssue,
-      cfg.mint.com.eval ⟨nfSec, ctxIss, if cfg.proofFreeIssue then 0 else c₀⟩ r, σ⟩, ?_, ?_⟩
+      cfg.mint.com.eval ⟨nfSec, ctxIss, if cfg.proofFreeIssue then 0 else c₀⟩ r, salt, σ⟩, ?_, ?_⟩
     · simp only [commitProveACT, hval, hsig, decide_true, and_self, Bool.and_true, ↓reduceIte]
     · cases cfg.proofFreeIssue <;> simp [commitProveACT]
 
@@ -689,7 +715,7 @@ theorem commitProveACT_spendCorrect (cfg : ActConfig C)
       ((cfg.spendRel_iff _ _).mpr ⟨hinv.t_le, hinv.x_le, by dsimp only; omega,
         by dsimp only; omega, by dsimp only; omega, hinit, rfl, hinv.com_eq, hinv.sig_valid, rfl⟩)
       pf hpf
-    refine ⟨⟨cfg.deriveNf tok.nfSec, debit,
+    refine ⟨⟨cfg.deriveNf ⟨tok.nfSec, ctxIss, tok.t⟩ tok.r, debit,
       ⟨cfg.mint.com.eval ⟨nfSecNext, ctxIss, tok.t + tok.x - debit⟩ rNext, ctxIss⟩⟩, ?_, rfl⟩
     simp only [commitProveACT, hinv.vk_eq_pk, show debit ≤ cfg.maxCredit by omega, decide_true,
       hver, Bool.and_true, ↓reduceIte]
@@ -729,10 +755,10 @@ theorem commitProveACT_refundCorrect (cfg : ActConfig C)
     obtain ⟨hkp, htNext, hctx, rfl⟩ := unpack hpend
     have hle : refund ≤ cfg.maxCredit := by omega
     supp_cases href [commitProveACT, hle, decide_true, Bool.not_true, Bool.false_eq_true]
-      with ⟨σ, hσ, hrespEq⟩
+      with ⟨salt, _, σ, hσ, hrespEq⟩
     cases hrespEq
     have hsig := hSig (kt.pk, kt.sk) hkp _ σ hσ
-    refine ⟨⟨psp.nfSecNext, psp.tNext, psp.rNext, refund, false, psp.cNext, σ⟩, ?_, ?_⟩
+    refine ⟨⟨psp.nfSecNext, psp.tNext, psp.rNext, refund, false, psp.cNext, salt, σ⟩, ?_, ?_⟩
     · simp only [commitProveACT, hctx, hle, and_self, decide_true, hsig, Bool.and_true, ↓reduceIte]
     · simp only [commitProveACT, htNext]
 
@@ -752,17 +778,21 @@ end Correctness
 private example :
     let C : ActCarriers :=
       { PK := Unit, SK := Unit, Context := Bool, Challenge := ℕ, NfSecret := ℕ, Nullifier := ℕ,
-        Com := ActComMsg ℕ Bool, Opening := Unit, Target := ActComMsg ℕ Bool × ActTagAttr Bool,
-        Sig := Unit, IssueProof := Unit, SpendProof := ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit }
+        Com := ActComMsg ℕ Bool, Opening := Unit, Salt := Unit,
+        Target := ActComMsg ℕ Bool × ActTagAttr Bool,
+        Sig := Unit, IssueProof := Unit,
+        SpendProof := ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit Unit }
+    let derive : ActComMsg ℕ Bool → Unit → ℕ := fun m _ => m.nfSec
     let mkCfg (pf : Bool) : ActConfig C :=
       { maxCredit := 10
         maxCredit_pos := by decide
         nfSecretGen := pure 0
-        deriveNf := id
+        deriveNf := derive
         proofFreeIssue := pf
         mint :=
           { com := ⟨pure (), fun m _ => m⟩
-            tag := fun c attr => ⟨c, attr⟩
+            saltSample := pure ()
+            tag := fun c _ attr => ⟨c, attr⟩
             sig := ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩
             issueProof :=
               { rel := fun stmt wit =>
@@ -772,15 +802,15 @@ private example :
                 simProve := fun _ => pure () } }
         spendSys :=
           { rel := fun stmt wit =>
-              ActSpendRel (C := C) 10 pf id ⟨pure (), fun m _ => m⟩
-                (fun c attr => ⟨c, attr⟩) ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩
-                stmt wit
+              ActSpendRel (C := C) 10 pf derive ⟨pure (), fun m _ => m⟩
+                (fun c _ attr => ⟨c, attr⟩)
+                ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩ stmt wit
             prove := fun _ wit => pure wit
             verify := fun stmt wit =>
-              checkActSpendRel (C := C) 10 pf id ⟨pure (), fun m _ => m⟩
-                (fun c attr => ⟨c, attr⟩) ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩
-                stmt wit
-            simProve := fun _ => pure ⟨0, 0, (), 0, false, ⟨0, false, 0⟩, (), 0, 0, ()⟩ }
+              checkActSpendRel (C := C) 10 pf derive ⟨pure (), fun m _ => m⟩
+                (fun c _ attr => ⟨c, attr⟩)
+                ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩ stmt wit
+            simProve := fun _ => pure ⟨0, 0, (), 0, false, ⟨0, false, 0⟩, (), (), 0, 0, ()⟩ }
         spendRel_iff := fun _ _ => Iff.rfl
         issueRel_iff := fun _ _ => Iff.rfl }
     let cfgPF := mkCfg true
@@ -788,16 +818,16 @@ private example :
     let c₀ : ActComMsg ℕ Bool := ⟨1, true, 0⟩
     let cNext : ActComMsg ℕ Bool := ⟨2, true, 3⟩
     let stmt : ActSpendStmt Unit Bool ℕ ℕ (ActComMsg ℕ Bool) := ⟨(), true, 7, 1, 2, cNext⟩
-    let goodWit : ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit :=
-      ⟨1, 0, (), 5, true, c₀, (), 2, 3, ()⟩
-    let badInitWit : ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit :=
-      ⟨1, 2, (), 3, true, ⟨1, true, 2⟩, (), 2, 3, ()⟩
+    let goodWit : ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit Unit :=
+      ⟨1, 0, (), 5, true, c₀, (), (), 2, 3, ()⟩
+    let badInitWit : ActSpendWit ℕ Unit (ActComMsg ℕ Bool) Unit Unit :=
+      ⟨1, 2, (), 3, true, ⟨1, true, 2⟩, (), (), 2, 3, ()⟩
     (commitProveACT cfgPF).Correct ∧
     (commitProveACT cfgPB).Correct ∧
     (commitProveACT cfgPF).DebitFits 10 2 ∧
     (commitProveACT cfgPF).RefundFits (10 - 2) 5 ∧
-    (commitProveACT cfgPF).finalizeSpend ⟨0, 8, (), true, ⟨0, true, 8⟩⟩ () true ⟨5, ()⟩ =
-      some ⟨0, 8, (), 5, false, ⟨0, true, 8⟩, ()⟩ ∧
+    (commitProveACT cfgPF).finalizeSpend ⟨0, 8, (), true, ⟨0, true, 8⟩⟩ () true ⟨5, (), ()⟩ =
+      some ⟨0, 8, (), 5, false, ⟨0, true, 8⟩, (), ()⟩ ∧
     (commitProveACT cfgPF).DebitFits (10 - 2 + 5) 3 ∧
     ¬ (commitProveACT cfgPF).DebitFits (10 - 2 + 5) 2 ∧
     actValidInitCredit cfgPF 0 = true ∧
@@ -806,7 +836,7 @@ private example :
     cfgPF.spendSys.verify stmt goodWit = true ∧
     cfgPF.spendSys.verify stmt badInitWit = false ∧
     cfgPB.spendSys.verify stmt goodWit = false := by
-  intro C mkCfg cfgPF cfgPB c₀ cNext stmt goodWit badInitWit
+  intro C derive mkCfg cfgPF cfgPB c₀ cNext stmt goodWit badInitWit
   have hSpendComplete (pf : Bool) : (mkCfg pf).spendSys.Complete := by
     intro s w hrel p hp
     supp_cases hp [mkCfg]

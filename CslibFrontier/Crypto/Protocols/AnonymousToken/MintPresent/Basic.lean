@@ -29,8 +29,10 @@ claims; zero-knowledge games and security reductions are outside this module (tr
   `Cslib.Crypto.AnonymousToken.MintPresent.PresentationSystem.Complete`: proof-system interface
   (carrying a witness-free `simProve` field for downstream zero-knowledge reductions; extractors are
   supplied explicitly to downstream soundness theorems) and completeness.
-* `Cslib.Crypto.AnonymousToken.MintPresent.TagMint`: tag-and-mint layer pairing a blind commitment,
-  target binding, signature scheme, and issuance `PresentationSystem` (`IssueProof := Unit` in
+* `Cslib.Crypto.AnonymousToken.MintPresent.TagMint`: salted tag-and-mint layer pairing a blind
+  commitment, issuer signing-salt sampler `saltSample : ProbComp Salt`, salted target binding
+  `tag : Com → Salt → PubAttr → Target`, signature scheme, and issuance `PresentationSystem`
+  (`Salt := Unit`, `saltSample := pure ()` recovers unsalted minting; `IssueProof := Unit` in
   proof-free mode; verifier is `PK`-free).
 
 ## Main results
@@ -48,7 +50,7 @@ open Cslib Cslib.Crypto Cslib.Probability
 /-! ### Commit–Mint–Present abstractions -/
 
 section Abstractions
-variable {PK SK Msg Com Opening PubAttr Target Sig IssueStmt IssueWit IssueProof : Type}
+variable {PK SK Msg Com Opening Salt PubAttr Target Sig IssueStmt IssueWit IssueProof : Type}
 variable {Stmt Wit Proof : Type}
 
 /-- Keyless deterministic-evaluation blind commitment with a fresh opening sampler.
@@ -99,15 +101,19 @@ structure PresentationSystem (Stmt Wit Proof : Type) where
   ∀ stmt wit, P.rel stmt wit →
     ∀ pf ∈ (P.prove stmt wit).eval.support, P.verify stmt pf = true
 
-/-- Tag-and-mint layer pairing a blind commitment, target binding, signature scheme, and issuance
-`PresentationSystem`. For proof-free tagged minting, instantiate `IssueProof := Unit` with
-`issueProof.verify := fun _ _ => true`; note `issueProof.verify` takes no `PK`. -/
+/-- Salted tag-and-mint layer pairing a blind commitment, issuer signing-salt sampler `saltSample`,
+deterministic target binding `Tag(c, salt, pubAttr)`, signature scheme, and issuance
+`PresentationSystem`. Setting `Salt := Unit` with `saltSample := pure ()` recovers unsalted
+minting; for proof-free tagged minting, instantiate `IssueProof := Unit` with
+`issueProof.verify := fun _ _ => true` (note `issueProof.verify` takes no `PK`). -/
 structure TagMint
-    (PK SK Msg Com Opening PubAttr Target Sig IssueStmt IssueWit IssueProof : Type) where
+    (PK SK Msg Com Opening Salt PubAttr Target Sig IssueStmt IssueWit IssueProof : Type) where
   /-- Underlying blind commitment `Com(msg, r)`. -/
   com : BlindCom Msg Com Opening
-  /-- Deterministic target binding `Tag(c, pubAttr)`. -/
-  tag : Com → PubAttr → Target
+  /-- Issuer/Anchor sampler for fresh per-signature salt `salt`. -/
+  saltSample : ProbComp Salt
+  /-- Deterministic target binding `Tag(c, salt, pubAttr)`. -/
+  tag : Com → Salt → PubAttr → Target
   /-- Issuer/Anchor signature scheme on `Target`. -/
   sig : Signature.Scheme PK SK Target Sig
   /-- Issuance proof system (`IssueProof := Unit` in proof-free mode; `PK`-free verifier). -/
@@ -121,8 +127,9 @@ private def otpBlindCom : BlindCom (Fin 2) (Fin 2) (Fin 2) := ⟨ProbComp.unifFi
 
 private example :
     let proofFreeMint :
-        TagMint Unit Unit (Fin 2) (Fin 2) (Fin 2) Unit (Fin 2) Unit Unit Unit Unit :=
-      ⟨otpBlindCom, fun c _ => c, ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩,
+        TagMint Unit Unit (Fin 2) (Fin 2) (Fin 2) Unit Unit (Fin 2) Unit Unit Unit Unit :=
+      ⟨otpBlindCom, pure (), fun c _ _ => c,
+        ⟨pure ((), ()), fun _ _ => pure (), fun _ _ _ => true⟩,
         ⟨fun _ _ => True, fun _ _ => pure (), fun _ _ => true, fun _ => pure ()⟩⟩
     let badPres : PresentationSystem Bool Bool Bool :=
       ⟨fun s w => s = w, fun _ _ => pure false, fun s pf => decide (s = pf), fun _ => pure false⟩

@@ -17,17 +17,22 @@ import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Ring
 
 /-!
-# Single-state degree-32 `Keccak-p[800, 12]` meet-in-the-middle circuit equivalence
+# Single-state (`Small`, deg 32) and two-state (`Fast`, deg 9) `Keccak-p[800, 12]` MitM circuits
 
-Formalizes the single-state (`s7`, `4 + 3 + 5` rounds) degree-32 meet-in-the-middle algebraic
-constraint system for `Keccak-p[800, 12]` ([NISTFIPS202], Sections 3.1--3.3). The `s7` (`4 + 3 + 5`)
-split is an extension aligned with `vole-mole-rs` beyond the pinned [VoleMole2026] revision
-(`87af6871`), which uses a two-state (`s5, s9`) degree-9 split and only remarks on an `s8` split
-for degree 32. Lane rotation offsets and round constants are derived directly from
+Formalizes both meet-in-the-middle algebraic constraint systems for `Keccak-p[800, 12]`
+([NISTFIPS202], Sections 3.1--3.3) implemented in `vole-mole-rs` ([VoleMoleRs2026],
+`src/circuit/keccak800.rs`, `small.rs`, `fast.rs`):
+
+* **`Small` (`s7`, `4 + 3 + 5` rounds, max degree `32`)**: commits one `100`-byte state `s7`
+  (`4` forward rounds deg `16`, `3` backward rounds deg `27`, `5` output rounds deg `32`).
+* **`Fast` (`s5, s9`, `3 + 2 | 2 + 2 | 3` rounds, max degree `9`, output degree `8`)**: commits
+  two `100`-byte states `s5, s9` (segment 0: `3` forward deg `8` vs. `2` backward deg `9`;
+  segment 1: `2` forward deg `4` vs. `2` backward deg `9`; output: `3` forward deg `8`).
+
+Lane rotation offsets and round constants are derived directly from
 `Cslib.Crypto.Keccak.rotationOffset` and `Cslib.Crypto.Keccak.roundConstants`. Round layers are
 polymorphic over `[CommRing R]`, instantiating to `ZMod 2`, any characteristic-2 commutative ring
-without zero divisors (in particular any characteristic-2 field), and `MvPolynomial σ R` (degrees
-`16`, `27`, `32`).
+without zero divisors (in particular any characteristic-2 field), and `MvPolynomial σ R`.
 
 ## Main definitions
 
@@ -38,7 +43,9 @@ without zero divisors (in particular any characteristic-2 field), and `MvPolynom
   `thetaRhoPiInv`, `chiRow`, `chiInvRow`, `chi`, `chiInv`, `iota`, `keccakRound`,
   `keccakRoundInv`: forward and inverse round layers.
 * `forward4`, `backward3`, `middle3`, `forward5`, `keccakP800`, `meetResidual`, `forward5Prefix`,
-  `mapKState`, `StateDegLe`: meet-in-the-middle decomposition, prefix output, and degree predicate.
+  `forward3`, `backward2At`, `middle2From5`, `forward3From9`, `meetFast0`, `meetFast1`,
+  `mapKState`, `StateDegLe`: `Small` (`s7`) and `Fast` (`s5, s9`) meet-in-the-middle
+  decompositions, prefix output, and degree predicate.
 
 ## Main results
 
@@ -49,17 +56,21 @@ without zero divisors (in particular any characteristic-2 field), and `MvPolynom
   `keccakRound_keccakRoundInv`, `keccakP800_bijective`: exact round and 12-round bijectivity over
   `ZMod 2`.
 * `meetConstraint_iff_s7_eq`, `keccak_mitm_s7_iff`, `keccak_mitm_s7_unique`,
-  `keccak_mitm_s7_prefix_iff`, `keccak_mitm_of_bitConstraints`: meet-in-the-middle soundness,
-  completeness, witness uniqueness, and lifting over any characteristic-2 commutative ring without
-  zero divisors.
+  `keccak_mitm_s7_prefix_iff`, `keccak_mitm_of_bitConstraints`: `Small` (`s7`) meet-in-the-middle
+  soundness, completeness, witness uniqueness, and lifting over characteristic-2 integral domains.
+* `keccak_mitm_fast_iff`, `meetFast0_totalDegree_le_9`, `meetFast1_totalDegree_le_9`,
+  `forward3From9_totalDegree_le_8`: `Fast` (`s5, s9`) exact equivalence and degree bounds (`≤ 9`,
+  output `≤ 8`).
 * `forward4_lin_totalDegree_le_16`, `backward3_totalDegree_le_27`,
-  `meetResidual_totalDegree_le_27`, `forward5_totalDegree_le_32`: total-degree bounds over any
-  commutative ring `R`.
+  `meetResidual_totalDegree_le_27`, `forward5_totalDegree_le_32`: `Small` total-degree bounds over
+  any commutative ring `R`.
 
 ## References
 
 * [NIST, *SHA-3 Standard*, FIPS PUB 202][NISTFIPS202], Sections 3.1--3.3.
 * [C. Patton and T. Zhang, *vole-mole*][VoleMole2026].
+* [C. Patton, S. Schlesinger, and T. Zhang, *vole-mole-rs*][VoleMoleRs2026],
+  `src/circuit/keccak800.rs`, `src/circuit/keccak800/small.rs`, `src/circuit/keccak800/fast.rs`.
 -/
 
 public section
@@ -236,6 +247,35 @@ def meetResidual (rc : Fin 12 → Fin 32 → Bool) (s0 s7 : KState R) : KState R
   let p := keccakUnidx ⟨i.val, i.isLt.trans_le hn⟩
   forward5 rc s7 p.x p.y p.z
 
+/-! #### `Fast` (`s5, s9`, degree `9` / output degree `8`) meet-in-the-middle split -/
+
+/-- Three forward rounds `R_0..R_2` (degree `≤ 8`) for the `Fast` (`s5, s9`) split. -/
+def forward3 (rc : Fin 12 → Fin 32 → Bool) (s0 : KState R) : KState R :=
+  keccakRound (rc 2) (keccakRound (rc 1) (keccakRound (rc 0) s0))
+
+/-- Two backward rounds ending before `χ` of round `r0` (degree `≤ 9`): `ι⁻¹ ∘ χ⁻¹` of `r0` after
+full inverse round `r1`. -/
+def backward2At (rc0 rc1 : Fin 32 → Bool) (sNext : KState R) : KState R :=
+  iotaChiInv rc0 (keccakRoundInv rc1 sNext)
+
+/-- Two forward rounds `R_5..R_6` (degree `≤ 4`) starting from `s5`. -/
+def middle2From5 (rc : Fin 12 → Fin 32 → Bool) (s5 : KState R) : KState R :=
+  keccakRound (rc 6) (keccakRound (rc 5) s5)
+
+/-- Three final forward rounds `R_9..R_11` (degree `≤ 8`) starting from `s9`. -/
+def forward3From9 (rc : Fin 12 → Fin 32 → Bool) (s9 : KState R) : KState R :=
+  keccakRound (rc 11) (keccakRound (rc 10) (keccakRound (rc 9) s9))
+
+/-- `Fast` segment-0 meet residual `thetaRhoPi (forward3 rc s0) + backward2At (rc 3) (rc 4) s5`
+(degree `≤ 9`). -/
+def meetFast0 (rc : Fin 12 → Fin 32 → Bool) (s0 s5 : KState R) : KState R :=
+  fun x y z => thetaRhoPi (forward3 rc s0) x y z + backward2At (rc 3) (rc 4) s5 x y z
+
+/-- `Fast` segment-1 meet residual
+`thetaRhoPi (middle2From5 rc s5) + backward2At (rc 7) (rc 8) s9` (degree `≤ 9`). -/
+def meetFast1 (rc : Fin 12 → Fin 32 → Bool) (s5 s9 : KState R) : KState R :=
+  fun x y z => thetaRhoPi (middle2From5 rc s5) x y z + backward2At (rc 7) (rc 8) s9 x y z
+
 /-! #### Public equation lemmas for external `module` clients -/
 
 /-- Pointwise specification of `colParity`. -/
@@ -347,6 +387,37 @@ theorem meetResidual_apply (rc : Fin 12 → Fin 32 → Bool) (s0 s7 : KState R)
     (x y : Fin 5) (z : Fin 32) :
     meetResidual rc s0 s7 x y z =
       thetaRhoPi (forward4 rc s0) x y z + backward3 rc s7 x y z := by rfl
+
+/-- Unfolding equation for `forward3`. -/
+theorem forward3_def (rc : Fin 12 → Fin 32 → Bool) (s0 : KState R) :
+    forward3 rc s0 =
+      keccakRound (rc 2) (keccakRound (rc 1) (keccakRound (rc 0) s0)) := by rfl
+
+/-- Unfolding equation for `backward2At`. -/
+theorem backward2At_def (rc0 rc1 : Fin 32 → Bool) (sNext : KState R) :
+    backward2At rc0 rc1 sNext = chiInv (iota rc0 (thetaRhoPiInv (chiInv (iota rc1 sNext)))) := by
+  rfl
+
+/-- Unfolding equation for `middle2From5`. -/
+theorem middle2From5_def (rc : Fin 12 → Fin 32 → Bool) (s5 : KState R) :
+    middle2From5 rc s5 = keccakRound (rc 6) (keccakRound (rc 5) s5) := by rfl
+
+/-- Unfolding equation for `forward3From9`. -/
+theorem forward3From9_def (rc : Fin 12 → Fin 32 → Bool) (s9 : KState R) :
+    forward3From9 rc s9 =
+      keccakRound (rc 11) (keccakRound (rc 10) (keccakRound (rc 9) s9)) := by rfl
+
+/-- Pointwise specification of `meetFast0`. -/
+theorem meetFast0_apply (rc : Fin 12 → Fin 32 → Bool) (s0 s5 : KState R)
+    (x y : Fin 5) (z : Fin 32) :
+    meetFast0 rc s0 s5 x y z =
+      thetaRhoPi (forward3 rc s0) x y z + backward2At (rc 3) (rc 4) s5 x y z := by rfl
+
+/-- Pointwise specification of `meetFast1`. -/
+theorem meetFast1_apply (rc : Fin 12 → Fin 32 → Bool) (s5 s9 : KState R)
+    (x y : Fin 5) (z : Fin 32) :
+    meetFast1 rc s5 s9 x y z =
+      thetaRhoPi (middle2From5 rc s5) x y z + backward2At (rc 7) (rc 8) s9 x y z := by rfl
 end Layers
 
 /-- Apply a function pointwise to a `KState`. -/
@@ -765,7 +836,146 @@ theorem forward5_totalDegree_le_32 (rc : Fin 12 → Fin 32 → Bool)
     StateDegLe (forward5 rc s7) 32 :=
   keccakRound_deg_le (rc 11) (keccakRound_deg_le (rc 10) (keccakRound_deg_le (rc 9)
     (keccakRound_deg_le (rc 8) (keccakRound_deg_le (rc 7) hs7))))
+
+/-- `Fast` segment-0 meet residual (`3` forward vs. `2` backward) has `totalDegree ≤ 9`. -/
+theorem meetFast0_totalDegree_le_9 (rc : Fin 12 → Fin 32 → Bool)
+    {s0 s5 : KState (MvPolynomial σ R)} (hs0 : StateDegLe s0 1) (hs5 : StateDegLe s5 1) :
+    StateDegLe (meetFast0 rc s0 s5) 9 := fun x y z => by
+  have hfwd := thetaRhoPi_deg_le (keccakRound_deg_le (rc 2) (keccakRound_deg_le (rc 1)
+    (keccakRound_deg_le (rc 0) hs0))) x y z
+  have hbwd := iotaChiInv_deg_le (rc 3) (thetaRhoPiInv_deg_le (iotaChiInv_deg_le (rc 4) hs5)) x y z
+  unfold meetFast0 forward3 backward2At keccakRoundInv
+  total_degree
+
+/-- `Fast` segment-1 meet residual (`2` forward vs. `2` backward) has `totalDegree ≤ 9`. -/
+theorem meetFast1_totalDegree_le_9 (rc : Fin 12 → Fin 32 → Bool)
+    {s5 s9 : KState (MvPolynomial σ R)} (hs5 : StateDegLe s5 1) (hs9 : StateDegLe s9 1) :
+    StateDegLe (meetFast1 rc s5 s9) 9 := fun x y z => by
+  have hfwd := thetaRhoPi_deg_le (keccakRound_deg_le (rc 6) (keccakRound_deg_le (rc 5) hs5)) x y z
+  have hbwd := iotaChiInv_deg_le (rc 7) (thetaRhoPiInv_deg_le (iotaChiInv_deg_le (rc 8) hs9)) x y z
+  unfold meetFast1 middle2From5 backward2At keccakRoundInv
+  total_degree
+
+/-- `Fast` final 3 output rounds (`R_9..R_11`) have `totalDegree ≤ 8`. -/
+theorem forward3From9_totalDegree_le_8 (rc : Fin 12 → Fin 32 → Bool)
+    {s9 : KState (MvPolynomial σ R)} (hs9 : StateDegLe s9 1) :
+    StateDegLe (forward3From9 rc s9) 8 :=
+  keccakRound_deg_le (rc 11) (keccakRound_deg_le (rc 10) (keccakRound_deg_le (rc 9) hs9))
 end DegreeBounds
+
+/-! ### Exact `Fast` (`s5, s9`) meet-in-the-middle equivalence over `ZMod 2` -/
+
+private lemma meet2_eq_zero_iff (rc0 rc1 : Fin 32 → Bool) (a b : KState (ZMod 2)) :
+    (fun x y z => thetaRhoPi a x y z + backward2At rc0 rc1 b x y z) = 0 ↔
+      b = keccakRound rc1 (keccakRound rc0 a) := by
+  have hstep : (fun x y z => thetaRhoPi a x y z + backward2At rc0 rc1 b x y z) = 0 ↔
+      thetaRhoPi a = backward2At rc0 rc1 b := by
+    constructor
+    · intro h; funext x y z; exact CharTwo.add_eq_zero.mp (congrFun (congrFun (congrFun h x) y) z)
+    · intro h; funext x y z; exact CharTwo.add_eq_zero.mpr (congrFun (congrFun (congrFun h x) y) z)
+  rw [hstep, backward2At]
+  constructor
+  · intro h
+    have h1 : keccakRound rc0 a = keccakRoundInv rc1 b := by
+      unfold keccakRound
+      rw [h, iotaChiInv, chi_chiInv, iota_involutive]
+    rw [h1, keccakRound_keccakRoundInv]
+  · intro h
+    rw [h, keccakRoundInv_keccakRound, keccakRound, iotaChiInv, iota_involutive, chiInv_chi]
+
+/-- Exact `Fast` (`s5, s9`, degree `9`) meet-in-the-middle equivalence over `ZMod 2`:
+`s5` and `s9` satisfy both degree-`9` meet residuals and produce `out` via `forward3From9` iff
+`out = keccakP800 rc s0` with `s5 = R_4(R_3(forward3 rc s0))` and
+`s9 = R_8(R_7(middle2From5 rc s5))`. -/
+theorem keccak_mitm_fast_iff (rc : Fin 12 → Fin 32 → Bool) (s0 out : KState (ZMod 2)) :
+    (∃ s5 s9, meetFast0 rc s0 s5 = 0 ∧ meetFast1 rc s5 s9 = 0 ∧ forward3From9 rc s9 = out) ↔
+      keccakP800 rc s0 = out := by
+  have hdecomp : keccakP800 rc s0 =
+      forward3From9 rc (keccakRound (rc 8) (keccakRound (rc 7)
+        (middle2From5 rc (keccakRound (rc 4) (keccakRound (rc 3) (forward3 rc s0)))))) := rfl
+  constructor
+  · rintro ⟨s5, s9, h0, h1, hout⟩
+    have hs5 := (meet2_eq_zero_iff (rc 3) (rc 4) (forward3 rc s0) s5).mp h0
+    have hs9 := (meet2_eq_zero_iff (rc 7) (rc 8) (middle2From5 rc s5) s9).mp h1
+    rw [hdecomp, ← hs5, ← hs9, hout]
+  · intro h
+    let s5 := keccakRound (rc 4) (keccakRound (rc 3) (forward3 rc s0))
+    let s9 := keccakRound (rc 8) (keccakRound (rc 7) (middle2From5 rc s5))
+    exact ⟨s5, s9, (meet2_eq_zero_iff _ _ _ _).mpr rfl, (meet2_eq_zero_iff _ _ _ _).mpr rfl,
+      hdecomp ▸ h⟩
+
+/-! ### Unified `Small` / `Fast` MitM mode wrapper (`vole-mole-rs/src/circuit/keccak800`) -/
+
+/-- `Keccak-p[800, 12]` meet-in-the-middle circuit mode matching
+`vole-mole-rs/src/circuit/keccak800`:
+* `small`: single committed midpoint `s7` (`4 + 3 + 5` rounds, `100` B/call, degree `32`).
+* `fast`: two committed midpoints `(s5, s9)` (`3 + 2 | 2 + 2 | 3` rounds, `200` B/call,
+  degree `9`). -/
+inductive Kp800Mode where
+  /-- Single midpoint `s7` (`100` B/call, degree `32`). -/
+  | small
+  /-- Two midpoints `(s5, s9)` (`200` B/call, degree `9`). -/
+  | fast
+  deriving DecidableEq, Repr
+
+/-- Committed midpoint byte size per `KP800` call (`100` B for `small`, `200` B for `fast`). -/
+@[expose] def Kp800Mode.committedBytes : Kp800Mode → ℕ
+  | .small => 100
+  | .fast => 200
+
+/-- QuickSilver constraint degree of `KP800` in each mode (`32` for `small`, `9` for `fast`). -/
+@[expose] def Kp800Mode.qsDegree : Kp800Mode → ℕ
+  | .small => 32
+  | .fast => 9
+
+/-- Committed MitM midpoint witness for a single `KP800` call in `mode`. -/
+@[expose] def Kp800MitmWitness : Kp800Mode → Type
+  | .small => KState (ZMod 2)
+  | .fast => KState (ZMod 2) × KState (ZMod 2)
+
+/-- MitM meet constraint(s) for `mode` relating input `s0` to midpoint witness `w`. -/
+@[expose] def kp800MitmMeet (rc : Fin 12 → Fin 32 → Bool) :
+    (mode : Kp800Mode) → KState (ZMod 2) → Kp800MitmWitness mode → Prop
+  | .small, s0, s7 => meetResidual rc s0 s7 = 0
+  | .fast, s0, (s5, s9) => meetFast0 rc s0 s5 = 0 ∧ meetFast1 rc s5 s9 = 0
+
+/-- Output state reconstructed from the committed MitM midpoint witness `w` in `mode`. -/
+@[expose] def kp800MitmOut (rc : Fin 12 → Fin 32 → Bool) :
+    (mode : Kp800Mode) → Kp800MitmWitness mode → KState (ZMod 2)
+  | .small, s7 => forward5 rc s7
+  | .fast, (_, s9) => forward3From9 rc s9
+
+/-- Honest MitM midpoint witness for input state `s0` in `mode`. -/
+@[expose] def kp800MitmHonest (rc : Fin 12 → Fin 32 → Bool) :
+    (mode : Kp800Mode) → KState (ZMod 2) → Kp800MitmWitness mode
+  | .small, s0 => middle3 rc (forward4 rc s0)
+  | .fast, s0 =>
+      let s5 := keccakRound (rc 4) (keccakRound (rc 3) (forward3 rc s0))
+      (s5, keccakRound (rc 8) (keccakRound (rc 7) (middle2From5 rc s5)))
+
+/-- Unified exact MitM equivalence for both `Small` (`s7`, deg `32`) and `Fast` (`s5, s9`, deg `9`):
+`kp800MitmMeet rc mode s0 w` holds iff `w = kp800MitmHonest rc mode s0`. -/
+theorem kp800MitmMeet_iff (rc : Fin 12 → Fin 32 → Bool) (mode : Kp800Mode)
+    (s0 : KState (ZMod 2)) (w : Kp800MitmWitness mode) :
+    kp800MitmMeet rc mode s0 w ↔ w = kp800MitmHonest rc mode s0 := by
+  cases mode with
+  | small => exact meetResidual_eq_zero_iff rc s0 w
+  | fast =>
+    rcases w with ⟨s5, s9⟩
+    constructor
+    · rintro ⟨h0, h1⟩
+      have hs5 := (meet2_eq_zero_iff (rc 3) (rc 4) (forward3 rc s0) s5).mp h0
+      have hs9 := (meet2_eq_zero_iff (rc 7) (rc 8) (middle2From5 rc s5) s9).mp h1
+      subst hs5; subst hs9; rfl
+    · intro h
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+      exact ⟨(meet2_eq_zero_iff _ _ _ _).mpr rfl, (meet2_eq_zero_iff _ _ _ _).mpr rfl⟩
+
+/-- Evaluating `kp800MitmOut` on `kp800MitmHonest` recovers exact `keccakP800 rc s0`. -/
+@[simp, scoped grind =] theorem kp800MitmOut_honest (rc : Fin 12 → Fin 32 → Bool)
+    (mode : Kp800Mode) (s0 : KState (ZMod 2)) :
+    kp800MitmOut rc mode (kp800MitmHonest rc mode s0) = keccakP800 rc s0 := by
+  cases mode <;> rfl
 
 /-! ### Checked boundary and non-vacuity witnesses -/
 
