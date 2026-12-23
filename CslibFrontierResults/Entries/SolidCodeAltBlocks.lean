@@ -1,0 +1,50 @@
+/-
+Copyright (c) 2026 Christian Reitwiessner. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Christian Reitwiessner
+-/
+
+module
+-- upstream: local-only (result registry collection)
+import CslibFrontierResults.Registry
+import CslibFrontier.Computability.Languages.Code.SolidAltBlocks
+
+/-!
+# Collected results: solid codes in `0⁺X*1⁺` and the solidity condition
+-/
+
+register_result "solid-codes-in-zero-plus-x-star-one-plus" where
+  title := "Solid codes in 0⁺X*1⁺ are described by the solidity condition Sol(N, f, g)"
+  topic := "formal languages"
+  sources := [
+    { paper := JurgensenKonstantinidis1997,
+      theorem := "Solidity condition Sol(N, f, g) and Lemma 11.1",
+      locator := "Section 11, p. 592" }
+  ]
+  theorems := [
+    Cslib.Language.IsSolid.exists_solidityCondition,
+    Cslib.Language.isSolid_setOf_blockWord
+  ]
+  corollaries := [
+    Cslib.Language.isSolid_iff_exists_solidityConditionAt,
+    Cslib.Language.IsSolid.subsingleton_inter_posPowWrap
+  ]
+  review := .recorded
+  scope := "For distinct letters `a`, `b` (the source's `0`, `1`) of an arbitrary alphabet, \
+    defines the sets `N_k` of `2k`-tuples of positive integers whose block shape \
+    `0⁺1^x₁0^x₂⋯0^x₂ₖ1⁺` meets a language `C` (`blockShapes`) and the solidity condition \
+    `Sol(N, f, g)` (`SolidityConditionAt` for one `k`, `SolidityCondition` for all `k`), as \
+    printed on p. 592. Proves both parts of Lemma 11.1: (forward) every solid code `C` has \
+    `f`, `g` positive on `N_k` with `Sol(N, f, g)` and \
+    `C ∩ 0⁺1^x₁⋯0^x₂ₖ1⁺ = {0^f(x) 1^x₁ ⋯ 0^x₂ₖ 1^g(x)}` for all `x ∈ N_k`; (converse) if \
+    the `N_k` consist of positive tuples and `f`, `g` are positive and satisfy Sol at `k`, the \
+    codewords `{0^f(x) 1^x₁ ⋯ 0^x₂ₖ 1^g(x) | x ∈ N_k}` form a solid code. The chapter credits \
+    Lemma 11.1 to its reference [55] and gives no proof; the proofs here are original, and \
+    [55] was not consulted. Generalizations: the forward part does not assume `C ⊆ 0⁺X*1⁺` or \
+    `X = {0, 1}`; the converse holds for every `k` (also `k = 0` and empty `N_k`) and uses Sol \
+    only at `k`. The corollaries are not from the source: a language all of whose words have \
+    the shape of a positive `2k`-tuple for one fixed `k` is solid iff such `f`, `g` exist \
+    (combining both parts), and a solid code has at most one word of `a⁺ w b⁺` for any word \
+    `w` (the uniqueness step). As the source remarks, Sol does not control different `k`, so \
+    no characterization of all solid codes in `0⁺X*1⁺` is claimed. Not formalized: \
+    Theorems 11.8–11.11 (non-extendable and maximal solid codes in `0⁺1⁺ ∪ 0⁺1⁺0⁺1⁺`)."
