@@ -13,7 +13,6 @@ public import CslibFrontier.Foundations.Data.MvPolynomial.DegreePiecePolynomial
 import CslibFrontier.Computability.Complexity.RealAlgebraic.ControlledBoundedSum
 import CslibFrontier.Computability.Complexity.RealAlgebraic.ControlledCoordinateLift
 import CslibFrontier.Computability.Complexity.RealAlgebraic.ControlledFirstCoefficient
-import CslibFrontier.Foundations.Data.BitString.List.Binary
 import CslibFrontier.Foundations.Data.MvPolynomial.FirstVariable
 import CslibFrontier.Tactic.PolyTime
 
@@ -118,6 +117,11 @@ private noncomputable def degreePieceWithCutoff (C : Controlled P enc a) (E : De
       (Nat.add_le_add_right (max_le_max le_rfl (max_le_max le_rfl (le_max_right _ _))) 1)
       (Nat.add_le_add_right (max_le_max le_rfl (max_le_max le_rfl (le_max_left _ _))) 1)⟩
 
+private noncomputable def unwrapDegreePiece {Q : (w : α) → MvPolynomial (Fin (n w + 1)) ℤ}
+    {bound : α → ℕ} (x : {L : Controlled Q enc (a + 2) // ∀ w, L.cutoff w ≤ bound w}) :
+    Controlled Q enc (a + 2) :=
+  x.val
+
 /-- The degree-piece lift is controlled at two additional counting levels.
 The inverse equation uses coefficient `k` and the sum uses the higher coefficients
 through the binary bound `N`. Both addresses and bounds are computed in binary. -/
@@ -125,41 +129,53 @@ noncomputable def degreePiece (C : Controlled P enc a) (E : Decoder enc)
     (hn : ComputableInPolyTime n enc encUnary) (N k : α → ℕ)
     (hN : ComputableInPolyTime N enc encNat) (hk : ComputableInPolyTime k enc encNat) :
     Controlled (fun w => degreePiecePolynomial (P w) (N w) (k w)) enc (a + 2) :=
-  (degreePieceWithCutoff C E hn N k hN hk).val
+  unwrapDegreePiece (degreePieceWithCutoff C E hn N k hN hk)
+
+private theorem cutoff_unwrapDegreePiece_le {Q : (w : α) → MvPolynomial (Fin (n w + 1)) ℤ}
+    {bound : α → ℕ} (x : {L : Controlled Q enc (a + 2) // ∀ w, L.cutoff w ≤ bound w}) (w : α) :
+    (unwrapDegreePiece x).cutoff w ≤ bound w :=
+  x.property w
 
 private theorem cutoff_degreePiece_le (C : Controlled P enc a) (E : Decoder enc)
     (hn : ComputableInPolyTime n enc encUnary) (N k : α → ℕ)
     (hN : ComputableInPolyTime N enc encNat) (hk : ComputableInPolyTime k enc encNat) (w : α) :
     (degreePiece C E hn N k hN hk).cutoff w ≤
-      max (C.cutoff w) (max (C.degreeBound w) (max (N w) (k w))) + 1 :=
-  (degreePieceWithCutoff C E hn N k hN hk).property w
+      max (C.cutoff w) (max (C.degreeBound w) (max (N w) (k w))) + 1 := by
+  rw [degreePiece]
+  exact cutoff_unwrapDegreePiece_le (degreePieceWithCutoff C E hn N k hN hk) w
 
 /-- A degree choice bounded by the source degree bound uses common degree, coefficient
 norm and prime budgets, independently of the choice. The evaluator is the degree-piece evaluator. -/
 noncomputable def boundedDegreePiece (C : Controlled P enc a) (E : Decoder enc)
     (hn : ComputableInPolyTime n enc encUnary) (k : α → ℕ)
     (hk : ComputableInPolyTime k enc encNat) (hchoice : ∀ w, k w ≤ C.degreeBound w) :
-    Controlled (fun w => degreePiecePolynomial (P w) (C.degreeBound w) (k w)) enc (a + 2) where
-  arity_computable := by polytime
-  degreeBound := fun w => 2 * (C.degreeBound w + 1)
-  degree_computable := by polytime
-  degree_le := fun w => (totalDegree_degreePiecePolynomial_le _ _ _).trans
-    (Nat.mul_le_mul_left 2 (Nat.add_le_add_right (C.degree_le w) 1))
-  massExponent := fun w => degreePieceMassExponent (C.degreeBound w) (C.massExponent w)
-  mass_computable := binary_add' (unary_to_binary.comp (binary_size.comp
-    (binary_add' C.degree_computable (.const 2))))
-    (binary_mul' (.const 2) (binary_add' C.mass_computable (.const 1)))
-  mass_le := fun w => coeffNorm1_degreePiecePolynomial_le _ _ _ _ (C.mass_le w)
-  cutoff := fun w => max (C.cutoff w) (C.degreeBound w) + 1
-  cutoff_computable :=
-    binary_add' (binary_max' C.cutoff_computable C.degree_computable) (.const 1)
-  evaluate := (C.degreePiece E hn C.degreeBound k C.degree_computable hk).evaluate
-  evaluate_mem := (C.degreePiece E hn C.degreeBound k C.degree_computable hk).evaluate_mem
-  evaluate_eq := fun w p z hp hcut => by
-    have h := cutoff_degreePiece_le C E hn C.degreeBound k C.degree_computable hk w
-    rw [max_eq_left (hchoice w), max_self] at h
-    exact (C.degreePiece E hn C.degreeBound k C.degree_computable hk).evaluate_eq w p z hp
-      (h.trans_lt hcut)
+    Controlled (fun w => degreePiecePolynomial (P w) (C.degreeBound w) (k w)) enc (a + 2) :=
+  (fun (hdeg : ComputableInPolyTime C.degreeBound enc encNat) =>
+    (fun (L : Controlled (fun w => degreePiecePolynomial (P w) (C.degreeBound w) (k w)) enc (a + 2))
+        (hL : ∀ w, L.cutoff w ≤
+          max (C.cutoff w) (max (C.degreeBound w) (max (C.degreeBound w) (k w))) + 1) =>
+      { arity_computable := by polytime
+        degreeBound := fun w => 2 * (C.degreeBound w + 1)
+        degree_computable := by polytime
+        degree_le := fun w => (totalDegree_degreePiecePolynomial_le _ _ _).trans
+          (Nat.mul_le_mul_left 2 (Nat.add_le_add_right (C.degree_le w) 1))
+        massExponent := fun w => degreePieceMassExponent (C.degreeBound w) (C.massExponent w)
+        mass_computable := binary_add' (unary_to_binary.comp (binary_size.comp
+          (binary_add' C.degree_computable (.const 2))))
+          (binary_mul' (.const 2) (binary_add' C.mass_computable (.const 1)))
+        mass_le := fun w => coeffNorm1_degreePiecePolynomial_le _ _ _ _ (C.mass_le w)
+        cutoff := fun w => max (C.cutoff w) (C.degreeBound w) + 1
+        cutoff_computable :=
+          binary_add' (binary_max' C.cutoff_computable C.degree_computable) (.const 1)
+        evaluate := L.evaluate
+        evaluate_mem := L.evaluate_mem
+        evaluate_eq := fun w p z hp hcut => by
+          have h := hL w
+          rw [max_eq_left (hchoice w), max_self] at h
+          exact L.evaluate_eq w p z hp (h.trans_lt hcut) })
+      (C.degreePiece E hn C.degreeBound k hdeg hk)
+      (cutoff_degreePiece_le C E hn C.degreeBound k hdeg hk))
+    C.degree_computable
 
 section BoundedDegreePiece
 
