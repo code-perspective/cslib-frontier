@@ -121,7 +121,8 @@ The axiom audit checks allowed dependencies of declarations stored in imported C
 Before pushing or opening a pull request, run through the [one-page preflight checklist](../preflight-checklist.md) alongside `python3 -B scripts/pr_preflight.py`.
 
 Before approval, inspect the CI **Parallel-definition**, **Duplicate-statement**,
-**Repeated-proof-block**, **Long-proof** and **High-fan-in module impact** notices for the reviewed revision.
+**Repeated-proof-block**, **Long-proof**, **High-fan-in module impact** and
+**Semantic faithfulness** (`scripts/check_semantic_advisory.py`) notices for the reviewed revision.
 Follow the source links, compare both declarations or proof
 blocks, and record reuse, generalization or the concrete reason to retain both. Link existing
 resolutions instead of repeating them. Skipped or incomplete scans need an explicit coverage

@@ -1344,7 +1344,7 @@ jobs:
       # modified Lean declarations (exit 0 by default; --strict opt-in).
       - name: "Semantic faithfulness notices (advisory)"
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 2
         env:
           RECORDED_BASE: ${{ github.event.pull_request.base.sha }}
         run: |

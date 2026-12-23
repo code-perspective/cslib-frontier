@@ -13,7 +13,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,12 +65,12 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "module\npublic def MyPPT : Prop := IsPPTOn encUnit encBits (fun _ => pure [])\n",
             ),
             (
-                "isPPT_encUnit_direct",
-                "module\npublic theorem t : IsPPT encUnit (fun _ _ => pure ()) := by trivial\n",
+                "at_isPPTOn_unit_alpha",
+                "module\npublic theorem t : @IsPPTOn Unit Bool encUnit encBool f := by trivial\n",
             ),
             (
-                "isOraclePPT_unit_direct",
-                "module\npublic theorem t : IsOraclePPT Unit (fun _ _ => pure ()) := by trivial\n",
+                "at_isOraclePPTOn_named_op_unit_alpha",
+                "module\npublic theorem t : @IsOraclePPTOn (Operation := Unit) Unit Bool inst encBits encBool f := by trivial\n",
             ),
         ]
         for label, src in cases:
@@ -85,6 +84,26 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             (
                 "operation_unit_nonunit_input",
                 "module\npublic theorem t : IsOraclePPTOn (Operation := Unit) encBits encBool f := by trivial\n",
+            ),
+            (
+                "named_nonfrozen_input_with_unit_output",
+                "module\npublic theorem t : IsPPTOn (input := encBits) encUnit f := by trivial\n",
+            ),
+            (
+                "oracle_named_nonfrozen_input_with_unit_output",
+                "module\npublic theorem t : IsOraclePPTOn (input := encBits) encUnit f := by trivial\n",
+            ),
+            (
+                "at_isOraclePPTOn_named_op_nonfrozen_alpha",
+                "module\npublic theorem t : @IsOraclePPTOn (Operation := Unit) (α := List Bool) (β := Unit) inst encBits encUnit f := by trivial\n",
+            ),
+            (
+                "isPPT_encUnit_is_output_encoding",
+                "module\npublic theorem t : IsPPT encUnit (fun _ _ => pure ()) := by trivial\n",
+            ),
+            (
+                "at_isOraclePPT_unit_operation",
+                "module\npublic theorem t : @IsOraclePPT Unit Bool inst encBool prog := by trivial\n",
             ),
             (
                 "encUnit_as_output_only",
@@ -145,6 +164,12 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "module\npublic theorem sec (A : List Bool → ProbComp Bool) (hA : IsPPT encBool A) :\n"
                 "    ∃ x : Nat, P A x := by trivial\n",
             ),
+            (
+                "primed_name_A_prime_with_isPPT",
+                "CslibFrontier/Crypto/Demo.lean",
+                "module\npublic theorem sec (A' : List Bool → ProbComp Bool) (hA : IsPPT encBool A') :\n"
+                "    ∃ x : Nat, P A' x := by trivial\n",
+            ),
         ]
         for label, rel, src in cases:
             with self.subTest(case=label):
@@ -158,6 +183,21 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "pre_adversary_simulator_exists",
                 "CslibFrontier/Crypto/Demo.lean",
                 "module\npublic theorem zk : ∃ S : Sim, ∀ (A : MyAdversary), dist S A = 0 := by trivial\n",
+            ),
+            (
+                "negated_exists_after_adversary",
+                "CslibFrontier/Crypto/Demo.lean",
+                "module\npublic theorem sec (A : MyAdversary) : ¬ ∃ x : Nat, P A x := by trivial\n",
+            ),
+            (
+                "nested_antecedent_exists_ascii_arrow",
+                "CslibFrontier/Crypto/Demo.lean",
+                "module\npublic theorem sec (A : MyAdversary) : (∀ x, (∃ y, P A x y) -> Q A x) := by trivial\n",
+            ),
+            (
+                "forall_binder_type_named_D_not_binder",
+                "CslibFrontier/Crypto/Demo.lean",
+                "module\npublic theorem sec : ∀ (x : Fin D), IsPPT encBool f → ∃ y, P x y := by trivial\n",
             ),
             (
                 "set_A_in_complexity",
@@ -230,6 +270,16 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "def step (ctr : UInt32) : UInt32 := ctr + 1\n",
             ),
             (
+                "bare_dkLen_without_bound_still_flagged",
+                "CslibFrontier/Crypto/Primitives/Demo.lean",
+                "def derive (dkLen : Nat) (ctr : UInt32) : UInt32 := ctr + 1\n",
+            ),
+            (
+                "nested_parens_uint32_ofNat",
+                "CslibFrontier/Crypto/Protocols/Demo.lean",
+                "def step (x ctr : Nat) : UInt32 := UInt32.ofNat (f (x) + ctr)\n",
+            ),
+            (
                 "rfc_listXor",
                 "CslibFrontier/Crypto/Protocols/Demo.lean",
                 "/-- Follows RFC 9420 Section 7. -/\ndef mask (n : Nat) (a b : List Bool) := BitString.listXor n [a, b]\n",
@@ -238,6 +288,11 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "rfc_zipWith_xor",
                 "CslibFrontier/Crypto/Protocols/Demo.lean",
                 "/-- Implements [RFC8439] stream encryption. -/\ndef xorBytes (a b : List UInt8) := List.zipWith (· ^^^ ·) a b\n",
+            ),
+            (
+                "rfc_dot_zipWith_bool_xor",
+                "CslibFrontier/Crypto/Protocols/Demo.lean",
+                "/-- Implements RFC 9180 xor. -/\ndef xorBits (a b : List Bool) := a.zipWith (· ^^ ·) b\n",
             ),
         ]
         for label, rel, src in cases:
@@ -259,9 +314,14 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "def encrypt (P_MAX : Nat) (c : Nat) : Nat := (c + 1) % 2 ^ 32\n",
             ),
             (
-                "guarded_A_MAX_and_dkLen",
+                "guarded_A_MAX",
                 "CslibFrontier/Crypto/Primitives/Demo.lean",
-                "def derive (dkLen : Nat) (ctr : UInt32) : UInt32 := ctr + 1\n",
+                "def derive (A_MAX : Nat) (ctr : UInt32) : UInt32 := ctr + 1\n",
+            ),
+            (
+                "guarded_bounded_dkLen",
+                "CslibFrontier/Crypto/Primitives/Demo.lean",
+                "def derive (dkLen hLen : Nat) (h : dkLen ≤ (2 ^ 32 - 1) * hLen) (ctr : UInt32) : UInt32 := ctr + 1\n",
             ),
             (
                 "non_rfc_listXor",
@@ -296,15 +356,26 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             "def ValidParams (n : Nat) : Prop := 0 < n\n"
             "abbrev IsValidKey (k : Nat) : Prop := k < 10\n"
             "structure StateWellFormed : Prop where\n  ok : True\n"
+            "def WellFormedState (n : Nat) : Prop := n = 0\n"
             "inductive NodeWF : Prop where\n  | mk : NodeWF\n"
             "def BlockValid (n : Nat) : Prop := n = 0\n"
             "def ValidRec (n : Nat) : Prop := match n with | 0 => True | k + 1 => ValidRec k\n"
+            "def IsAIOWF (f : Nat → Nat) : Prop := f 0 = 0\n"
+            "def IsIoOWF (f : Nat → Nat) : Prop := f 0 = 0\n"
         )
         hits = self._scan_one("CslibFrontier/Crypto/Demo.lean", src_pos, rule="unused-valid-predicate")
         symbols = {h.symbol for h in hits}
         self.assertEqual(
             symbols,
-            {"ValidParams", "IsValidKey", "StateWellFormed", "NodeWF", "BlockValid", "ValidRec"},
+            {
+                "ValidParams",
+                "IsValidKey",
+                "StateWellFormed",
+                "WellFormedState",
+                "NodeWF",
+                "BlockValid",
+                "ValidRec",
+            },
         )
 
         # Used in same file or another changed library file -> not flagged.
@@ -353,6 +424,18 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
         )
         self.assertEqual(hits_cross, [], hits_cross)
 
+        # `private mk ::` on the `where` line must not break field-indent tracking.
+        inline_ctor = (
+            "structure InlineCtor where private mk ::\n"
+            "  usedA : Nat\n"
+            "  unusedB : Nat\n"
+            "def useInline (c : InlineCtor) : Nat := c.usedA\n"
+        )
+        self.assertEqual(
+            [h.symbol for h in self._scan_one("CslibFrontier/Crypto/Inline.lean", inline_ctor, rule="unread-structure-field")],
+            ["InlineCtor.unusedB"],
+        )
+
         # `structure ... : Prop where` proof bundles are skipped.
         prop_struct = (
             "structure ValidInv (n : Nat) : Prop where\n"
@@ -368,13 +451,22 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
     def test_rule6_unguarded_junk_op_in_prop_positives(self):
         cases = [
             ("sInf", "module\npublic theorem t (S : Set ℝ) : sInf S ≤ 1 := by trivial\n"),
+            ("sInf_support_not_skipped", "module\npublic theorem sInf_support (S : Set ℝ) : sInf S ≤ 1 := by trivial\n"),
             ("iInf", "module\npublic lemma l (f : ℕ → ℝ) : iInf f ≤ 1 := by trivial\n"),
             ("tsum_ident", "module\npublic theorem t (f : ℕ → ℝ) : tsum f ≤ 1 := by trivial\n"),
             ("tsum_symbol", "module\npublic theorem t (f : ℕ → ℝ) : ∑' i, f i ≤ 1 := by trivial\n"),
             ("ofReal", "module\npublic theorem t (x : ℝ) : ENNReal.ofReal x ≤ 1 := by trivial\n"),
+            ("ofReal_one_minus_delta", "module\npublic theorem t (δ : ℝ) : ENNReal.ofReal (1 - δ) ≤ 1 := by trivial\n"),
+            ("ofReal_abs_minus_one", "module\npublic theorem t (x : ℝ) : ENNReal.ofReal (|x| - 1) ≤ 1 := by trivial\n"),
+            ("ofReal_exp_minus_two", "module\npublic theorem t (x : ℝ) : ENNReal.ofReal (Real.exp x - 2) ≤ 1 := by trivial\n"),
             ("bochner_integral", "module\npublic theorem t (f : ℝ → ℝ) : ∫ x, f x ∂μ = 0 := by trivial\n"),
             ("int_toNat", "module\npublic theorem t (z : ℤ) : z.toNat ≤ 5 := by trivial\n"),
+            ("enat_toNat", "module\npublic theorem t (e : ENat) : e.toNat ≤ 5 := by trivial\n"),
+            ("field_toNat_shadowed_by_nat_binder", "module\npublic theorem t (x : Nat) (s : WithTop Nat) : s.x.toNat ≤ 5 := by trivial\n"),
             ("real_log", "module\npublic theorem t (x : ℝ) : Real.log x ≤ x := by trivial\n"),
+            ("real_log_one_minus_x", "module\npublic theorem t (x : ℝ) : Real.log (1 - x) ≤ 0 := by trivial\n"),
+            ("real_log_plus_one_parens", "module\npublic theorem t (x : ℝ) : (Real.log x + 1) ≤ x := by trivial\n"),
+            ("real_log_x_plus_one", "module\npublic theorem t (x : ℝ) : Real.log (x + 1) ≤ x := by trivial\n"),
             ("def_prop_sig", "module\npublic def BadProp (x : ℝ) (h : Real.log x ≤ 1) : Prop := True\n"),
         ]
         for label, src in cases:
@@ -386,6 +478,9 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
     def test_rule6_unguarded_junk_op_in_prop_negatives(self):
         cases = [
             ("sInf_guarded", "module\npublic theorem t (S : Set ℝ) (hb : BddBelow S) (hn : S.Nonempty) : sInf S ≤ 1 := by trivial\n"),
+            ("sInf_dot_nonempty_alone", "module\npublic theorem t (S : Set ℝ) (hn : S.Nonempty) : sInf S ≤ 1 := by trivial\n"),
+            ("enat_ne_top_guard", "module\npublic theorem t (e : ENat) (he : e ≠ ⊤) : e.toNat ≤ 5 := by trivial\n"),
+            ("enat_lt_top_guard", "module\npublic theorem t (e : ENat) (he : e < ⊤) : e.toNat ≤ 5 := by trivial\n"),
             ("tsum_summable", "module\npublic theorem t (f : ℕ → ℝ) (hs : Summable f) : ∑' i, f i ≤ 1 := by trivial\n"),
             ("tsum_ennreal_total", "module\npublic theorem t (f : ℕ → ℝ≥0∞) : ∑' i, f i ≤ 1 := by trivial\n"),
             ("bochner_integrable", "module\npublic theorem t (f : ℝ → ℝ) (hi : Integrable f μ) : ∫ x, f x ∂μ = 0 := by trivial\n"),
@@ -393,9 +488,11 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             ("bool_toNat_total", "module\npublic theorem t (a b : Bool) : a.toNat + b.toNat ≤ 2 := by trivial\n"),
             ("int_toNat_guarded", "module\npublic theorem t (z : ℤ) (hz : 0 ≤ z) : z.toNat ≤ 5 := by trivial\n"),
             ("real_log_const", "module\npublic theorem t (x : ℝ) : x ≤ 2 / Real.log 2 := by trivial\n"),
+            ("real_log_const_typed", "module\npublic theorem t (x : ℝ) : x ≤ 2 / Real.log (2 : ℝ) := by trivial\n"),
             ("real_log_guarded_pos", "module\npublic theorem t (x : ℝ) (hx : 0 < x) : Real.log x ≤ x := by trivial\n"),
             ("real_log_guarded_ge_2", "module\npublic theorem t (n : ℕ) (hn : 2 ≤ n) : Real.log (n : ℝ) ≤ n := by trivial\n"),
             ("ofReal_norm", "module\npublic theorem t (x : ℝ) : ENNReal.ofReal ‖x‖ ≤ 1 := by trivial\n"),
+            ("ofReal_exp", "module\npublic theorem t (x : ℝ) : ENNReal.ofReal (Real.exp x) ≤ 1 := by trivial\n"),
             ("proof_body_only", "module\npublic theorem t (x : ℝ) : x = x := by\n  have := Real.log x\n  rfl\n"),
             ("private_theorem", "module\nprivate theorem t (x : ℝ) : Real.log x ≤ x := by trivial\n"),
             ("non_prop_def", "module\npublic def f (x : ℝ) (h : Real.log x ≤ 1) : Nat := 0\n"),
@@ -416,6 +513,26 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "example_with_doc",
                 "CslibFrontierTests/Demo.lean",
                 "/-- Non-vacuity witness for the scheme. -/\nexample : ∃ xs, S xs := ⟨[], rfl⟩\n",
+            ),
+            (
+                "nonvacuity_with_simp_bracket",
+                "CslibFrontier/Demo.lean",
+                "theorem foo_nonvacuity : ∃ xs, P xs := ⟨[], by simp [P]⟩\n",
+            ),
+            (
+                "fin0_with_rw_bracket",
+                "CslibFrontier/Demo.lean",
+                "theorem bar_nonvacuous : ∃ n, Q n := ⟨Fin 0, by rw [h]⟩\n",
+            ),
+            (
+                "empty_with_simp_only_bracket",
+                "CslibFrontier/Demo.lean",
+                "theorem baz_nonvacuous : ∃ α, Q α := ⟨Empty, by simp only [Q]⟩\n",
+            ),
+            (
+                "fin0_with_false_fn",
+                "CslibFrontier/Demo.lean",
+                "theorem qux_nonvacuous : ∃ x, Q x := ⟨Fin 0, fun _ => false, rfl⟩\n",
             ),
         ]
         for label, rel, src in pos_cases:
@@ -444,6 +561,13 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 "example_without_nonvacuous_comment",
                 "CslibFrontierTests/Demo.lean",
                 "/-- Empty list sanity check. -/\nexample : ([] : List Nat).length = 0 := rfl\n",
+            ),
+            (
+                "nonvacuity_comment_does_not_spill_to_next_example",
+                "CslibFrontierTests/Demo.lean",
+                "/-- Non-vacuity witness. -/\n"
+                "example : ∃ n, P n := ⟨Fin 4, rfl⟩\n"
+                "example : ([] : List Nat).length = 0 := rfl\n",
             ),
         ]
         for label, rel, src in neg_cases:
@@ -489,6 +613,23 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             self._scan_one("CslibFrontier/Crypto/Demo.lean", neg_src, rule="unexposed-security-game"),
             [],
         )
+        # `attribute [-expose]`, `local attribute [expose]`, and exposing a different namespace
+        # must NOT suppress the finding.
+        attr_edge_src = (
+            "module\n"
+            "public def removedExposeGame : Nat := 0\n"
+            "attribute [-expose] removedExposeGame\n"
+            "public def localExposeGame : Nat := 0\n"
+            "local attribute [expose] localExposeGame\n"
+            "namespace Bar\n"
+            "public def myGame : Nat := 0\n"
+            "end Bar\n"
+            "attribute [expose] Foo.myGame\n"
+        )
+        self.assertEqual(
+            [h.symbol for h in self._scan_one("CslibFrontier/Crypto/Demo.lean", attr_edge_src, rule="unexposed-security-game")],
+            ["removedExposeGame", "localExposeGame", "Bar.myGame"],
+        )
         # Non-module classic file and non-Crypto file are skipped.
         classic_src = "def classicGame : Nat := 0\n"
         self.assertEqual(
@@ -505,42 +646,42 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
     def test_rule9_register_result_overclaim(self):
         pos_cases = [
             (
-                "status_verified_todo",
+                "agentReviewed_todo",
                 'register_result "demo-a" where\n'
                 '  title := "Demo"\n'
-                '  status := .verified\n'
+                '  review := .agentReviewed\n'
                 '  scope := "TODO: finish reduction"\n',
             ),
             (
-                "status_reviewed_sorry",
+                "externalAgentReviewed_sorry",
                 'register_result "demo-b" where\n'
                 '  title := "Demo"\n'
-                '  status := .reviewed\n'
+                '  review := .externalAgentReviewed\n'
                 '  scope := "uses sorry in helper"\n',
             ),
             (
-                "status_verified_partial",
+                "humanReviewed_partial",
                 'register_result "demo-c" where\n'
                 '  title := "Demo"\n'
-                '  status := .verified\n'
+                '  review := .humanReviewed\n'
                 '  scope := "partial formalization of Theorem 1"\n',
             ),
             (
-                "status_reviewed_axiom",
+                "agentReviewed_axiom",
                 'register_result "demo-d" where\n'
                 '  title := "Demo"\n'
-                '  status := .reviewed\n'
+                '  review := .agentReviewed\n'
                 '  scope := "relies on custom axiom"\n',
             ),
             (
-                "review_agentReviewed_tbd",
+                "agentReviewed_tbd",
                 'register_result "demo-e" where\n'
                 '  title := "Demo"\n'
                 '  review := .agentReviewed\n'
                 '  scope := "locator TBD"\n',
             ),
             (
-                "review_humanReviewed_partial_formalization",
+                "humanReviewed_only_partially",
                 'register_result "demo-f" where\n'
                 '  title := "Demo"\n'
                 '  review := .humanReviewed\n'
@@ -569,11 +710,23 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
                 '  scope := "Proves Boolean-axiom-free refutation lower bound for partial-synchrony."\n',
             ),
             (
-                "clean_verified",
-                'register_result "demo-clean" where\n'
+                "agentReviewed_sorry_free_and_no_custom_axioms",
+                'register_result "clean-negated" where\n'
                 '  title := "Clean theorem"\n'
-                '  status := .verified\n'
-                '  scope := "Complete proof matching Theorem 1."\n',
+                '  review := .agentReviewed\n'
+                '  scope := "Complete sorry-free proof with no sorry and no custom axioms (without extra axioms)."\n',
+            ),
+            (
+                "trailing_todo_comment_before_next_entry_does_not_bleed",
+                'register_result "entry-a" where\n'
+                '  title := "Entry A"\n'
+                '  review := .agentReviewed\n'
+                '  scope := "Complete proof."\n\n'
+                '-- TODO: review Entry B next\n'
+                'register_result "entry-b" where\n'
+                '  title := "Entry B"\n'
+                '  review := .recorded\n'
+                '  scope := "Draft."\n',
             ),
         ]
         for label, src in neg_cases:
@@ -585,6 +738,16 @@ class SemanticAdvisoryRuleTests(unittest.TestCase):
             self._scan_one("CslibFrontierResults/Registry.lean", pos_cases[0][1], rule="register-result-overclaim"),
             [],
         )
+
+    def test_linear_time_on_adversarial_inputs(self):
+        # Regression guard for previously quadratic regexes (should complete almost instantly).
+        for src, rel, rule in (
+            ("module\npublic theorem t : " + "∀ " * 4000 + "True := by trivial\n", "CslibFrontier/Crypto/Q.lean", "post-adversary-exists"),
+            ("module\npublic theorem t (z : ℤ) : (" + "a" * 4000 + ").toNat ≤ 1 := by trivial\n", "CslibFrontier/Foundations/Q.lean", "unguarded-junk-op-in-prop"),
+            ("module\npublic theorem t (x : ℝ) : Real.log" + " " * 4000 + "x ≤ x := by trivial\n", "CslibFrontier/Foundations/Q.lean", "unguarded-junk-op-in-prop"),
+        ):
+            with self.subTest(rule=rule):
+                self._scan_one(rel, src, rule=rule)
 
 
 class SemanticAdvisoryCLITests(unittest.TestCase):
@@ -668,11 +831,8 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
             "module\n"
             "public theorem badPpt : IsPPTOn encUnit encBool (fun _ => pure true) := by trivial\n",
         )
-        t0 = time.monotonic()
         rc, out = self._run_cli(["--base", base_sha, "--json"])
-        elapsed = time.monotonic() - t0
         self.assertEqual(rc, 0)
-        self.assertLess(elapsed, 5.0)
         data = json.loads(out)
         found = {(f["rule"], f["path"], f["symbol"]) for f in data["findings"]}
         self.assertEqual(
@@ -699,7 +859,7 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
             "CslibFrontierResults/Entries/Demo.lean",
             'register_result "overclaim-demo" where\n'
             '  title := "Demo"\n'
-            '  status := .verified\n'
+            '  review := .agentReviewed\n'
             '  scope := "TODO: complete proof"\n',
         )
         self.write(
@@ -744,6 +904,75 @@ class SemanticAdvisoryCLITests(unittest.TestCase):
         rc, out = self._run_cli(["--all", "--strict"])
         self.assertEqual(rc, 0, out)
         self.assertIn("No semantic faithfulness advisories", out)
+
+    def test_base_mode_cross_file_caller_and_preexisting_edit(self):
+        # Seed commit with a valid predicate and structure used in an untouched sibling file.
+        self.write(
+            "CslibFrontier/Crypto/Defs.lean",
+            "module\n"
+            "public def ValidOld (n : Nat) : Prop := 0 < n\n"
+            "public structure OldCfg where\n"
+            "  usedByOther : Nat\n",
+        )
+        self.write(
+            "CslibFrontier/Crypto/Caller.lean",
+            "module\n"
+            "public theorem uses_old (c : OldCfg) (h : ValidOld c.usedByOther) : True := trivial\n",
+        )
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        base_sha = self.git("rev-parse", "HEAD").strip()
+
+        # Reformat existing decl/field headers AND move a new decl referenced by Caller.lean,
+        # while also adding genuinely unused ValidBrandNew and brandNewUnused.
+        self.write(
+            "CslibFrontier/Crypto/Defs.lean",
+            "module\n"
+            "public def ValidOld (n : Nat) : Prop := 1 ≤ n\n"
+            "public def ValidBrandNew (n : Nat) : Prop := 0 < n\n"
+            "public structure OldCfg where\n"
+            "  usedByOther : Nat := 0\n"
+            "  brandNewUnused : Nat\n",
+        )
+        rc, out = self._run_cli(["--base", base_sha, "--json"])
+        self.assertEqual(rc, 0)
+        found = {(f["rule"], f["symbol"]) for f in json.loads(out)["findings"]}
+        self.assertEqual(
+            found,
+            {
+                ("unused-valid-predicate", "ValidBrandNew"),
+                ("unread-structure-field", "OldCfg.brandNewUnused"),
+            },
+        )
+
+    def test_github_stdout_and_markdown_sanitize_multiline_injection(self):
+        self.write(
+            "CslibFrontierResults/Entries/Inject.lean",
+            'register_result "bad\n::error::injected | `code`" where\n'
+            '  title := "Demo"\n'
+            '  review := .agentReviewed\n'
+            '  scope := "TODO: finish"\n',
+        )
+        self.write(
+            "CslibFrontier/Crypto/Multi.lean",
+            "module\n"
+            "public theorem sec : ∀ (D :\n"
+            "  OracleDistinguisher), D.IsPPT → ∃ x, P D x := by trivial\n",
+        )
+        summary = self.root / "summary.md"
+        rc, out = self._run_cli(["--all", "--github", "--summary-file", str(summary)])
+        self.assertEqual(rc, 0)
+        # No stdout line may begin with an injected workflow command (`::error::`).
+        for line in out.splitlines():
+            self.assertFalse(line.startswith("::error::"), f"injected workflow command: {line!r}")
+            if line.startswith("::notice"):
+                self.assertNotIn("\n", line)
+        md = summary.read_text(encoding="utf-8")
+        table_rows = [l for l in md.splitlines() if l.startswith("| `CslibFrontier")]
+        self.assertEqual(len(table_rows), 2, md)
+        for row in table_rows:
+            self.assertNotIn("\r", row)
+            self.assertIn("\\|", row) if "Inject.lean" in row else None
 
 
 if __name__ == "__main__":
