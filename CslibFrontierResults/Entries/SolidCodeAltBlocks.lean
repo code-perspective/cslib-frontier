@@ -29,7 +29,12 @@ register_result "solid-codes-in-zero-plus-x-star-one-plus" where
     Cslib.Language.isSolid_iff_exists_solidityConditionAt,
     Cslib.Language.IsSolid.subsingleton_inter_posPowWrap
   ]
-  review := .recorded
+  review := .agentReviewed
+  reviewNote := "Separate-context agent primary-source check by claude-source-21368 at commit \
+    84fab20333 against JurgensenKonstantinidis1997 (first edition, Vol. 1, Ch. 8, printed pp. 516, \
+    592 and 593 from rendered page images; scan SHA-256 10c9ada5…a83bab): \
+    https://github.com/cslib-community/cslib-frontier/pull/21368#issuecomment-7996337495; agent \
+    review, not human review."
   scope := "For distinct letters `a`, `b` (the source's `0`, `1`) of an arbitrary alphabet, \
     defines the sets `N_k` of `2k`-tuples of positive integers whose block shape \
     `0⁺1^x₁0^x₂⋯0^x₂ₖ1⁺` meets a language `C` (`blockShapes`) and the solidity condition \

@@ -34,7 +34,7 @@ Lemma 11.1 (credited to [55] in the source) states:
   for all `x ∈ N_k`;
 * conversely, if `N_k` are sets of `2k`-tuples of positive integers and `f`, `g` have positive
   values and satisfy `Sol(N, f, g)`, then `{0^{f_k(x)}1^{x₁}⋯0^{x_{2k}}1^{g_k(x)} | x ∈ N_k}` is a
-  solid code for every `k` with `N_k ≠ ∅`.
+  solid code for every `k ≥ 1` with `N_k ≠ ∅`.
 
 The chapter gives no proof (it refers to [55]); **the proofs in this file are original**. They
 work for arbitrary distinct letters `a`, `b` (in place of `0`, `1`) of an arbitrary alphabet:
