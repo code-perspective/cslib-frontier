@@ -1340,6 +1340,16 @@ jobs:
         run: |
           BASE=$(bash scripts/ci/comparison_base.sh)
           python3 -B scripts/check_hub_impact.py --base "$BASE" --github
+      # Advisory only: deterministic pure-Python semantic faithfulness checks on newly added or
+      # modified Lean declarations (exit 0 by default; --strict opt-in).
+      - name: "Semantic faithfulness notices (advisory)"
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          RECORDED_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE=$(bash scripts/ci/comparison_base.sh)
+          python3 -B scripts/check_semantic_advisory.py --base "$BASE" --github
       # Advisory only: backticked Lean names in the PR description that the checked-out merge
       # commit does not declare (`--fetch-deps` shallow-fetches package and core sources only when
       # local sources leave unresolved tokens).

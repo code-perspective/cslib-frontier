@@ -160,6 +160,8 @@ CI_ONLY = {
         "advisory; never fails the job. Run `scripts/frontier_lint.py tactics --base REF` to see it",
     "High-fan-in module impact (advisory)":
         "advisory; never fails the job. Run `scripts/check_hub_impact.py --base REF` to see it",
+    "Semantic faithfulness notices (advisory)":
+        "advisory; never fails the job. Run `scripts/check_semantic_advisory.py --base REF` to see it",
     "lake lint (affected modules)":
         "pull requests only (#5163); local full_check runs whole-library `lake lint` above",
     "lake build (merge group, fail fast)":
@@ -260,6 +262,11 @@ ADVISORY_STEPS = (
         "High-fan-in module impact",
         "High-fan-in module impact (advisory)",
         ('python3 -B scripts/check_hub_impact.py --base "$BASE"',),
+    ),
+    AdvisoryStep(
+        "Semantic faithfulness notices",
+        "Semantic faithfulness notices (advisory)",
+        ('python3 -B scripts/check_semantic_advisory.py --base "$BASE"',),
     ),
     AdvisoryStep(
         "Parallel-definition notice",
