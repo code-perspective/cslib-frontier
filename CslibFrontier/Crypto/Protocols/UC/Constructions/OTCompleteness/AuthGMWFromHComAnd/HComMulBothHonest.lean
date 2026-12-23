@@ -20,9 +20,6 @@ Combines the non-outer step proofs (`HComMulBothHonestState`), shared outer-step
 party-`1` outer network step proofs (`HComMulBothHonestP1`) into an exact zero-error
 both-honest (`0 ∉ C ∧ 1 ∉ C`) simulation theorem for `hComMulProtocol` with `dummyAdversary`
 in the pull-based static-corruption `(fHComAnd, fotFixedLen.multiSession)`-hybrid model.
-Corrupted-party-`0` simulation (`C = {0}`), full `Realizes`, honest-run completeness, and
-strict-PPT `Computational.EmulatesOn` (`hComMulSim` is `PolyBounded 4`) remain separate
-under `#1212`.
 
 ## Main results
 
@@ -82,11 +79,8 @@ theorem eval_exec_hComMul_bothHonest (cap : ℕ → ℕ) (κ : ℕ) {C : Finset 
     (fun q ⟨_, _⟩ hInv => (bh_step_all h0 h1 q hInv).1)
     (fun q ⟨_, _⟩ hInv y hy => (bh_step_all h0 h1 q hInv).2 y hy)
     (mkKernel_init cap κ C bhEff)
-    (fun s hs => by
-      have hseq := (PMF.mem_support_pure_iff _ _).mp
-        (hComMul_sim_init_eval (cap := cap) (κ := κ) (C := C) ▸ hs)
-      subst hseq
-      exact BHInv.init (cap κ) κ C)
+    (fun _ hs => (PMF.mem_support_pure_iff _ _).mp
+      (hComMul_sim_init_eval (cap := cap) (κ := κ) (C := C) ▸ hs) ▸ BHInv.init (cap κ) κ C)
     Z z
 
 end Cslib.Crypto.Protocols.UC

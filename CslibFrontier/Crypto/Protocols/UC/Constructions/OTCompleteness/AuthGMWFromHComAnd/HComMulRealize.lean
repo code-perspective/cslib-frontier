@@ -108,22 +108,17 @@ theorem advantage_hComMul_dummy_le (cap : ℕ → ℕ) (C : Finset (Fin 2))
         (cap κ : ℝ≥0∞) * (κ + 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ (κ + 1) := by
     simp only [ENNReal.coe_mul, ENNReal.coe_natCast, ENNReal.coe_pow,
       ENNReal.coe_inv (by norm_num : (2 : ℝ≥0) ≠ 0), ENNReal.coe_ofNat]
+  dsimp only [advantage]
   by_cases h0 : (0 : Fin 2) ∈ C <;> by_cases h1 : (1 : Fin 2) ∈ C
-  · dsimp only [advantage]
-    rw [eval_exec_hComMul_bothCorrupt cap κ h0 h1 Z z, Game.advantage_self]
-    exact zero_le
-  · have hclose := closeTo_exec_hComMul_corrupt0 cap κ h0 h1 Z z
-    rw [← hcoe] at hclose
-    exact Game.closeTo_iff_advantage_le.mp hclose
-  · have hclose := (closeTo_exec_hComMul_corrupt1 cap κ h0 h1 Z z).mono
-      (δ := (cap κ : ℝ≥0∞) * (κ + 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ (κ + 1)) (by
-        have hle : (κ + 1 : ℕ) ≤ κ + 2 := Nat.le_succ (κ + 1)
-        gcongr)
-    rw [← hcoe] at hclose
-    exact Game.closeTo_iff_advantage_le.mp hclose
-  · dsimp only [advantage]
-    rw [eval_exec_hComMul_bothHonest cap κ h0 h1 Z z, Game.advantage_self]
-    exact zero_le
+  · rw [eval_exec_hComMul_bothCorrupt cap κ h0 h1 Z z]
+    simp
+  · rw [← Game.closeTo_iff_advantage_le, hcoe]
+    exact closeTo_exec_hComMul_corrupt0 cap κ h0 h1 Z z
+  · have hle : (κ + 1 : ℕ) ≤ κ + 2 := Nat.le_succ _
+    rw [← Game.closeTo_iff_advantage_le, hcoe]
+    exact (closeTo_exec_hComMul_corrupt1 cap κ h0 h1 Z z).mono (by gcongr)
+  · rw [eval_exec_hComMul_bothHonest cap κ h0 h1 Z z]
+    simp
 
 /-- Concrete unconditional UC realization of `fHComMul cap` by `hComMulProtocol cap` in the
 `(fHComAnd (mulExtCap cap), (fotFixedLen mulOTLen).multiSession MulOTSID)`-hybrid model, with
@@ -219,11 +214,7 @@ theorem hComMulProtocolOfFot_polyBounded {cap : ℕ → ℕ} {pCap : Polynomial 
   · exact (dynStringOTProtocol_polyBounded MulOTSID mulOTLen_le_poly).mono fun κ => by
       simp only [pSub, pHCom2, pExt, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_pow,
         Polynomial.eval_X, Polynomial.eval_one, Polynomial.eval_ofNat]
-      have hnonneg :
-          22 * κ + 13 ≤
-            16 * ((2 * κ + 1) * (pCap.eval κ * (4 * κ ^ 2 + 10 * κ + 8))) + 22 * κ + 13 :=
-        Nat.le_add_left _ _
-      nlinarith
+      nlinarith [Nat.zero_le (16 * ((2 * κ + 1) * (pCap.eval κ * (4 * κ ^ 2 + 10 * κ + 8))))]
 
 /-- Unconditional end-to-end UC realization of `fHComMul cap` from bidirectional 1-out-of-2 bit OT
 (`fot Bool` and `(fot Bool).embedPair 1 0 _`), with authenticated-channel wire guards inherited
@@ -242,14 +233,14 @@ theorem realizes_hComMul_of_fot {cap : ℕ → ℕ} (hcap : PolynomiallyBounded 
   refine Emulates.trans
     (Emulates.composeHetFamily (hComMulHybrid_polyBounded cap) (pπ := pSub)
       (fun j => by
-        fin_cases j
-        · exact hComAndProtocolOfFot_polyBounded (mulExtCap_le_poly fun κ => (hpCap κ).2)
-        · exact dynStringOTProtocol_polyBounded MulOTSID mulOTLen_le_poly)
+        fin_cases j <;> first
+          | exact hComAndProtocolOfFot_polyBounded (mulExtCap_le_poly fun κ => (hpCap κ).2)
+          | exact dynStringOTProtocol_polyBounded MulOTSID mulOTLen_le_poly)
       (hComMulIdealSubs_polyBounded cap)
       (fun j => by
-        fin_cases j
-        · exact realizes_hComAnd_of_fot (mulExtCap_polynomiallyBounded hcap)
-        · exact realizes_dynStringOT_of_fot MulOTSID mulOTLen_polynomiallyBounded))
+        fin_cases j <;> first
+          | exact realizes_hComAnd_of_fot (mulExtCap_polynomiallyBounded hcap)
+          | exact realizes_dynStringOT_of_fot MulOTSID mulOTLen_polynomiallyBounded))
     (realizes_hComMul hcap)
 
 /-! ### Checked boundary and non-vacuity witnesses -/

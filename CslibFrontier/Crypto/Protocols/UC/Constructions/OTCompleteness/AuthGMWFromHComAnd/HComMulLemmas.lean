@@ -52,10 +52,8 @@ theorem uniform_expose_xor_unifBool {Ω β : Type*} [Fintype Ω] [Nonempty Ω]
     (PMF.uniformOfFintype Ω).bind (fun ω => k (L.get ω ^^ mask ω) ω) =
       unifBool.eval.bind fun b => (PMF.uniformOfFintype Ω).bind fun ω => k b ω := by
   rw [eval_unifBool]
-  refine L.uniform_expose (fun ω => L.get ω ^^ mask ω) (fun ω => ?_) k hk
-  refine Function.Involutive.bijective fun a => ?_
-  simp only [L.get_set, hmask]
-  cases a <;> cases mask ω <;> rfl
+  refine L.uniform_expose _ (fun ω => Function.Involutive.bijective fun a => ?_) k hk
+  simp only [L.get_set, hmask, Bool.xor_assoc, Bool.xor_self, Bool.xor_false]
 
 /-! ### `xorRange` update helper -/
 
@@ -66,11 +64,9 @@ private theorem xorRange_update (f : ℕ → Bool) {j₀ K : ℕ} (hj : j₀ < K
   | zero => omega
   | succ K ih =>
     rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hlt | rfl
-    · simp only [xorRange, Function.update_of_ne (Nat.ne_of_gt hlt), ih hlt]
-      cases b <;> cases f j₀ <;> cases xorRange f K <;> cases f K <;> rfl
-    · have hcongr : xorRange (Function.update f j₀ b) j₀ = xorRange f j₀ :=
-        xorRange_congr fun j hj' => Function.update_of_ne (Nat.ne_of_lt hj') b f
-      simp only [xorRange, hcongr, Function.update_self]
+    · simp only [xorRange, Function.update_of_ne (Nat.ne_of_gt hlt), ih hlt, Bool.xor_assoc]
+    · rw [xorRange, xorRange, xorRange_congr fun j hj' =>
+        Function.update_of_ne (Nat.ne_of_lt hj') b f, Function.update_self]
       cases b <;> cases f j₀ <;> cases xorRange f j₀ <;> rfl
 
 /-! ### `HComAndState` and pure-loop equivalence lemmas -/
@@ -126,12 +122,9 @@ theorem queryOpen_cases (h : HComAndState) (i : Fin 2) (ids : List ℕ) :
     (h.stepInput i (.queryOpen ids)).1 = none ∨ (h.stepInput i (.queryOpen ids)).1 = some .aborted ∨
       ∃ v, (h.stepInput i (.queryOpen ids)).1 = some (.openedLin ids v) := by
   dsimp only [HComAndState.stepInput, HCom2State.stepInput, HComState.stepReceiver]
-  split_ifs
-  · cases (h.hcom.bank (1 - i)).opened ids with
-    | none => exact Or.inl rfl
-    | some v => exact Or.inr (Or.inr ⟨v, rfl⟩)
-  · exact Or.inr (Or.inl rfl)
-  · exact Or.inl rfl
+  cases (h.hcom.bank (1 - i)).openDelivered ids <;>
+    cases (h.hcom.bank (1 - i)).opened ids <;>
+    cases (h.hcom.bank (1 - i)).aborted <;> simp [HComOutput.toAnd]
 
 theorem pollCommitsPure_eq_true_iff (party : Fin 2) (slotFn : ℕ → ℕ) (n : ℕ) (h : HComAndState) :
     pollCommitsPure party slotFn n h = true ↔
@@ -140,14 +133,13 @@ theorem pollCommitsPure_eq_true_iff (party : Fin 2) (slotFn : ℕ → ℕ) (n : 
   induction n with
   | zero => simp [pollCommitsPure]
   | succ n ih =>
-    simp only [pollCommitsPure]
     cases hp : pollCommitsPure party slotFn n h
-    · simp only [Bool.not_false, ↓reduceIte, Bool.false_eq_true, false_iff]
+    · simp only [pollCommitsPure, hp, Bool.not_false, ↓reduceIte, Bool.false_eq_true, false_iff]
       exact fun hall =>
         Bool.false_ne_true (hp.symm.trans (ih.mpr fun k hk => hall k (Nat.lt_succ_of_lt hk)))
-    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, beq_iff_eq]
-      exact ⟨fun hn k hk => by
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hk with hlt | rfl <;> [exact ih.mp hp k hlt; exact hn],
+    · simp only [pollCommitsPure, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte, beq_iff_eq]
+      exact ⟨fun hn k hk =>
+          Nat.lt_succ_iff_lt_or_eq.mp hk |>.elim (ih.mp hp k) (· ▸ hn),
         fun hall => hall n (Nat.lt_succ_self n)⟩
 
 /-- `pollCommitsPure` depends only on `comDelivered` at the polled slots, independent of
@@ -160,9 +152,10 @@ theorem pollCommitsPure_congr {party : Fin 2} {slotFn : ℕ → ℕ} {n : ℕ}
   have hbeq (h : HComAndState) (id : ℕ) :
       ((h.stepInput party (.queryCommit id)).1 == some (.committed id)) =
         (h.hcom.bank (1 - party)).comDelivered id := by
-    simp only [HComAndState.stepInput, HCom2State.stepInput, HComState.stepReceiver]
-    cases (h.hcom.bank (1 - party)).comDelivered id <;>
-      cases (h.hcom.bank (1 - party)).aborted <;> simp [HComOutput.toAnd]
+    cases hcd : (h.hcom.bank (1 - party)).comDelivered id <;>
+      cases hab : (h.hcom.bank (1 - party)).aborted <;>
+      simp [HComAndState.stepInput, HCom2State.stepInput, HComState.stepReceiver,
+        HComOutput.toAnd, hcd, hab]
   induction n with
   | zero => rfl
   | succ n ih =>
@@ -183,11 +176,10 @@ theorem setOpenedPairLoop_bits_other (linY linA : ℕ → Bool → List ℕ) (es
         (h.hcom.bank q).bits) ∧
       ((setOpenedPairLoop linY linA es ys as n h).hcom.bank 1) = (h.hcom.bank 1)
   | 0, _ => ⟨fun _ => rfl, rfl⟩
-  | n + 1, h => by
-    obtain ⟨hb, h1⟩ := setOpenedPairLoop_bits_other linY linA es ys as n h
-    refine ⟨fun q => ?_, ?_⟩
-    · fin_cases q <;> simp [setOpenedPairLoop, HComAndState.setOpened, hb]
-    · simp [setOpenedPairLoop, HComAndState.setOpened, h1]
+  | n + 1, h =>
+    let ⟨hb, h1⟩ := setOpenedPairLoop_bits_other linY linA es ys as n h
+    ⟨fun q => by fin_cases q <;> simp [setOpenedPairLoop, HComAndState.setOpened, hb],
+      by simp [setOpenedPairLoop, HComAndState.setOpened, h1]⟩
 
 /-- `setOpenedB2Loop` preserves `bits` at both banks and bank `0` entirely. -/
 theorem setOpenedB2Loop_bits_other (c κ mId j : ℕ) (es ys as : List Bool) :
@@ -195,11 +187,10 @@ theorem setOpenedB2Loop_bits_other (c κ mId j : ℕ) (es ys as : List Bool) :
       (∀ q, ((setOpenedB2Loop c κ mId j es ys as n h).hcom.bank q).bits = (h.hcom.bank q).bits) ∧
       ((setOpenedB2Loop c κ mId j es ys as n h).hcom.bank 0) = (h.hcom.bank 0)
   | 0, _ => ⟨fun _ => rfl, rfl⟩
-  | n + 1, h => by
-    obtain ⟨hb, h0⟩ := setOpenedB2Loop_bits_other c κ mId j es ys as n h
-    refine ⟨fun q => ?_, ?_⟩
-    · fin_cases q <;> simp [setOpenedB2Loop, HComAndState.setOpened, hb]
-    · simp [setOpenedB2Loop, HComAndState.setOpened, h0]
+  | n + 1, h =>
+    let ⟨hb, h0⟩ := setOpenedB2Loop_bits_other c κ mId j es ys as n h
+    ⟨fun q => by fin_cases q <;> simp [setOpenedB2Loop, HComAndState.setOpened, hb],
+      by simp [setOpenedB2Loop, HComAndState.setOpened, h0]⟩
 
 private theorem ne_of_mem_lt_of_all_ge {c x : ℕ} {l₁ l₂ : List ℕ} (hx : x ∈ l₁) (hlt : x < c)
     (hge : ∀ y ∈ l₂, c ≤ y) : l₁ ≠ l₂ := fun heq =>
@@ -227,13 +218,8 @@ theorem setOpenedB2Loop_opened_of_has_user {c κ mId j : ℕ} {es ys as : List B
   | k + 1, h, i => by
     dsimp only [setOpenedB2Loop]
     rw [setOpened_opened_of_ne fun _ => ne_of_mem_lt_of_all_ge hx hlt fun y hy => by
-      simp only [linB2, List.mem_cons, List.mem_append] at hy
-      rcases hy with rfl | hy | hy
-      · exact c_le_slotRecvV ..
-      · split_ifs at hy <;> simp only [List.mem_singleton, List.not_mem_nil] at hy
-        exact hy ▸ c_le_slotRecvV ..
-      · split_ifs at hy <;> simp only [List.mem_singleton, List.not_mem_nil] at hy
-        exact hy ▸ c_le_slotChoiceC ..]
+      dsimp only [linB2] at hy
+      split_ifs at hy <;> grind [c_le_slotRecvV, c_le_slotChoiceC]]
     exact setOpenedB2Loop_opened_of_has_user hx hlt k h i
 
 private theorem stepInput_openLin_of_bits_eq {h h' : HComAndState} {sender : Fin 2}
@@ -292,7 +278,9 @@ theorem verifyB2Pure_eq_verifyB2SimPure {c κ mId j : ℕ} {R : Bool}
     cases verifyB2SimPure c κ mId j es ys as n h with
     | waiting | failed => rfl
     | passed _ =>
-      simp only [hy n (Nat.lt_succ_self n), ha n (Nat.lt_succ_self n)]; rfl
+      dsimp only
+      rw [hy n (Nat.lt_succ_self n), ha n (Nat.lt_succ_self n)]
+      rfl
 
 /-! ### `xorOther` and auxiliary-slot bit decoders -/
 
@@ -312,13 +300,9 @@ theorem xorRange_eq_xor_xorOther {K : ℕ} (j₀ : Fin K) (f : Fin K → Bool) :
     xorRange (fun k => if h : k < K then f ⟨k, h⟩ else false) K = (f j₀ ^^ xorOther j₀ f) := by
   let g : ℕ → Bool := fun k => if h : k < K then f ⟨k, h⟩ else false
   have h0 : xorOther j₀ f = xorRange (Function.update g j₀.val false) K :=
-    xorRange_congr fun k hk => by
-      by_cases heq : k = j₀.val
-      · subst heq; simp [g, hk]
-      · simp [g, hk, heq]
+    xorRange_congr fun k hk => by by_cases heq : k = j₀.val <;> simp [g, hk, heq]
   rw [h0, xorRange_update g j₀.isLt false]
-  have hgj : g j₀.val = f j₀ := by simp [g, j₀.isLt]
-  rw [hgj]
+  simp only [g, j₀.isLt, ↓reduceDIte]
   cases f j₀ <;> cases xorRange g K <;> rfl
 
 /-- Decode a bank-`0` auxiliary slot `id ≥ c` back to its `(mId, j, t)` bit. -/
@@ -350,10 +334,12 @@ theorem xorRange_eq_xor_xorOther {K : ℕ} (j₀ : Fin K) (f : Fin K → Bool) :
     else fRecvV mId j (off - 1)
 
 private theorem stride_pos (κ : ℕ) : 0 < mulSlotStride κ := by
-  unfold mulSlotStride; omega
+  dsimp only [mulSlotStride]
+  omega
 
 private theorem two_mulOTLen_pos (κ : ℕ) : 0 < 2 * mulOTLen κ := by
-  unfold mulOTLen mulCheckReps; omega
+  dsimp only [mulOTLen, mulCheckReps]
+  omega
 
 /-- Shared stride decomposition for non-head auxiliary slot indices `id ≥ c`. -/
 theorem decodeAux_slot_bounds {c κ id : ℕ} (hid : c ≤ id)
@@ -364,85 +350,78 @@ theorem decodeAux_slot_bounds {c κ id : ℕ} (hid : c ≤ id)
     let off := r % (2 * mulOTLen κ)
     j < mulCheckReps κ ∧
       id = c + m * mulSlotStride κ + 1 + j * (2 * mulOTLen κ) + off := by
-  have hSpos := stride_pos κ
-  have hWpos := two_mulOTLen_pos κ
   have hdiv := Nat.div_add_mod (id - c) (mulSlotStride κ)
   have hremLt : (id - c) % mulSlotStride κ < 1 + mulCheckReps κ * (2 * mulOTLen κ) :=
-    Nat.mod_lt (id - c) hSpos
+    Nat.mod_lt (id - c) (stride_pos κ)
   have hdiv2 := Nat.div_add_mod ((id - c) % mulSlotStride κ - 1) (2 * mulOTLen κ)
-  refine ⟨(Nat.div_lt_iff_lt_mul hWpos).mpr (by omega), ?_⟩
+  refine ⟨(Nat.div_lt_iff_lt_mul (two_mulOTLen_pos κ)).mpr (by omega), ?_⟩
   rw [Nat.mul_comm _ (mulSlotStride κ), Nat.mul_comm _ (2 * mulOTLen κ)]
   omega
 
 theorem decodeAuxBit0_slotR (c κ mId : ℕ) (fR : ℕ → Bool) (fMaskR fMaskU : ℕ → ℕ → ℕ → Bool) :
     decodeAuxBit0 c κ fR fMaskR fMaskU (slotR c κ mId) = fR mId := by
-  have hsub : slotR c κ mId - c = mId * mulSlotStride κ := by unfold slotR; omega
-  dsimp only [decodeAuxBit0]
-  rw [hsub, Nat.mul_div_cancel _ (stride_pos κ), Nat.mul_mod_left]
-  simp
+  simp [decodeAuxBit0, slotR, Nat.mul_div_cancel _ (stride_pos κ), Nat.mul_mod_left]
 
-private theorem slot_block_unpack {κ mId j off : ℕ} (hj : j < mulCheckReps κ)
+private theorem slot_block_unpack (c id mId off : ℕ) {κ j : ℕ} (hj : j < mulCheckReps κ)
+    (hsub : id - c = mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + off))
     (hoff : off < 2 * mulOTLen κ) :
-    let d := mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + off)
-    d / mulSlotStride κ = mId ∧
-      d % mulSlotStride κ = 1 + j * (2 * mulOTLen κ) + off ∧
-      1 + j * (2 * mulOTLen κ) + off - 1 = j * (2 * mulOTLen κ) + off ∧
-      (j * (2 * mulOTLen κ) + off) / (2 * mulOTLen κ) = j ∧
-      (j * (2 * mulOTLen κ) + off) % (2 * mulOTLen κ) = off := by
+    (id - c) / mulSlotStride κ = mId ∧
+      (id - c) % mulSlotStride κ ≠ 0 ∧
+      ((id - c) % mulSlotStride κ - 1) / (2 * mulOTLen κ) = j ∧
+      ((id - c) % mulSlotStride κ - 1) % (2 * mulOTLen κ) = off := by
   have hbl : 1 + j * (2 * mulOTLen κ) + off < mulSlotStride κ := by
     simpa only [Nat.add_assoc] using stride_block_lt hj hoff
-  refine ⟨?_, ?_, by omega, ?_, ?_⟩
-  · rw [Nat.mul_comm mId, Nat.mul_add_div (stride_pos κ), Nat.div_eq_of_lt hbl, Nat.add_zero]
-  · rw [Nat.mul_comm mId, Nat.mul_add_mod, Nat.mod_eq_of_lt hbl]
-  · rw [Nat.mul_comm j, Nat.mul_add_div (two_mulOTLen_pos κ), Nat.div_eq_of_lt hoff, Nat.add_zero]
-  · rw [Nat.mul_comm j, Nat.mul_add_mod, Nat.mod_eq_of_lt hoff]
+  have hmod : (id - c) % mulSlotStride κ = 1 + j * (2 * mulOTLen κ) + off := by
+    rw [hsub, Nat.mul_comm mId, Nat.mul_add_mod, Nat.mod_eq_of_lt hbl]
+  have hm1 : (id - c) % mulSlotStride κ - 1 = j * (2 * mulOTLen κ) + off := by omega
+  refine ⟨?_, by omega, ?_, ?_⟩
+  · rw [hsub, Nat.mul_comm mId, Nat.mul_add_div (stride_pos κ), Nat.div_eq_of_lt hbl, Nat.add_zero]
+  · rw [hm1, Nat.mul_comm j, Nat.mul_add_div (two_mulOTLen_pos κ), Nat.div_eq_of_lt hoff,
+      Nat.add_zero]
+  · rw [hm1, Nat.mul_comm j, Nat.mul_add_mod, Nat.mod_eq_of_lt hoff]
 
 theorem decodeAuxBit0_slotMaskR (c κ mId : ℕ) {j t : ℕ}
     (hj : j < mulCheckReps κ) (ht : t < 2 * mulCheckReps κ)
     (fR : ℕ → Bool) (fMaskR fMaskU : ℕ → ℕ → ℕ → Bool) :
     decodeAuxBit0 c κ fR fMaskR fMaskU (slotMaskR c κ mId j t) = fMaskR mId j t := by
-  have hsub : slotMaskR c κ mId j t - c =
-      mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + t) := by unfold slotMaskR slotR; omega
-  obtain ⟨hdiv, hmod, hsub1, hjdiv, hjmod⟩ :=
-    slot_block_unpack (mId := mId) hj (by unfold mulOTLen; omega : t < 2 * mulOTLen κ)
-  dsimp only [decodeAuxBit0]; simp only [hsub, hdiv, hmod, hsub1, hjdiv, hjmod]
-  split_ifs <;> first | omega | rfl
+  obtain ⟨h1, h2, h3, h4⟩ := slot_block_unpack c (slotMaskR c κ mId j t) mId t hj
+    (by dsimp only [slotMaskR, slotR]
+        omega)
+    (by dsimp only [mulOTLen]
+        omega)
+  simp [decodeAuxBit0, h1, h2, h3, h4, ht]
 
 theorem decodeAuxBit0_slotMaskU (c κ mId : ℕ) {j t : ℕ}
     (hj : j < mulCheckReps κ) (ht : t < mulOTLen κ)
     (fR : ℕ → Bool) (fMaskR fMaskU : ℕ → ℕ → ℕ → Bool) :
     decodeAuxBit0 c κ fR fMaskR fMaskU (slotMaskU c κ mId j t) = fMaskU mId j t := by
-  have hsub : slotMaskU c κ mId j t - c =
-      mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + (2 * mulCheckReps κ + t)) := by
-    unfold slotMaskU slotR; omega
-  obtain ⟨hdiv, hmod, hsub1, hjdiv, hjmod⟩ :=
-    slot_block_unpack (mId := mId) hj
-      (by unfold mulOTLen at ht ⊢; omega : 2 * mulCheckReps κ + t < 2 * mulOTLen κ)
-  dsimp only [decodeAuxBit0]; simp only [hsub, hdiv, hmod, hsub1, hjdiv, hjmod]
-  split_ifs <;> first | omega | rw [Nat.add_sub_cancel_left]
+  obtain ⟨h1, h2, h3, h4⟩ :=
+    slot_block_unpack c (slotMaskU c κ mId j t) mId (2 * mulCheckReps κ + t) hj
+      (by dsimp only [slotMaskU, slotR]
+          omega)
+      (by dsimp only [mulOTLen] at ht ⊢
+          omega)
+  simp [decodeAuxBit0, h1, h2, h3, h4,
+    show ¬ 2 * mulCheckReps κ + t < 2 * mulCheckReps κ by omega]
 
 theorem decodeAuxBit1_slotChoiceC (c κ mId : ℕ) {j : ℕ} (hj : j < mulCheckReps κ)
     (fChoiceC : ℕ → ℕ → Bool) (fRecvV : ℕ → ℕ → ℕ → Bool) :
     decodeAuxBit1 c κ fChoiceC fRecvV (slotChoiceC c κ mId j) = fChoiceC mId j := by
-  have hsub : slotChoiceC c κ mId j - c =
-      mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + 0) := by unfold slotChoiceC slotR; omega
-  obtain ⟨hdiv, hmod, hsub1, hjdiv, hjmod⟩ :=
-    slot_block_unpack (mId := mId) hj (two_mulOTLen_pos κ)
-  dsimp only [decodeAuxBit1]; simp only [hsub, hdiv, hmod, hsub1, hjdiv, hjmod]
-  split_ifs <;> first | omega | rfl
+  obtain ⟨h1, h2, h3, h4⟩ := slot_block_unpack c (slotChoiceC c κ mId j) mId 0 hj
+    (by dsimp only [slotChoiceC, slotR]
+        omega) (two_mulOTLen_pos κ)
+  simp [decodeAuxBit1, h1, h2, h3, h4]
 
 theorem decodeAuxBit1_slotRecvV (c κ mId : ℕ) {j t : ℕ}
     (hj : j < mulCheckReps κ) (ht : t < mulOTLen κ)
     (fChoiceC : ℕ → ℕ → Bool) (fRecvV : ℕ → ℕ → ℕ → Bool) :
     decodeAuxBit1 c κ fChoiceC fRecvV (slotRecvV c κ mId j t) = fRecvV mId j t := by
-  have hsub : slotRecvV c κ mId j t - c =
-      mId * mulSlotStride κ + (1 + j * (2 * mulOTLen κ) + (1 + t)) := by
-    unfold slotRecvV slotR; omega
-  obtain ⟨hdiv, hmod, hsub1, hjdiv, hjmod⟩ :=
-    slot_block_unpack (mId := mId) hj
-      (by unfold mulOTLen at ht ⊢; omega : 1 + t < 2 * mulOTLen κ)
-  dsimp only [decodeAuxBit1]; simp only [hsub, hdiv, hmod, hsub1, hjdiv, hjmod]
-  split_ifs <;> first | omega | rw [Nat.add_sub_cancel_left]
+  obtain ⟨h1, h2, h3, h4⟩ := slot_block_unpack c (slotRecvV c κ mId j t) mId (1 + t) hj
+    (by dsimp only [slotRecvV, slotR]
+        omega)
+    (by dsimp only [mulOTLen] at ht ⊢
+        omega)
+  simp [decodeAuxBit1, h1, h2, h3, h4]
 
 /-! ### Shared 5-coordinate OT sub-session mask coins -/
 
@@ -543,43 +522,35 @@ theorem resample_subCoins {Ω β : Type} [Fintype Ω] [Nonempty Ω] {K : ℕ}
         (uniformList (2 * K + 1)).bind fun uM => k (L.set ω (packSubCoins K rM uM))) =
       (PMF.uniformOfFintype Ω).bind k := by
   let eqv : (Fin (2 * K) → Bool) × (Fin (2 * K + 1) → Bool) ≃ C1SubCoins K :=
-    { toFun p :=
-        { u0 := p.2 ⟨0, by omega⟩
-          r1 t := p.1 ⟨t.val, by omega⟩
-          r2 t := p.1 ⟨K + t.val, by omega⟩
-          u1 t := p.2 ⟨t.val + 1, by omega⟩
-          u2 t := p.2 ⟨K + t.val + 1, by omega⟩ }
+    { toFun p := ⟨p.2 ⟨0, by omega⟩, fun t => p.1 ⟨t.val, by omega⟩,
+        fun t => p.1 ⟨K + t.val, by omega⟩, fun t => p.2 ⟨t.val + 1, by omega⟩,
+        fun t => p.2 ⟨K + t.val + 1, by omega⟩⟩
       invFun s :=
-        (fun i => if hi : i.val < K then s.r1 ⟨i.val, hi⟩ else s.r2 ⟨i.val - K, by omega⟩,
-         fun i => if h0 : i.val = 0 then s.u0
-           else if hi : i.val - 1 < K then s.u1 ⟨i.val - 1, hi⟩
-           else s.u2 ⟨i.val - 1 - K, by omega⟩)
-      left_inv := fun ⟨fr, fu⟩ =>
-        Prod.ext
-          (funext fun ⟨i, hi⟩ => by
-            dsimp only; split_ifs <;> exact congrArg fr (Fin.ext (by grind)))
-          (funext fun ⟨i, hi⟩ => by
-            dsimp only; split_ifs <;> exact congrArg fu (Fin.ext (by grind)))
-      right_inv := fun ⟨u0, r1, r2, u1, u2⟩ =>
+        (fun ⟨i, _⟩ => if hi : i < K then s.r1 ⟨i, hi⟩ else s.r2 ⟨i - K, by omega⟩,
+         fun ⟨i, _⟩ => if h0 : i = 0 then s.u0
+           else if hi : i - 1 < K then s.u1 ⟨i - 1, hi⟩
+           else s.u2 ⟨i - 1 - K, by omega⟩)
+      left_inv := fun ⟨fr, fu⟩ => Prod.ext
+        (funext fun ⟨i, hi⟩ => by
+          dsimp only
+          split_ifs <;> exact congrArg fr (Fin.ext (by grind)))
+        (funext fun ⟨i, hi⟩ => by
+          dsimp only
+          split_ifs <;> exact congrArg fu (Fin.ext (by grind)))
+      right_inv := fun ⟨_, _, _, _, _⟩ =>
         C1SubCoins.ext (by simp) (funext fun ⟨t, ht⟩ => by simp [ht])
-          (funext fun ⟨t, ht⟩ => by simp [show ¬ K + t < K by omega])
+          (funext fun ⟨t, _⟩ => by simp [show ¬ K + t < K by omega])
           (funext fun ⟨t, ht⟩ => by simp [ht])
-          (funext fun ⟨t, ht⟩ => by simp [show ¬ K + t < K by omega]) }
-  have hpack : ∀ (fr : Fin (2 * K) → Bool) (fu : Fin (2 * K + 1) → Bool),
-      packSubCoins K (List.ofFn fr) (List.ofFn fu) = eqv (fr, fu) := fun fr fu => by
-    simp only [packSubCoins, eqv, Equiv.coe_fn_mk]
-    exact C1SubCoins.ext (List.getD_ofFn_of_lt fu (by omega) false)
-      (funext fun t => List.getD_ofFn_of_lt fr (by omega) false)
-      (funext fun t => List.getD_ofFn_of_lt fr (by omega) false)
-      (funext fun t => List.getD_ofFn_of_lt fu (by omega) false)
-      (funext fun t => List.getD_ofFn_of_lt fu (by omega) false)
+          (funext fun ⟨t, _⟩ => by simp [show ¬ K + t < K by omega]) }
+  have hpack (fr : Fin (2 * K) → Bool) (fu : Fin (2 * K + 1) → Bool) :
+      packSubCoins K (List.ofFn fr) (List.ofFn fu) = eqv (fr, fu) :=
+    C1SubCoins.ext (List.getD_ofFn_of_lt fu (by omega) false)
+      (funext fun _ => List.getD_ofFn_of_lt fr (by omega) false)
+      (funext fun _ => List.getD_ofFn_of_lt fr (by omega) false)
+      (funext fun _ => List.getD_ofFn_of_lt fu (by omega) false)
+      (funext fun _ => List.getD_ofFn_of_lt fu (by omega) false)
   simp only [uniformList, PMF.bind_map, Function.comp_def, hpack]
-  have hinner : ∀ ω,
-      (PMF.uniformOfFintype (Fin (2 * K) → Bool)).bind (fun fr =>
-        (PMF.uniformOfFintype (Fin (2 * K + 1) → Bool)).bind fun fu => k (L.set ω (eqv (fr, fu)))) =
-      (PMF.uniformOfFintype (C1SubCoins K)).bind (fun s => k (L.set ω s)) := fun ω => by
-    relabel_uniform eqv
-  simp_rw [hinner]
-  exact L.uniform_bind_set k
+  refine (congrArg _ (funext fun _ => ?_)).trans (L.uniform_bind_set k)
+  relabel_uniform eqv
 
 end Cslib.Crypto.Protocols.UC

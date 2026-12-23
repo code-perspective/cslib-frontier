@@ -59,12 +59,8 @@ abbrev C0CoinSpace (c κ : ℕ) : Type := Fin c → Fin (mulCheckReps κ) → Bo
 theorem mulCheck_error_iff (R r u₀ uₜ v₀ vₜ ch e : Bool) :
     ((uₜ ^^ (e && u₀)) = ((vₜ ^^ (e && v₀)) ^^ ((r ^^ (e && R)) && ch))) ↔
       (e && !(v₀ == (u₀ ^^ (ch && R)))) = !(vₜ == (uₜ ^^ (ch && r))) := by
-  cases e <;> cases ch <;> simp only [Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true,
-    Bool.xor_false]
-  · cases uₜ <;> cases vₜ <;> decide
-  · cases r <;> cases uₜ <;> cases vₜ <;> decide
-  · cases u₀ <;> cases uₜ <;> cases v₀ <;> cases vₜ <;> decide
-  · cases R <;> cases r <;> cases u₀ <;> cases uₜ <;> cases v₀ <;> cases vₜ <;> decide
+  revert R r u₀ uₜ v₀ vₜ ch e
+  decide
 
 /-- OT message selected by choice bit `ch` in session `⟨sp, mId, j⟩` (zero-padded if absent). -/
 @[expose] def c0OTOutput (κ : ℕ) (ot : MulOTSID → FixedLenOTState)
@@ -142,12 +138,10 @@ theorem c0BadChoices_ne_imp {c κ mId : ℕ} {hcom : HComAndState} {ot : MulOTSI
   by_contra hall
   push Not at hall
   refine hne (List.ext_getElem (by simp [c0BadChoices, hlen]) fun j hj1 _ => ?_)
-  have hj : j < mulCheckReps κ := hlen ▸ hj1
-  have hok := Bool.eq_true_of_not_eq_false (hall j hj)
-  have hsh := hnone j hj
-  have hget : cs[j]'hj1 = cs.getD j false := by
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj1]
-  simp only [c0BadChoices, List.getElem_ofFn, hget]
+  have hok := Bool.eq_true_of_not_eq_false (hall j (hlen ▸ hj1))
+  have hsh := hnone j (hlen ▸ hj1)
+  simp only [c0BadChoices, List.getElem_ofFn,
+    show cs[j]'hj1 = cs.getD j false by simp [List.getD_eq_getElem?_getD, hj1]]
   cases hc : cs.getD j false <;> rw [hc] at hok <;> simp_all [c0SessHonest]
 
 /-- Unique Sub-check 1 challenge vector passing when `c0BaseOk ... ch = false`. -/
@@ -158,18 +152,14 @@ theorem c0BadChoices_ne_imp {c κ mId : ℕ} {hcom : HComAndState} {ot : MulOTSI
 theorem c0SessHonest_branch {c κ mId j : ℕ} {hcom : HComAndState} {ot : MulOTSID → FixedLenOTState}
     {sp : MulSpec} (h : c0SessHonest c κ hcom ot sp mId j = true) (ch : Bool) :
     c0BranchOk c κ hcom ot sp mId j ch = true := by
-  simp only [c0SessHonest, Bool.and_eq_true] at h
-  cases ch
-  · exact h.1
-  · exact h.2
+  cases ch <;> simp_all [c0SessHonest]
 
 theorem c0BranchOk_parts {c κ mId j : ℕ} {hcom : HComAndState} {ot : MulOTSID → FixedLenOTState}
     {sp : MulSpec} {ch : Bool} (h : c0BranchOk c κ hcom ot sp mId j ch = true) :
     c0BaseOk c κ hcom ot sp mId j ch = true ∧
     (∀ t < mulCheckReps κ, c0MaskOk c κ hcom ot sp mId j t ch = true) ∧
     (∀ t < mulCheckReps κ, c0MaskOk c κ hcom ot sp mId j (mulCheckReps κ + t) ch = true) := by
-  simp only [c0BranchOk, Bool.and_eq_true, allNat_eq_true_iff] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
+  simpa only [c0BranchOk, Bool.and_eq_true, allNat_eq_true_iff, and_assoc] using h
 
 /-- Monotonicity of `c0OTOutput` under `OptExt` of `senderMsgs` once sent. -/
 private theorem c0OTOutput_eq_of_ext {κ mId j : ℕ} {ot ot' : MulOTSID → FixedLenOTState}
@@ -196,32 +186,21 @@ private theorem c0Preds_eq_of_ext {c κ mId j : ℕ} {h h' : HComAndState}
     (∀ ch, c0BranchOk c κ h' ot' sp mId j ch = c0BranchOk c κ h ot sp mId j ch) ∧
     c0SessHonest c κ h' ot' sp mId j = c0SessHonest c κ h ot sp mId j ∧
     (∀ ch, c0BadChal1 c κ h' ot' sp mId j ch = c0BadChal1 c κ h ot sp mId j ch) := by
-  have hbase : ∀ ch, c0BaseOk c κ h' ot' sp mId j ch = c0BaseOk c κ h ot sp mId j ch := fun ch => by
+  have hbase (ch) : c0BaseOk c κ h' ot' sp mId j ch = c0BaseOk c κ h ot sp mId j ch := by
     simp only [c0BaseOk, c0OTOutput_eq_of_ext hs hot, c0BitMaskU, c0BitR,
-      hb0.getD_eq (hmU 0 (by simp [mulOTLen])), hb0.getD_eq hR]
-  have hmask : ∀ t < 2 * mulCheckReps κ, ∀ ch,
-      c0MaskOk c κ h' ot' sp mId j t ch = c0MaskOk c κ h ot sp mId j t ch := fun t ht ch => by
-    have hlt : t + 1 < mulOTLen κ := by
-      unfold mulOTLen
-      omega
+      hb0.getD_eq (hmU 0 (Nat.zero_lt_succ _)), hb0.getD_eq hR]
+  have hmask (t) (ht : t < 2 * mulCheckReps κ) (ch) :
+      c0MaskOk c κ h' ot' sp mId j t ch = c0MaskOk c κ h ot sp mId j t ch := by
     simp only [c0MaskOk, c0OTOutput_eq_of_ext hs hot, c0BitMaskU, c0BitMaskR,
-      hb0.getD_eq (hmU (t + 1) hlt), hb0.getD_eq (hmR t ht)]
-  have hall_congr : ∀ {f₁ f₂ : ℕ → Bool} {n : ℕ}, (∀ t < n, f₁ t = f₂ t) →
-      allNat f₁ n = allNat f₂ n := fun hfg =>
-    Bool.eq_iff_iff.mpr <| by
-      simp only [allNat_eq_true_iff]
-      exact ⟨fun h t ht => (hfg t ht).symm ▸ h t ht, fun h t ht => (hfg t ht) ▸ h t ht⟩
-  have hall1 : ∀ ch, allNat (fun t => c0MaskOk c κ h' ot' sp mId j t ch) (mulCheckReps κ) =
-      allNat (fun t => c0MaskOk c κ h ot sp mId j t ch) (mulCheckReps κ) := fun ch =>
-    hall_congr fun t _ => hmask t (by omega) ch
-  have hall2 : ∀ ch,
-      allNat (fun t => c0MaskOk c κ h' ot' sp mId j (mulCheckReps κ + t) ch) (mulCheckReps κ) =
-      allNat (fun t => c0MaskOk c κ h ot sp mId j (mulCheckReps κ + t) ch) (mulCheckReps κ) :=
-    fun ch => hall_congr fun t _ => hmask (mulCheckReps κ + t) (by omega) ch
-  have hbr : ∀ ch, c0BranchOk c κ h' ot' sp mId j ch = c0BranchOk c κ h ot sp mId j ch :=
-    fun ch => by simp only [c0BranchOk, hbase ch, hall1 ch, hall2 ch]
-  refine ⟨hbase, hmask, hbr, by simp only [c0SessHonest, hbr], fun ch =>
-    congrArg List.ofFn (funext fun t => by simp [hmask t.val (by omega) ch])⟩
+      hb0.getD_eq (hmU (t + 1) (Nat.add_lt_add_right ht 1)), hb0.getD_eq (hmR t ht)]
+  have hall {f₁ f₂ : ℕ → Bool} {n : ℕ} (hfg : ∀ t < n, f₁ t = f₂ t) : allNat f₁ n = allNat f₂ n :=
+    Bool.eq_iff_iff.mpr ((allNat_eq_true_iff f₁ n).trans
+      ((forall₂_congr fun t ht => by rw [hfg t ht]).trans (allNat_eq_true_iff f₂ n).symm))
+  have hbr (ch) : c0BranchOk c κ h' ot' sp mId j ch = c0BranchOk c κ h ot sp mId j ch := by
+    simp only [c0BranchOk, hbase ch, hall fun t (_ : t < mulCheckReps κ) => hmask t (by omega) ch,
+      hall fun t (_ : t < mulCheckReps κ) => hmask (mulCheckReps κ + t) (by omega) ch]
+  exact ⟨hbase, hmask, hbr, by simp only [c0SessHonest, hbr],
+    fun ch => congrArg List.ofFn (funext fun t => by simp [hmask t.val (by omega) ch])⟩
 
 /-! ### Effective coins and kernel -/
 
@@ -334,74 +313,47 @@ namespace C0SessInv
 variable {c κ m : ℕ} {sS sS' : HComMulSimState} {sF sF' : HComMulState}
 
 private theorem init (c κ : ℕ) (C : Finset (Fin 2)) (m : ℕ) :
-    C0SessInv c κ (HComMulSimState.init c κ) (HComMulState.init c C) m where
-  req1Bounds _ h := by simp [HComMulState.init] at h
-  reqSim _ h := by simp [HComMulSimState.init] at h
-  choiceImp _ h := by simp [HComMulSimState.init] at h
-  recvImp _ h := by simp [HComMulSimState.init] at h
-  readyImp _ h := by simp [HComMulSimState.init] at h
-  barrierPop h := by simp [mulCheckReps, allNat, HComMulSimState.init] at h
-  chal1Imp _ _ h := by simp [HComMulSimState.init] at h
-  check1Imp _ h := by simp [HComMulSimState.init] at h
-  check2Imp _ h := by simp [HComMulSimState.init] at h
-  beaverEImp _ h := by simp [HComMulSimState.init] at h
-  beaverVNone _ := ⟨rfl, rfl⟩
-  beaverVSome h := by simp [HComMulSimState.init] at h
-  outImp h := by simp [HComMulSimState.init] at h
-  delivEq := rfl
-  abortEq := rfl
+    C0SessInv c κ (HComMulSimState.init c κ) (HComMulState.init c C) m := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => ⟨rfl, rfl⟩, ?_, ?_, rfl, rfl⟩
+  all_goals
+    intros
+    simp [HComMulSimState.init, HComMulState.init, mulCheckReps, allNat] at *
 
 theorem allReady_of_beaverE (hs : C0SessInv c κ sS sF m) {e : Bool}
     (he : sS.hyb.p1.beaverE m = some e) :
-    allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = true := by
-  have hc2 := (allNat_eq_true_iff _ _).mp (hs.beaverEImp e he).1 0 (by simp [mulCheckReps])
-  exact (hs.check1Imp 0 (hs.check2Imp 0 (beq_iff_eq.mp hc2)).1).2.1
+    allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = true :=
+  (hs.check1Imp 0 (hs.check2Imp 0 (beq_iff_eq.mp
+    ((allNat_eq_true_iff _ _).mp (hs.beaverEImp e he).1 0 (Nat.succ_pos κ)))).1).2.1
 
 theorem not_allReady_of_ready_false {p1 : MulP1State} {j : ℕ} (hj : j < mulCheckReps κ)
-    (hf : p1.ready0 m j = false) : allNat (p1.ready0 m) (mulCheckReps κ) = false := by
-  by_contra ht
-  rw [Bool.not_eq_false, allNat_eq_true_iff] at ht
-  rw [ht j hj] at hf
-  cases hf
+    (hf : p1.ready0 m j = false) : allNat (p1.ready0 m) (mulCheckReps κ) = false :=
+  Bool.eq_false_iff.mpr fun ht => nomatch hf.symm.trans ((allNat_eq_true_iff _ _).mp ht j hj)
 
 theorem beaverE_none_of_not_allReady (hs : C0SessInv c κ sS sF m)
     (hf : allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = false) :
-    sS.hyb.p1.beaverE m = none := by
-  cases he : sS.hyb.p1.beaverE m with
-  | none => rfl
-  | some e =>
-    rw [hs.allReady_of_beaverE he] at hf
-    cases hf
+    sS.hyb.p1.beaverE m = none :=
+  Option.eq_none_iff_forall_ne_some.mpr fun _ he =>
+    nomatch hf.symm.trans (hs.allReady_of_beaverE he)
 
 theorem deliv_false_of_beaverV_none (hs : C0SessInv c κ sS sF m)
-    (hv : sS.hyb.p1.beaverV m = none) : (sF.mulSlots m).delivered 1 = false := by
-  rw [← hs.delivEq]
-  by_contra ht
-  rw [Bool.not_eq_false] at ht
-  have := hs.outImp ht
-  simp [hv] at this
+    (hv : sS.hyb.p1.beaverV m = none) : (sF.mulSlots m).delivered 1 = false :=
+  hs.delivEq.symm.trans (Bool.eq_false_iff.mpr fun ht => by simpa [hv] using hs.outImp ht)
 
 theorem deliv_false_of_check2_ne (hs : C0SessInv c κ sS sF m) {j : ℕ} (hj : j < mulCheckReps κ)
-    (hc2 : sS.hyb.p1.check2Ok m j ≠ some true) : (sF.mulSlots m).delivered 1 = false := by
-  refine hs.deliv_false_of_beaverV_none ?_
-  cases hv : sS.hyb.p1.beaverV m with
-  | none => rfl
-  | some _ =>
-    rcases hs.beaverVSome (by simp [hv]) with ⟨_, e, _, _, _, _, he, _⟩
-    exact absurd (beq_iff_eq.mp ((allNat_eq_true_iff _ _).mp (hs.beaverEImp e he).1 j hj)) hc2
+    (hc2 : sS.hyb.p1.check2Ok m j ≠ some true) : (sF.mulSlots m).delivered 1 = false :=
+  hs.deliv_false_of_beaverV_none <| Option.eq_none_iff_forall_ne_some.mpr fun _ hv =>
+    let ⟨_, e, _, _, _, _, he, _⟩ := hs.beaverVSome (hv ▸ rfl)
+    hc2 (beq_iff_eq.mp ((allNat_eq_true_iff _ _).mp (hs.beaverEImp e he).1 j hj))
 
 theorem deliv_false_of_check1_none (hs : C0SessInv c κ sS sF m) {j : ℕ} (hj : j < mulCheckReps κ)
     (hc1 : sS.hyb.p1.check1Ok m j = none) : (sF.mulSlots m).delivered 1 = false :=
-  hs.deliv_false_of_check2_ne hj fun h => by
-    have := (hs.check2Imp j h).1
-    simp [hc1] at this
+  hs.deliv_false_of_check2_ne hj fun h => nomatch hc1.symm.trans (hs.check2Imp j h).1
 
 theorem deliv_false_of_recv_none (hs : C0SessInv c κ sS sF m) {j : ℕ} (hj : j < mulCheckReps κ)
     (hr : sS.hyb.p1.recvV m j = none) : (sF.mulSlots m).delivered 1 = false :=
-  hs.deliv_false_of_check2_ne hj fun h => by
-    have hall := (hs.check1Imp j (hs.check2Imp j h).1).2.1
-    have := (hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj)).1
-    simp [hr] at this
+  hs.deliv_false_of_check2_ne hj fun h =>
+    let hall := (hs.check1Imp j (hs.check2Imp j h).1).2.1
+    by simpa [hr] using (hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj)).1
 
 private theorem honestIdx_eq_of_ext (hs : C0SessInv c κ sS sF m)
     (hall : allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = true)
@@ -414,10 +366,10 @@ private theorem honestIdx_eq_of_ext (hs : C0SessInv c κ sS sF m)
   cases hr : sS.hyb.p1.req m with
   | none => rfl
   | some sp =>
-    refine List.find?_congr rfl fun j hj => ?_
-    have hj' := List.mem_range.mp hj
-    have ⟨hrv, hR, hmR, hmU⟩ := hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj')
-    exact (c0Preds_eq_of_ext hb0 hot ((hs.recvImp j hrv).2.1 sp hr) hR hmR hmU).2.2.2.1
+    exact List.find?_congr rfl fun j hj =>
+      let ⟨hrv, hR, hmR, hmU⟩ := hs.readyImp j
+        ((allNat_eq_true_iff _ _).mp hall j (List.mem_range.mp hj))
+      (c0Preds_eq_of_ext hb0 hot ((hs.recvImp j hrv).2.1 sp hr) hR hmR hmU).2.2.2.1
 
 /-- Equality of all per-session `MulP1State` fields at `m` (excluding slot-indexed `bits`). -/
 structure P1SameAt (p1 p1' : MulP1State) (m : ℕ) : Prop where
@@ -451,73 +403,72 @@ theorem frame (hs : C0SessInv c κ sS sF m)
         (sS.hcom.hcom.bank 1).bits (slotRecvV c κ m j t)) :
     C0SessInv c κ sS' sF' m := by
   have hpred {sp j} (hr : sS.hyb.p1.req m = some sp)
-      (hall : allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = true)
-      (hj : j < mulCheckReps κ) :=
+      (hall : allNat (sS.hyb.p1.ready0 m) (mulCheckReps κ) = true) (hj : j < mulCheckReps κ) :=
     let ⟨hrv, hR, hmR, hmU⟩ := hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj)
     c0Preds_eq_of_ext hb0 hot ((hs.recvImp j hrv).2.1 sp hr) hR hmR hmU
-  refine
+  exact
     { req1Bounds := fun sp h => hs.req1Bounds sp (hsl ▸ h)
       reqSim := fun sp h => hsl ▸ hs.reqSim sp (hp1.req ▸ h)
       choiceImp := fun j h => hp1.req ▸ hs.choiceImp j (hp1.choice ▸ h)
-      recvImp := fun j h => by
-        obtain ⟨hc, hsm, hbC, hbV⟩ := hs.recvImp j (hp1.recvV ▸ h)
-        have hj := (hs.choiceImp j hc).1
-        exact ⟨hp1.choice.symm ▸ hc, fun sp hr => hot.isSome (hsm sp (hp1.req ▸ hr)),
+      recvImp := fun j h =>
+        let ⟨hc, hsm, hbC, hbV⟩ := hs.recvImp j (hp1.recvV ▸ h)
+        let hj := (hs.choiceImp j hc).1
+        ⟨hp1.choice.symm ▸ hc, fun sp hr => hot.isSome (hsm sp (hp1.req ▸ hr)),
           (hb1C j hj).symm ▸ hbC, fun t ht => (hb1V j hj t ht).symm ▸ hbV t ht⟩
-      readyImp := fun j h => by
-        obtain ⟨hrv, hR, hmR, hmU⟩ := hs.readyImp j (hp1.ready0 ▸ h)
-        exact ⟨hp1.recvV.symm ▸ hrv, hb0.isSome hR,
-          fun t ht => hb0.isSome (hmR t ht), fun t ht => hb0.isSome (hmU t ht)⟩
-      barrierPop := fun hall => by
-        rw [hp1.ready0] at hall
-        obtain ⟨sp, hr, hpop, hbad⟩ := hs.barrierPop hall
-        refine ⟨sp, hp1.req.symm ▸ hr, fun j hj => ?_, fun hni => ?_⟩
-        · obtain ⟨ch, hch, hrv, hcB, hvB⟩ := hpop j hj
-          have hotEq := c0OTOutput_eq_of_ext (κ := κ)
-            ((hs.recvImp j (by simp [hrv])).2.1 sp hr) hot ch
-          exact ⟨ch, hp1.choice.symm ▸ hch, by rw [hp1.recvV, hrv, hotEq],
-            (hb1C j hj).trans hcB, fun t ht => by rw [hb1V j hj t ht, hvB t ht, hotEq]⟩
-        · obtain ⟨j, hj, hbf⟩ := hbad (hs.honestIdx_eq_of_ext hall hp1.req hb0 hot ▸ hni)
-          exact ⟨j, hj, hp1.choice ▸ ((hpred hr hall hj).2.2.1 _).symm ▸ hbf⟩
-      chal1Imp := fun j es h => by
-        obtain ⟨hj, hall, hlen, hne⟩ := hs.chal1Imp j es (hp1.chal1 ▸ h)
-        refine ⟨hj, hp1.ready0.symm ▸ hall, hlen, fun sp hr hbf => ?_⟩
-        have hp := hpred (hp1.req ▸ hr) hall hj
-        exact hp1.choice ▸ (hp.2.2.2.2 _) ▸ hne sp (hp1.req ▸ hr)
-          ((hp.1 _).symm ▸ hp1.choice.symm ▸ hbf)
-      check1Imp := fun j h => by
-        obtain ⟨hj, hall, hok⟩ := hs.check1Imp j (hp1.check1Ok ▸ h)
-        refine ⟨hj, hp1.ready0.symm ▸ hall, fun sp hr => ?_⟩
-        obtain ⟨hb, hm⟩ := hok sp (hp1.req ▸ hr)
-        have hp := hpred (hp1.req ▸ hr) hall hj
-        exact ⟨(hp.1 _) ▸ hp1.choice ▸ hb, (allNat_eq_true_iff _ _).mpr fun t ht =>
-          (hp.2.1 t (by omega) _) ▸ hp1.choice ▸ (allNat_eq_true_iff _ _).mp hm t ht⟩
-      check2Imp := fun j h => by
-        obtain ⟨hc1, hok⟩ := hs.check2Imp j (hp1.check2Ok ▸ h)
-        obtain ⟨hj, hall, _⟩ := hs.check1Imp j hc1
-        exact ⟨hp1.check1Ok.symm ▸ hc1, fun sp hr =>
-          ((hpred (hp1.req ▸ hr) hall hj).2.2.1 _) ▸ hp1.choice ▸ hok sp (hp1.req ▸ hr)⟩
-      beaverEImp := fun e h => by
-        obtain ⟨hc2, hhi, hbi⟩ := hs.beaverEImp e (hp1.beaverE ▸ h)
-        exact ⟨hp1.check2Ok.symm ▸ hc2,
-          (hs.honestIdx_eq_of_ext (hs.allReady_of_beaverE (hp1.beaverE ▸ h))
-            hp1.req hb0 hot).symm ▸ hhi,
-          fun sp hr => hb1F.isSome (hbi sp (hp1.req ▸ hr))⟩
+      readyImp := fun j h =>
+        let ⟨hrv, hR, hmR, hmU⟩ := hs.readyImp j (hp1.ready0 ▸ h)
+        ⟨hp1.recvV.symm ▸ hrv, hb0.isSome hR, fun t ht => hb0.isSome (hmR t ht),
+          fun t ht => hb0.isSome (hmU t ht)⟩
+      barrierPop := fun hall' =>
+        let hall := hp1.ready0 ▸ hall'
+        let ⟨sp, hr, hpop, hbad⟩ := hs.barrierPop hall
+        ⟨sp, hp1.req.symm ▸ hr, fun j hj =>
+            let ⟨ch, hch, hrv, hcB, hvB⟩ := hpop j hj
+            let hotEq := c0OTOutput_eq_of_ext (κ := κ)
+              ((hs.recvImp j (by simp [hrv])).2.1 sp hr) hot ch
+            ⟨ch, hp1.choice.symm ▸ hch, by rw [hp1.recvV, hrv, hotEq], (hb1C j hj).trans hcB,
+              fun t ht => by rw [hb1V j hj t ht, hvB t ht, hotEq]⟩,
+          fun hni =>
+            let ⟨j, hj, hbf⟩ := hbad (hs.honestIdx_eq_of_ext hall hp1.req hb0 hot ▸ hni)
+            ⟨j, hj, hp1.choice ▸ ((hpred hr hall hj).2.2.1 _).symm ▸ hbf⟩⟩
+      chal1Imp := fun j es h =>
+        let ⟨hj, hall, hlen, hne⟩ := hs.chal1Imp j es (hp1.chal1 ▸ h)
+        ⟨hj, hp1.ready0.symm ▸ hall, hlen, fun sp hr hbf =>
+          let hp := hpred (hp1.req ▸ hr) hall hj
+          hp1.choice ▸ (hp.2.2.2.2 _) ▸
+            hne sp (hp1.req ▸ hr) ((hp.1 _).symm ▸ hp1.choice.symm ▸ hbf)⟩
+      check1Imp := fun j h =>
+        let ⟨hj, hall, hok⟩ := hs.check1Imp j (hp1.check1Ok ▸ h)
+        ⟨hj, hp1.ready0.symm ▸ hall, fun sp hr =>
+          let ⟨hb, hm⟩ := hok sp (hp1.req ▸ hr)
+          let hp := hpred (hp1.req ▸ hr) hall hj
+          ⟨(hp.1 _) ▸ hp1.choice ▸ hb, (allNat_eq_true_iff _ _).mpr fun t ht =>
+            (hp.2.1 t (by omega) _) ▸ hp1.choice ▸ (allNat_eq_true_iff _ _).mp hm t ht⟩⟩
+      check2Imp := fun j h =>
+        let ⟨hc1, hok⟩ := hs.check2Imp j (hp1.check2Ok ▸ h)
+        ⟨hp1.check1Ok.symm ▸ hc1, fun sp hr =>
+          ((hpred (hp1.req ▸ hr) (hs.check1Imp j hc1).2.1 (hs.check1Imp j hc1).1).2.2.1 _) ▸
+            hp1.choice ▸ hok sp (hp1.req ▸ hr)⟩
+      beaverEImp := fun e h =>
+        let ⟨hc2, hhi, hbi⟩ := hs.beaverEImp e (hp1.beaverE ▸ h)
+        ⟨hp1.check2Ok.symm ▸ hc2, (hs.honestIdx_eq_of_ext (hs.allReady_of_beaverE (hp1.beaverE ▸ h))
+          hp1.req hb0 hot).symm ▸ hhi, fun sp hr => hb1F.isSome (hbi sp (hp1.req ▸ hr))⟩
       beaverVNone := fun h => hsl ▸ hs.beaverVNone (hp1.beaverV ▸ h)
-      beaverVSome := fun h => by
-        obtain ⟨sp, e, a, u, v, hr, he, hr0, ha, hsh, hu, hv, hoc⟩ :=
-          hs.beaverVSome (hp1.beaverV ▸ h)
-        have hall := hs.allReady_of_beaverE he
-        have hR0 : c0BitR c κ sS'.hcom m = c0BitR c κ sS.hcom m :=
-          hb0.getD_eq
-            (hs.readyImp 0 ((allNat_eq_true_iff _ _).mp hall 0 (by simp [mulCheckReps]))).2.1 _
-        have hU0 : xorRange (fun j => c0BitMaskU c κ sS'.hcom m j 0) (mulCheckReps κ) =
-            xorRange (fun j => c0BitMaskU c κ sS.hcom m j 0) (mulCheckReps κ) := xorRange_congr
-          fun j hj => hb0.getD_eq
-            ((hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj)).2.2.2 0
-              (by simp [mulOTLen])) _
-        exact ⟨sp, e, a, u, v, hp1.req.symm ▸ hr, hp1.beaverE.symm ▸ he, hsl ▸ hr0, hb0 _ _ ha,
-          hsl ▸ hsh, hu.trans (by simp only [c0ExtractU, hR0, hU0]), hb1F _ _ hv, hsl ▸ hoc⟩
+      beaverVSome := fun h =>
+        let ⟨sp, e, a, u, v, hr, he, hr0, ha, hsh, hu, hv, hoc⟩ := hs.beaverVSome (hp1.beaverV ▸ h)
+        let hall := hs.allReady_of_beaverE he
+        ⟨sp, e, a, u, v, hp1.req.symm ▸ hr, hp1.beaverE.symm ▸ he, hsl ▸ hr0, hb0 _ _ ha, hsl ▸ hsh,
+          hu.trans (by
+            have hR : c0BitR c κ sS'.hcom m = c0BitR c κ sS.hcom m :=
+              hb0.getD_eq
+                (hs.readyImp 0 ((allNat_eq_true_iff _ _).mp hall 0 (Nat.succ_pos κ))).2.1 _
+            have hU : xorRange (fun j => c0BitMaskU c κ sS'.hcom m j 0) (mulCheckReps κ) =
+                xorRange (fun j => c0BitMaskU c κ sS.hcom m j 0) (mulCheckReps κ) :=
+              xorRange_congr fun j hj => hb0.getD_eq
+                ((hs.readyImp j ((allNat_eq_true_iff _ _).mp hall j hj)).2.2.2
+                  0 (Nat.zero_lt_succ _)) _
+            rw [c0ExtractU, c0ExtractU, hR, hU]),
+          hb1F _ _ hv, hsl ▸ hoc⟩
       outImp := fun h => hp1.beaverV ▸ hs.outImp (hp1.outShare ▸ h)
       delivEq := hp1.outShare ▸ hsl ▸ hs.delivEq
       abortEq := hp1.aborted ▸ hsl ▸ hs.abortEq }
@@ -610,8 +561,7 @@ theorem toMulOutAgree (h : C0Inv c κ C (sS, sF)) (h0 : (0 : Fin 2) ∈ C) :
       fun ho => by
         rcases (h.sess m).beaverVSome ((h.sess m).outImp ho) with
           ⟨_, _, _, _, _, _, _, _, _, hsh, _⟩
-        dsimp only at hsh
-        simp [hsh],
+        simp [show (sF.mulSlots m).shares = _ from hsh],
       fun _ _ => (h.sess m).abortEq⟩
 
 theorem eff_eq_of_ext (h : C0Inv c κ C (sS, sF))
@@ -625,14 +575,12 @@ theorem eff_eq_of_ext (h : C0Inv c κ C (sS, sF))
     (hot : OptExt (fun s => (sS.ot s).ot.senderMsgs) (fun s => (sS'.ot s).ot.senderMsgs))
     (ω : C0CoinSpace c κ) :
     c0Eff c κ sS' sF' ω = c0Eff c κ sS sF ω := by
-  ext m j t
-  · rfl
-  · rfl
-  · rfl
-  · exact ((h.sess m).eff_eq_of_ext (congrFun hreq m) (congrFun hch m) (congrFun hrv m)
-      (congrFun hrd m) (congrFun hbe m) hb0 hb1F hot ω).1 j
-  · exact ((h.sess m).eff_eq_of_ext (congrFun hreq m) (congrFun hch m) (congrFun hrv m)
-      (congrFun hrd m) (congrFun hbe m) hb0 hb1F hot ω).2 j t
+  ext m j t <;> first
+    | rfl
+    | exact ((h.sess m).eff_eq_of_ext (congrFun hreq m) (congrFun hch m) (congrFun hrv m)
+        (congrFun hrd m) (congrFun hbe m) hb0 hb1F hot ω).1 j
+    | exact ((h.sess m).eff_eq_of_ext (congrFun hreq m) (congrFun hch m) (congrFun hrv m)
+        (congrFun hrd m) (congrFun hbe m) hb0 hb1F hot ω).2 j t
 
 theorem abort1 (h : C0Inv c κ C (sS, sF)) (mId : ℕ) :
     C0Inv c κ C
@@ -646,17 +594,18 @@ theorem abort1 (h : C0Inv c κ C (sS, sF)) (mId : ℕ) :
   sess m := by
     by_cases hm : m = mId
     · subst hm
-      have hs := h.sess m
-      exact { hs with
-        req1Bounds := by simpa [HComMulState.markAbort, HComMulState.setMul] using hs.req1Bounds
-        reqSim := by simpa [HComMulState.markAbort, HComMulState.setMul] using hs.reqSim
-        beaverVNone := by simpa [HComMulState.markAbort, HComMulState.setMul] using hs.beaverVNone
-        beaverVSome := by simpa [HComMulState.markAbort, HComMulState.setMul] using hs.beaverVSome
-        delivEq := by simpa [HComMulState.markAbort, HComMulState.setMul] using hs.delivEq
+      exact { h.sess m with
+        req1Bounds := by
+          simpa [HComMulState.markAbort, HComMulState.setMul] using (h.sess m).req1Bounds
+        reqSim := by simpa [HComMulState.markAbort, HComMulState.setMul] using (h.sess m).reqSim
+        beaverVNone := by
+          simpa [HComMulState.markAbort, HComMulState.setMul] using (h.sess m).beaverVNone
+        beaverVSome := by
+          simpa [HComMulState.markAbort, HComMulState.setMul] using (h.sess m).beaverVSome
+        delivEq := by simpa [HComMulState.markAbort, HComMulState.setMul] using (h.sess m).delivEq
         abortEq := by simp [HComMulState.markAbort, HComMulState.setMul] }
     · exact (h.sess m).frame ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-          Function.update_of_ne hm _ _⟩
-        (by simp [HComMulState.markAbort, HComMulState.setMul, hm])
+        Function.update_of_ne hm _ _⟩ (by simp [HComMulState.markAbort, HComMulState.setMul, hm])
         (OptExt.refl _) (OptExt.refl _) (OptExt.refl _) (fun _ _ => rfl) (fun _ _ _ _ => rfl)
 
 end C0Inv
@@ -678,18 +627,15 @@ end C0Inv
 
 theorem c0Budget_init_le (c κ : ℕ) (s : HComMulSimState × HComMulState) :
     c0Budget c κ s ≤ (c : ℝ≥0∞) * (κ + 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ (κ + 1) := by
-  have hcnt : c0BudgetCount c κ s.1.hyb.p1 ≤ c * (κ + 2) := by
-    calc c0BudgetCount c κ s.1.hyb.p1
-        ≤ ∑ _m : Fin c, (1 + mulCheckReps κ) := Finset.sum_le_sum fun m _ => by
-          dsimp only [c0SessBudget]
-          exact Nat.add_le_add (by split_ifs <;> omega)
-            ((Finset.sum_le_card_nsmul _ _ 1 fun _ _ => by split_ifs <;> omega).trans_eq
-              (by simp))
-      _ = c * (κ + 2) := by
+  have hcnt : c0BudgetCount c κ s.1.hyb.p1 ≤ c * (κ + 2) :=
+    (Finset.sum_le_sum (g := fun _ : Fin c => 1 + mulCheckReps κ) fun m _ =>
+      Nat.add_le_add (by split_ifs <;> omega)
+        ((Finset.sum_le_card_nsmul _ _ 1 fun _ _ => by split_ifs <;> omega).trans_eq
+          (by simp))).trans_eq
+      (by
         simp only [Finset.sum_const, Finset.card_fin, smul_eq_mul, mulCheckReps]
-        rw [Nat.add_comm 1 (κ + 1), Nat.add_assoc]
-  dsimp only [c0Budget, mulCheckReps]
-  rw [← Nat.cast_mul]
+        ring)
+  rw [c0Budget, mulCheckReps, ← Nat.cast_mul]
   exact mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hcnt) zero_le
 
 theorem c0Budget_congr {c κ : ℕ} {s s' : HComMulSimState × HComMulState}
@@ -778,48 +724,41 @@ theorem populateP1Choices_spec (c κ mId : ℕ) (sp : MulSpec) (cs : List Bool)
       setBitsList_frame 1 (slotRecvV c κ mId n) vs (mulOTLen κ) h1
     refine
       { p1Fields := by
-          have hp := ih.p1Fields
           cases p1
           cases hr1 : r.1
-          rw [hr1] at hp
-          cases hp
+          cases hr1 ▸ ih.p1Fields
           rfl
         chOtherM := fun m hm => (Function.update_of_ne hm _ _).trans (ih.chOtherM m hm)
         rvOtherM := fun m hm => (Function.update_of_ne hm _ _).trans (ih.rvOtherM m hm)
         chSelfLt := fun k hk => by
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl
-          · simp [Nat.ne_of_lt h', ih.chSelfLt k h']
-          · simp
-        chSelfGe := fun k hk => by
-          simp [Nat.ne_of_gt hk, ih.chSelfGe k (Nat.le_of_succ_le hk)]
+          rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl <;>
+            simp [*, Nat.ne_of_lt, ih.chSelfLt]
+        chSelfGe := fun k hk => by simp [Nat.ne_of_gt hk, ih.chSelfGe k (Nat.le_of_succ_le hk)]
         rvSelfLt := fun k hk => by
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl
-          · simp [Nat.ne_of_lt h', ih.rvSelfLt k h']
-          · simp only [Function.update_self]
-            rfl
-        rvSelfGe := fun k hk => by
-          simp [Nat.ne_of_gt hk, ih.rvSelfGe k (Nat.le_of_succ_le hk)]
+          rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl <;>
+            simp [vs, *, Nat.ne_of_lt, ih.rvSelfLt]
+        rvSelfGe := fun k hk => by simp [Nat.ne_of_gt hk, ih.rvSelfGe k (Nat.le_of_succ_le hk)]
         bank0Eq := (hfOth 0 (by decide)).trans ((setBit_bank_other r.2 1 _ _).trans ih.bank0Eq)
         bitCLt := fun k hk => by
           rw [hfNe _ (fun t ht => slotChoiceC_ne_slotRecvV (by omega) hn ht), setBit_bank_self]
-          dsimp only
           rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl
-          · rw [Function.update_of_ne fun he =>
-              Nat.ne_of_lt h' (slotChoiceC_inj (by omega) hn he).2]
-            exact ih.bitCLt k h'
+          · simpa [show slotChoiceC c κ mId k ≠ slotChoiceC c κ mId n from fun he =>
+              Nat.ne_of_lt h' (slotChoiceC_inj (by omega) hn he).2] using ih.bitCLt k h'
           · exact Function.update_self _ _ _
         bitVLt := fun k hk t ht => by
           rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h' | rfl
           · rw [hfNe _ (fun t' ht' he =>
               Nat.ne_of_lt h' (slotRecvV_inj (by omega) ht hn ht' he).2.1), setBit_bank_self]
             dsimp only
-            rw [Function.update_of_ne (slotChoiceC_ne_slotRecvV hn (by omega) ht).symm]
+            rw [Function.update_of_ne (slotChoiceC_ne_slotRecvV hn (Nat.lt_trans h' hn) ht).symm]
             exact ih.bitVLt k h' t ht
-          · exact hfVal (fun a ha b hb he => (slotRecvV_inj hn ha hn hb he).2.2) t ht
+          · exact hfVal (fun a _ b _ he => by
+              dsimp only [slotRecvV] at he
+              omega) t ht
         bitOther := fun id hid => by
-          have ⟨hc, hv⟩ := hid n (Nat.lt_succ_self n)
-          rw [hfNe id hv, setBit_bank_self]
-          simp [hc, ih.bitOther id fun k hk => hid k (Nat.lt_succ_of_lt hk)] }
+          rw [hfNe id (hid n (Nat.lt_succ_self n)).2, setBit_bank_self]
+          simp [(hid n (Nat.lt_succ_self n)).1,
+            ih.bitOther id fun k hk => hid k (Nat.lt_succ_of_lt hk)] }
 
 theorem populateP1Choices_splitHCom {c extCap κ mId : ℕ} {C : Finset (Fin 2)}
     (h1 : (1 : Fin 2) ∉ C) (sp : MulSpec) (cs : List Bool) (ot : MulOTSID → FixedLenOTState)
@@ -836,32 +775,24 @@ theorem populateP1Choices_splitHCom {c extCap κ mId : ℕ} {C : Finset (Fin 2)}
     obtain ⟨hi, heq, hmono⟩ := populateP1Choices_splitHCom h1 sp cs ot hF aux p1 hS hInv n
       fun k hk => hs k (Nat.lt_succ_of_lt hk)
     obtain ⟨hc, hv⟩ := hs n (Nat.lt_succ_self n)
+    dsimp only [populateP1Choices]
     set hMid := (populateP1Choices c κ mId sp cs ot n (p1, hS)).2.setBit 1
       (slotChoiceC c κ mId n) (cs.getD n false)
-    set vs := c0OTOutput κ ot sp mId n (cs.getD n false)
-    change SplitHComInv c extCap C (setBitsList hMid 1 (slotRecvV c κ mId n) vs (mulOTLen κ)) hF ∧
-      splitHCom c extCap C (setBitsList hMid 1 (slotRecvV c κ mId n) vs (mulOTLen κ)) hF aux =
-        splitHCom c extCap C hS hF aux ∧
-      (∀ id, ((hS.hcom.bank 1).bits id).isSome = true →
-        (((setBitsList hMid 1 (slotRecvV c κ mId n) vs (mulOTLen κ)).hcom.bank 1).bits
-          id).isSome = true)
-    have hMidSome : ∀ id, ((hS.hcom.bank 1).bits id).isSome = true →
-        ((hMid.hcom.bank 1).bits id).isSome = true := fun id hid => by
+    have hMidSome id (hid : ((hS.hcom.bank 1).bits id).isSome = true) :
+        ((hMid.hcom.bank 1).bits id).isSome = true := by
       by_cases he : id = slotChoiceC c κ mId n <;> simp [hMid, setBit_bank_self, he, hmono id hid]
-    refine ⟨SplitHComInv.setBitsListS_honest h1 _ _ _ (hi.setBitS_honest h1 _ _), ?_,
-      fun id hid => ?_⟩
-    · rw [splitHCom_setBitsList_of_isSome aux h1 _ _ _ hMid (fun t ht => hMidSome _ (hv t ht)),
-        splitHCom_setBit_aux_of_isSome aux h1 _ (hmono _ hc), heq]
-    · have hfr := setBitsList_frame 1 (slotRecvV c κ mId n) vs (mulOTLen κ) hMid
-      by_cases hex : ∃ t < mulOTLen κ, id = slotRecvV c κ mId n t
-      · rcases hex with ⟨t, ht, rfl⟩
-        rw [hfr.2.2 (fun a _ b _ he => by
-          dsimp [slotRecvV] at he
-          omega) t ht]
-        rfl
-      · push Not at hex
-        rw [hfr.2.1 id hex]
-        exact hMidSome id hid
+    refine ⟨SplitHComInv.setBitsListS_honest h1 _ _ _ (hi.setBitS_honest h1 _ _),
+      by rw [splitHCom_setBitsList_of_isSome aux h1 _ _ _ hMid (fun t ht => hMidSome _ (hv t ht)),
+          splitHCom_setBit_aux_of_isSome aux h1 _ (hmono _ hc), heq], fun id hid => ?_⟩
+    by_cases hex : ∃ t < mulOTLen κ, id = slotRecvV c κ mId n t
+    · rcases hex with ⟨t, ht, rfl⟩
+      exact (setBitsList_frame 1 (slotRecvV c κ mId n) _ (mulOTLen κ) hMid).2.2
+        (fun a _ b _ he => by
+          dsimp only [slotRecvV] at he
+          omega) t ht ▸ rfl
+    · push Not at hex
+      exact (setBitsList_frame 1 (slotRecvV c κ mId n) _ (mulOTLen κ) hMid).2.1 id hex ▸
+        hMidSome id hid
 
 /-- If both `(vs₁, ch₁)` and `(vs₂, ch₂)` produce the exact same check bit at every opened `t < n`,
 `checkRecvPure` returns the same result. -/
@@ -907,12 +838,9 @@ theorem checkRecvPure_passed_imp {linY linA : ℕ → Bool → List ℕ} {vShift
     exact ⟨rfl, fun _ h => by omega⟩
   | n + 1, ys, hp => by
     dsimp only [checkRecvPure] at hp
-    cases hprev : checkRecvPure linY linA vShift es vs ch n h with
-    | waiting | failed =>
-      rw [hprev] at hp
-      cases hp
-    | passed ys' =>
-      rw [hprev] at hp
+    cases hprev : checkRecvPure linY linA vShift es vs ch n h <;> rw [hprev] at hp
+    case waiting | failed => cases hp
+    case passed ys' =>
       obtain ⟨hlen, hih⟩ := checkRecvPure_passed_imp hprev
       rcases queryOpen_cases h 1 (linY n (es.getD n false)) with hy | hy | ⟨y, hy⟩ <;>
         rcases queryOpen_cases h 1 (linA n (es.getD n false)) with ha | ha | ⟨a, ha⟩ <;>
@@ -921,12 +849,11 @@ theorem checkRecvPure_passed_imp {linY linA : ℕ → Bool → List ℕ} {vShift
       split_ifs at hp with heq
       cases hp
       refine ⟨by simp [hlen], fun t ht => ?_⟩
-      rcases Nat.lt_succ_iff_lt_or_eq.mp ht with hlt | hteq
+      rcases Nat.lt_succ_iff_lt_or_eq.mp ht with hlt | rfl
       · rw [show (ys' ++ [y]).getD t false = ys'.getD t false by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (hlen ▸ hlt),
-            ← List.getD_eq_getElem?_getD]]
+          simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (hlen ▸ hlt)]]
         exact hih t hlt
-      · rw [hteq, show (ys' ++ [y]).getD n false = y by simp [List.getD_eq_getElem?_getD, hlen]]
+      · rw [show (ys' ++ [y]).getD t false = y by simp [List.getD_eq_getElem?_getD, hlen]]
         exact ⟨a, queryOpen_eq_openedLin_imp hy, queryOpen_eq_openedLin_imp ha, beq_iff_eq.mp heq⟩
 
 end Cslib.Crypto.Protocols.UC
