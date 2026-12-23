@@ -340,18 +340,6 @@ structure EDHOCSigmaEncCtx {G K D CID Cred EAD PK SK Sig CT3 : Type} {q : ℕ} [
 
 section EDHOCSigmaCerts
 
-private theorem toWord_ite {Op Q α : Type} {spec : OracleSpec Q} (c : OracleCodec Op Q spec)
-    (r : Q → ℕ) (d : (q : Q) → List Bool → spec q) (P : Prop) [Decidable P]
-    (p q : ProbOracleComp spec α) :
-    c.toWord r d (if P then p else q) = if P then c.toWord r d p else c.toWord r d q := by
-  split_ifs <;> rfl
-
-private theorem toWord_option_elim {Op Q α β : Type} {spec : OracleSpec Q}
-    (c : OracleCodec Op Q spec) (r : Q → ℕ) (d : (q : Q) → List Bool → spec q) (o : Option β)
-    (p : ProbOracleComp spec α) (q : β → ProbOracleComp spec α) :
-    c.toWord r d (o.elim p q) = o.elim (c.toWord r d p) (fun b => c.toWord r d (q b)) := by
-  cases o <;> rfl
-
 variable {G K D CID Cred EAD PK SK Sig CT3 St₁ St₂ St₃ : Type}
 
 private structure EDHOCSigmaStageArgs (G K PK SK : Type) where
@@ -576,7 +564,8 @@ theorem fixedParam_isOraclePPTOn_edhocSigmaToInitSigForger [Inhabited Sig]
   unfold EDHOCSigmaScheme.edhocSigmaToInitSigForger EDHOCSigmaScheme.init1
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_query,
-    OracleCodec.toWord_pure, toWord_ite, toWord_option_elim, pure_bind]
+    OracleCodec.toWord_pure, apply_ite (c.toWord _ _), ← Option.elim_comp (c.toWord _ _),
+    pure_bind]
   realize_ppt
 
 /-- Fixed-parameter realizability helper for `edhocSigmaToMsg2CRHF`, parameterized over session
@@ -790,7 +779,7 @@ theorem fixedParam_isOraclePPTOn_edhocSigmaToPRK2ePRFAux
   have := IsOraclePPTOn.queryWord_const c hEncQ hDecK maxReply
   unfold EDHOCSigmaScheme.edhocSigmaToPRK2ePRFAux
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_query,
-    OracleCodec.toWord_pure, toWord_ite]
+    OracleCodec.toWord_pure, apply_ite (c.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter realizability helper for `edhocSigmaToPRK2ePRF` via `OracleCodec.toWord`,

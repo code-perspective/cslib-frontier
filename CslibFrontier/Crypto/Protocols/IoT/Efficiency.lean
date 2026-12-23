@@ -246,18 +246,6 @@ abbrev encCrossModeKDFInfo (encG : G ↪ List Bool) (encK : K ↪ List Bool) :
 
 end Encodings
 
-private theorem toWord_ite {Op Q α : Type} {spec : OracleSpec Q} (c : OracleCodec Op Q spec)
-    (r : Q → ℕ) (d : (q : Q) → List Bool → spec q) (P : Prop) [Decidable P]
-    (p q : ProbOracleComp spec α) :
-    c.toWord r d (if P then p else q) = if P then c.toWord r d p else c.toWord r d q := by
-  split_ifs <;> rfl
-
-private theorem toWord_option_elim {Op Q α β : Type} {spec : OracleSpec Q}
-    (c : OracleCodec Op Q spec) (r : Q → ℕ) (d : (q : Q) → List Bool → spec q) (o : Option β)
-    (p : ProbOracleComp spec α) (q : β → ProbOracleComp spec α) :
-    c.toWord r d (o.elim p q) = o.elim (c.toWord r d p) (fun b => c.toWord r d (q b)) := by
-  cases o <;> rfl
-
 private theorem isOraclePPTOn_toWord_adapt {Q R α Out : Type}
     {encQ : Q ↪ List Bool} {encR : R ↪ List Bool}
     {encSrc : α ↪ List Bool} {encOut : Out ↪ List Bool}
@@ -631,12 +619,8 @@ abbrev AuthKEMEncCtx.encRAPref :
     (encProd ctx.encPKR (encProd ctx.encM1 (encProd ctx.encM2 ctx.encCTR))))))
 /-- Forward-secrecy `PRK_out` adversary input encoding `(view, prkOut)`. -/
 abbrev AuthKEMEncCtx.encFSAdvIn := encProd ctx.encFSView ctx.encK
-/-- Forward-secrecy exporter adversary input encoding `(view, (ms, salt))`. -/
-abbrev AuthKEMEncCtx.encFSExporterAdvIn := encProd ctx.encFSView (encKeyPair ctx.encK)
 /-- Responder-auth `PRK_out` adversary input encoding `(view, prkOut)`. -/
 abbrev AuthKEMEncCtx.encRAAdvIn := encProd ctx.encRAView ctx.encK
-/-- Responder-auth exporter adversary input encoding `(view, (ms, salt))`. -/
-abbrev AuthKEMEncCtx.encRAExporterAdvIn := encProd ctx.encRAView (encKeyPair ctx.encK)
 /-- Active KCI phase-1 input encoding `(pkI, pkR, skR)`. -/
 abbrev AuthKEMEncCtx.encInitP1In := encProd ctx.encPKI (encProd ctx.encPKR ctx.encSKR)
 /-- Active KCI phase-2 input encoding `(st, msg2, encE)`. -/
@@ -692,7 +676,7 @@ theorem fixedParam_isOraclePPTOn_authKEMPRK3e2mToPRF
   have := IsOraclePPTOn.queryWord_const c hEncQ hDecK maxReply
   unfold AuthKEMEDHOCScheme.authKEMPRK3e2mToPRF
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_query,
-    toWord_ite]
+    apply_ite (c.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter realizability helper for `authKEMPRK4e3mToKDF`. Does **not** bound runtime
@@ -738,7 +722,7 @@ theorem fixedParam_isOraclePPTOn_authKEMPRK4e3mToPRF
   have := IsOraclePPTOn.queryWord_const c hEncQ hDecK maxReply
   unfold AuthKEMEDHOCScheme.authKEMPRK4e3mToPRF
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_query,
-    toWord_ite]
+    apply_ite (c.toWord _ _)]
   realize_ppt
 
 private theorem computable_authKEM_resp1Det :
@@ -1027,7 +1011,7 @@ theorem fixedParam_isOraclePPTOn_authKEMInitAuthToPRK4e3mPRF [DecidableEq K]
   unfold AuthKEMEDHOCScheme.authKEMInitAuthToPRK4e3mPRF
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_query,
-    OracleCodec.toWord_pure, toWord_option_elim]
+    OracleCodec.toWord_pure, ← Option.elim_comp (c.toWord _ _)]
   realize_ppt
 
 end AuthKEMCerts
@@ -1708,7 +1692,7 @@ theorem fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtToPRF
   unfold GroupOSCOREScheme.groupOSCOREMultiSenderIntCtxtToPRF
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_query, OracleCodec.toWord_pure,
-    toWord_ite, toWord_option_elim]
+    apply_ite (pcOut.codec.toWord _ _), ← Option.elim_comp (pcOut.codec.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter word-oracle realizability helper for `groupOSCOREMultiSenderIntCtxtAdapt`,
@@ -1769,7 +1753,7 @@ theorem fixedParam_isOraclePPTOn_groupOSCOREMultiSenderIntCtxtAdapt [DecidableEq
   unfold GroupOSCOREScheme.groupOSCOREMultiSenderIntCtxtAdapt
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_pure,
-    toWord_ite, toWord_option_elim]
+    apply_ite (pcOut.codec.toWord _ _), ← Option.elim_comp (pcOut.codec.toWord _ _)]
   realize_ppt
 
 /-! #### 3c. Group Mode Insider Source Authentication -/
@@ -1802,7 +1786,7 @@ theorem fixedParam_isOraclePPTOn_groupOSCOREToCounterSigForger
     unfold GroupOSCOREScheme.groupOSCOREProtectHandler
     option_match_to_elim
     simp only [OracleCodec.toWord_bind, OracleCodec.toWord_query, OracleCodec.toWord_pure,
-      toWord_option_elim]
+      ← Option.elim_comp (pcOut.codec.toWord _ _)]
     realize_ppt
   have hSim := isOraclePPTOn_toWord_simulate_adapt pcIn pcOut hA
     (.id' (encIn := ctx.encPK)) (typed := fun _ => S.groupOSCOREProtectHandler mk gid sid) hTyped
@@ -1838,7 +1822,7 @@ private theorem isOraclePPTOn_pairwiseCPAAdapt_handler
   unfold GroupOSCOREScheme.groupOSCOREPairwiseCPAAdaptHandler
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_query, OracleCodec.toWord_pure,
-    toWord_ite, toWord_option_elim]
+    apply_ite (pcOut.codec.toWord _ _), ← Option.elim_comp (pcOut.codec.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter word-oracle realizability helper for `groupOSCOREPairwiseCPAAdapt`,
@@ -2058,7 +2042,7 @@ private theorem isOraclePPTOn_pairwiseIntCtxtAdapt_handler
   unfold GroupOSCOREScheme.groupOSCOREPairwiseIntCtxtAdaptHandler
   option_match_to_elim
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_query, OracleCodec.toWord_pure,
-    toWord_ite, toWord_option_elim]
+    apply_ite (pcOut.codec.toWord _ _), ← Option.elim_comp (pcOut.codec.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter word-oracle realizability helper for `groupOSCOREPairwiseIntCtxtAdapt`,
@@ -2096,7 +2080,8 @@ theorem fixedParam_isOraclePPTOn_groupOSCOREPairwiseIntCtxtAdapt
         (fun n => ⟨q.msg, q.ad, n⟩) none q.nonce seen res hres
   unfold GroupOSCOREScheme.groupOSCOREPairwiseIntCtxtAdapt
   option_match_to_elim
-  simp only [OracleCodec.toWord_bind, OracleCodec.toWord_pure, toWord_ite, toWord_option_elim]
+  simp only [OracleCodec.toWord_bind, OracleCodec.toWord_pure,
+    apply_ite (pcOut.codec.toWord _ _), ← Option.elim_comp (pcOut.codec.toWord _ _)]
   realize_ppt
 
 private theorem pairwiseIntCtxt_step_growth {Caller : Type} [DecidableEq N]
@@ -2605,7 +2590,7 @@ theorem fixedParam_isOraclePPTOn_edhocSigmaOSCOREToMultiSenderCPA
   have := isOraclePPTOn_toWord_adapt pc (fun (st₃, skI, skR) => AWord st₃ skI skR) hA
   unfold edhocSigmaOSCOREToMultiSenderCPA
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_pure,
-    toWord_ite]
+    apply_ite (pc.codec.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter realizability helper for `(edhocSigmaOSCOREToExporterIntCtxt ...).guess`. Does
@@ -2664,7 +2649,7 @@ theorem fixedParam_isOraclePPTOn_edhocSigmaOSCOREToMultiSenderIntCtxt
   have := isOraclePPTOn_toWord_adapt pc (fun (st₃, skI, skR) => AWord st₃ skI skR) hA
   unfold edhocSigmaOSCOREToMultiSenderIntCtxt
   simp only [OracleCodec.toWord_bind, OracleCodec.toWord_sample, OracleCodec.toWord_pure,
-    toWord_ite]
+    apply_ite (pc.codec.toWord _ _)]
   realize_ppt
 
 /-- Fixed-parameter realizability helper for `authKEMOSCOREToExporterCPA`. Does **not** bound
