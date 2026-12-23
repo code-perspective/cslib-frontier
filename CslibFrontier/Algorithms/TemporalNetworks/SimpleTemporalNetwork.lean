@@ -13,6 +13,7 @@ public import Mathlib.Algebra.Tropical.Basic
 public import Mathlib.Algebra.Order.Monoid.Unbundled.WithTop
 public import Mathlib.Data.Finset.Lattice.Fold
 public import Mathlib.Data.Fintype.Defs
+import Batteries.Data.Vector.Lemmas
 
 /-!
 # Simple temporal networks and path consistency
@@ -188,6 +189,101 @@ through the first pivot whose current diagonal entry is negative. Pivots may com
 and may repeat. -/
 @[expose] def close : (V → V → WithTop G) → List V → V ⊕ (V → V → WithTop G) :=
   closeWith (fun D => D) relax
+
+/-- Evaluates one closed entry `(i, j)` by replaying precomputed pivot rows and columns without
+re-entering earlier closures. -/
+private def evalClosedSteps {m : ℕ}
+    (steps : List (Fin m × Vector (WithTop G) m × Vector (WithTop G) m))
+    (val : WithTop G) (row col : Vector (WithTop G) m) : WithTop G :=
+  match steps with
+  | [] => val
+  | (idx, rowP, colP) :: rest =>
+    let rt := row.get idx
+    let ct := col.get idx
+    let val' := min val (rt + ct)
+    let row' := Vector.ofFn fun a => min (row.get a) (rt + rowP.get a)
+    let col' := Vector.ofFn fun b => min (col.get b) (colP.get b + ct)
+    evalClosedSteps rest val' row' col'
+
+/-- Runs Floyd–Warshall rounds on the materialized `m × m` pivot matrix, returning either the first
+pivot whose diagonal entry is negative or the saved pivot rows and columns for each round. -/
+private def closeStepsAux {m : ℕ} (kv : Vector V m) (t : ℕ)
+    (P : Vector (Vector (WithTop G) m) m) :
+    V ⊕ List (Fin m × Vector (WithTop G) m × Vector (WithTop G) m) :=
+  if ht : t < m then
+    let idx : Fin m := ⟨t, ht⟩
+    if (P.get idx).get idx < 0 then
+      .inl (kv.get idx)
+    else
+      let rowP := P.get idx
+      let colP := Vector.ofFn fun b => (P.get b).get idx
+      let P' := Vector.ofFn fun a =>
+        let rowA := P.get a
+        let ca := colP.get a
+        Vector.ofFn fun b => min (rowA.get b) (ca + rowP.get b)
+      (closeStepsAux kv (t + 1) P').map id ((idx, rowP, colP) :: ·)
+  else
+    .inr []
+termination_by m - t
+
+private theorem closeStepsAux_spec {m : ℕ} (kv : Vector V m) (t : ℕ) (ht : t ≤ m)
+    (D : V → V → WithTop G) (P : Vector (Vector (WithTop G) m) m)
+    (hP : ∀ a b : Fin m, (P.get a).get b = D (kv.get a) (kv.get b)) :
+    (closeStepsAux kv t P).map id (fun steps i j =>
+      evalClosedSteps steps (D i j)
+        (Vector.ofFn fun a => D i (kv.get a))
+        (Vector.ofFn fun b => D (kv.get b) j)) =
+      close D (kv.toList.drop t) := by
+  unfold closeStepsAux
+  by_cases hlt : t < m
+  · rw [dite_eq_left hlt]
+    set idx : Fin m := ⟨t, hlt⟩
+    have hdrop : kv.toList.drop t = kv.get idx :: kv.toList.drop (t + 1) := by
+      rw [List.drop_eq_getElem_cons (by simpa using hlt)]
+      simp only [Vector.getElem_toList]
+      rfl
+    by_cases hneg : (P.get idx).get idx < 0
+    · have hdiag : D (kv.get idx) (kv.get idx) < 0 := by simpa only [hP idx idx] using hneg
+      rw [ite_eq_left hneg, hdrop, close, closeWith, ite_eq_left hdiag]
+      rfl
+    · have hdiag : ¬ D (kv.get idx) (kv.get idx) < 0 := by simpa only [hP idx idx] using hneg
+      set rowP := P.get idx
+      set colP : Vector (WithTop G) m := Vector.ofFn fun b => (P.get b).get idx
+      set P' : Vector (Vector (WithTop G) m) m := Vector.ofFn fun a =>
+        let rowA := P.get a
+        let ca := colP.get a
+        Vector.ofFn fun b => min (rowA.get b) (ca + rowP.get b)
+      have hP' : ∀ a b : Fin m, (P'.get a).get b = relax D (kv.get idx) (kv.get a) (kv.get b) :=
+        fun a b => by simp [P', colP, rowP, relax, hP]
+      have ih := closeStepsAux_spec kv (t + 1) hlt (relax D (kv.get idx)) P' hP'
+      rw [ite_eq_right hneg, hdrop, close, closeWith, ite_eq_right hdiag, ← close, ← ih,
+        Sum.map_map]
+      congr 1
+      funext steps i j
+      simp only [Function.comp_apply, evalClosedSteps, Vector.get_ofFn, relax, hP]
+  · rw [dite_eq_right hlt]
+    have hdrop : kv.toList.drop t = [] := List.drop_eq_nil_of_le (by simp; omega)
+    simp [hdrop, close, closeWith, evalClosedSteps]
+termination_by m - t
+
+/-- Compiler implementation of `close`, materializing the pivot matrix at each round. -/
+def closeImpl (D : V → V → WithTop G) (ks : List V) : V ⊕ (V → V → WithTop G) :=
+  let kv : Vector V ks.length := ⟨ks.toArray, List.size_toArray⟩
+  let P₀ := Vector.ofFn fun a : Fin ks.length => Vector.ofFn fun b : Fin ks.length =>
+    D (kv.get a) (kv.get b)
+  (closeStepsAux kv 0 P₀).map id fun steps i j =>
+    evalClosedSteps steps (D i j)
+      (Vector.ofFn fun a => D i (kv.get a))
+      (Vector.ofFn fun b => D (kv.get b) j)
+
+/-- Proved compiler replacement of `close` by `closeImpl`. -/
+@[csimp] theorem close_eq_closeImpl : @close = @closeImpl := by
+  funext V G _ _ D ks
+  let kv : Vector V ks.length := ⟨ks.toArray, List.size_toArray⟩
+  let P₀ := Vector.ofFn fun a : Fin ks.length => Vector.ofFn fun b : Fin ks.length =>
+    D (kv.get a) (kv.get b)
+  have h := closeStepsAux_spec kv 0 (Nat.zero_le _) D P₀ (fun a b => by simp [P₀])
+  simpa [closeImpl, kv, P₀] using h.symm
 
 /-- If its rounds are those of `relax`, then a representation of a matrix is closed exactly as the
 matrix is. -/

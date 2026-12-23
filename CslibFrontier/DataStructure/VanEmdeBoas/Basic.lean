@@ -91,14 +91,20 @@ def member : {d : ℕ} → Tree d → ℕ → Bool
         member (c ⟨x / universeSize d, h⟩) (x % universeSize d)
       else false
 
-/-- Insert a bounded key. Repeated insertion of the local minimum does no recursive work.
+/-- Insert a bounded key. Out-of-universe keys (`universeSize d ≤ x`) leave the tree unchanged.
+Repeated insertion of the local minimum does no recursive work.
 For an empty cluster, its first element is installed directly and only the summary recurses. -/
 def insert : {d : ℕ} → Tree d → ℕ → Tree d
-  | 0, .leaf b, x => match b with
-    | none => .leaf (some (x, x))
-    | some (m, M) => .leaf (some (min m x, max M x))
+  | 0, .leaf b, x =>
+    if x < universeSize 0 then
+      match b with
+      | none => .leaf (some (x, x))
+      | some (m, M) => .leaf (some (min m x, max M x))
+    else .leaf b
   | d + 1, .node b s c, x => match b with
-    | none => .node (some (x, x)) s c
+    | none =>
+      if x < universeSize (d + 1) then .node (some (x, x)) s c
+      else .node none s c
     | some (m, M) =>
       if x = m then .node b s c
       else
@@ -194,6 +200,22 @@ theorem valid_empty (d : ℕ) : (empty d).Valid := by
 /-- Successor lookup on the empty tree at depth `d` always returns `none`. -/
 @[simp] theorem successor_empty (d x : ℕ) : (empty d).successor x = none := by
   cases d <;> rfl
+
+/-- Inserting a key outside the depth-`d` universe leaves the tree unchanged. -/
+theorem insert_of_universeSize_le (t : Tree d) {x : ℕ} (hx : universeSize d ≤ x) :
+    t.insert x = t := by
+  cases t with
+  | leaf b =>
+    simp only [insert, ite_eq_right (Nat.not_lt.mpr hx)]
+  | @node d b s c =>
+    rcases b with _ | ⟨m, M⟩
+    · simp only [insert, ite_eq_right (Nat.not_lt.mpr hx)]
+    · by_cases hm : x = m
+      · simp only [insert, ite_eq_left hm]
+      · have hnot : ¬max m x / universeSize d < universeSize d := by
+          rw [Nat.div_lt_iff_lt_mul (universeSize_pos d), ← universeSize_succ]
+          exact Nat.not_lt.mpr (hx.trans (Nat.le_max_right m x))
+        simp only [insert, ite_eq_right hm, dite_eq_right hnot]
 
 /-- Every valid tree has correctly bounded extrema. -/
 theorem Valid.extrema {t : Tree d} (h : t.Valid) : t.Extrema := by

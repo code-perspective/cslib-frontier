@@ -10,7 +10,6 @@ module
 public import CslibFrontier.DataStructure.VanEmdeBoas.WordRAM.Model
 public import CslibFrontier.DataStructure.VanEmdeBoas.WordRAM.Program
 public import CslibFrontier.DataStructure.VanEmdeBoas.Insert
-import CslibFrontier.Computability.WordRAM.SymbolicExec.MemFrame
 import CslibFrontier.Computability.WordRAM.SymbolicExec.StructFrame
 import CslibFrontier.Tactic.UpdateSimp
 
@@ -197,7 +196,7 @@ theorem insertLoop_spec {d w base key : ℕ} {tree : Tree d} {s : Data 32}
       exact hq
     wram_exec * [insertTail, readAt]
     refine ⟨by wram_simp [hy.zero_eq], by wram_simp, ?_, ?_⟩
-    · simpa only [Data.set_mem, hy_mem, Tree.insert, Tree.withBounds] using
+    · simpa only [Data.set_mem, hy_mem, Tree.insert, ite_eq_left hkey, Tree.withBounds] using
         rep_writeBounds hr (some (min m key, max M key))
     · intro a ha'
       simpa only [Data.set_mem, hy_mem] using

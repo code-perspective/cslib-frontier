@@ -147,14 +147,16 @@ private theorem insert_spec {t : Tree d} (ht : t.Valid) {x : ℕ}
     cases t with
     | leaf b =>
       cases b with
-      | none => exact singleton_of_bounds_none ht rfl hx
+      | none => simpa only [insert, ite_eq_left hx, withBounds] using
+          singleton_of_bounds_none ht rfl hx
       | some b =>
         obtain ⟨m, M⟩ := b
         have he := ht.extrema_of_bounds rfl
-        have hset : ∀ y, ((leaf (some (m, M))).insert x).Contains y ↔
+        simp only [insert, ite_eq_left hx]
+        have hset : ∀ y, (leaf (some (min m x, max M x))).Contains y ↔
             y = x ∨ (leaf (some (m, M))).Contains y := by
           intro y
-          simp only [insert, contains_leaf_some]
+          simp only [contains_leaf_some]
           simp only [universeSize_zero] at hx he
           omega
         exact ⟨extrema_insert_of_contains ht rfl rfl hx hset, hset⟩
@@ -162,7 +164,8 @@ private theorem insert_spec {t : Tree d} (ht : t.Valid) {x : ℕ}
     cases t with
     | node b s c =>
       cases b with
-      | none => exact singleton_of_bounds_none ht rfl hx
+      | none => simpa only [insert, ite_eq_left hx, withBounds] using
+          singleton_of_bounds_none ht rfl hx
       | some b =>
         obtain ⟨m, M⟩ := b
         by_cases hm : x = m

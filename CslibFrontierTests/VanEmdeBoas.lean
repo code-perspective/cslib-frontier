@@ -227,6 +227,28 @@ theorem priorityWorkflow_correct_and_bounded :
       ((spec (Fin (universeSize 2))).clientHistory ∅ priorityWorkflow).length * 3 :=
   run_correct priorityWorkflow (rep_empty 2)
 
+/-- Out-of-universe insertions leave empty leaves, occupied leaves, and internal nodes unchanged
+without poisoning cached bounds or clobbering stored keys. -/
+theorem insert_out_of_universe_noop :
+    (Tree.empty 0).insert 2 = Tree.empty 0 ∧
+      (ofList 0 [0, 1]).insert 2 = ofList 0 [0, 1] ∧
+      (Tree.empty 1).insert 100 = Tree.empty 1 ∧
+      (ofList 1 [1]).insert 4 = ofList 1 [1] :=
+  ⟨Tree.insert_of_universeSize_le _ (by decide),
+    Tree.insert_of_universeSize_le _ (by decide),
+    Tree.insert_of_universeSize_le _ (by decide),
+    Tree.insert_of_universeSize_le _ (by decide)⟩
+
+-- Out-of-universe inserts do not poison empty nodes or clobber keys in occupied leaves.
+example :
+    (let t := ((Tree.empty 1).insert 100).insert 1
+     t.member 100 = false ∧ t.member 1 = true ∧ t.bounds = some (1, 1)) ∧
+    (let t := (((Tree.empty 0).insert 0).insert 1).insert 2
+     t.member 2 = false ∧ t.member 0 = true ∧ t.member 1 = true ∧ t.bounds = some (0, 1)) ∧
+    (let t := ((Tree.empty 0).insert 2).insert 1
+     t.member 2 = false ∧ t.member 1 = true ∧ t.bounds = some (1, 1)) := by
+  decide
+
 /--
 info: 'Cslib.DataStructure.VanEmdeBoas.Tree.valid_empty' depends on axioms: [propext, Quot.sound]
 -/
